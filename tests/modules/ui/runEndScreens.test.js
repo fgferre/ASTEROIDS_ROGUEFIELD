@@ -314,6 +314,16 @@ describe('Run end screens', () => {
     expect(victory.quitBtn.textContent).toBe('Campaign map');
   });
 
+  it('a run whose pilot another tab changed claims no Salvage and no badge', () => {
+    const { victory, win, screens } = victoryScreen();
+    screens.hangar = () => ({ lastAward: { lost: true } });
+    win({ id: 'dense-core', time: 512, bestTime: 512, firstClear: true });
+    const body = victory.body.innerHTML;
+    expect(body).toContain('Not saved: this pilot was changed in another tab.');
+    expect(body).not.toContain('to spend in the Hangar');
+    expect(body).not.toContain('First clear');
+  });
+
   it("a Boss Rush won shows New best from its clear, not the screen's later time", () => {
     const { victory, show } = victoryScreen();
     show({
