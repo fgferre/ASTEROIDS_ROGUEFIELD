@@ -181,8 +181,7 @@ describe('Renderer3D.warmUp', () => {
     renderer.ready();
     renderer.ending = {
       // compiled and drawn into the composer's target
-      warm: vi.fn((compile, post) => {
-        expect(post).toBe(true);
+      warm: vi.fn((compile) => {
         compile();
       }),
       warmHome: vi.fn(),

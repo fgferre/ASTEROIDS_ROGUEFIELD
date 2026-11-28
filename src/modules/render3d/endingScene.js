@@ -262,10 +262,10 @@ export class EndingScene {
 
   /**
    * Loading screen, after the opening's: the last image's slip built on its
-   * Wake, compiled and uploaded (LastImage; `post`: the composer draws).
+   * Wake, compiled and uploaded (LastImage).
    */
-  warm(compile, post) {
-    this.last.warm(compile, post);
+  warm(compile) {
+    this.last.warm(compile);
   }
 
   /** Loading screen, after the opening's: the beats at home drawn once. */

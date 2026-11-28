@@ -50,9 +50,7 @@ export async function warmUp(r, onProgress) {
 export function warmEnding(r) {
   if (r.endingWarmed || r.failed) return;
   r.endingWarmed = true;
-  r.seeded(() =>
-    r.ending.warm(() => compileScene(r), r.graphics.postProcessing)
-  );
+  r.seeded(() => r.ending.warm(() => compileScene(r)));
   r.seeded(() => r.ending.warmHome(r.three.camera));
 }
 
@@ -75,9 +73,8 @@ function compileVariant(r, shadows, surfaceMaps) {
   t.enemies.setSurfaceMaps(surfaceMaps);
   t.player.setSurfaceMaps(surfaceMaps);
   markShadowCasters(t.player.group, SHIP_MIN_CASTER);
-  t.renderer.setRenderTarget(
-    r.graphics.postProcessing ? t.composer.readBuffer : null
-  );
+  // Every frame draws into the composer's target, Post-Processing on or off.
+  t.renderer.setRenderTarget(t.composer.readBuffer);
   t.renderer.compile(t.scene, t.camera);
   t.renderer.setRenderTarget(null);
   t.renderer.compile(t.overlay, t.camera);

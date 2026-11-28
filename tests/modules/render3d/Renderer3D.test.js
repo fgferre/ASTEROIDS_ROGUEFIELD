@@ -4,6 +4,7 @@ import { projectToScreen } from '../../../src/core/cameraShot.js';
 import { EventBus } from '../../../src/core/EventBus.js';
 import { QUALITY_PRESETS } from '../../../src/core/qualityPresets.js';
 import RandomService from '../../../src/core/RandomService.js';
+import { applyCanvasResolution } from '../../../src/core/viewport.js';
 import EffectsSystem from '../../../src/modules/EffectsSystem.js';
 import Renderer3D, {
   setBloomMips,
@@ -262,6 +263,70 @@ describe('Renderer3D shadows', () => {
     expect(mapSize.x).toBe(1024);
     expect(key.castShadow).toBe(true);
     expect(target).toBe(null);
+
+    // Post-Processing off still draws through the composer's target
+    renderer.graphics.postProcessing = false;
+    expect(() => renderer.applyShadows(512)).not.toThrow();
+    expect(fake.render).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Renderer3D frame size', () => {
+  // A 1280×720 window at device scale `dpr` with the preset `quality` and
+  // Post-Processing `post`, sized as the first frame sizes it.
+  const sized = (quality, dpr, post) => {
+    const canvas = { width: 0, height: 0 };
+    applyCanvasResolution(canvas, 1280, 720, dpr);
+    const renderer = new Renderer3D();
+    renderer.applyGraphicsPreferences({ quality, postProcessing: post });
+    const t = {
+      canvas,
+      renderer: { setSize: vi.fn(), render: vi.fn() },
+      composer: { setSize: vi.fn(), render: vi.fn(), passes: [{}] },
+      camera: { updateProjectionMatrix() {} },
+    };
+    renderer.three = t;
+    renderer.syncSize();
+    applyCanvasResolution({}, 800, 600, 1);
+    return { renderer, t };
+  };
+
+  it("draws the scene at the preset's cap with Post-Processing on and off; the canvas stays native", () => {
+    const cases = [
+      ['low', 2, [1280, 720]],
+      ['medium', 2, [1600, 900]],
+      ['high', 2, [1920, 1080]],
+      ['ultra', 2, [2560, 1440]],
+      ['low', 1, [1280, 720]],
+      ['ultra', 1, [1280, 720]],
+    ];
+    cases.forEach(([quality, dpr, size]) => {
+      [true, false].forEach((post) => {
+        const { renderer, t } = sized(quality, dpr, post);
+        expect(t.renderer.setSize).toHaveBeenCalledWith(
+          1280 * dpr,
+          720 * dpr,
+          false
+        );
+        expect(t.composer.setSize).toHaveBeenCalledWith(...size);
+        // the frame goes through the composer either way, never straight
+        // to the canvas at native size
+        const scene = {};
+        renderer.present(scene, 1 / 60);
+        expect(t.composer.passes[0].scene).toBe(scene);
+        expect(t.composer.render).toHaveBeenCalledTimes(1);
+        expect(t.renderer.render).not.toHaveBeenCalled();
+      });
+    });
+  });
+
+  it('sizes points for the height the composer draws, Post-Processing on or off', () => {
+    [true, false].forEach((post) => {
+      const { renderer } = sized('low', 2, post);
+      expect(renderer.pointScale(FOV)).toBeCloseTo(
+        720 / (2 * Math.tan((FOV * Math.PI) / 360))
+      );
+    });
   });
 });
 

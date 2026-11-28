@@ -406,7 +406,7 @@ describe("the ending's act 1", () => {
     t.renderer.render.mockImplementation(() =>
       drawn.push([slip.object.visible, rock.visible, slip.frame.frustumCulled])
     );
-    ending.warm(() => shown.push(slip.object.visible), true);
+    ending.warm(() => shown.push(slip.object.visible));
     expect(crucible.slip).toHaveBeenLastCalledWith(story.wake);
     expect(shown).toEqual([true]);
     // the scene as it stands, the slip unculled, into the composer's target
