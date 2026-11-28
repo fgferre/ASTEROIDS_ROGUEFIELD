@@ -4,9 +4,15 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 66.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 67.**
 
 ## O BASTÃO — onde as sessões pararam (28/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
+
+**28/11, à tarde — depois da 0.8.2, ainda NÃO publicado (ramo `auditoria-9/conjunto`):** ele colou uma auditoria de
+fora (Gemini) sobre a 0.8.2 — _"recebi uma auditoria do gemini:"_ — e não pediu mais nada. Os oito pontos foram
+conferidos no jogo rodando e os pequenos confirmados estão consertados no ramo (item 66). Esperam a palavra dele: ver
+o antes e depois dos efeitos desligados (ramo à parte, `auditoria-9/efeitos-desligados`), se a aba que não grava mais
+avisa o jogador, se vale a reforma para abrir Settings na revelação e no final, e publicar.
 
 **28/11 (vale sobre o que estiver mais abaixo e disser outra coisa):** a versão 0.8.2 vai ao ar por ordem dele — à
 pergunta "Publico a versão 0.8.2 com esta lista, a limpeza e a linha das regras?", _"Sim, publica"_ (27/11, perto da
@@ -436,6 +442,16 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   reformas grandes ficavam para depois de publicar: _"Não, antes"_; com o que ele já tinha dito em 25/11: _"vamos
   resolver tudo antes de publicar,,,"_. Em curso no ramo `cartas/ligacao-unica`: cada carta diz a que parte do jogo o
   efeito vai, e um ponto só o entrega; nada muda no jogo.
+- **(66)** A auditoria do Gemini sobre a 0.8.2 (28/11): _"recebi uma auditoria do gemini:"_, com oito pontos colados.
+  Conferidos um a um no jogo rodando. Consertado no ramo `auditoria-9/conjunto`: o Retry que perdia a carta devida
+  (morrer no instante entre subir de nível e a carta abrir); a abertura que ficava presa para sempre ou deixava começar
+  uma partida de tela preta quando algo falhava ao montar o jogo (agora o aviso que já existia); o som que podia se
+  montar duas vezes e deixar música e efeitos sem obedecer ao volume e ao Mute All (visto só com atraso forçado; em
+  iPhone ninguém testou); a checagem deste Mac que aceitava um jogo montado de outro conteúdo. À parte, esperando o
+  olho dele: os efeitos desligados em Settings que desenhavam na resolução cheia. Sem conserto, esperando a palavra
+  dele: a aba que perdeu o direito de gravar mostra Salvage no fim da partida e não grava; Settings não abrem na
+  revelação nem no final (limitação deixada pela coordenadora, não decisão dele). Sem novidade: a abertura que paga
+  pelo jogo inteiro (é a frente da abertura). Fecha quando ele jogar e disser.
 
 ## Som (palavras dele, 19/11)
 
