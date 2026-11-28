@@ -274,6 +274,41 @@ describe('done: the run', () => {
     });
   });
 
+  it('rebuilds only the build when dist was built from other content (A, B, back to A)', () => {
+    const repo = committedRepo();
+    const keyFile = join(repo, 'dist', '.done-key');
+    const keyA = contentKey(repo);
+    runDone(repo);
+    expect(readFileSync(keyFile, 'utf8').trim()).toBe(keyA);
+    writeFileSync(join(repo, 'src', 'a.js'), 'export const a = 2;\n');
+    const keyB = contentKey(repo);
+    runDone(repo);
+    expect(readFileSync(keyFile, 'utf8').trim()).toBe(keyB);
+    writeFileSync(join(repo, 'src', 'a.js'), 'export const a = 1;\n');
+    const back = runDone(repo);
+    expect(back).toMatchObject({
+      outcome: 'hit+rebuilt',
+      code: 0,
+      steps: ['lint', 'format', 'changelog', 'build'],
+    });
+    expect(readFileSync(keyFile, 'utf8').trim()).toBe(keyA);
+    expect(runDone(repo)).toMatchObject({
+      outcome: 'hit',
+      steps: ['lint', 'format', 'changelog'],
+    });
+  });
+
+  it('reuses the build when dist/.done-key matches, and rebuilds when the key file is missing', () => {
+    const repo = committedRepo();
+    runDone(repo);
+    expect(runDone(repo).steps).not.toContain('build');
+    rmSync(join(repo, 'dist', '.done-key'));
+    expect(runDone(repo)).toMatchObject({
+      outcome: 'hit+rebuilt',
+      steps: ['lint', 'format', 'changelog', 'build'],
+    });
+  });
+
   it('never stamps under GOLDEN_UPDATE, and runs everything despite a stamp', () => {
     const repo = committedRepo();
     expect(runDone(repo, { env: { GOLDEN_UPDATE: '' } })).toMatchObject({
