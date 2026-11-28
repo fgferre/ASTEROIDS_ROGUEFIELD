@@ -30,12 +30,9 @@
 // may be left out. While any layer is up, nothing held moves the ship
 // (InputSystem.sampleInputFrame).
 
-// Settings opens over any screen but the ending's acts: they do not hold the
-// run and play on wall-clock time (their beats, the renderer's beat
-// animation, the voice queue), so they would go on under Settings and the
-// end of act 1 would open the choice under it. Pausing them is a larger
-// change that reaches into render3d.
-const NO_SETTINGS_IN = ['revelation', 'ending'];
+// Settings opens over every cinematic, the ending's acts included: the scene
+// plays on under it, and a screen its end opens (the choice, the credits, the
+// final card) goes under Settings and hears nothing until it closes (`push`).
 // A cinematic that holds the run takes Start as its skip key: the pause
 // passes only in the ones that play on, the epilogue and a Warden's arrival.
 const PAUSE_IN = ['epilogue', 'arrival'];
@@ -133,9 +130,7 @@ class InputLayerStack {
    * `event` (a keydown; none for the pad or touch) reaches the game. */
   passes(action, event) {
     if (action === 'openSettings') {
-      return (
-        !NO_SETTINGS_IN.includes(this.cinematic) && !this.top()?.noSettings
-      );
+      return !this.top()?.noSettings;
     }
     if (action === 'pause' && this.cinematic) {
       if (!PAUSE_IN.includes(this.cinematic)) return false;
