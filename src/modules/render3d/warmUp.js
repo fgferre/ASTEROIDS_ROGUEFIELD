@@ -1,4 +1,4 @@
-// The loading screen's warm-up (app.js, through Renderer3D.warmUp): the
+// The loading screen's warm-up (loadingScreen.js, through Renderer3D.warmUp): the
 // renderer's scene built and every program a run can draw with compiled
 // before the menu shows, split from Renderer3D.js by subject. `r` is the
 // renderer.
@@ -12,7 +12,8 @@ import { SHIP_MIN_CASTER } from './playerMirror.js';
  * program a run can draw with — each enemy view kind in all its looks and
  * burning, both hulls, the bosses' danger looks, then one frame of everything through the composer
  * (post passes, texture and buffer uploads). One chunk per task, so the
- * bar repaints; `onProgress(done)` after each, 0..1.
+ * bar repaints; `onProgress(done)` after each, 0..1. A renderer whose setup
+ * failed stops there: the loading screen shows the failure line.
  */
 export async function warmUp(r, onProgress) {
   const compile = () => compileScene(r);
@@ -26,7 +27,8 @@ export async function warmUp(r, onProgress) {
     () => r.warmStory(),
   ];
   for (let i = 0; i < steps.length; i += 1) {
-    if (!r.failed) steps[i]();
+    if (r.failed) return;
+    steps[i]();
     onProgress((i + 1) / steps.length);
     await new Promise((resolve) => setTimeout(resolve, 0));
   }

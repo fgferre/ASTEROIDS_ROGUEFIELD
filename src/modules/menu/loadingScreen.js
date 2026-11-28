@@ -42,6 +42,9 @@ const LINE_MS = 2400;
 // gate. A proposal; Felipe judges it by playing.
 export const MENU_IDLE_MS = 120000;
 const IDLE_CHECK_MS = 250;
+// The loading bar's last stretch: the 3D renderer compiles its shaders
+// (Renderer3D.warmUp) after the menu's preload, before the menu shows.
+const WARM_UP_SHARE = 0.4;
 // A service failed to start (app.js): the opening stops on this line.
 export const START_FAILED_LINE =
   'The game could not start. Reload the page to try again.';
@@ -84,6 +87,10 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
     line.classList.toggle('is-real', !joking);
   }
   const lineTimer = setInterval(() => {
+    if (failed()) {
+      clearInterval(lineTimer);
+      return;
+    }
     joking = !joking;
     if (joking) joke = (joke + 1) % LOADING_JOKES.length;
     drawLine();
@@ -348,6 +355,35 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
     // and a quick tap falls between its samples.
     noteInput: input,
   };
+}
+
+/**
+ * Holds the menu's loading (app.js) for the 3D renderer's warm-up. A renderer
+ * whose setup failed would start an invisible match: the failure line
+ * instead. A warm-up that only rejects is logged and the menu opens (the
+ * first frame builds the scene).
+ */
+export function holdLoadingForWarmUp(menu, renderer) {
+  const { onProgress, onComplete } = menu.loadingState;
+  menu.setLoadingCallbacks(
+    (progress, message) => onProgress(progress * (1 - WARM_UP_SHARE), message),
+    async () => {
+      const start = performance.now();
+      try {
+        await renderer.warmUp((done) =>
+          onProgress(
+            1 - WARM_UP_SHARE + done * WARM_UP_SHARE,
+            'Compiling shaders'
+          )
+        );
+        performance.measure('renderer-warm-up', { start });
+      } catch (error) {
+        console.error('[App] Renderer warm-up failed:', error);
+      }
+      if (renderer.failed) showStartFailure();
+      else onComplete();
+    }
+  );
 }
 
 /**

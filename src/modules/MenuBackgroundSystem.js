@@ -398,8 +398,12 @@ class MenuBackgroundSystem extends BaseSystem {
       this.syncInitialState();
     } catch (error) {
       console.error('[MenuBackgroundSystem] Preload error:', error);
+      // Before the hand-off the opening never finishes loading: the failure
+      // line. After it (the menu's start) the entry already went on.
+      const handedOn = ls.isReady;
       ls.isLoading = false;
       ls.isReady = false;
+      if (!handedOn) loadingScreen.showStartFailure();
     }
   }
 

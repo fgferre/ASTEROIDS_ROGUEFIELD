@@ -19,7 +19,10 @@ import { TouchControls } from './modules/input/touchControls.js';
 import { followBindingHints } from './modules/ui/bindingHints.js';
 import { playRemoteLink, remoteLinkLines } from './modules/ui/remoteLink.js';
 import { runModeFor } from './core/runMode.js';
-import { showStartFailure } from './modules/menu/loadingScreen.js';
+import {
+  holdLoadingForWarmUp,
+  showStartFailure,
+} from './modules/menu/loadingScreen.js';
 import {
   activateProfileHarness,
   startRun,
@@ -87,31 +90,6 @@ let servicesCache = {
 let servicesCacheInitialized = false;
 
 const DEV_MODE = IS_DEV;
-
-// The loading bar's last stretch: the 3D renderer compiles its shaders
-// (Renderer3D.warmUp) after the menu's preload, before the menu shows.
-const WARM_UP_SHARE = 0.4;
-
-function holdLoadingForWarmUp(menu, renderer) {
-  const { onProgress, onComplete } = menu.loadingState;
-  menu.setLoadingCallbacks(
-    (progress, message) => onProgress(progress * (1 - WARM_UP_SHARE), message),
-    async () => {
-      const start = performance.now();
-      try {
-        await renderer.warmUp((done) =>
-          onProgress(
-            1 - WARM_UP_SHARE + done * WARM_UP_SHARE,
-            'Compiling shaders'
-          )
-        );
-        performance.measure('renderer-warm-up', { start });
-      } finally {
-        onComplete();
-      }
-    }
-  );
-}
 
 function initializeDependencyInjection(manifestContext) {
   debugLog('[App] Initializing Dependency Injection system...');

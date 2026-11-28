@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MENU_IDLE_MS,
   START_FAILED_LINE,
+  holdLoadingForWarmUp,
   setupLoadingScreen,
   showStartFailure,
 } from '../../../src/modules/menu/loadingScreen.js';
@@ -222,6 +223,88 @@ describe('loading screen opening', () => {
     expect(menu.classes.has('hidden')).toBe(true);
     // The screen keeps the keys, and none goes on.
     expect(inputLayers.top().name).toBe('loading');
+  });
+});
+
+// The menu's preload over the loading screen (boot's callbacks), held for a
+// renderer's warm-up as app.js holds it.
+function heldBy(renderer) {
+  const { screen, line, menu, progress, complete } = boot('', undefined, {
+    via: 'loading',
+  });
+  vi.stubGlobal('performance', { now: () => clock.now, measure: vi.fn() });
+  const system = {
+    loadingState: { onProgress: progress, onComplete: complete },
+    setLoadingCallbacks(onProgress, onComplete) {
+      this.loadingState = { onProgress, onComplete };
+    },
+  };
+  holdLoadingForWarmUp(system, renderer);
+  return { screen, line, menu, system };
+}
+
+describe('loading screen after the renderer warm-up', () => {
+  beforeEach(() => {
+    clock.now = 0;
+    vi.useFakeTimers();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('a renderer whose setup failed stops on the failure line', async () => {
+    const renderer = {
+      failed: false,
+      warmUp: async () => {
+        renderer.failed = true;
+      },
+    };
+    const { screen, line, menu, system } = heldBy(renderer);
+    await system.loadingState.onComplete();
+    expect(screen.classes.has('loading-screen--failed')).toBe(true);
+    expect(line.textContent).toBe(START_FAILED_LINE);
+    expect(screen.classes.has('loading-screen--ready')).toBe(false);
+    expect(menu.classes.has('hidden')).toBe(true);
+    // The loading line stops cycling under it.
+    vi.advanceTimersByTime(2400);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('a warm-up that rejects on a working renderer is logged and goes on', async () => {
+    const renderer = {
+      failed: false,
+      warmUp: () => Promise.reject(new Error('warm-up')),
+    };
+    const { screen, system } = heldBy(renderer);
+    await system.loadingState.onComplete();
+    expect(console.error).toHaveBeenCalledWith(
+      '[App] Renderer warm-up failed:',
+      expect.any(Error)
+    );
+    expect(screen.classes.has('loading-screen--failed')).toBe(false);
+    expect(screen.classes.has('loading-screen--ready')).toBe(true);
+  });
+
+  it('a healthy warm-up fills the bar and the opening asks for a press', async () => {
+    const renderer = {
+      failed: false,
+      warmUp: async (onProgress) => onProgress(1),
+    };
+    const { screen, system } = heldBy(renderer);
+    system.loadingState.onProgress(1);
+    expect(screen.style.setProperty).toHaveBeenLastCalledWith(
+      '--load',
+      '0.600'
+    );
+    await system.loadingState.onComplete();
+    expect(screen.style.setProperty).toHaveBeenCalledWith('--load', '1.000');
+    expect(screen.classes.has('loading-screen--ready')).toBe(true);
+    expect(console.error).not.toHaveBeenCalled();
   });
 });
 
