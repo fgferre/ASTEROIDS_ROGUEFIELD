@@ -8,11 +8,13 @@ Número é identidade, não posição: item novo entra no fim da sua seção. **
 
 ## O BASTÃO — onde as sessões pararam (28/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
 
-**28/11, à tarde — depois da 0.8.2, ainda NÃO publicado (ramo `auditoria-9/conjunto`):** ele colou uma auditoria de
-fora (Gemini) sobre a 0.8.2 — _"recebi uma auditoria do gemini:"_ — e não pediu mais nada. Os oito pontos foram
-conferidos no jogo rodando e os pequenos confirmados estão consertados no ramo (item 66). Esperam a palavra dele: ver
-o antes e depois dos efeitos desligados (ramo à parte, `auditoria-9/efeitos-desligados`), se a aba que não grava mais
-avisa o jogador, se vale a reforma para abrir Settings na revelação e no final, e publicar.
+**28/11, fim da tarde — depois da 0.8.2, ainda NÃO publicado (ramo `auditoria-9/proposta`):** ele colou uma auditoria
+de fora (Gemini) sobre a 0.8.2 — _"recebi uma auditoria do gemini:"_. Os oito pontos foram conferidos no jogo rodando
+e os confirmados estão consertados no ramo (item 66). A coordenadora mandou quatro perguntas numa página; ele
+respondeu: _"Não entendo essas perguntas que você me mandou. Existe só uma decisão. O que melhora o produto? O que
+melhora a experiência do usuário? O que uma empresa, uma software house séria faria nesses casos? Não entendo você me
+mandar umas perguntas assim. Resolve."_ As três questões de produto foram decididas pela coordenadora (item 66). Ele
+não disse "publica": publicar a 0.8.3 e a limpeza esperam essa palavra.
 
 **28/11 (vale sobre o que estiver mais abaixo e disser outra coisa):** a versão 0.8.2 vai ao ar por ordem dele — à
 pergunta "Publico a versão 0.8.2 com esta lista, a limpeza e a linha das regras?", _"Sim, publica"_ (27/11, perto da
@@ -443,15 +445,20 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   resolver tudo antes de publicar,,,"_. Em curso no ramo `cartas/ligacao-unica`: cada carta diz a que parte do jogo o
   efeito vai, e um ponto só o entrega; nada muda no jogo.
 - **(66)** A auditoria do Gemini sobre a 0.8.2 (28/11): _"recebi uma auditoria do gemini:"_, com oito pontos colados.
-  Conferidos um a um no jogo rodando. Consertado no ramo `auditoria-9/conjunto`: o Retry que perdia a carta devida
-  (morrer no instante entre subir de nível e a carta abrir); a abertura que ficava presa para sempre ou deixava começar
-  uma partida de tela preta quando algo falhava ao montar o jogo (agora o aviso que já existia); o som que podia se
-  montar duas vezes e deixar música e efeitos sem obedecer ao volume e ao Mute All (visto só com atraso forçado; em
-  iPhone ninguém testou); a checagem deste Mac que aceitava um jogo montado de outro conteúdo. À parte, esperando o
-  olho dele: os efeitos desligados em Settings que desenhavam na resolução cheia. Sem conserto, esperando a palavra
-  dele: a aba que perdeu o direito de gravar mostra Salvage no fim da partida e não grava; Settings não abrem na
-  revelação nem no final (limitação deixada pela coordenadora, não decisão dele). Sem novidade: a abertura que paga
-  pelo jogo inteiro (é a frente da abertura). Fecha quando ele jogar e disser.
+  Conferidos um a um no jogo rodando. Às quatro perguntas que a coordenadora mandou depois: _"Existe só uma decisão. O
+  que melhora o produto? O que melhora a experiência do usuário? O que uma empresa, uma software house séria faria
+  nesses casos? [...] Resolve."_ No ramo `auditoria-9/proposta`: o Retry que perdia a carta devida (morrer no instante
+  entre subir de nível e a carta abrir); a abertura que ficava presa para sempre ou deixava começar uma partida de tela
+  preta quando algo falhava ao montar o jogo (agora o aviso que já existia); o som que podia se montar duas vezes e
+  deixar música e efeitos sem obedecer ao volume e ao Mute All (visto só com atraso forçado; em iPhone ninguém
+  testou); a checagem deste Mac que aceitava um jogo montado de outro conteúdo. Decidido pela coordenadora, por ordem
+  dele, sem o olho dele: com Post-Processing desligado o jogo segue a qualidade escolhida e a cor do jogo com efeitos
+  (quem tinha a chave desligada vê a imagem mudar); a partida que termina numa aba que não grava mais diz "Not saved:
+  this pilot was changed in another tab." e não anuncia Salvage, recorde nem setor aberto; o View do controle abre
+  Settings também nas duas cenas do final, com a cena seguindo por baixo (a limitação era da coordenadora, não decisão
+  dele). Fica para a próxima frente, sem pergunta: a cena parar de verdade sob as Settings e uma tecla que abra
+  Settings durante as cenas (hoje toda tecla é do pular). Sem novidade: a abertura que paga pelo jogo inteiro (é a
+  frente da abertura). Fecha quando ele jogar e disser.
 
 ## Som (palavras dele, 19/11)
 

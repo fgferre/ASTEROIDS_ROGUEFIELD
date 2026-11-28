@@ -67,6 +67,32 @@ describe('Run end screens', () => {
     expect(gameOver.seed.textContent).toBe('Seed 42 · Veteran');
   });
 
+  it('a death the pilot could not save claims no Salvage and no new best', () => {
+    const gameOver = { body: {}, invite: {}, seed: {}, copySeedBtn: {} };
+    const screens = new RunEndScreens({
+      refs: { gameOver, victory: {} },
+      showScreen: vi.fn(),
+      progression: () => null,
+      combat: () => ({
+        getWeaponState: () => ({ weaponId: 'lance', name: 'Amber Lance' }),
+      }),
+      difficulty: () => ({ runLabel: () => 'Seed 42 · Veteran' }),
+      hangar: () => ({ lastAward: { lost: true } }),
+      lastTransmission: () => null,
+    });
+    screens.bestAtStart = 3;
+
+    screens.showGameOverScreen({
+      data: { wave: { current: 9 }, stats: { timeElapsed: 872 } },
+    });
+
+    expect(gameOver.body.innerHTML).toContain(
+      'Not saved: this pilot was changed in another tab.'
+    );
+    expect(gameOver.body.innerHTML).not.toContain('to spend in the Hangar');
+    expect(gameOver.invite.innerHTML).toBe('');
+  });
+
   it('the death screen wakes its buttons after the lockout, the retry left first, bright and with the ⏎ hint', () => {
     vi.useFakeTimers();
     const focused = [];
@@ -314,14 +340,23 @@ describe('Run end screens', () => {
     expect(victory.quitBtn.textContent).toBe('Campaign map');
   });
 
-  it('a run whose pilot another tab changed claims no Salvage and no badge', () => {
-    const { victory, win, screens } = victoryScreen();
+  it('a run whose pilot another tab changed claims no Salvage, no badge and no sector opened', () => {
+    const { victory, win, screens, cinematics } = victoryScreen();
     screens.hangar = () => ({ lastAward: { lost: true } });
-    win({ id: 'dense-core', time: 512, bestTime: 512, firstClear: true });
+    win({
+      id: 'dense-core',
+      time: 512,
+      bestTime: 512,
+      firstClear: true,
+      next: 'wardens-reach',
+    });
     const body = victory.body.innerHTML;
     expect(body).toContain('Not saved: this pilot was changed in another tab.');
     expect(body).not.toContain('to spend in the Hangar');
     expect(body).not.toContain('First clear');
+    expect(victory.invite.innerHTML).toBe('');
+    expect(victory.nextBtn.classList.contains('hidden')).toBe(true);
+    expect(cinematics.prepareTravel).not.toHaveBeenCalled();
   });
 
   it("a Boss Rush won shows New best from its clear, not the screen's later time", () => {

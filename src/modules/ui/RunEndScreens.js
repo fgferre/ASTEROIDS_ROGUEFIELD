@@ -205,8 +205,7 @@ export class RunEndScreens {
       head.title = final.title;
       head.line = final.epitaph ?? head.line;
     }
-    // Another tab changed the pilot: this run kept nothing (HangarService.award).
-    const lost = Boolean(this.hangar().lastAward?.lost);
+    const lost = this.notSaved();
     const badge =
       head.badge && !lost ? `<span class="end-badge">${head.badge}</span>` : '';
     const of = head.of ? `<small>${head.of}</small>` : '';
@@ -273,6 +272,12 @@ export class RunEndScreens {
       </div>`;
   }
 
+  // Another tab changed the pilot: this run kept nothing (HangarService.award),
+  // so the screen claims no Salvage, no best and no sector opened.
+  notSaved() {
+    return Boolean(this.hangar().lastAward?.lost);
+  }
+
   showGameOverScreen(payload) {
     // Show gameover as overlay so game canvas stays visible with asteroids wandering
     this.showScreen('gameover', { overlay: true, show: true });
@@ -282,13 +287,15 @@ export class RunEndScreens {
     const refs = this.refs.gameOver;
     const numbers = runNumbers(data, 'death');
     refs.body.innerHTML = this.bodyMarkup('death', data, numbers);
-    refs.invite.innerHTML = inviteLine({
-      outcome: 'death',
-      layer: numbers.layer,
-      bestAtStart: this.bestAtStart,
-      rush: data.rush ?? null,
-      sector: sectorById(data.sector?.id),
-    });
+    refs.invite.innerHTML = this.notSaved()
+      ? ''
+      : inviteLine({
+          outcome: 'death',
+          layer: numbers.layer,
+          bestAtStart: this.bestAtStart,
+          rush: data.rush ?? null,
+          sector: sectorById(data.sector?.id),
+        });
     refs.seed.textContent = this.difficulty().runLabel();
     refs.copySeedBtn.textContent = 'Copy seed link';
     // The run's retry, while it's left, comes first: the bright look, the
@@ -334,7 +341,8 @@ export class RunEndScreens {
     const refs = this.refs.victory;
     const { mode = FIRST_RUN_MODE } = data;
     const sector = sectorById(data.sector?.id);
-    const next = sectorById(data.sector?.next);
+    // Not saved: the next sector did not open, so nothing offers it.
+    const next = this.notSaved() ? null : sectorById(data.sector?.next);
     refs.body.innerHTML = this.bodyMarkup(
       'victory',
       data,
@@ -343,12 +351,14 @@ export class RunEndScreens {
     );
     refs.invite.innerHTML = finale
       ? `<span class="end-endings">Endings found <b>${loadRecords().endings.length} / ${ENDINGS.length}</b></span>`
-      : inviteLine({
-          outcome: 'victory',
-          rush: data.rush ?? null,
-          sector,
-          next,
-        });
+      : this.notSaved()
+        ? ''
+        : inviteLine({
+            outcome: 'victory',
+            rush: data.rush ?? null,
+            sector,
+            next,
+          });
     // A Boss Rush or a sector run ends here: no Deep Field after it; a
     // sector won opens the next one, and the map is where it goes back to
     // (ui/CampaignMap.js).

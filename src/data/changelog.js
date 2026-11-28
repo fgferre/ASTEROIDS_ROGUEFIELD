@@ -29,7 +29,7 @@ export const NEXT = {
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed
     'If the game cannot build its opening or its 3D picture, it now says "The game could not start. Reload the page to try again." instead of staying on the loading screen for good or starting a run on a black screen with only the HUD alive.', // not confirmed
     'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.', // not confirmed
-    'A run that ends after the same pilot was changed in another tab no longer announces Salvage it never keeps: the end screen says "Not saved: this pilot was changed in another tab." and the Salvage sound stays silent.', // not confirmed
+    'A run that ends after the same pilot was changed in another tab no longer announces Salvage, a new best or a sector opened that it never keeps: the end screen says "Not saved: this pilot was changed in another tab." and the Salvage sound stays silent.', // not confirmed
     'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
   ],
   unseen: [
