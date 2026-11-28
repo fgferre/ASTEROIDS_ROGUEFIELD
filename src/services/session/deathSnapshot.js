@@ -61,16 +61,15 @@ export class DeathSnapshot {
   }
 
   /**
-   * The ship's build (level, cards, hull max), to carry into the next sector:
-   * `restoreBuild` puts it back on freshly reset systems, at full health.
+   * The ship's build (level, cards, hull max, the card choices the win left
+   * unmade), to carry into the next sector: `restoreBuild` puts it back on
+   * freshly reset systems, at full health, the owed choices in line.
    */
   captureBuild() {
     const player = resolveService('player', this.services);
     const progression = resolveService('progression', this.services);
     return {
       progression: progression.serialize(),
-      // Card choices the win left unmade (levels from the spoils).
-      owed: progression.owedLevelUpOffers(),
       maxHealth: player.maxHealth,
       upgrades: Array.isArray(player.upgrades) ? [...player.upgrades] : null,
     };

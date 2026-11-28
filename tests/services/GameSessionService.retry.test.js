@@ -7,6 +7,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePools } from '../../src/core/GamePools.js';
+import {
+  freezeSpawner,
+  jumpToLayer,
+} from '../../src/bootstrap/contentScene.js';
 import { createHeadlessGame } from '../__helpers__/headlessGame.js';
 import { installDomStubs } from '../__helpers__/domStubs.js';
 
@@ -208,6 +212,167 @@ describe('retry after death', () => {
     dieAndRetry(game);
     expect(readBuild(game.services)).toEqual(build);
     expect(player.health).toBe(build.maxHealth);
+  });
+});
+
+// A level gained just before the death owes its card choice (the card opens
+// a moment after the level-up): the death holds it, no card under the end
+// screen, and the Retry deals it once play resumes (audit 9).
+describe('the card choices owed at the death', () => {
+  let restoreDom;
+  beforeEach(() => {
+    restoreDom = installDomStubs();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    GamePools.releaseAll();
+    restoreDom();
+    vi.restoreAllMocks();
+  });
+
+  // A run with an empty, frozen field; the level of each card screen dealt.
+  function quietRun(options = {}) {
+    const game = createHeadlessGame();
+    game.session.startNewRun({ source: 'test', ...options });
+    game.services.player.setInvulnerableTimer(1e9);
+    game.services.enemies.releaseAllAsteroidsToPool();
+    freezeSpawner(game.services.enemies.waveManager);
+    const dealt = [];
+    game.eventBus.on('upgrade-options-ready', ({ level }) => dealt.push(level));
+    return { game, dealt };
+  }
+
+  // The XP for `levels` level-ups at once, then one step: the cards are
+  // still to come.
+  function gainLevels(game, levels) {
+    const { progression } = game.services;
+    let xp = progression.experienceToNext - progression.experience;
+    for (let i = 1; i < levels; i += 1) {
+      xp += progression.levelCost(progression.level + i);
+    }
+    progression.collectXP(xp);
+    game.step();
+  }
+
+  // Takes each card dealt over 10 s (the headless game does not stop for the
+  // card screen); how many were taken.
+  function pickAll(game) {
+    let picks = 0;
+    for (let step = 0; step < 600; step += 1) {
+      game.step();
+      const id = game.takeOfferedUpgrade();
+      if (!id) continue;
+      game.services.progression.applyUpgrade(id);
+      picks += 1;
+    }
+    return picks;
+  }
+
+  it('deals the card of a level gained just before the death once, after the Retry', () => {
+    const { game, dealt } = quietRun();
+    const { progression } = game.services;
+    gainLevels(game, 1);
+    const experience = progression.getExperience();
+
+    dieAndRetry(game);
+    expect(dealt).toEqual([]);
+    expect(progression.getLevel()).toBe(2);
+    expect(progression.getExperience()).toEqual(experience);
+    expect(pickAll(game)).toBe(1);
+    expect(dealt).toEqual([2]);
+
+    // The next level-up deals its own card as usual.
+    gainLevels(game, 1);
+    expect(pickAll(game)).toBe(1);
+    expect(dealt).toEqual([2, 3]);
+  });
+
+  it('deals both cards of two levels gained at once just before the death', () => {
+    const { game, dealt } = quietRun();
+    gainLevels(game, 2);
+
+    dieAndRetry(game);
+    expect(dealt).toEqual([]);
+    expect(game.services.progression.getLevel()).toBe(3);
+    expect(pickAll(game)).toBe(2);
+    expect(dealt).toEqual([2, 3]);
+  });
+
+  it('carries a card owed since the death into the next sector once', () => {
+    const { game, dealt } = quietRun({ sector: 'debris-wake' });
+    const { enemies } = game.services;
+    gainLevels(game, 1);
+    dieAndRetry(game);
+
+    game.session.startNewRun({
+      source: 'test',
+      sector: 'salvage-lanes',
+      carry: true,
+    });
+    // The owed card, then the one head start pick the level 2 ship is short
+    // of (the sector's head start is 2).
+    expect(enemies.waveManager.currentWave).toBe(0);
+    expect(pickAll(game)).toBe(2);
+    expect(dealt).toEqual([2, 3]);
+    expect(game.services.progression.getLevel()).toBe(3);
+    expect(enemies.waveManager.currentWave).toBe(1);
+  });
+
+  it('owes nothing more after the card is taken and the ship dies again', () => {
+    const { game, dealt } = quietRun();
+    const { progression } = game.services;
+    const ranks = () =>
+      progression
+        .serialize()
+        .appliedUpgrades.reduce((sum, [, rank]) => sum + rank, 0);
+    const startRanks = ranks();
+    gainLevels(game, 1);
+    dieAndRetry(game);
+    expect(pickAll(game)).toBe(1);
+
+    // The run's one Retry is spent; under the end screen no card is dealt.
+    game.services.world.handlePlayerDeath();
+    for (let step = 0; step < DEATH_STEPS; step += 1) game.step();
+    vi.advanceTimersByTime(3000);
+    expect(game.session.retry.requestRetry({ source: 'test' })).toBe(false);
+    expect(dealt).toEqual([2]);
+
+    // A second Retry granted anyway rewinds to the first death (its snapshot
+    // is kept for the run): the card taken since goes, and is dealt again.
+    // One level, one card in the build.
+    retryDeadShip(game);
+    expect(pickAll(game)).toBe(1);
+    expect(dealt).toEqual([2, 2]);
+    expect(progression.getLevel()).toBe(2);
+    expect(ranks()).toBe(startRanks + 1);
+    expect(progression.owedLevelUpOffers()).toEqual([]);
+  });
+
+  it('deals the owed card after a Retry in the middle of a boss fight', () => {
+    const { game, dealt } = quietRun();
+    const { enemies } = game.services;
+    jumpToLayer(enemies, 5);
+    enemies.releaseAllAsteroidsToPool();
+    const { bossWave } = enemies.waveManager;
+    const boss = bossWave.spawnBossEnemy(
+      {
+        ...bossWave.generateBossWave().boss,
+        spawnPosition: { x: 420, y: 260 },
+      },
+      { enemies: [] }
+    );
+    for (let step = 0; step < 120; step += 1) game.step();
+    gainLevels(game, 1);
+
+    dieAndRetry(game);
+    expect(dealt).toEqual([]);
+    expect(
+      enemies.getActiveEnemies().some((e) => e.id === boss.id && !e.destroyed)
+    ).toBe(true);
+    expect(pickAll(game)).toBe(1);
+    expect(dealt).toEqual([2]);
   });
 });
 

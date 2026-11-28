@@ -56,18 +56,17 @@ export class HeadStart {
 
   /**
    * Grants `picks` level-ups and holds the waves until they are all picked,
-   * along with the `owed` choices of levels already gained (a carried build).
-   * Call once the run is running; nothing to pick just clears an earlier
-   * head start.
+   * along with the `owed` choices of levels already gained, already in line
+   * (a carried build restores them). Call once the run is running; nothing
+   * to pick just clears an earlier head start.
    */
-  begin(picks = 0, owed = []) {
-    this.pending = picks > 0 || owed.length > 0;
-    this.total = picks + owed.length;
+  begin(picks = 0, owed = 0) {
+    this.pending = picks > 0 || owed > 0;
+    this.total = picks + owed;
     this.made = 0;
     if (!this.pending) return;
     resolveService('enemies', this.services).waveManager.holdWaves();
     const progression = resolveService('progression', this.services);
-    progression.queueLevelUpOffers(owed);
     const levels = Array.from({ length: picks }, () =>
       progression.applyLevelUp()
     );
