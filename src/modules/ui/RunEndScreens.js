@@ -205,9 +205,10 @@ export class RunEndScreens {
       head.title = final.title;
       head.line = final.epitaph ?? head.line;
     }
-    const badge = head.badge
-      ? `<span class="end-badge">${head.badge}</span>`
-      : '';
+    // Another tab changed the pilot: this run kept nothing (HangarService.award).
+    const lost = Boolean(this.hangar().lastAward?.lost);
+    const badge =
+      head.badge && !lost ? `<span class="end-badge">${head.badge}</span>` : '';
     const of = head.of ? `<small>${head.of}</small>` : '';
     const killer =
       outcome === 'death'
@@ -252,7 +253,9 @@ export class RunEndScreens {
       )
       .join('');
     const award = salvageLine(this.hangar().lastAward);
-    const salvage = `<p class="end-salvage">${glyphMarkup('salvage')}<span class="end-salvage__v">${award.amount}</span><span>${award.text}</span></p>`;
+    const salvage = lost
+      ? '<p class="end-salvage">Not saved: this pilot was changed in another tab.</p>'
+      : `<p class="end-salvage">${glyphMarkup('salvage')}<span class="end-salvage__v">${award.amount}</span><span>${award.text}</span></p>`;
     return `<header class="end-head">
         <p class="end-kicker">${head.kicker}</p>
         <h1 class="end-title">${head.title}${of}</h1>

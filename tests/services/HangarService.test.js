@@ -106,6 +106,17 @@ describe('HangarService', () => {
       expect(hangar.sealed).toEqual([]);
     });
 
+    it('a run end pays and announces nothing', () => {
+      const hangar = open({ salvage: 100, owned: {} });
+      const awarded = [];
+      hangar.eventBus.on('salvage-awarded', (e) => awarded.push(e));
+      hangar.eventBus.emit('game-started', {});
+      stale(() => hangar.eventBus.emit('player-died', summary(9, 47)));
+      expect(awarded).toEqual([]);
+      expect(hangar.salvage).toBe(100);
+      expect(hangar.lastAward).toEqual({ lost: true });
+    });
+
     it('setStartingCard refuses and leaves the starting card', () => {
       const hangar = open({ salvage: 0, owned: { 'flight-school': true } });
       expect(stale(() => hangar.setStartingCard('propulsors'))).toBe(false);
