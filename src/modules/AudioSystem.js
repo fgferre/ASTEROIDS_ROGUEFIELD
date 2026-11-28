@@ -63,6 +63,7 @@ class AudioSystem extends BaseSystem {
     this.effectsGain = null;
     this.voiceGain = null;
     this.initialized = false;
+    this._initPromise = null;
     this.sounds = new Map();
     this.settings = resolveService('settings', this.dependencies);
     this.random =
@@ -378,32 +379,58 @@ class AudioSystem extends BaseSystem {
     document.addEventListener('touchstart', initOnInteraction, true);
   }
 
+  /**
+   * Builds the audio graph once. Every caller (the first-gesture listeners and
+   * the session service, none awaiting each other) shares the same pending
+   * build, so two gestures a millisecond apart cannot make two contexts. A
+   * failed build clears the shared promise so a later call can retry.
+   */
   async init() {
     if (this.initialized) return;
+    if (!this._initPromise) {
+      this._initPromise = this._buildGraph().finally(() => {
+        this._initPromise = null;
+      });
+    }
+    return this._initPromise;
+  }
 
+  async _buildGraph() {
+    let context = null;
     try {
-      this.context = new (window.AudioContext || window.webkitAudioContext)();
-      await this.context.resume();
+      context = new (window.AudioContext || window.webkitAudioContext)();
+      await context.resume();
 
-      this.masterGain = this.context.createGain();
-      this.masterGain.connect(this.context.destination);
+      const masterGain = context.createGain();
+      masterGain.connect(context.destination);
 
       // Soft limiter on the summed buses: music + effects → limiter → master.
-      this.masterLimiter = this.context.createDynamicsCompressor();
-      this.masterLimiter.threshold.value = AUDIO_MASTER_LIMITER.thresholdDb;
-      this.masterLimiter.knee.value = AUDIO_MASTER_LIMITER.kneeDb;
-      this.masterLimiter.ratio.value = AUDIO_MASTER_LIMITER.ratio;
-      this.masterLimiter.attack.value = AUDIO_MASTER_LIMITER.attackSeconds;
-      this.masterLimiter.release.value = AUDIO_MASTER_LIMITER.releaseSeconds;
-      this.masterLimiter.connect(this.masterGain);
+      const masterLimiter = context.createDynamicsCompressor();
+      masterLimiter.threshold.value = AUDIO_MASTER_LIMITER.thresholdDb;
+      masterLimiter.knee.value = AUDIO_MASTER_LIMITER.kneeDb;
+      masterLimiter.ratio.value = AUDIO_MASTER_LIMITER.ratio;
+      masterLimiter.attack.value = AUDIO_MASTER_LIMITER.attackSeconds;
+      masterLimiter.release.value = AUDIO_MASTER_LIMITER.releaseSeconds;
+      masterLimiter.connect(masterGain);
 
-      this.musicGain = this.context.createGain();
-      this.effectsGain = this.context.createGain();
-      this.voiceGain = this.context.createGain();
+      const musicGain = context.createGain();
+      const effectsGain = context.createGain();
+      const voiceGain = context.createGain();
 
-      this.musicGain.connect(this.masterLimiter);
-      this.effectsGain.connect(this.masterLimiter);
-      this.voiceGain.connect(this.masterLimiter);
+      musicGain.connect(masterLimiter);
+      effectsGain.connect(masterLimiter);
+      voiceGain.connect(masterLimiter);
+
+      // Publish the facade's references only once the context is awake and its
+      // slider stages exist; the stages below wire into these.
+      Object.assign(this, {
+        context,
+        masterGain,
+        masterLimiter,
+        musicGain,
+        effectsGain,
+        voiceGain,
+      });
 
       this.applyVolumeToNodes();
       // AUDIO-03 (D-11): splice the DEDICATED duck nodes. The controller creates
@@ -464,6 +491,21 @@ class AudioSystem extends BaseSystem {
     } catch (error) {
       console.warn('Áudio não disponível:', error);
       this.initialized = false;
+      // Leave nothing half-built: drop the published stages and close the
+      // context this attempt made, so a retry starts from a clean facade.
+      if (context) {
+        if (this.context === context) {
+          Object.assign(this, {
+            context: null,
+            masterGain: null,
+            masterLimiter: null,
+            musicGain: null,
+            effectsGain: null,
+            voiceGain: null,
+          });
+        }
+        context.close().catch(() => {});
+      }
     }
   }
 
