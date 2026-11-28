@@ -360,12 +360,10 @@ describe("the run's screens, hidden rules today", () => {
     expect(after).toHaveBeenCalledTimes(1);
   });
 
-  it("the game's own actions follow the cinematic: no Settings over the ending's acts, the pause only in the epilogue and a Warden's arrival", () => {
+  it("the game's own actions follow the cinematic: the pause only in the epilogue and a Warden's arrival", () => {
     rig.fly();
     rig.bus.emit('cinematic-started', { kind: 'ending' });
-    rig.send('pad:VIEW');
     rig.send('pad:START');
-    expect(rig.count('settings-menu-requested')).toBe(0);
     expect(rig.count('toggle-pause')).toBe(0);
 
     rig.bus.emit('cinematic-started', { kind: 'epilogue' });

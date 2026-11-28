@@ -53,7 +53,10 @@ export class EndCredits {
     roll?.classList.add('is-rolling');
     this.showScreen('end-credits', { overlay: true, show: true });
     this.announceVisibility(true, { source: 'ending' });
-    continueBtn?.focus({ preventScroll: true });
+    // Rolled on under Settings (act 2 ended there): the focus stays in it.
+    if (!inputLayers.covered(this.inputLayer)) {
+      continueBtn?.focus({ preventScroll: true });
+    }
   }
 
   finish() {

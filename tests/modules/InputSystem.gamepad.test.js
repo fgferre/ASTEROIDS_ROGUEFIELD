@@ -117,7 +117,7 @@ describe('InputSystem gamepad', () => {
     expect(pauses).toEqual([true]);
   });
 
-  it("opens no Settings over the ending's acts, as before over the other cinematics", () => {
+  it("opens Settings over the ending's acts as over the other cinematics", () => {
     const opened = [];
     eventBus.on('settings-menu-requested', () => opened.push(true));
     const tapView = () => {
@@ -131,12 +131,12 @@ describe('InputSystem gamepad', () => {
       tapView();
       eventBus.emit('cinematic-ended', { kind });
     });
-    expect(opened).toEqual([]);
+    expect(opened).toEqual([true, true]);
     eventBus.emit('cinematic-started', { kind: 'story' });
     tapView();
     eventBus.emit('cinematic-ended', { kind: 'story' });
     tapView();
-    expect(opened).toEqual([true, true]);
+    expect(opened).toEqual([true, true, true, true]);
   });
 
   it('ignores pad presses on the pause screen', () => {
