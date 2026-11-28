@@ -632,8 +632,9 @@ export default class GameSessionService {
       ? resolveService('progression', this.services).level - 1
       : 0;
     const headStart = Math.max(0, this.mode.headStart - levelsCarried);
-    const owed = build?.owed ?? [];
-    if (!headStart && owed.length === 0) {
+    // The card choices the win left unmade, back in line with the build.
+    const owed = build?.progression.owed.length ?? 0;
+    if (!headStart && owed === 0) {
       this.ensureWaveKickoff({ reason: 'session-start' });
     }
 

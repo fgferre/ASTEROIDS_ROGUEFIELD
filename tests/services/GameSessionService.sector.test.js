@@ -277,6 +277,41 @@ describe('sector runs', () => {
     expect(makePicks(game)).toBe(owed);
   });
 
+  // The win's guard can end a few steps before the victory screen opens (a
+  // line on air holds it to its cap): a death there keeps the card choices
+  // the win holds for the next sector (audit 9).
+  it('carries the card choices held by the win through a death before its screen', () => {
+    const game = createHeadlessGame();
+    const { progression } = game.services;
+    game.session.startNewRun({ source: 'test', sector: 'prime-gate' });
+    game.services.player.setInvulnerableTimer(1e9);
+    let victory = false;
+    game.eventBus.on('screen-changed', (payload) => {
+      if (payload.screen === 'victory') victory = true;
+    });
+    startOnLayer(game, 5);
+    killBoss(game, { wait: false });
+    const gained = [progression.applyLevelUp(), progression.applyLevelUp()];
+    gained.forEach((level) => progression.emitLevelUp(level));
+    game.step();
+    const owed = progression.owedLevelUpOffers();
+
+    game.services.world.handlePlayerDeath();
+    for (let step = 0; step < SPOILS_STEPS && !victory; step += 1) {
+      game.step();
+      vi.advanceTimersByTime(1000 / 60);
+    }
+    expect(victory).toBe(true);
+    expect(progression.owedLevelUpOffers()).toEqual(owed);
+
+    game.session.startNewRun({
+      source: 'test',
+      sector: 'salvage-lanes',
+      carry: true,
+    });
+    expect(makePicks(game)).toBe(owed.length);
+  });
+
   it('is won at its Warden, with its own records and no endless continue', () => {
     const game = createHeadlessGame();
     game.session.startNewRun({ source: 'test', sector: 'prime-gate' });

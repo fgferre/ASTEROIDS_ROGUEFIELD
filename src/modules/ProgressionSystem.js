@@ -126,7 +126,7 @@ class ProgressionSystem extends UpgradeSystem {
     });
 
     // A won run deals no cards: the choices wait for the next sector (the
-    // carried build's `owed`) or for the endless run to go on.
+    // carried build) or for the endless run to go on.
     this.registerEventListener('run-won', () => {
       this.offersHeld = true;
     });
@@ -139,9 +139,9 @@ class ProgressionSystem extends UpgradeSystem {
 
     this.registerEventListener('player-died', () => {
       this.resetCombo({ reason: 'player-died', silent: false, force: true });
-      // Card choices still waiting go with the run: a retry restores its own
-      // snapshot.
-      this.pendingLevelUpScreens = [];
+      // Card choices still waiting are held, not dealt under the end screen:
+      // the death snapshot keeps them for a Retry (serialize's `owed`).
+      this.offersHeld = true;
     });
   }
 
@@ -410,18 +410,14 @@ class ProgressionSystem extends UpgradeSystem {
 
   /**
    * The levels whose card choice has not been made: the one on screen (its
-   * cards are dealt, none picked) and those waiting. `queueLevelUpOffers`
-   * puts them back in line (a build carried into the next sector).
+   * cards are dealt, none picked) and those waiting. `serialize` keeps them
+   * and `deserialize` puts them back in line (a Retry, a carried build).
    */
   owedLevelUpOffers() {
     return [
       ...(this.pendingUpgradeOptions.length > 0 ? [this.level] : []),
       ...this.pendingLevelUpScreens,
     ];
-  }
-
-  queueLevelUpOffers(levels) {
-    this.pendingLevelUpScreens.push(...levels);
   }
 
   // XP from `level` to the next: the initial requirement, plus a step that
@@ -519,6 +515,7 @@ class ProgressionSystem extends UpgradeSystem {
     this.pendingUpgradeOptions = [];
     this.pendingLevelUpScreens = [];
     this.levelUpScreenTimer = 0;
+    this.offersHeld = false;
     this._snapshotFallbackWarningIssued = false;
 
     if (Number.isFinite(this.defaultComboTimeout)) {
@@ -557,6 +554,9 @@ class ProgressionSystem extends UpgradeSystem {
       holdsLeft: this.holdsLeft,
       heldCard: this.heldCard,
       banishedUpgrades: Array.from(this.banishedUpgrades),
+      // The levels whose card choice is still owed (a death or a win held
+      // them).
+      owed: this.owedLevelUpOffers(),
       comboState: {
         comboCount: safeNumber(this.currentCombo, 0),
         comboTimer: safeNumber(this.comboTimer, 0),
@@ -601,7 +601,13 @@ class ProgressionSystem extends UpgradeSystem {
     this.activeApexes.clear();
     this.xpGainMultiplier = 1;
     this.pendingUpgradeOptions = [];
-    this.pendingLevelUpScreens = [];
+    // The owed choices come back in line, dealt after the usual delay once
+    // play resumes (a Retry sends no 'game-started' to release the hold).
+    this.pendingLevelUpScreens = Array.isArray(snapshot.owed)
+      ? [...snapshot.owed]
+      : [];
+    this.levelUpScreenTimer = LEVEL_UP_SCREEN_DELAY_SECONDS;
+    this.offersHeld = false;
 
     if (Number.isFinite(this.defaultComboTimeout)) {
       this.comboTimeout = safeNumber(

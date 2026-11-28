@@ -638,24 +638,39 @@ describe('Level-up card choices', () => {
     expect(screens).toEqual(['playing']);
   });
 
-  it('deals no cards once the ship is down, and again after a retry', () => {
-    const { eventBus, progression, levelUpScreen, dealt, screens, levelUp } =
-      cardTable();
-    const start = progression.level;
+  it('deals no cards once the ship is down; the Retry deals the ones owed', () => {
+    const {
+      eventBus,
+      progression,
+      levelUpScreen,
+      dealt,
+      screens,
+      levelUp,
+      pick,
+    } = cardTable();
 
-    // Cards dealt on the step the ship dies close, and the one waiting goes.
+    // Cards dealt on the step the ship dies close; they and the one waiting
+    // are owed in the death snapshot.
     levelUp(2);
     eventBus.emit('player-died', {});
+    const atDeath = progression.serialize();
     expect(levelUpScreen.levelUpState.isVisible).toBe(false);
     expect(screens).toEqual(['playing']);
     // Nor do cards open while it is down.
     levelUp(1);
-    expect(dealt).toEqual([start + 1]);
+    expect(dealt).toHaveLength(1);
 
-    // After the respawn only new levels deal cards.
+    // The Retry puts the build back as it died: both choices dealt again.
     eventBus.emit('session-retry-countdown', { phase: 'complete' });
+    progression.restoreState(atDeath);
+    progression.update(LEVEL_UP_SCREEN_DELAY_SECONDS);
+    expect(dealt).toHaveLength(2);
+    pick();
+    expect(dealt).toHaveLength(3);
+    pick();
+    // Then a new level deals its own.
     levelUp(1);
-    expect(dealt).toEqual([start + 1, start + 4]);
+    expect(dealt).toHaveLength(4);
   });
 });
 
