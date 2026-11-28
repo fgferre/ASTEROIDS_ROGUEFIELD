@@ -580,8 +580,10 @@ class Renderer3D extends BaseSystem {
     this.impact.kick(strength);
   }
 
-  // The graphics settings: postProcessing off skips the composer (no bloom,
-  // no SMAA); antialiasing 'None' drops the SMAA pass.
+  // The graphics settings: postProcessing off drops the effects (bloom, SMAA,
+  // the impact pass), never the composer: the scene still draws at the
+  // preset's size and ends in the tone curve and sRGB (syncSize, drawFrame);
+  // antialiasing 'None' drops the SMAA pass.
   applyGraphicsPreferences(values = {}) {
     this.graphics.postProcessing = values.postProcessing !== false;
     this.graphics.bloom = values.bloom !== false;
@@ -643,9 +645,7 @@ class Renderer3D extends BaseSystem {
       key.shadow.mapSize.set(size, size);
       key.shadow.map?.dispose();
       key.shadow.map = null;
-      renderer.setRenderTarget(
-        this.graphics.postProcessing ? composer.readBuffer : null
-      );
+      renderer.setRenderTarget(composer.readBuffer);
       this.seeded(() => renderer.render(scene, camera));
       renderer.setRenderTarget(null);
     }
@@ -925,7 +925,7 @@ class Renderer3D extends BaseSystem {
       : travel
         ? SCENE_FOV + (FOV - SCENE_FOV) * travel.risen
         : t.camera.fov;
-    const pointScale = t.height / (2 * Math.tan((lens * Math.PI) / 360));
+    const pointScale = this.pointScale(lens);
     this.biome.update(dt);
     t.biomes.update(travel?.look ?? this.ending?.look ?? this.biome, fog);
     const ship = t.player.group.visible && (travel?.focus || player?.position);
@@ -968,15 +968,28 @@ class Renderer3D extends BaseSystem {
     // The story draws its own scene in the field's place (the ending's
     // black, an empty one).
     const drawn = story ? story.scene : this.ending?.scene ?? t.scene;
-    t.composer.passes[0].scene = drawn;
     this.ending?.pose(time);
-    if (this.graphics.postProcessing) t.composer.render(dt);
-    else t.renderer.render(drawn, t.camera);
+    this.present(drawn, dt);
     this.ending?.showField();
     t.renderer.autoClear = false;
     t.renderer.render(t.overlay, t.camera);
     t.renderer.autoClear = true;
     this.recordStats();
+  }
+
+  // Pixels per unit of tan(half `lens`) on the frame the composer draws, the
+  // points' size (one frame height, Post-Processing on or off).
+  pointScale(lens) {
+    return this.three.height / (2 * Math.tan((lens * Math.PI) / 360));
+  }
+
+  // The frame's scene (`drawn`) through the composer, effects on or off:
+  // one size (syncSize) and one colour path, the tone curve and sRGB at its
+  // end; without effects only the scene and that last step run.
+  present(drawn, dt) {
+    const { composer } = this.three;
+    composer.passes[0].scene = drawn;
+    composer.render(dt);
   }
 
   // The canvas stays at native size; the composer draws at the preset's
