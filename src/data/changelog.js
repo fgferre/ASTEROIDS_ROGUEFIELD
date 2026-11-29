@@ -25,7 +25,6 @@ export const NEXT = {
   improved: [
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
-    "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene: the scene plays on under it, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'The opening reaches "Press any key" about half a second sooner, with the same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
   ],
   fixed: [
