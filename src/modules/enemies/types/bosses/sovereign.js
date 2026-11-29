@@ -1,9 +1,9 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
-import { BOSS_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { fieldSpan, pressBarrier, tickBarrier } from '../boss/barrier.js';
-import { driftToCentre } from '../boss/drift.js';
-import { pullRocks } from '../boss/rockPull.js';
-import { BossEnemy } from './BossEnemy.js';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
+import { driftToCentre } from '../../boss/drift.js';
+import { pullRocks } from '../../boss/rockPull.js';
+import { BossEnemy } from '../BossEnemy.js';
 
 const SOV = BOSS_KINDS.sovereign;
 const TAU = Math.PI * 2;

@@ -7,7 +7,7 @@
 // tones (hull above, dark below and inside), the cores held in housings.
 
 import { PALETTE } from '../../../data/constants/palette.js';
-import { WARDEN_KINDS } from '../../../data/enemies/boss.js';
+import { WARDEN_KINDS, bossFactoryKey } from '../../../data/enemies/boss.js';
 import { bakePlateMaps } from '../bakedMaps.js';
 import { colorOf } from '../batches.js';
 import { shiny } from '../hullModel.js';
@@ -47,6 +47,11 @@ function patchHotCore(shader) {
     totalEmissiveRadiance *= 0.15 + 1.1 * pow(facing, 1.6);`
   );
 }
+
+/** View kinds the Wardens draw besides Prime's 'boss': `boss-<kind>`. */
+export const WARDEN_VIEW_KINDS = Object.keys(WARDEN_KINDS)
+  .map(bossFactoryKey)
+  .filter((kind) => kind !== 'boss');
 
 /**
  * Warden views.

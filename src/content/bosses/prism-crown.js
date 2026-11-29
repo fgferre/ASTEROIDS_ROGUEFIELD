@@ -7,7 +7,7 @@
 // mirrors spread out and go dark: the damage window), a drift toward
 // mid-field, again. Not resting, its core lets `coreDamageFactor` through.
 // Below `phaseThresholds`: four mirrors, a faster sweep, a shorter rest.
-// Behavior: src/modules/enemies/types/SentinelPrismCrown.js; listed by
+// Behavior: src/modules/enemies/types/bosses/prism-crown.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, degrees.
 // Numbers: proposta 12/11 — the owner's play decides.
 export default {

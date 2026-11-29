@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOSS_KINDS, WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import { wardenTransmission } from '../../../src/modules/ui/transmissions.js';
+import { BOSS_KINDS, WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import SentinelPrismCrown, {
   distanceToSegment,
   segmentToEdge,
-} from '../../../src/modules/enemies/types/SentinelPrismCrown.js';
+} from '../../../../../src/modules/enemies/types/bosses/prism-crown.js';
 
 const CROWN = BOSS_KINDS['prism-crown'];
 const STEP = 1 / 60;

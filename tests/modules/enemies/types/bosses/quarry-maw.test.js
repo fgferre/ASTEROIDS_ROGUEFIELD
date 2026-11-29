@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOSS_KINDS, WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import SentinelQuarryMaw from '../../../src/modules/enemies/types/SentinelQuarryMaw.js';
+import { BOSS_KINDS, WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import SentinelQuarryMaw from '../../../../../src/modules/enemies/types/bosses/quarry-maw.js';
 
 const MAW = BOSS_KINDS['quarry-maw'];
 const STEP = 1 / 60;

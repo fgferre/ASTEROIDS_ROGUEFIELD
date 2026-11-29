@@ -7,7 +7,7 @@
 // lowered, back turned: the damage window), a drift, again. The plate soaks
 // hits on its front arc unless it is recovering. Below `phaseThresholds`:
 // two charges in a row and a shorter barrier warning.
-// Behavior: src/modules/enemies/types/SentinelGatekeeper.js; listed by
+// Behavior: src/modules/enemies/types/bosses/gatekeeper.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
 export default {

@@ -45,6 +45,7 @@ export const NEXT = {
     "Rocks no longer build the old 2D game's outline and crack drawings when they appear: the 3D rock never used them, and the small burst of cracks and sparks a rock throws as it cracks further is now drawn up only at that moment, with the same counts, colours, speeds and life.", // not confirmed
     'The search for rocks near each shot no longer builds text keys and a lookup table on every check: about half the time and a third of the memory, and it finds the same rocks in the same order, so every hit is the same.', // not confirmed
     'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
+    "A boss's behaviour and 3D model are now found by the boss's name, like its data, so adding a boss no longer means editing hand-kept lists; every boss plays and looks the same.", // not confirmed
   ],
 };
 

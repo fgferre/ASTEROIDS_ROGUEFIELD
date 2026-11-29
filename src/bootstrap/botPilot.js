@@ -17,7 +17,7 @@ import {
   DASH_INVULNERABILITY,
   DASH_SPEED_CAP_MULTIPLIER,
 } from '../data/constants/gameplay.js';
-import { cageFences } from '../modules/enemies/types/SentinelInterdictor.js';
+import { cageFences } from '../modules/enemies/types/bosses/interdictor.js';
 import { decideGlide, glideKeys } from './botPilotGlide.js';
 
 /**

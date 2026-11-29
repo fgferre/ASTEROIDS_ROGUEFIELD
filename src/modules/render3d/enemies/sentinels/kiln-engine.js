@@ -19,7 +19,7 @@ const TAU = Math.PI * 2;
 // proposta 13/11: how fast (1/s) the furnace turns a vent to each wedge.
 const KILN_AIM = 5;
 
-export function createKilnEngine(sk) {
+export default function createKilnEngine(sk) {
   const {
     THREE,
     kit,

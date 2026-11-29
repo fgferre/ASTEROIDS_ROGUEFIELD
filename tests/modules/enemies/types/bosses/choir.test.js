@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import WardenChoir from '../../../src/modules/enemies/types/WardenChoir.js';
+import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import WardenChoir from '../../../../../src/modules/enemies/types/bosses/choir.js';
 
 const CHOIR = WARDEN_KINDS.choir;
 const STEP = 0.05;

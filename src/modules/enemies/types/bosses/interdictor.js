@@ -1,9 +1,9 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
-import { BOSS_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { driftToCentre } from '../boss/drift.js';
-import { SHIP_REACH } from '../boss/playerTarget.js';
-import { BossEnemy } from './BossEnemy.js';
-import { distanceToSegment, segmentToEdge } from './SentinelPrismCrown.js';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { driftToCentre } from '../../boss/drift.js';
+import { SHIP_REACH } from '../../boss/playerTarget.js';
+import { BossEnemy } from '../BossEnemy.js';
+import { distanceToSegment, segmentToEdge } from './prism-crown.js';
 
 const INTERDICTOR = BOSS_KINDS.interdictor;
 const SIDES = 4;

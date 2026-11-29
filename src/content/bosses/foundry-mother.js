@@ -11,7 +11,7 @@
 // ship), VENT (the arms hang, the shell is open: full damage), a drift toward
 // mid-field, again. Shut, its shell lets `shellDamageFactor` through. Below
 // `phaseThresholds`: faster builds, a wider sweep, one more escort, a
-// shorter vent. Behavior: src/modules/enemies/types/SentinelFoundryMother.js;
+// shorter vent. Behavior: src/modules/enemies/types/bosses/foundry-mother.js;
 // listed by src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px,
 // degrees. Numbers: proposta 12/11 — the owner's play decides.
 export default {

@@ -8,8 +8,8 @@
 import { describe, it, expect, vi } from 'vitest';
 // BossEnemy is a NAMED export (not default).
 import { BossEnemy } from '../../src/modules/enemies/types/BossEnemy.js';
-import WardenChoir from '../../src/modules/enemies/types/WardenChoir.js';
-import WardenNull from '../../src/modules/enemies/types/WardenNull.js';
+import WardenChoir from '../../src/modules/enemies/types/bosses/choir.js';
+import WardenNull from '../../src/modules/enemies/types/bosses/null.js';
 import {
   BOSS_CONFIG,
   BOSS_BY_LAYER,

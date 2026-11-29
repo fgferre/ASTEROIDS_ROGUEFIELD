@@ -7,7 +7,7 @@
 // burning pool), VENT (the fins open: the damage window), a drift toward
 // mid-field, again. Shut, its shell lets `shellDamageFactor` through. Below
 // `phaseThresholds`: one more step, one more slag shot, a shorter vent.
-// Behavior: src/modules/enemies/types/SentinelKilnEngine.js; listed by
+// Behavior: src/modules/enemies/types/bosses/kiln-engine.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
 export default {
