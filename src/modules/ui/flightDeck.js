@@ -195,25 +195,15 @@ export class FlightDeck {
     this.showHullLine();
   }
 
-  /** The line under the hulls: `hullId`'s traits (hovered or focused), else
-   * the selected hull's and what unlocks each locked one. */
-  showHullLine(hullId = null) {
-    const hangar = this.hangar();
-    if (hullId) {
-      const lock = hangar.isHullUnlocked(hullId) ? '' : hullUnlockText(hullId);
-      this.refs.hullLine.innerHTML = hullTraitsMarkup(
-        getShipModelById(hullId),
-        lock
-      );
-      return;
-    }
-    const locks = getAllShipModels()
-      .filter((hull) => !hangar.isHullUnlocked(hull.id))
-      .map((hull) => `${hull.name} ${hullUnlockText(hull.id)}`)
-      .join(' · ');
+  /** The line under the hulls: what the pointed, focused or tapped hull
+   * does (a locked one, also what unlocks it), else the selected one. */
+  showHullLine(hullId = this.selectedHull()) {
+    const lock = this.hangar().isHullUnlocked(hullId)
+      ? ''
+      : hullUnlockText(hullId);
     this.refs.hullLine.innerHTML = hullTraitsMarkup(
-      getShipModelById(this.selectedHull()),
-      locks
+      getShipModelById(hullId),
+      lock
     );
   }
 
@@ -237,11 +227,13 @@ export class FlightDeck {
       pressure.open > 0
         ? `Difficulty · Pressure won: ${pressure.best > 0 ? pressureNumeral(pressure.best) : '—'}`
         : 'Difficulty';
+    // One line, short enough for a phone held sideways (the rungs are
+    // picked right here; the Hangar's ladder says how the next one opens).
     difficultyNote.textContent = forcedDifficulty
       ? 'Daily Field is always Veteran'
-      : `Pilot is gentler. Warden hits harder and pays more Salvage.${
-          pressure.open > 0 ? ' Rungs open in the Hangar.' : ''
-        }`;
+      : pressure.open > 0
+        ? 'Pilot is gentler. Warden and Pressure hit harder, pay more Salvage.'
+        : 'Pilot is gentler. Warden hits harder and pays more Salvage.';
   }
 
   renderPicks() {
