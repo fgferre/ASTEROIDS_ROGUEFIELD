@@ -15,7 +15,7 @@ import {
 import { BiomeController } from './biomes3d.js';
 import { DebrisChunks } from './debrisChunks.js';
 import { DeathBursts } from './dissolve.js';
-import { EnemyMirror } from './enemyMirror.js';
+import { buildEnemyMirror } from './enemyMirror.js';
 import { FieldBackdrop } from './fieldBackdrop.js';
 import { HeartTokens, OrbCrystals } from './fieldTokens.js';
 import { createFieldVeil } from './fieldVeil.js';
@@ -352,7 +352,7 @@ export function* setupThreeSteps(seeded) {
   const bodies = new WeaponBodies(THREE, scene);
   const bursts = new DeathBursts(debris, flashes);
   yield;
-  const enemies = new EnemyMirror(THREE, scene, seeded, bursts);
+  const enemies = yield* buildEnemyMirror(THREE, scene, seeded, bursts);
   yield;
   const player = new PlayerMirror(THREE, scene, seeded);
   // its own reflection sky (not the turret's: its dome mirrored the

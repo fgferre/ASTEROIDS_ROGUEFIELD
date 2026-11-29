@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import MenuBackgroundSystem from '../../src/modules/MenuBackgroundSystem.js';
-import { createOpeningScene } from '../../src/modules/menu/openingScene.js';
+import { createOpeningSceneSteps } from '../../src/modules/menu/openingScene.js';
 import { createTestContainer } from '../__helpers__/test-container.js';
 
 vi.mock('../../src/modules/menu/openingScene.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  createOpeningScene: vi.fn(),
+  createOpeningSceneSteps: vi.fn(),
 }));
 
 function menuReadyToAnimate() {
@@ -87,7 +87,7 @@ describe('MenuBackgroundSystem when the opening cannot be built', () => {
       const byId = { 'loading-screen': screen, 'menu-screen': menu };
       vi.stubGlobal('document', { getElementById: (id) => byId[id] ?? null });
       vi.stubGlobal('window', { location: { search: '' } });
-      createOpeningScene.mockImplementation(() => {
+      createOpeningSceneSteps.mockImplementation(() => {
         throw new Error('opening');
       });
       const random = createTestContainer('menu-loading').resolve('random');

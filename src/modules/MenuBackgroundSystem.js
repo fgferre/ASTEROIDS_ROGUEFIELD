@@ -18,10 +18,13 @@ import THREE from './render3d/three.js';
 import * as quality from './menu/adaptiveQuality.js';
 import { orbitCamera } from './menu/cameraOrbit.js';
 import * as loadingScreen from './menu/loadingScreen.js';
-import { createOpeningScene, openingShotFromUrl } from './menu/openingScene.js';
+import {
+  createOpeningSceneSteps,
+  openingShotFromUrl,
+} from './menu/openingScene.js';
 import * as rendering from './menu/rendering.js';
 import * as threeUuid from './menu/threeUuid.js';
-import { createSeeded } from '../core/seededMathRandom.js';
+import { createSeededStream } from '../core/seededMathRandom.js';
 
 class MenuBackgroundSystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -75,7 +78,12 @@ class MenuBackgroundSystem extends BaseSystem {
     this.THREE = this.ready ? THREE : null;
 
     this._threeMathUtilsState = threeUuid.createThreeMathUtilsState();
-    this.seededBuild = createSeeded(() => this.ensureThreeUuidRandom().float());
+    // The stream the renderer draws from too (serviceManifest's
+    // three-stream); built alone (tests), a stream of its own.
+    const stream =
+      resolveService('three-stream', this.dependencies) ?? createSeededStream();
+    stream.use(() => this.ensureThreeUuidRandom().float());
+    this.seededBuild = stream.seeded;
 
     this.animationFrame = null;
     this.isActive = false;
@@ -346,13 +354,18 @@ class MenuBackgroundSystem extends BaseSystem {
 
     try {
       await yieldToMain();
-      this.opening = this.withSeededMathRandom(() =>
-        createOpeningScene(
-          this,
-          () => this.randomFloat('asteroids'),
-          openingShotFromUrl()
-        )
+      // In slices, each seeded, the page repainting between them.
+      const build = createOpeningSceneSteps(
+        this,
+        () => this.randomFloat('asteroids'),
+        openingShotFromUrl()
       );
+      let step = this.withSeededMathRandom(() => build.next());
+      while (!step.done) {
+        await yieldToMain();
+        step = this.withSeededMathRandom(() => build.next());
+      }
+      this.opening = step.value;
       updateProgress('Building the field');
       await yieldToMain();
 

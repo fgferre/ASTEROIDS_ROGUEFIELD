@@ -49,3 +49,20 @@ export function drain(iterator) {
   while (!step.done) step = iterator.next();
   return step.value;
 }
+
+/**
+ * One stream two owners draw from in turn (the `three-stream` service, made
+ * before either): the menu hands it the generator of the fork it makes with
+ * its others (`menu.three-uuid`, at the moment it always has), the renderer
+ * borrows `seeded`; both draw the same values in the same order as when the
+ * renderer borrowed the menu's own wrapper.
+ */
+export function createSeededStream() {
+  let next = null;
+  return {
+    use(generator) {
+      next = generator;
+    },
+    seeded: createSeeded(() => next()),
+  };
+}
