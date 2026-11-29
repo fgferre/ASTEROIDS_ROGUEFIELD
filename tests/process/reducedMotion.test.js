@@ -40,8 +40,7 @@ const motionSelectors = () => {
     (path) =>
       /\.(css|js)$/.test(path) &&
       path !== LIST &&
-      !path.startsWith('exported-assets') &&
-      !path.startsWith('public/libs')
+      !path.startsWith('exported-assets')
   );
   const found = new Set();
   for (const path of files) {

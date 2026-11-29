@@ -102,7 +102,7 @@ export default defineConfig(({ mode }) => ({
       provider: 'v8',
       reporter: ['text', 'html'],
       reportsDirectory: 'coverage',
-      exclude: ['dist/**', 'src/public/libs/**'],
+      exclude: ['dist/**'],
     },
   },
 }));

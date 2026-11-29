@@ -30,7 +30,6 @@ export default [
       'coverage/**',
       'node_modules/**',
       '**/exported-assets/**',
-      'src/public/libs/**',
       '.planning/**',
       '.claude/**',
     ],

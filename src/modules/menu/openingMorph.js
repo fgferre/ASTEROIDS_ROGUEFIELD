@@ -3,7 +3,7 @@
 // The opening's way out (the owner's pick, 19/11): the studio's mark comes
 // apart and its strokes re-form as the PRESS START title, in the title's own
 // place, while the robot crouches and flies off from wherever the opening's
-// scene has it (style.css's om- keyframes; a press can come mid-scene). It is
+// scene has it (styles/loadingMarkScene.css's om- keyframes; a press can come mid-scene). It is
 // a throwaway SVG over the screen, animated by SMIL; the gate's real title
 // takes over when it ends. The game's letter is drawn here as single strokes
 // (wide, rounded corners) only for the way there.

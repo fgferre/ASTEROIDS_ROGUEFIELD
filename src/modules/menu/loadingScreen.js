@@ -32,9 +32,9 @@ const TOUCH_WAKE_HINT = 'Tap the screen';
 const TOUCH_HINT = 'Tap to begin';
 // A second touch this soon after the waking one counts as the same touch.
 const WAKE_GRACE_MS = 500;
-// The start's blink and fade (style.css .loading-screen--starting).
+// The start's blink and fade (styles/startGate.css .loading-screen--starting).
 const START_EFFECT_MS = 1000;
-// The opening's fade off the scene (style.css .loading-screen--leaving).
+// The opening's fade off the scene (styles/loadingRoute.css .loading-screen--leaving).
 const LEAVE_MS = 600;
 // The loading line: the true step and a joke take turns this often.
 const LINE_MS = 2400;
@@ -378,7 +378,6 @@ export function holdLoadingForWarmUp(menu, renderer) {
   menu.setLoadingCallbacks(
     (progress, message) => onProgress(progress * (1 - WARM_UP_SHARE), message),
     async () => {
-      const start = performance.now();
       let warmed = false;
       try {
         await renderer.warmUp((done) =>
@@ -388,7 +387,6 @@ export function holdLoadingForWarmUp(menu, renderer) {
           )
         );
         warmed = true;
-        performance.measure('renderer-warm-up', { start });
       } catch (error) {
         console.error('[App] Renderer warm-up failed:', error);
       }

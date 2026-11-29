@@ -4,7 +4,7 @@
 // button lights, the screen goes dark with static while the Wake's link writes
 // its lines, then the run starts behind the static and the signal clears onto
 // it (about 2 s). The skip key, held or tapped, connects at once
-// (ui/skipHold.js); any other press only shows how. Styles: style.css
+// (ui/skipHold.js); any other press only shows how. Styles: styles/cinematics.css
 // .remote-link.
 
 import { listenForHold } from './skipHold.js';
@@ -86,7 +86,7 @@ export function playRemoteLink({ lines, button, onConnect, eventBus }) {
   let connected = false;
   const timer = setTimeout(() => connect(CLEAR_MS), CONNECT_MS);
   const skip = () => connect(QUICK_CLEAR_MS);
-  // No Settings meanwhile: the link is drawn over every screen (style.css
+  // No Settings meanwhile: the link is drawn over every screen (styles/cinematics.css
   // .remote-link), so it would open unseen, and the run starts in 2 s.
   const unbindSkip = listenForHold(skip, skip, { noSettings: true });
 

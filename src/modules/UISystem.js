@@ -266,7 +266,7 @@ class UISystem extends BaseSystem {
       codex: () => resolveService('codex', this.dependencies),
       achievements: () => resolveService('achievements', this.dependencies),
     });
-    // The static keyboard hints show the scheme the ship flies (style.css):
+    // The static keyboard hints show the scheme the ship flies (styles/pause.css):
     // the player's, which every run starts classic.
     document.body.dataset.controls = resolveService(
       'player',

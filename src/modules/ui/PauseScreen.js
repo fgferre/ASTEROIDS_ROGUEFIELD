@@ -135,7 +135,7 @@ export class PauseScreen {
     const quitBtn = this.gameOverQuitBtn;
     if (quitBtn) {
       // Runs before GameSessionService's document-level click handler. A
-      // not-saved run's Back to start does not ask (RunEndScreens).
+      // not-saved run's Back to start, or a watched replay's, does not ask.
       quitBtn.addEventListener('click', (event) => {
         if (quitBtn.hasAttribute('data-quits-at-once')) return;
         if (!this.confirmQuit(quitBtn)) {
@@ -225,7 +225,7 @@ export class PauseScreen {
 
   // The pause panel: the run end's build block (runRecap.endBuildMarkup),
   // plus the rerolls and banishes left and where the run is; the card slots
-  // and the trail in a second column (the panel widens, style.css).
+  // and the trail in a second column (the panel widens, styles/pause.css).
   renderPauseBuild() {
     const refs = this.refs;
     const progression = this.progression();

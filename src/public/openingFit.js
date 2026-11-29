@@ -1,4 +1,4 @@
-// The opening mark's stage scale (style.css .om-stage): the old viewBox
+// The opening mark's stage scale (styles/loadingOpening.css .om-stage): the old viewBox
 // fitted to the mark's 430:361 box by its width. A classic script right after
 // the mark in index.html, so it runs before the first paint (a module would
 // run after), and again whenever the mark's box changes (a turn, or shown

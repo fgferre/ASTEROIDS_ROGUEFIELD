@@ -13,7 +13,6 @@
 import { createSeededRandom } from '../asteroidMesh.js';
 import { patchShine } from '../hullModel.js';
 import { addRimLight } from '../rimLight.js';
-import { drain } from '../../../core/seededMathRandom.js';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smoothstep = (a, b, x) => {
@@ -283,14 +282,9 @@ function plates(random, size, min, max) {
 /**
  * Hull plating, tileable: plates of mixed sizes with fine seams, a few
  * access hatches, louvres and stencilled labels; paint chipped to steel and
- * rust along the seams, scratches, dirt run down from the seams.
+ * rust along the seams, scratches, dirt run down from the seams. A generator:
+ * a `yield` every few plates and between the last passes.
  */
-export function bakeWakeHull(THREE, seed, size = 1024) {
-  return drain(bakeWakeHullSteps(THREE, seed, size));
-}
-
-// The same bake, a generator: a `yield` every few plates and between the
-// last passes (its own seeded stream, drawn in the same order).
 export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
   const random = createSeededRandom(seed);
   const s = sheet(size);
@@ -649,7 +643,7 @@ function patchPaint(shader) {
     );
 }
 
-/** The painted material of a baked set (bakeWakeHull, bakeWakeCargo). */
+/** The painted material of a baked set (bakeWakeHullSteps, bakeWakeCargo). */
 export function wakePaint(THREE, maps) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,

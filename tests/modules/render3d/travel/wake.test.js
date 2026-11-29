@@ -5,10 +5,7 @@ import {
   setWakeLight,
 } from '../../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../../src/modules/render3d/travel/wakeRig.js';
-import {
-  bakeWakeHull,
-  bakeWakeHullSteps,
-} from '../../../../src/modules/render3d/travel/wakeSurface.js';
+import { bakeWakeHullSteps } from '../../../../src/modules/render3d/travel/wakeSurface.js';
 import THREE from '../../../../src/modules/render3d/three.js';
 
 describe('the Wake', () => {
@@ -68,18 +65,24 @@ describe('the Wake', () => {
     );
   });
 
-  it('bakes its plating in slices to the same maps as at once (the loading screen)', () => {
-    const whole = bakeWakeHull(THREE, 7, 128);
-    const steps = bakeWakeHullSteps(THREE, 7, 128);
-    let slices = 0;
-    let step = steps.next();
-    while (!step.done) {
-      slices += 1;
-      step = steps.next();
-    }
-    expect(slices).toBeGreaterThan(10);
-    ['map', 'normalMap', 'finishMap'].forEach((name) =>
-      expect(step.value[name].image.data, name).toEqual(whole[name].image.data)
-    );
+  it('bakes its plating in slices, the same maps for the same seed (the loading screen)', () => {
+    const bake = () => {
+      const steps = bakeWakeHullSteps(THREE, 7, 128);
+      let slices = 0;
+      let step = steps.next();
+      while (!step.done) {
+        slices += 1;
+        step = steps.next();
+      }
+      return { slices, maps: step.value };
+    };
+    const first = bake();
+    const again = bake();
+    expect(first.slices).toBeGreaterThan(10);
+    ['map', 'normalMap', 'finishMap'].forEach((name) => {
+      const { data } = first.maps[name].image;
+      expect(new Set(data).size, name).toBeGreaterThan(1);
+      expect(again.maps[name].image.data, name).toEqual(data);
+    });
   });
 });

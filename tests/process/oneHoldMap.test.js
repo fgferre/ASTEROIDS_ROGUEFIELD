@@ -27,8 +27,7 @@ const HOLD_MECHANISM = [
 const sources = files('src')
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => !HOLD_MECHANISM.includes(f))
-  .filter((f) => !f.startsWith('src/exported-assets/'))
-  .filter((f) => !f.startsWith('src/public/libs/'));
+  .filter((f) => !f.startsWith('src/exported-assets/'));
 
 // Every line that matches, as "file:line: text".
 const offenders = (pattern) =>

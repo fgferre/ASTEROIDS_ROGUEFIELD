@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // The pause keyboard hints in index.html (the menu's left with the flight
-// keys' manual, Felipe's pick C, 28/11); style.css shows the
+// keys' manual, Felipe's pick C, 28/11); styles/pause.css shows the
 // data-scheme='classic' items only on Classic hull control.
 const html = readFileSync(
   new URL('../../../src/index.html', import.meta.url),

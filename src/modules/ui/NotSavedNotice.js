@@ -24,8 +24,8 @@ import { SCREEN_INPUT_LOCKOUT_MS } from './LevelUpScreen.js';
 // screen or a scene ('running'), the pause screen ('paused').
 const IN_RUN = ['running', 'paused'];
 
-export const NOT_SAVED_TITLE = 'Not saved';
-export const NOT_SAVED_TEXT =
+const NOT_SAVED_TITLE = 'Not saved';
+const NOT_SAVED_TEXT =
   'This pilot was changed in another tab. This run will not be saved here.';
 
 export class NotSavedNotice {

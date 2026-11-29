@@ -56,7 +56,7 @@ export function saveRunReplay(session) {
  * step in it, and it is the player's own (not a replay being watched, nor a
  * `?content=` scene's demo run).
  */
-export function canSaveReplay(session, difficulty) {
+function canSaveReplay(session, difficulty) {
   return (
     Boolean(session.replayRecorder?.steps) &&
     !difficulty.replayRun &&
