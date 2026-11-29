@@ -11,11 +11,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # The Node pinned in .nvmrc, the one the tests run on at home too.
       - name: Use the Node pinned in .nvmrc
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           cache: npm
           node-version-file: .nvmrc
@@ -27,7 +27,7 @@ jobs:
         run: GOLDEN_UPDATE=1 npm test -- tests/integration/golden-trace.test.js
 
       - name: Upload the recording
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: golden-trace-x64
           path: tests/__fixtures__/golden-trace.x64.json
