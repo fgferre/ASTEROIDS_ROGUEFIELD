@@ -283,11 +283,21 @@ export class CampaignMap {
   bindCampaignControls() {
     const refs = this.refs;
     if (!refs.root) return;
+    // The row selected when a pointer or a finger went down: the press
+    // focuses the row (and so selects it) before its click arrives.
+    let selectedAtPress = null;
+    refs.root.addEventListener('pointerdown', () => {
+      selectedAtPress = this.selectedId;
+    });
     refs.root.addEventListener('click', (event) => {
-      // Enter, Space or the pad's confirm (no pointer: detail 0) on the row
-      // already selected goes on to the Flight deck, as Next would.
+      // A press on the row already selected goes on to the Flight deck, as
+      // Next would: Enter, Space or the pad's confirm (detail 0), or a click
+      // or a tap on the row that was selected before it. A first click or
+      // tap on another row only selects it; a locked row never goes on.
       const row = event.target.closest?.('[data-campaign-row]');
-      if (event.detail === 0 && row?.dataset.campaignRow === this.selectedId) {
+      const before = event.detail === 0 ? this.selectedId : selectedAtPress;
+      selectedAtPress = null;
+      if (row && row.dataset.campaignRow === before) {
         if (!refs.nextBtn.disabled) refs.nextBtn.click();
         return;
       }

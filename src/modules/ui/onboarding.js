@@ -41,7 +41,7 @@ export const CARDS_TIP_TEXT_TOUCH = 'Pick a card.';
 export const MENU_TIPS = {
   menu: {
     label: 'New here',
-    text: 'Pick a mode, a sector and a difficulty, then Launch.',
+    text: 'One press starts the campaign. Play chooses the mode, the sector and the ship.',
   },
   hangar: {
     label: 'New here',

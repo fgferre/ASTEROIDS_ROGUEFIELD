@@ -253,7 +253,7 @@ describe('campaign map', () => {
     expect(refs.nextBtn.disabled).toBe(true);
   });
 
-  it('Enter, Space or the pad confirm on the selected row goes on to the Flight deck; a mouse click only selects', () => {
+  it('a press on the row already selected goes on to the Flight deck, by key, pad, click or tap; the press that selects a row only selects it; a locked row never goes on', () => {
     vi.stubGlobal('document', { addEventListener: () => {} });
     const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
     const text = () => ({
@@ -261,13 +261,9 @@ describe('campaign map', () => {
       hidden: false,
       classList: { toggle: () => {} },
     });
-    let onClick;
+    const on = {};
     const refs = {
-      root: {
-        addEventListener: (name, fn) => {
-          if (name === 'click') onClick = fn;
-        },
-      },
+      root: { addEventListener: (name, fn) => (on[name] = fn) },
       nodes: list(),
       sectors: list(),
       detailTitle: text(),
@@ -277,28 +273,33 @@ describe('campaign map', () => {
     const map = new CampaignMap({ refs, prepareTravel: () => {} });
     map.bindCampaignControls();
     map.chapters = campaignChapters(records(['debris-wake']));
-    const click = (id, detail) =>
-      onClick({
-        detail,
-        target: {
-          closest: (selector) =>
-            selector === '[data-campaign-row]'
-              ? { dataset: { campaignRow: id } }
-              : null,
-        },
-      });
+    const target = (id) => ({
+      closest: (selector) =>
+        selector === '[data-campaign-row]'
+          ? { dataset: { campaignRow: id } }
+          : null,
+    });
+    // A pointer or a finger: down, the focus selects the row, then the click.
+    const tap = (id) => {
+      on.pointerdown({ target: target(id) });
+      map.selectSector(id);
+      on.click({ detail: 1, target: target(id) });
+    };
+    const key = (id) => on.click({ detail: 0, target: target(id) });
 
     map.selectSector('debris-wake');
-    click('salvage-lanes', 1);
+    tap('salvage-lanes');
     expect(map.selectedId).toBe('salvage-lanes');
-    click('salvage-lanes', 1);
     expect(refs.nextBtn.click).not.toHaveBeenCalled();
-    click('salvage-lanes', 0);
+    tap('salvage-lanes');
     expect(refs.nextBtn.click).toHaveBeenCalledTimes(1);
+    key('salvage-lanes');
+    expect(refs.nextBtn.click).toHaveBeenCalledTimes(2);
 
-    map.selectSector('prime-gate');
-    click('prime-gate', 0);
-    expect(refs.nextBtn.click).toHaveBeenCalledTimes(1);
+    tap('prime-gate');
+    tap('prime-gate');
+    key('prime-gate');
+    expect(refs.nextBtn.click).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 

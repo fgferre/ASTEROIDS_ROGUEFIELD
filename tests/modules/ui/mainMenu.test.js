@@ -332,9 +332,13 @@ describe('the main menu', () => {
     ]);
     hulls[2].click();
     expect(settings.setSetting).not.toHaveBeenCalled();
+    // Nothing pointed at: only the selected hull's traits, no lock list.
+    expect(refs.deck.hullLine.textContent).not.toContain('🔒');
+    hulls[2].dispatchEvent(new Event('pointerover', { bubbles: true }));
     expect(refs.deck.hullLine.textContent).toContain(
-      'Bastion 🔒 520 Salvage in the Hangar'
+      '🔒 520 Salvage in the Hangar'
     );
+    expect(refs.deck.hullLine.textContent).not.toContain('Solar Slicer');
 
     document.querySelector('[data-menu-difficulty="pressure-1"]').click();
     expect(hangar.pressure.selected).toBe(1);
@@ -400,6 +404,63 @@ describe('the main menu', () => {
     // A held Enter's repeats are taken from the focused button.
     refs.menu.quickBtn.focus();
     expect(dom.tap('Enter', { repeat: true }).defaultPrevented).toBe(true);
+  });
+
+  it('a pilot who has flown but kept no launch (a save from before) reads Quick Launch, on the next sector', () => {
+    mount({ records: { runs: 37, sectorsWon: ['debris-wake'], bestLayer: 4 } });
+    expect(
+      refs.menu.quickBtn.querySelector('.menu-quick__name').textContent
+    ).toBe('Quick Launch');
+    expect(
+      refs.menu.playBtn.querySelector('.menu-entry__aside').textContent
+    ).toBe('Change something ›');
+    expect(refs.menu.quickDest.textContent).toBe(
+      'Campaign · I-B Salvage Lanes'
+    );
+  });
+
+  it('a pilot who never flew is offered the campaign in one press; from the first run on, the last choice', () => {
+    mount();
+    const name = () =>
+      refs.menu.quickBtn.querySelector('.menu-quick__name').textContent;
+    const aside = () =>
+      refs.menu.playBtn.querySelector('.menu-entry__aside').textContent;
+    const line = () => document.querySelector('.menu-home .menu-hint');
+    expect(name()).toBe('Start Campaign');
+    expect(refs.menu.quickBtn.dataset.hint).toBe(
+      "Fly the campaign's next sector, in one press."
+    );
+    expect(aside()).toBe('Choose your run ›');
+    expect(line().textContent).toBe(
+      'Enter or Ⓐ starts the campaign; Play to choose.'
+    );
+    expect(refs.menu.quickDest.textContent).toBe('Campaign · I-A Debris Wake');
+    expect(refs.menu.quickBtn.dataset.source).toBe('campaign-launch-btn');
+
+    menu.noteRunStart({ mode: runModeFor({ sector: 'debris-wake' }) });
+    menu.menuShown();
+    expect(name()).toBe('Quick Launch');
+    expect(refs.menu.quickBtn.dataset.hint).toBe(
+      'Fly your last choice again, in one press.'
+    );
+    expect(aside()).toBe('Change something ›');
+    expect(line().textContent).toBe(
+      'Enter or Ⓐ flies the last choice again; Play to change it.'
+    );
+  });
+
+  it("the deck's Launch takes no press that came with the step before it, then answers", () => {
+    mount();
+    const started = vi.fn();
+    document.addEventListener('click', started);
+    menu.goTo('deck');
+    byId('campaign-launch-btn').click();
+    expect(started).not.toHaveBeenCalled();
+    const later = performance.now() + 400;
+    vi.spyOn(performance, 'now').mockReturnValue(later);
+    byId('campaign-launch-btn').click();
+    expect(started).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
   });
 
   it('the idle menu sent back to the title comes back on step 1', () => {

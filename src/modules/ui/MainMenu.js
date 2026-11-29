@@ -43,9 +43,27 @@ const ARROWS = {
   ArrowRight: 'right',
 };
 const TAB_KEYS = { q: -1, Q: -1, PageUp: -1, e: 1, E: 1, PageDown: 1 };
-// Quick Launch takes no press this soon after the menu opens from the title:
-// the Enter or tap that went through the pilots must not start a run.
-const OPEN_LOCKOUT_MS = 400;
+// A Launch (Quick Launch, the deck's) takes no press this soon after its
+// step shows or the menu opens from the title: the Enter, A or tap that
+// went through the pilots or the step before must not also start a run.
+const STEP_LOCKOUT_MS = 400;
+// Step 1's words: a pilot who has never flown (no launch kept, no run in
+// the records) is offered the campaign; from the first run on, the last
+// choice again.
+export const HOME_TEXTS = Object.freeze({
+  first: {
+    name: 'Start Campaign',
+    hint: "Fly the campaign's next sector, in one press.",
+    aside: 'Choose your run ›',
+    line: 'Enter or Ⓐ starts the campaign; Play to choose.',
+  },
+  again: {
+    name: 'Quick Launch',
+    hint: 'Fly your last choice again, in one press.',
+    aside: 'Change something ›',
+    line: 'Enter or Ⓐ flies the last choice again; Play to change it.',
+  },
+});
 
 export class MainMenu {
   /**
@@ -95,7 +113,7 @@ export class MainMenu {
     this.quick = null;
     this.refreshFrame = null;
     // When the menu last came out from under the title (performance.now()).
-    this.openedAt = -Infinity;
+    this.steppedAt = -Infinity;
     this._lastHoverTarget = null;
   }
 
@@ -146,6 +164,7 @@ export class MainMenu {
     });
     nav.dataset.step = shown;
     this.step = step;
+    this.steppedAt = performance.now();
     this.refresh();
     const sheet = SHEETS.includes(step) ? step : null;
     // Under a sheet the deck is out of reach of the focus and the pointer.
@@ -221,7 +240,15 @@ export class MainMenu {
       this.codex().getEntries(),
       this.achievements().getEntries()
     );
-    const quick = resolveQuickLaunch(loadLastLaunch(), {
+    const saved = loadLastLaunch();
+    // Never flown: no launch kept and no run in the records.
+    const words = HOME_TEXTS[saved || records.runs > 0 ? 'again' : 'first'];
+    refs.quickBtn.querySelector('.menu-quick__name').textContent = words.name;
+    refs.quickBtn.dataset.hint = words.hint;
+    refs.playBtn.querySelector('.menu-entry__aside').textContent = words.aside;
+    this.section('home').querySelector('.menu-hint').dataset.default =
+      words.line;
+    const quick = resolveQuickLaunch(saved, {
       records,
       hangar,
       hull: this.deck.hullSetting(),
@@ -364,20 +391,22 @@ export class MainMenu {
       })
     );
     this.deck.bind({ onSchool: () => this.back() });
-    // Before the page's run buttons hear it (services/session/menuButtons.js),
-    // which start it as the Launch it repeats.
-    refs.quickBtn.addEventListener('click', (event) => {
-      if (performance.now() - this.openedAt < OPEN_LOCKOUT_MS) {
-        event.stopPropagation();
-      }
-    });
+    // Before the page's run buttons hear them (services/session/menuButtons.js).
+    [refs.quickBtn, ...refs.nav.querySelectorAll('.prep-launch__btn')].forEach(
+      (button) =>
+        button.addEventListener('click', (event) => {
+          if (performance.now() - this.steppedAt < STEP_LOCKOUT_MS) {
+            event.stopPropagation();
+          }
+        })
+    );
     // The idle menu goes back to the title (menu/loadingScreen.js): it
     // comes back on step 1.
     let gated = refs.screen.classList.contains('menu-screen--gated');
     new MutationObserver(() => {
       const now = refs.screen.classList.contains('menu-screen--gated');
       if (now && !gated) this.goTo('home', { focus: false });
-      if (gated && !now) this.openedAt = performance.now();
+      if (gated && !now) this.steppedAt = performance.now();
       gated = now;
     }).observe(refs.screen, { attributes: true, attributeFilter: ['class'] });
   }
