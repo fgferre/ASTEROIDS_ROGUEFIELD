@@ -492,22 +492,37 @@ class AudioSystem extends BaseSystem {
     } catch (error) {
       console.warn('Áudio não disponível:', error);
       this.initialized = false;
-      // Leave nothing half-built: drop the published stages and close the
-      // context this attempt made, so a retry starts from a clean facade.
-      if (context) {
-        if (this.context === context) {
-          Object.assign(this, {
-            context: null,
-            masterGain: null,
-            masterLimiter: null,
-            musicGain: null,
-            effectsGain: null,
-            voiceGain: null,
-          });
-        }
-        context.close().catch(() => {});
-      }
+      if (context) this._undoBuild(context);
     }
+  }
+
+  /**
+   * A failed build leaves nothing half-built: every part it built on
+   * `context` (the effects bus, the file tracks, the duck stages, the
+   * recorded score) lets go of
+   * it, the published stages drop and the context closes, so a retry builds
+   * all of them again on a new one. What loaded stays (the engine's files,
+   * the screen the menu music follows).
+   */
+  _undoBuild(context) {
+    this.sfxBus.detach();
+    const screen = this.fileTrackManager.currentScreen;
+    this.fileTrackManager.dispose();
+    this.fileTrackManager.currentScreen = screen;
+    this.duckingController.dispose();
+    // The score holds no node yet, only the context and its target.
+    this.sectorScore.init(null, null);
+    if (this.context === context) {
+      Object.assign(this, {
+        context: null,
+        masterGain: null,
+        masterLimiter: null,
+        musicGain: null,
+        effectsGain: null,
+        voiceGain: null,
+      });
+    }
+    context.close().catch(() => {});
   }
 
   /**

@@ -1104,14 +1104,24 @@ class SFXBus {
   }
 
   /**
-   * Tear down: stop thruster loops and the engine, clean batcher/pool/cache,
-   * disconnect the buses. Idempotent (safe to call repeatedly).
+   * Tear down for good: detach(), and the engine's files go too. Idempotent
+   * (safe to call repeatedly).
    */
   dispose() {
+    this.detach();
+    this.engine.dispose();
+  }
+
+  /**
+   * Undo init(): stop thruster loops and the engine's model, clean
+   * batcher/pool/cache, disconnect the buses; what loaded stays, so a failed
+   * audio start's retry builds it all again on its new context. Idempotent.
+   */
+  detach() {
     if (this.thrusterLoops) {
       this.thrusterLoops.cleanup(this.pool);
     }
-    this.engine.dispose();
+    this.engine.detach();
     if (this.batcher) {
       this.batcher.flushPendingBatches();
       this.batcher.resetStats();

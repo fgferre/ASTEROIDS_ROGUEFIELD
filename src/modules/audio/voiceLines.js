@@ -7,9 +7,10 @@
 // a stale recording never plays over an edited line. One
 // voice at a time: a line's recording loads ahead with its run's (`expect`)
 // or when it is queued, plays as it shows (one that arrives late still plays
-// if it ends before the line leaves, startsLate), stops on a fade when
-// cut, replaced or dropped, and holds under Settings over a scene (`pause`:
-// stopped there and started again where it was, on `resume`).
+// if it ends before the line leaves, startsLate, late in scene time: a pause
+// does not count), stops on a fade when cut, replaced or dropped, and holds
+// under Settings over a scene (`pause`: stopped there and started again
+// where it was, on `resume`).
 import { STORY } from '../../data/story.js';
 import { fetchAudioFile } from './samplePlayer.js';
 
@@ -56,7 +57,7 @@ export function voiceFor(entry) {
 }
 
 /**
- * A recording `seconds` long that arrives `lateS` after its line showed
+ * A recording `seconds` long that arrives `lateS` (scene time) after its line showed
  * still plays when it ends before the line leaves (`onScreenMs` after it
  * showed); else it stays silent rather than be cut.
  */
@@ -85,8 +86,9 @@ export function createVoicePlayer({
   const queued = new Map(); // id → how many queued lines say it
   let coming = new Set(); // ids readied for lines about to be queued
   let playing = null; // { id, source, gain, buffer, from }
-  let waiting = null; // { id } a shown line whose file is not ready
+  let waiting = null; // { id, shownAt } a shown line whose file is not ready
   let paused = false;
+  let pausedAt = null; // the context's time when the scene paused
   let held = null; // { id, buffer, at } the voice paused, `at` s in
 
   // Fetch and decode recording `id`; a failed load is tried again next time.
@@ -179,13 +181,13 @@ export function createVoicePlayer({
       start(id, ready.get(id));
       return true;
     }
-    const ask = { id };
-    const shownAt = context.currentTime;
+    // Late in scene time: shifted on by a pause while it loads (resume).
+    const ask = { id, shownAt: pausedAt ?? context.currentTime };
     waiting = ask;
     loads.get(id)?.then((buffer) => {
       if (waiting !== ask) return;
       waiting = null;
-      const late = context.currentTime - shownAt;
+      const late = (pausedAt ?? context.currentTime) - ask.shownAt;
       if (buffer && startsLate(late, buffer.duration, entry.onScreenMs)) {
         start(id, buffer);
       }
@@ -222,12 +224,21 @@ export function createVoicePlayer({
       held = { id: voice.id, buffer: voice.buffer, at };
     }
     paused = true;
+    pausedAt = getContext()?.currentTime ?? null;
   }
 
-  /** The scene goes on: the voice paused plays on from where it was. */
+  /**
+   * The scene goes on: the voice paused plays on from where it was; one
+   * still loading counts the time away as not passed.
+   */
   function resume() {
     if (!paused) return;
     paused = false;
+    const context = getContext();
+    if (waiting && pausedAt !== null && context) {
+      waiting.shownAt += context.currentTime - pausedAt;
+    }
+    pausedAt = null;
     const voice = held;
     held = null;
     if (voice && voice.at < voice.buffer.duration) {
