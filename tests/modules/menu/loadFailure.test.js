@@ -46,7 +46,7 @@ describe('a game file that does not download', () => {
     expect(heard.type).toBe('error');
     expect(heard.capture).toBe(true);
 
-    heard.listener({ target: { tagName: 'SCRIPT' } });
+    heard.listener({ target: { tagName: 'SCRIPT', type: 'module' } });
 
     expect(line.textContent).toBe(START_FAILED_LINE);
     expect(line.classList.contains('is-real')).toBe(false);
@@ -54,13 +54,14 @@ describe('a game file that does not download', () => {
     expect(menu.classList.contains('hidden')).toBe(true);
   });
 
-  it('leaves the page alone for anything that is not a script, or once the game is up', () => {
+  it('leaves the page alone for anything but the module of the game, or once the game is up', () => {
     const picture = page();
     picture.heard.listener({ target: { tagName: 'IMG' } });
+    picture.heard.listener({ target: { tagName: 'SCRIPT', type: '' } });
     expect(picture.line.textContent).toBe('Loading the game');
 
     const playing = page({ loadingHidden: true });
-    playing.heard.listener({ target: { tagName: 'SCRIPT' } });
+    playing.heard.listener({ target: { tagName: 'SCRIPT', type: 'module' } });
     expect(playing.line.textContent).toBe('Loading the game');
     expect(playing.menu.classList.contains('hidden')).toBe(false);
   });
