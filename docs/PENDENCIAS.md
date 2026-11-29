@@ -4,9 +4,14 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 69.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 70.**
 
-## O BASTÃO — onde as sessões pararam (28/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
+## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
+
+**29/11, manhã (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado, e a pergunta de
+publicar não foi feita de novo (ele disse "Ainda não" duas vezes):** ele colou as leituras do Codex e do Gemini sobre o
+ramo `auditoria-10/conjunto`: _"veja o que o codex e o Gemini falaram :"_. Cada ponto foi provado antes de mexer e
+todos estão consertados no mesmo ramo (item 69). Ele ainda não jogou nada disso.
 
 **28/11, noite (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado (ramo
 `auditoria-10/conjunto`, que contém o `auditoria-9/proposta`):** à pergunta de publicar a 0.8.3 ele respondeu _"Ainda
@@ -503,6 +508,19 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   tocar de novo no setor escolhido avança; a linha do casco mostra só o casco escolhido e nenhum texto das três telas
   é cortado; e as três sobras (o "Back to start" que pedia para apertar de novo, as linhas do piloto de quem assiste
   na tela final de um replay, o replay que tocava de novo ao recarregar). Fecha quando ele jogar e disser.
+
+- **(69)** Leituras do Codex e do Gemini sobre o conjunto (29/11): _"veja o que o codex e o Gemini falaram :"_. Cinco
+  pontos, cada um provado antes do conserto. Um replay de um setor que começava com uma carta por escolher ficava parado
+  antes da primeira onda ao ser aberto numa página nova: agora a carta vem no mesmo instante da partida gravada. O fim
+  de um replay oferecia Next Sector, New Mission, Retry e Continue, e Next Sector começava uma partida gravada de quem
+  assistia, com as cartas da gravação, até em setor trancado: agora o fim de um replay só leva ao menu, em um toque, e
+  a regra está na sessão, não só nos botões. Uma fala cujo arquivo ainda carregava quando as Settings pausavam a cena
+  ficava muda na volta: o tempo nas Settings não conta mais contra ela. Depois de uma falha no meio do início do som, a
+  tentativa seguinte reaproveitava peças do som que falhou: agora monta tudo de novo. E a ferramenta de checagem final
+  não marca mais um jogo montado com a identificação de outro conteúdo. Uma revisão independente do conserto do replay
+  não achou nada errado para quem joga. Ninguém conferiu: o cartão final da campanha e o Boss Rush num replay em
+  navegador (só por teste), um controle e um celular de verdade, e com que frequência a falha do som acontece num
+  aparelho real.
 
 ## Som (palavras dele, 19/11)
 

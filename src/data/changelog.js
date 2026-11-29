@@ -73,6 +73,7 @@ export const NEXT = {
     'The one big stylesheet is cut into a file per screen (menu, Hangar, Settings, pause, loading and so on), in the same order: the cut alone left the published styles byte for byte the same, and every screen looks the same.', // not confirmed
     "The menu's 3D picture now lets three.js make its graphics context with the same settings the menu asked for by hand, so three listens for a lost context before the context exists; a lost and restored context on the menu, the Hangar and during a run already came back the same before, so nobody sees a difference.", // not confirmed
     'A saved replay of a sector run entered by Next Sector with a card still to choose (a level gained as the sector was won) no longer waits forever on that card when opened in a fresh page: the card now comes at the same moment as in the run it recorded. Replays carrying a build are new in this version, so no player has met it.', // not confirmed
+    'The finish-line tool (npm run done), when the tests were already stamped for this content and only the build ran again, now checks that the content did not change while it built before marking the built game as this content; the full path already did.', // not confirmed
   ],
 };
 
