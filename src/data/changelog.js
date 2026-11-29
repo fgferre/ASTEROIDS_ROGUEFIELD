@@ -33,6 +33,7 @@ export const NEXT = {
     'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.', // not confirmed
     'If the same pilot is changed in another tab during a run, the game now pauses at once and says "This pilot was changed in another tab. This run will not be saved here.", with "Keep playing, unsaved" or "Back to start"; the pause screen and the end screen keep saying "Not saved", the end screen claims no Salvage, new best or sector opened, the Salvage sound stays silent, and Retry, New mission and Next Sector are replaced by "Back to start", so no new run starts in that tab.', // not confirmed
     'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
+    'A pickup dropped by an enemy that a pickup you just took destroyed (a Pulse that kills an Elite) no longer vanishes: it now stays on the field for you to take.', // not confirmed
   ],
   unseen: [
     'The game now ships only the 26 icons it draws instead of the whole Lucide icon library, about 375,000 bytes less to download, and they look exactly as before.', // not confirmed
@@ -42,6 +43,8 @@ export const NEXT = {
     "The published game no longer carries the developer's measuring scenes or the test helper they load; the ?content= scene still works there, fetched only when the address asks for it.", // not confirmed
     "The HUD editor's file is downloaded when Settings or the pause opens instead of after a few seconds on the menu, so a player who never opens either never downloads it.", // not confirmed
     "Rocks no longer build the old 2D game's outline and crack drawings when they appear: the 3D rock never used them, and the small burst of cracks and sparks a rock throws as it cracks further is now drawn up only at that moment, with the same counts, colours, speeds and life.", // not confirmed
+    'The search for rocks near each shot no longer builds text keys and a lookup table on every check: about half the time and a third of the memory, and it finds the same rocks in the same order, so every hit is the same.', // not confirmed
+    'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
   ],
 };
 
