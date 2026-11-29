@@ -18,9 +18,10 @@ import EffectsSystem from '../modules/EffectsSystem.js';
 import WorldSystem from '../modules/WorldSystem.js';
 import { GamePools } from '../core/GamePools.js';
 import RandomService from '../core/RandomService.js';
-import { gameEvents } from '../core/EventBus.js';
+import { EventBus } from '../core/EventBus.js';
 import { createServiceResolver } from '../core/serviceUtils.js';
 import GameSessionService from '../services/GameSessionService.js';
+import { SessionState } from '../services/session/sessionState.js';
 import CodexService from '../services/CodexService.js';
 import AchievementService from '../services/AchievementService.js';
 import HangarService from '../services/HangarService.js';
@@ -32,100 +33,6 @@ export const DEFAULT_POOL_CONFIG = {
   asteroids: { initial: 20, max: 100 },
   xpOrbs: { initial: 40, max: 250 },
 };
-
-function ensureGameStateService(gameState) {
-  if (!gameState || typeof gameState !== 'object') {
-    throw new Error('[serviceManifest] Missing game state reference');
-  }
-
-  let sessionDelegate = null;
-
-  const service = {
-    isPaused: () => {
-      if (sessionDelegate && typeof sessionDelegate.isPaused === 'function') {
-        try {
-          return Boolean(sessionDelegate.isPaused());
-        } catch (error) {
-          console.warn(
-            '[serviceManifest] Falling back to raw pause state:',
-            error
-          );
-        }
-      }
-      return Boolean(gameState.isPaused);
-    },
-    getScreen: () => {
-      if (sessionDelegate && typeof sessionDelegate.getScreen === 'function') {
-        try {
-          return sessionDelegate.getScreen();
-        } catch (error) {
-          console.warn(
-            '[serviceManifest] Falling back to raw screen state:',
-            error
-          );
-        }
-      }
-      return gameState.screen;
-    },
-    setScreen: (screen) => {
-      if (sessionDelegate && typeof sessionDelegate.setScreen === 'function') {
-        sessionDelegate.setScreen(screen);
-        const delegatedScreen =
-          typeof sessionDelegate.getScreen === 'function'
-            ? sessionDelegate.getScreen()
-            : undefined;
-        if (delegatedScreen !== undefined) {
-          gameState.screen = delegatedScreen;
-          return;
-        }
-      }
-
-      gameState.screen = screen;
-    },
-    setPaused: (value) => {
-      if (sessionDelegate && typeof sessionDelegate.setPaused === 'function') {
-        sessionDelegate.setPaused(value);
-        const delegatedState =
-          typeof sessionDelegate.isPaused === 'function'
-            ? sessionDelegate.isPaused()
-            : undefined;
-        if (delegatedState !== undefined) {
-          gameState.isPaused = Boolean(delegatedState);
-          return;
-        }
-      }
-
-      gameState.isPaused = Boolean(value);
-    },
-    getRawState: () => gameState,
-  };
-
-  Object.defineProperty(service, '__attachSessionService', {
-    value: (sessionService) => {
-      sessionDelegate = sessionService || null;
-
-      if (sessionDelegate) {
-        if (typeof sessionDelegate.getScreen === 'function') {
-          const screen = sessionDelegate.getScreen();
-          if (screen !== undefined) {
-            gameState.screen = screen;
-          }
-        }
-
-        if (typeof sessionDelegate.isPaused === 'function') {
-          const paused = sessionDelegate.isPaused();
-          if (paused !== undefined) {
-            gameState.isPaused = Boolean(paused);
-          }
-        }
-      }
-    },
-    enumerable: false,
-    writable: false,
-  });
-
-  return service;
-}
 
 function initializeGamePools(config) {
   const poolConfig = { ...DEFAULT_POOL_CONFIG, ...config };
@@ -217,7 +124,7 @@ function createRandomService(context = {}) {
 }
 
 export function createSimulationManifest(context = {}, presentation) {
-  const { gameState, poolConfig } = context;
+  const { poolConfig } = context;
   const slot = (name) => {
     const entry = presentation?.[name];
     if (!entry) {
@@ -230,11 +137,12 @@ export function createSimulationManifest(context = {}, presentation) {
 
   return [
     {
+      // One bus per game: two containers in one page or test share nothing.
       name: 'event-bus',
       singleton: true,
       lazy: false,
       dependencies: [],
-      factory: () => gameEvents,
+      factory: () => new EventBus(),
     },
     {
       name: 'random',
@@ -244,12 +152,19 @@ export function createSimulationManifest(context = {}, presentation) {
       factory: ({ context: manifestContext }) =>
         createRandomService({ ...manifestContext }),
     },
+    // The run's session state, in one place (services/session/sessionState.js):
+    // the session drives it, the systems read it.
     {
       name: 'game-state',
       singleton: true,
       lazy: false,
-      dependencies: [],
-      factory: () => ensureGameStateService(gameState),
+      dependencies: ['event-bus'],
+      factory: ({ resolved, context: manifestContext }) =>
+        new SessionState({
+          eventBus: resolved['event-bus'],
+          randomSeed: manifestContext.randomSeed,
+          randomSeedSource: manifestContext.randomSeedSource,
+        }),
     },
     {
       name: 'game-pools',
@@ -607,11 +522,11 @@ export function createSimulationManifest(context = {}, presentation) {
         'hangar',
         'difficulty',
       ],
-      factory: ({ resolved, context }) => {
-        const instance = new GameSessionService({
+      factory: ({ resolved, context }) =>
+        new GameSessionService({
           eventBus: resolved['event-bus'],
           random: resolved['random'],
-          gameStateFacade: resolved['game-state'],
+          state: resolved['game-state'],
           services: {
             audio: resolved['audio'],
             ui: resolved['ui'],
@@ -630,19 +545,8 @@ export function createSimulationManifest(context = {}, presentation) {
             hangar: resolved['hangar'],
             difficulty: resolved['difficulty'],
           },
-          gameState: context.gameState,
           playLink: context.playLink,
-        });
-
-        if (
-          resolved['game-state'] &&
-          typeof resolved['game-state'].__attachSessionService === 'function'
-        ) {
-          resolved['game-state'].__attachSessionService(instance);
-        }
-
-        return instance;
-      },
+        }),
     },
   ];
 }

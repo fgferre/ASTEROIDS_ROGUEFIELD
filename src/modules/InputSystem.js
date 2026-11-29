@@ -72,8 +72,6 @@ class InputSystem {
     this.isCapturingBinding = false;
     this.pendingStepPresses = new Set();
     this.inputSource = null;
-    // The run is a replay ('game-started' says so): the pad stays quiet.
-    this.replaying = false;
     this.spaceFromFlight = false;
     // Pad sticks after the deadzone, read at each poll (see sampleInputFrame).
     this.padSticks = CENTRED_STICKS;
@@ -192,10 +190,6 @@ class InputSystem {
         if (payload?.isPaused) {
           this.pendingStepPresses.clear();
         }
-      });
-
-      eventBus.on('game-started', (payload = {}) => {
-        this.replaying = Boolean(payload.replay);
       });
 
       eventBus.on('player-took-damage', (payload = {}) => {

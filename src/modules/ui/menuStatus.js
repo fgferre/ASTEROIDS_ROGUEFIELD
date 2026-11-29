@@ -1,77 +1,55 @@
 // src/modules/ui/menuStatus.js
 
-// The strip under the main menu title: best layer, today's Daily Field best,
-// the Boss Rush best, Salvage, Codex and achievement counts, the difficulty and the 3D quality. Reads the services; MainMenu
-// redraws it whenever the menu shows or one of them changes.
+// The menu's numbers, each in its place (Felipe's pick C, 28/11: the old
+// strip of nine is gone): a mode's own record on its Destination panel, the
+// Salvage on the Hangar's button, the Codex and achievement counts on Codex &
+// Log's. MainMenu redraws them whenever the menu shows or one of them changes.
 
-import { DIFFICULTY_LABELS, pressureNumeral } from '../../data/difficulty.js';
 import { BOSS_RUSH_LAYERS } from '../../data/layers.js';
 import { formatRunTime } from './runRecap.js';
 
-/** 'AUTO', 'AUTO · HIGH' once Auto has picked a preset, or the pinned preset. */
-export function qualityLabel(mode = 'auto', livePreset = null) {
-  if (mode === 'auto' && livePreset) {
-    return `AUTO · ${livePreset.toUpperCase()}`;
+const time = (seconds) => (seconds > 0 ? formatRunTime(seconds) : '—');
+
+/**
+ * [label, value] pairs of `mode`'s record ('descent', 'daily', 'bossrush';
+ * the campaign's are on its sector rows): `records` (runRecords.js),
+ * `daily` today's Daily Field record.
+ */
+export function modeRecordItems(mode, { records, daily }) {
+  if (mode === 'daily') {
+    return [
+      ["Today's best", daily.bestLayer > 0 ? `Layer ${daily.bestLayer}` : '—'],
+      ['Time', time(daily.bestTime)],
+    ];
   }
-  return String(mode).toUpperCase();
-}
-
-/** The Boss Rush best: the fastest clear, else the furthest Warden, else '—'. */
-export function bossRushBest(stage = 0, time = 0) {
-  if (time > 0) return formatRunTime(time);
-  return stage > 0 ? `Warden ${stage}/${BOSS_RUSH_LAYERS.length}` : '—';
-}
-
-/** [label, value] pairs in strip order. */
-export function menuStatusItems({
-  records,
-  hangar,
-  codex,
-  achievements,
-  difficulty,
-  quality,
-  livePreset = null,
-}) {
-  const enemies = codex.getEntries();
-  const feats = achievements.getEntries();
-  const daily = difficulty.getDailyRecord().bestLayer;
+  if (mode === 'bossrush') {
+    const stage = records.bossRushStage;
+    return [
+      [
+        'Furthest',
+        stage > 0 ? `Warden ${stage}/${BOSS_RUSH_LAYERS.length}` : '—',
+      ],
+      ['Fastest clear', time(records.bossRushTime)],
+    ];
+  }
   return [
-    ['Best layer', String(records.bestLayer)],
-    ['Daily best', daily > 0 ? String(daily) : '—'],
-    ['Boss Rush', bossRushBest(records.bossRushStage, records.bossRushTime)],
-    // Once Pressure is open: the highest rung won.
-    ...(hangar.pressure?.open > 0
-      ? [
-          [
-            'Pressure won',
-            hangar.pressure.best > 0
-              ? pressureNumeral(hangar.pressure.best)
-              : '—',
-          ],
-        ]
-      : []),
-    ['Salvage', String(hangar.salvage)],
-    [
-      'Codex',
-      `${enemies.filter((entry) => entry.seen).length}/${enemies.length}`,
-    ],
-    [
-      'Achievements',
-      `${feats.filter((entry) => entry.unlockedAt).length}/${feats.length}`,
-    ],
-    [
-      'Difficulty',
-      DIFFICULTY_LABELS[difficulty.getSelectedDifficulty()].toUpperCase(),
-    ],
-    ['Quality', qualityLabel(quality, livePreset)],
+    ['Best layer', records.bestLayer > 0 ? String(records.bestLayer) : '—'],
+    ['Longest run', time(records.bestTime)],
   ];
 }
 
-export function menuStatusMarkup(items) {
+export function modeRecordMarkup(items) {
   return items
     .map(
       ([label, value]) =>
-        `<span class="menu-status__item">${label} <span class="menu-status__value">${value}</span></span>`
+        `<span class="menu-record__item"><span class="menu-record__label">${label}</span><span class="menu-record__value">${value}</span></span>`
     )
     .join('');
+}
+
+/** Codex & Log's line: '0/30 · 1/19 · Log' (enemies logged, achievements). */
+export function codexCountText(enemies, achievements) {
+  const seen = enemies.filter((entry) => entry.seen).length;
+  const unlocked = achievements.filter((entry) => entry.unlockedAt).length;
+  return `${seen}/${enemies.length} · ${unlocked}/${achievements.length} · Log`;
 }

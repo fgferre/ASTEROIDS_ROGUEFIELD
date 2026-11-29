@@ -1,0 +1,135 @@
+/* ============================================
+   DESIGN TOKENS — single source (dark only)
+   Names are a contract with the HUD (AAAHudLayout).
+   ============================================ */
+:root {
+  --bg: #020408;
+  --hull: #1a1c1e;
+  --neutral: #64748b;
+  --accent: #00f2ff;
+  --danger: #ff3131;
+  --status: #bcff00;
+  --boss: #8a2be2;
+  --xp: #ffd700;
+  /* The game's warning amber: PALETTE.shot, as cardScreens.css and the touch
+     buttons' refused state use it */
+  --amber: #ffb347;
+  /* Layer-modifier banner frame: indigo, apart from the cyan --accent */
+  --modifier: #7b86ff;
+
+  --text: #e6eef8;
+  --text-dim: rgba(230, 238, 248, 0.62);
+  --surface: rgba(10, 14, 24, 0.72);
+  --surface-strong: rgba(10, 14, 24, 0.92);
+  --line: rgba(100, 116, 139, 0.35);
+  /* Text over the scene or the field, with no dark field behind it (Felipe,
+     18/11): a thin dark outline, one stroke wide. */
+  --text-ink: 1px 0 0 rgba(2, 4, 8, 0.9), -1px 0 0 rgba(2, 4, 8, 0.9),
+    0 1px 0 rgba(2, 4, 8, 0.9), 0 -1px 0 rgba(2, 4, 8, 0.9),
+    1px 1px 0 rgba(2, 4, 8, 0.7), -1px -1px 0 rgba(2, 4, 8, 0.7),
+    1px -1px 0 rgba(2, 4, 8, 0.7), -1px 1px 0 rgba(2, 4, 8, 0.7);
+
+  --font-display: 'Orbitron', sans-serif;
+  --font-ui: 'Rajdhani', sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --glow-accent: 0 0 12px rgba(0, 242, 255, 0.45);
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+  /* Level-up exit (UISystem LEVELUP_EXIT_MS) */
+  --motion-slow: 350ms;
+
+  /* Derived (from the palette above, never new hues) */
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
+  --danger-line: color-mix(in srgb, var(--danger) 55%, transparent);
+  --panel-inset: color-mix(in srgb, var(--hull) 55%, transparent);
+  --shadow-panel: 0 24px 64px rgba(0, 0, 0, 0.55);
+  --text-hero: calc(var(--text-2xl) * 1.6);
+  /* A card's rarity and an upgrade family's accent (cardScreens.css,
+     ui/upgradeCard.js familyAccent), which Colorblind Mode swaps below */
+  --rarity-common: color-mix(in srgb, var(--neutral) 70%, var(--text));
+  /* Not the focus ring's cyan: a rare card read as the selected one (the
+     owner's call, 17/11). */
+  --rarity-rare: #56b4e9;
+  --rarity-epic: var(--xp);
+  --rarity-cursed: color-mix(in srgb, var(--boss) 55%, white);
+  --family-kinetic: var(--accent);
+  --family-thermal: #ffb347; /* PALETTE.shot */
+  --family-arc: var(--status);
+  --family-field: var(--text);
+  --family-salvage: var(--xp);
+  --family-maneuver: var(--boss);
+  /* Maneuver's violet lightened to read on the card and run end screens */
+  --family-maneuver-light: color-mix(in srgb, var(--boss) 55%, white);
+  /* Settings → Accessibility → Text Size (UISystem sets it on html) */
+  --text-scale: 1;
+
+  color-scheme: dark;
+}
+
+/* Text Size: the type scale re-derived for the HUD and the run overlays
+   (level-up, pause, recap); menus and settings keep the base sizes. */
+#hud-layer,
+#pause-screen,
+#levelup-screen,
+#chest-screen,
+#gameover-screen,
+#victory-screen {
+  --text-xs: calc(12px * var(--text-scale));
+  --text-sm: calc(14px * var(--text-scale));
+  --text-md: calc(16px * var(--text-scale));
+  --text-lg: calc(20px * var(--text-scale));
+  --text-xl: calc(28px * var(--text-scale));
+  --text-2xl: calc(40px * var(--text-scale));
+  --text-hero: calc(var(--text-2xl) * 1.6);
+}
+
+/* Accessibility variants set by UISystem (html dataset). High contrast:
+   opaque surfaces, solid lines, labels at least 6.9:1 on --surface (AA). */
+:root[data-contrast='high'] {
+  --text-dim: #cfd8e3;
+  --neutral: #a8b4c6;
+  --boss: #b47cff;
+  --line: #94a3b8;
+  --surface: #05080f;
+  --surface-strong: #020408;
+}
+
+/* Colorblind Mode: threat orange, and rarities and families from the
+   Okabe–Ito set, apart for red-green (and blue-yellow) colour blindness;
+   families keep their shapes too. */
+:root[data-color-vision='assist'] {
+  --danger: #ff8c1a;
+  --rarity-rare: #56b4e9;
+  --rarity-cursed: #cc79a7;
+  --family-kinetic: #56b4e9;
+  --family-thermal: #d55e00;
+  --family-arc: #f0e442;
+  --family-salvage: #009e73;
+  --family-maneuver: #cc79a7;
+  --family-maneuver-light: #cc79a7;
+}

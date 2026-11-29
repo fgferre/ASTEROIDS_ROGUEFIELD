@@ -23,7 +23,7 @@ export function getHudCss() {
                 --hud-u: calc(var(--hud-scale-effective, 1.2) / 1.2);
                 --boss-light: color-mix(in srgb, var(--boss) 55%, white);
             }
-            /* No dark field behind the instruments: the letters carry --text-ink (style.css), the drawn
+            /* No dark field behind the instruments: the letters carry --text-ink (styles/tokens.css), the drawn
                parts (hull capsule, radar rings, XP line, weapon track) the same thin stroke. */
             .vt-gauge, [data-slot='radar'] svg, [data-slot='xp'] svg, .bd-track {
                 filter: drop-shadow(1px 0 0 rgba(2, 4, 8, 0.8)) drop-shadow(-1px 0 0 rgba(2, 4, 8, 0.8));
@@ -141,7 +141,7 @@ export function getHudCss() {
             body.subtitles-large .transmission__line { font-size: calc(var(--text-md) * 1.35); }
             body.flashing-reduced .transmission.is-showing { animation: none; }
 
-            /* High Contrast HUD: opaque panels and 2 px outlines (tokens in style.css) */
+            /* High Contrast HUD: opaque panels and 2 px outlines (tokens in styles/tokens.css) */
             body.hud-high-contrast :is(.stat-block, .feed-row, .transmission) { background: var(--surface); outline: 2px solid var(--line); }
             body.hud-high-contrast :is(.mode-chip, .xp-bar-container, .bar-segment, .boss-bar-container, .onboarding-tip) { border-width: 2px; }
 

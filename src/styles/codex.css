@@ -1,0 +1,276 @@
+/* Codex */
+.codex-dialog {
+  width: min(760px, 94vw);
+  max-height: min(680px, 90vh);
+}
+
+.codex-count {
+  margin-left: auto;
+  margin-right: var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.codex-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-3);
+}
+
+.codex-entry {
+  --codex-light: var(--danger);
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-inset);
+}
+
+.codex-entry.is-warden,
+.codex-entry.is-herald {
+  --codex-light: var(--boss);
+  border-color: color-mix(in srgb, var(--boss) 45%, transparent);
+}
+
+.codex-entry__glyph {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  fill: var(--hull);
+  stroke: var(--neutral);
+  stroke-width: 1.5;
+}
+
+.codex-entry__glyph .eye {
+  fill: var(--codex-light);
+  stroke: none;
+  filter: drop-shadow(0 0 3px var(--codex-light));
+}
+
+.codex-entry__name {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.codex-entry__meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+}
+
+.codex-entry__lore {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.codex-entry__hint {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--codex-light);
+}
+
+.codex-entry.is-unknown {
+  border-style: dashed;
+  background: transparent;
+}
+
+.codex-entry.is-unknown .codex-entry__glyph {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+
+.codex-entry.is-unknown .codex-entry__glyph .eye {
+  fill: var(--bg);
+  filter: none;
+}
+
+.codex-entry.is-unknown .codex-entry__name,
+.codex-entry.is-unknown .codex-entry__lore {
+  color: var(--text-dim);
+}
+
+/* Codex tabs and achievements */
+.codex-tabs {
+  display: flex;
+  gap: var(--space-1);
+  border-bottom: 1px solid var(--line);
+}
+
+.codex-tab,
+.settings-tab {
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.codex-tab:hover,
+.codex-tab:focus-visible,
+.settings-tab:hover,
+.settings-tab:focus-visible {
+  color: var(--text);
+}
+
+.codex-tab.is-active,
+.settings-tab.is-active {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+
+.achievement-card {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--xp) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--xp) 6%, var(--panel-inset));
+}
+
+.achievement-card__glyph {
+  flex: 0 0 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--xp);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--xp) 60%, transparent);
+}
+
+.achievement-card__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.achievement-card__title {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.achievement-card__desc {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.achievement-card__status {
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--xp);
+}
+
+.achievement-card__bar {
+  display: block;
+  height: 3px;
+  margin-top: var(--space-1);
+  background: var(--line);
+}
+
+.achievement-card__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--text-dim);
+}
+
+.achievement-card.is-locked {
+  border-color: var(--line);
+  border-style: dashed;
+  background: transparent;
+}
+
+.achievement-card.is-locked .achievement-card__glyph {
+  color: var(--neutral);
+  text-shadow: none;
+  opacity: 0.6;
+}
+
+.achievement-card.is-locked .achievement-card__title,
+.achievement-card.is-locked .achievement-card__desc,
+.achievement-card.is-locked .achievement-card__status {
+  color: var(--text-dim);
+}
+
+/* The Wake Log tab (ui/codexTabs.js): the story so far, one entry a sector
+   won, read in one column; or every transmission heard, by sector. */
+#codex-list[aria-label='Wake Log'] {
+  grid-template-columns: minmax(0, 46rem);
+  justify-content: center;
+}
+
+.codex-log__entry {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.codex-log__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.codex-log__text,
+.codex-log__line {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.codex-log__speaker {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.codex-log__next {
+  font-size: var(--text-md);
+  font-style: italic;
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
+.codex-log__toggle {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.codex-log__toggle:hover {
+  color: var(--text);
+}
+
+.codex-log__toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

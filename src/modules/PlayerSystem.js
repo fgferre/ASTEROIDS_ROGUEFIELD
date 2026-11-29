@@ -568,10 +568,6 @@ class PlayerSystem extends BaseSystem {
     return this.hullArt.getHullGeometry(hullDefinition, levels);
   }
 
-  renderHullPreview(ctx, hullDefinition = this.currentHull, options = {}) {
-    return this.hullArt.renderHullPreview(ctx, hullDefinition, options);
-  }
-
   // === GETTERS PÚBLICOS ===
   getPosition() {
     return { ...this.position };

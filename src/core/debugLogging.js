@@ -149,12 +149,6 @@ export function debugLog(...args) {
   }
 }
 
-export function debugTable(...args) {
-  if (isDebugLoggingEnabled()) {
-    console.table(...args);
-  }
-}
-
 function persistPreference(value) {
   const storage = getStorage();
   if (!storage) {
@@ -252,10 +246,6 @@ export function unregisterDebugLoggingController(name) {
   }
 
   return debugControllers.delete(name.trim());
-}
-
-export function getRegisteredDebugLoggingControllers() {
-  return Array.from(debugControllers.keys());
 }
 
 // Inicializa estado global com valor resolvido na carga do módulo

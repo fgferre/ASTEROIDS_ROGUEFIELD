@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountScreens } from '../../__helpers__/screenRig.js';
 import { inputLayers } from '../../../src/modules/input/inputLayers.js';
 
-// The HUD editor's file comes in the background from the menu left alone,
-// or with the first press (ui/hudEditorDoor.js): here it is held until the
-// test lets it arrive, or it fails as on a lost connection.
+// The HUD editor's file comes in the background when Settings or the pause
+// opens, or with the first press (ui/hudEditorDoor.js): here it is held until
+// the test lets it arrive, or it fails as on a lost connection.
 const EDITOR = '../../../src/modules/ui/hud/editor/HudEditor.js';
 
 describe('the HUD editor, fetched apart from the game', () => {
@@ -81,28 +81,35 @@ describe('the HUD editor, fetched apart from the game', () => {
     expect(inputLayers.top().name).toBe('settings');
   });
 
-  it('comes in the background once the menu has stood alone, never while a screen is over it, and then opens at once', async () => {
-    let asked = 0;
-    vi.doMock(EDITOR, (importOriginal) => {
-      asked += 1;
-      return importOriginal();
-    });
-    rig.open.settings();
+  it.each(['settings', 'pause'])(
+    'comes in the background when %s opens, never from the menu left alone, and then opens at once',
+    async (screen) => {
+      let asked = 0;
+      vi.doMock(EDITOR, (importOriginal) => {
+        asked += 1;
+        return importOriginal();
+      });
+      rig.ui.showScreen('menu');
+      rig.wait(10000);
+      expect(rig.ui.hudEditorFile).toBeUndefined();
+
+      rig.open[screen]();
+      await rig.ui.hudEditorFile;
+      expect(asked).toBe(1);
+
+      await rig.ui.openHudEditor();
+      expect(rig.ui.hudEditor.isOpen).toBe(true);
+      expect(asked).toBe(1);
+    }
+  );
+
+  it('does not come with a pause the game makes on its own', () => {
     rig.ui.showScreen('menu');
-    rig.wait(6000);
-    expect(asked).toBe(0);
-
-    rig.tap('Escape');
-    expect(inputLayers.top()).toBeNull();
-    rig.wait(1500);
-    expect(asked).toBe(0);
-    rig.wait(1500);
-    await rig.ui.hudEditorFile;
-    expect(asked).toBe(1);
-
-    await rig.ui.openHudEditor();
-    expect(rig.ui.hudEditor.isOpen).toBe(true);
-    expect(asked).toBe(1);
+    rig.ui.eventBus.emit('pause-state-changed', {
+      isPaused: true,
+      source: 'auto',
+    });
+    expect(rig.ui.hudEditorFile).toBeUndefined();
   });
 
   it('keeps a background failure quiet: the notice waits for a press', async () => {
@@ -112,7 +119,7 @@ describe('the HUD editor, fetched apart from the game', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const notice = () => rig.dom.document.querySelector('.hud-editor-notice');
     rig.ui.showScreen('menu');
-    rig.wait(3000);
+    rig.open.settings();
     await rig.ui.hudEditorFile.catch(() => {});
     expect(notice()).toBeNull();
     expect(warn).not.toHaveBeenCalled();

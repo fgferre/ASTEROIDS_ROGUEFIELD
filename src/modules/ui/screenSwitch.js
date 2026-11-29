@@ -2,15 +2,18 @@
 //
 // Which screen shows (UISystem.showScreen): one screen at a time, or an
 // overlay over the run's HUD (the pause, the cards, a chest, the flight
-// briefing, the run's end); the session's screen changes followed; back to
-// play once the cards, a chest and a briefing waiting have shown; and a
-// cinematic's hold on the run.
+// briefing, the run's end); the session's screen changes followed; and back
+// to play once the cards, a chest and a briefing waiting have shown. What
+// each screen does on a change is its row in the one table of screens
+// (services/session/runHolds.js: overHud, fromSession, hide, close, shown).
 
 import { resolveService } from '../../core/serviceUtils.js';
-import { loadHudEditorAtIdleMenu } from './hudEditorDoor.js';
+import { SCREENS, holdersWith } from '../../services/session/runHolds.js';
+import { fetchHudEditorOnIntent } from './hudEditorDoor.js';
 
-// The overlays that pause a run over its HUD: cards, chest, flight briefing.
-const CARD_OVERLAYS = ['levelup', 'chest', 'flight'];
+// The overlays that hold a run over its HUD by being its screen (cards,
+// chest, flight briefing), from the table of holds.
+const CARD_OVERLAYS = holdersWith('overlay');
 
 /** The session's 'screen-changed': its screen shown, the run's end its way. */
 export function handleScreenChanged(ui, payload = {}) {
@@ -19,30 +22,18 @@ export function handleScreenChanged(ui, payload = {}) {
     return;
   }
 
-  if (screenName === 'pause') {
-    ui.showScreen('pause', { overlay: true, show: true, emitEvent: false });
+  const row = SCREENS[screenName];
+  if (row?.fromSession) {
+    row.fromSession(ui, payload);
     return;
   }
 
-  if (CARD_OVERLAYS.includes(screenName)) {
+  if (row?.overHud) {
     ui.showScreen(screenName, {
       overlay: true,
       show: true,
       emitEvent: false,
     });
-    return;
-  }
-
-  if (screenName === 'gameover') {
-    ui.runEndScreens.showGameOverScreen(payload);
-    return;
-  }
-
-  if (screenName === 'victory') {
-    const show = () => ui.runEndScreens.showVictoryScreen(payload);
-    if (!ui.cinematics.deferUntilEpilogueEnds(show)) {
-      show();
-    }
     return;
   }
 
@@ -59,10 +50,7 @@ export function showScreen(ui, screenName, options = {}) {
       }
 
       // Keep game-ui visible for pause, card and run end overlays
-      if (
-        show &&
-        ['pause', ...CARD_OVERLAYS, 'gameover', 'victory'].includes(screenName)
-      ) {
+      if (show && SCREENS[screenName]?.overHud) {
         const gameUI = document.getElementById('game-ui');
         if (gameUI) gameUI.classList.remove('hidden');
       }
@@ -96,41 +84,33 @@ export function showScreen(ui, screenName, options = {}) {
       if (screen) screen.classList.remove('hidden');
     }
 
-    const pauseOverlay = document.getElementById('pause-screen');
-    if (pauseOverlay) pauseOverlay.classList.add('hidden');
-
-    ['credits', 'changelog'].forEach((name) => {
-      const overlay = document.getElementById(`${name}-screen`);
-      if (overlay) {
-        overlay.classList.add('hidden');
-        overlay.setAttribute('aria-hidden', 'true');
+    const rows = Object.entries(SCREENS);
+    rows.forEach(([name, { hide }]) => {
+      const node = hide && document.getElementById(`${name}-screen`);
+      if (node) node.classList.add('hidden');
+      if (hide === 'overlay') {
+        node?.setAttribute('aria-hidden', 'true');
+        document.body?.classList.remove(`is-${name}-open`);
       }
-      document.body?.classList.remove(`is-${name}-open`);
     });
+    new Set(rows.map(([, row]) => row.close).filter(Boolean)).forEach((close) =>
+      close(ui)
+    );
 
-    ui.creditsOverlay.markClosed();
-    ui.changelogOverlay.markClosed();
-
-    ui.codexScreen.closeCodex();
-    ui.hangarScreen.closeHangar();
-    ui.runEndScreens.markClosed();
-
-    if (screenName === 'menu') {
-      ui.mainMenu.requestMenuShipSelectorRefresh();
-      ui.mainMenu.refreshMenuStatus();
-      ui.mainMenu.refreshBossRushLock();
-      ui.campaignMap.menuShown();
-      ui.refreshMenuTips();
-      loadHudEditorAtIdleMenu(ui);
-    }
+    const row = SCREENS[screenName];
+    row?.shown?.(ui);
+    // The HUD editor's code is fetched once the menu has shown.
+    if (row?.base) fetchHudEditorOnIntent(ui);
 
     if (emitEvent) {
       ui.eventBus?.emit?.('screen-changed', { screen: screenName });
     }
 
-    // Back in play under Settings (the cards closed, a Retry's countdown
-    // ended, any way): the run waits paused for it.
-    if (screenName === 'playing') ui.settingsPanel.holdRun();
+    // Back in play (the cards closed, a Retry's countdown ended, any way):
+    // what holds the run (Settings, the not-saved notice) pauses it now.
+    if (screenName === 'playing') {
+      resolveService('game-state', ui.dependencies).syncPause();
+    }
   } catch (error) {
     console.error('[UISystem] Failed to show screen:', error);
   }
@@ -138,11 +118,17 @@ export function showScreen(ui, screenName, options = {}) {
 
 /**
  * Back to play; several level-ups at once deal their card choices first,
- * then a chest waiting shows its cards.
+ * then a chest waiting shows its cards. Nothing is dealt before the run is
+ * running: a run's start shows its screen first, and a carried build's owed
+ * cards come on the run's own clock, after its 'game-started' (a replay of
+ * it, on a page that saw no victory, meets them at the step they were dealt).
  */
 export function showGameUI(ui, options = {}) {
   ui.levelUpScreen.resetLevelUpState();
-  if (!ui.runWon && !ui.pilotDown) {
+  const running =
+    resolveService('game-state', ui.dependencies).getSessionState() ===
+    'running';
+  if (running && !ui.runWon && !ui.pilotDown) {
     if (resolveService('progression', ui.dependencies).openNextLevelUpOffer())
       return;
 
@@ -159,12 +145,4 @@ export function showGameUI(ui, options = {}) {
   }
   ui.showScreen('playing', options);
   ui.tacticalHud.refreshHudFromServices(true);
-}
-
-/** A cinematic holds the run or lets it go: the session's pause flag alone
- * (no pause screen, no fixed steps); let go under Settings, the run waits
- * paused for it. */
-export function holdSim(ui, held) {
-  resolveService('game-state', ui.dependencies)?.setPaused(held);
-  if (!held) ui.settingsPanel.holdRun();
 }

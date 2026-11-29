@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// The menu and pause keyboard hints in index.html; style.css shows the
+// The pause keyboard hints in index.html (the menu's left with the flight
+// keys' manual, Felipe's pick C, 28/11); styles/pause.css shows the
 // data-scheme='classic' items only on Classic hull control.
 const html = readFileSync(
   new URL('../../../src/index.html', import.meta.url),
@@ -28,7 +29,7 @@ const items = (list, scheme) =>
 
 describe('Keyboard controls hints', () => {
   it('describe the modern scheme, the classic one only behind its flag', () => {
-    expect(keyboardLists).toHaveLength(2);
+    expect(keyboardLists).toHaveLength(1);
     keyboardLists.forEach((list) => {
       const modern = items(list, 'modern');
       expect(modern).toEqual(
@@ -63,7 +64,7 @@ describe('Gamepad controls hints', () => {
         /<ul\s+class="controls-hints"\s+data-device="gamepad"[\s\S]*?<\/ul>/g
       ),
     ].map(([list]) => list);
-    expect(lists).toHaveLength(2);
+    expect(lists).toHaveLength(1);
     lists.forEach((list) => {
       expect(items(list, 'classic')).toEqual(
         expect.arrayContaining([

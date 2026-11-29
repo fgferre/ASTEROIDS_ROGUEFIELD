@@ -4,9 +4,10 @@
  * screens built and bound in UISystem.initialize's order, the bus wired by
  * the real UISystem.setupEventListeners, and the page's screen nodes read by
  * the real cacheStaticNodes, the real SettingsSystem, the input layer stack
- * (the InputSystem installs it, empty, at each mount). Stood in for: the
- * session (a game state that follows 'screen-changed' and answers
- * 'toggle-pause' as GameSessionService does), the HUD, the main menu's own
+ * (the InputSystem installs it, empty, at each mount), the real session
+ * state and its holds (services/session/). Stood in for: the session (it
+ * follows 'screen-changed' through the session state, as
+ * GameSessionService does), the HUD, the main menu's own
  * controls (no key listener), the cinematics (the skip hold is listened for
  * directly), the hangar's drawing and the campaign map's moves (recorded).
  * Reduce Motion is on (no card or chest animation). Timers are fake, Date
@@ -31,15 +32,19 @@ import { LevelUpScreen } from '../../src/modules/ui/LevelUpScreen.js';
 import { ChestCeremony } from '../../src/modules/ui/ChestCeremony.js';
 import { FlightBriefing } from '../../src/modules/ui/FlightBriefing.js';
 import { PauseScreen } from '../../src/modules/ui/PauseScreen.js';
+import { NotSavedNotice } from '../../src/modules/ui/NotSavedNotice.js';
 import { RunEndScreens } from '../../src/modules/ui/RunEndScreens.js';
 import { CreditsOverlay } from '../../src/modules/ui/CreditsOverlay.js';
 import { GamepadMenuNav } from '../../src/modules/ui/gamepadNav.js';
 import { PadPointer } from '../../src/modules/ui/padPointer.js';
 import { HangarScreen } from '../../src/modules/ui/HangarScreen.js';
 import { CampaignMap } from '../../src/modules/ui/CampaignMap.js';
+import { MainMenu } from '../../src/modules/ui/MainMenu.js';
 import { CodexScreen } from '../../src/modules/ui/CodexScreen.js';
-import { HOLD_MS, setSkipPad } from '../../src/modules/ui/skipHold.js';
+import { HOLD_MS, setSkipInput } from '../../src/modules/ui/skipHold.js';
 import { MenuButtons } from '../../src/services/session/menuButtons.js';
+import { SessionState } from '../../src/services/session/sessionState.js';
+import { runHolds } from '../../src/services/session/runHolds.js';
 import { setupLoadingScreen } from '../../src/modules/menu/loadingScreen.js';
 import { getActiveSlot } from '../../src/core/storage.js';
 
@@ -93,6 +98,9 @@ function buildPage(dom) {
   ['debris-wake', 'dense-core'].forEach((id) =>
     button(`row-${id}`, sectors, { dataset: { campaignRow: id } })
   );
+  // The Destination's Next (the step's forward control) and the deck's
+  // campaign Launch (a run's source).
+  button('menu-next-btn', prep, { dataset: { menuPrimary: '' } });
   button('campaign-launch-btn', prep, { className: 'prep-launch__btn' });
   button('menu-codex-btn', menu);
   button('open-settings-btn', menu);
@@ -129,6 +137,7 @@ function buildPage(dom) {
   ['resume', 'settings', 'edit-hud', 'exit'].forEach((name) =>
     button(`pause-${name}-btn`, pause)
   );
+  el('p', { id: 'pause-not-saved', className: 'hidden' }, pause);
 
   const modal = { role: 'dialog', 'aria-modal': 'true' };
   const settings = screen('settings', 'screen screen--overlay hidden', modal);
@@ -144,7 +153,7 @@ function buildPage(dom) {
 
   const codex = screen('codex', 'screen screen--overlay hidden', modal);
   button('codex-back-btn', codex);
-  ['enemies', 'achievements'].forEach((tab) =>
+  ['enemies', 'achievements', 'log'].forEach((tab) =>
     button(`codex-tab-${tab}`, codex, { dataset: { codexTab: tab } })
   );
   el('div', { id: 'codex-list' }, codex);
@@ -251,14 +260,34 @@ export function mountScreens() {
     emit(name, payload);
   };
 
-  // The game state the screens and the input read; a card overlay or a
-  // screen change sets its screen, as the session does.
-  const state = { screen: 'menu', paused: false, sessionState: 'menu' };
-  const gameState = {
-    getScreen: () => state.screen,
-    isPaused: () => state.paused,
-    setPaused: (paused) => (state.paused = paused),
-    getRawState: () => ({ sessionState: state.sessionState }),
+  // The session state the screens and the input read (the real one); a card
+  // overlay or a screen change sets its screen, as the session does.
+  const gameState = new SessionState({ eventBus: bus });
+  // Read and set by the tests: the screen and the session's state as they
+  // are; `paused` true is a scene holding the run (quiet), false nothing
+  // holding it, both without a word on the bus.
+  const state = {
+    get screen() {
+      return gameState.screen;
+    },
+    set screen(screen) {
+      gameState.screen = screen;
+    },
+    get sessionState() {
+      return gameState.sessionState;
+    },
+    set sessionState(value) {
+      gameState.sessionState = value;
+    },
+    get paused() {
+      return gameState.isPaused();
+    },
+    set paused(held) {
+      runHolds.set('opening', held, false);
+      if (held) return;
+      runHolds.set('player-pause', false, false);
+      gameState.paused = false;
+    },
   };
 
   const progression = {
@@ -331,8 +360,9 @@ export function mountScreens() {
     prepareEnding: () => {},
     playEnding: vi.fn(() => false),
     deferUntilEpilogueEnds: () => false,
+    stop: vi.fn(),
   };
-  setSkipPad(() => input.gamepad);
+  setSkipInput(() => input);
   ui.onboarding = {
     shown: false,
     current: null,
@@ -417,6 +447,7 @@ export function mountScreens() {
     closeSettings: () => ui.settingsPanel.closeSettingsPanel(),
     openHudEditor: () => ui.openHudEditor(),
   });
+  ui.notSavedNotice = new NotSavedNotice(ui);
   ui.runEndScreens = new RunEndScreens({
     refs: ui.domRefs,
     showScreen: (name, options) => ui.showScreen(name, options),
@@ -444,11 +475,19 @@ export function mountScreens() {
     announceVisibility: (isOpen, payload) =>
       ui.emitOverlayVisibilityChanged('changelog', isOpen, payload),
   });
+  // On its Destination step, where the Ring's chapters and rows are; its
+  // way back is the real one (the steps are drawn by MainMenu.goTo).
   ui.mainMenu = {
+    step: 'dest',
+    back: MainMenu.prototype.back,
+    goTo(step) {
+      this.step = step;
+    },
     cyclePrepTab: vi.fn(() => null),
-    requestMenuShipSelectorRefresh: () => {},
-    refreshMenuStatus: () => {},
-    refreshBossRushLock: () => {},
+    menuShown: () => {},
+    requestRefresh: () => {},
+    noteRunWon: () => {},
+    shortWindow: () => false,
   };
   ui.padNav = new GamepadMenuNav(ui);
   ui.padNav.watchScreens();
@@ -485,7 +524,6 @@ export function mountScreens() {
   ui.hangarScreen.renderHangar = () => {};
   ui.campaignMap = new CampaignMap({
     refs: ui.domRefs.campaign,
-    showTab: () => {},
     prepareTravel: () => {},
   });
   // Its moves draw from the sector records: recorded here, not drawn.
@@ -515,23 +553,11 @@ export function mountScreens() {
   ui.hangarScreen.bindHangarControls();
   ui.campaignMap.bindCampaignControls();
   UISystem.prototype.setupEventListeners.call(ui);
-  // The session's side (GameSessionService's screen change and togglePause),
-  // heard after the UI's, as at boot.
-  const pauseChanged = () =>
-    bus.emit('pause-state-changed', { isPaused: state.paused });
+  // The session's side (GameSessionService's screen change), heard after
+  // the UI's, as at boot; the session state answers 'toggle-pause' itself.
   bus.on('screen-changed', ({ screen } = {}) => {
-    state.screen = screen;
-    if (screen !== 'playing' && state.paused) {
-      state.paused = false;
-      pauseChanged();
-    }
-  });
-  bus.on('toggle-pause', () => {
-    if (['victory', 'quitting'].includes(state.sessionState)) return;
-    if (state.screen !== 'playing' && !state.paused) return;
-    state.paused = state.screen === 'playing' && !state.paused;
-    state.sessionState = state.paused ? 'paused' : 'running';
-    pauseChanged();
+    gameState.setScreen(screen);
+    if (screen !== 'playing') gameState.dropPause('screen-changed');
   });
   // The session's run buttons (one document click listener), its flows
   // recorded.
@@ -751,12 +777,10 @@ export function mountScreens() {
         ui.runEndScreens.endCredits.play(onDone);
         return onDone;
       },
-      /** The run paused, as the session's pause-state-changed shows it. */
+      /** The run paused by the player, as the session pauses it. */
       pause() {
         rig.fly();
-        state.paused = true;
-        state.sessionState = 'paused';
-        bus.emit('pause-state-changed', { isPaused: true });
+        gameState.togglePause();
         return ui.pauseScreen;
       },
       /** Settings as F10 asks for it. */
@@ -793,6 +817,8 @@ export function mountScreens() {
             String(getActiveSlot())
           );
         }
+        // The gate takes the menu back to its first step (MainMenu).
+        ui.mainMenu.step = 'home';
         let loaded;
         const gate = setupLoadingScreen((_progress, done) => (loaded = done));
         bus.on('gamepad-menu-back', () => gate.leaveMenu());

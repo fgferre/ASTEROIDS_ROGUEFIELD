@@ -127,7 +127,7 @@ describe('MenuBackgroundSystem THREE UUID determinism', () => {
       mathRandomSpy.mockRestore();
     }
   });
-  it('swaps Math.random for the seeded fork only while withSeededMathRandom runs', async () => {
+  it('swaps Math.random for the seeded fork only while withSeededMathRandom runs', () => {
     // eslint-disable-next-line no-restricted-properties -- asserting the global is restored
     const original = Math.random;
     const draw = (seed) => {
@@ -144,10 +144,8 @@ describe('MenuBackgroundSystem THREE UUID determinism', () => {
     const system = new MenuBackgroundSystem({
       random: createTestContainer(7).resolve('random'),
     });
-    const pending = system.withSeededMathRandom(async () => {});
-    // eslint-disable-next-line no-restricted-properties -- swapped until the build settles
-    expect(Math.random).not.toBe(original);
-    await pending;
+    // an async build is refused: the page would read the fork while it waits
+    expect(() => system.withSeededMathRandom(async () => {})).toThrow(/async/);
     // eslint-disable-next-line no-restricted-properties -- asserting the global is restored
     expect(Math.random).toBe(original);
   });

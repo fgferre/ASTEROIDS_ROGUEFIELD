@@ -7,8 +7,12 @@
 // a stale recording never plays over an edited line. One
 // voice at a time: a line's recording loads ahead with its run's (`expect`)
 // or when it is queued, plays as it shows (one that arrives late still plays
-// if it ends before the line leaves, startsLate), and stops on a fade when
-// cut, replaced or dropped.
+// if it ends before the line leaves, startsLate, late on the scene clock,
+// core/sceneClock.js, the one the line leaves by: a pause does not count),
+// stops on a fade when cut, replaced or dropped, and holds under Settings
+// over a scene (`pause`: stopped there and started again where it was, on
+// `resume`).
+import { sceneClock } from '../../core/sceneClock.js';
 import { STORY } from '../../data/story.js';
 import { fetchAudioFile } from './samplePlayer.js';
 
@@ -55,7 +59,7 @@ export function voiceFor(entry) {
 }
 
 /**
- * A recording `seconds` long that arrives `lateS` after its line showed
+ * A recording `seconds` long that arrives `lateS` (scene time) after its line showed
  * still plays when it ends before the line leaves (`onScreenMs` after it
  * showed); else it stays silent rather than be cut.
  */
@@ -83,8 +87,10 @@ export function createVoicePlayer({
   const ready = new Map(); // id → AudioBuffer
   const queued = new Map(); // id → how many queued lines say it
   let coming = new Set(); // ids readied for lines about to be queued
-  let playing = null; // { id, source, gain }
-  let waiting = null; // { id } a shown line whose file is not ready
+  let playing = null; // { id, source, gain, buffer, from }
+  let waiting = null; // { id, shownAt } a shown line whose file is not ready
+  let paused = false;
+  let held = null; // { id, buffer, at } the voice paused, `at` s in
 
   // Fetch and decode recording `id`; a failed load is tried again next time.
   function load(id) {
@@ -135,7 +141,12 @@ export function createVoicePlayer({
     coming.forEach(load);
   }
 
-  function start(id, buffer) {
+  // Plays `buffer` from `at` s in; paused, it waits for resume().
+  function start(id, buffer, at = 0) {
+    if (paused) {
+      held = { id, buffer, at };
+      return;
+    }
     const context = getContext();
     const destination = getDestination();
     if (!context || !destination) return;
@@ -149,9 +160,9 @@ export function createVoicePlayer({
       source.disconnect();
       gain.disconnect();
     };
-    source.start();
-    playing = { id, source, gain };
-    if (audible()) duck(buffer.duration);
+    source.start(0, at);
+    playing = { id, source, gain, buffer, from: context.currentTime - at };
+    if (audible()) duck(buffer.duration - at);
   }
 
   /**
@@ -171,13 +182,12 @@ export function createVoicePlayer({
       start(id, ready.get(id));
       return true;
     }
-    const ask = { id };
-    const shownAt = context.currentTime;
+    const ask = { id, shownAt: sceneClock.now() };
     waiting = ask;
     loads.get(id)?.then((buffer) => {
       if (waiting !== ask) return;
       waiting = null;
-      const late = context.currentTime - shownAt;
+      const late = (sceneClock.now() - ask.shownAt) / 1000;
       if (buffer && startsLate(late, buffer.duration, entry.onScreenMs)) {
         start(id, buffer);
       }
@@ -190,6 +200,7 @@ export function createVoicePlayer({
     const id = entry && recordingId(entry);
     if (entry && !id) return;
     if (!entry || waiting?.id === id) waiting = null;
+    if (!entry || held?.id === id) held = null;
     if (!playing || (entry && playing.id !== id)) return;
     const { source, gain } = playing;
     playing = null;
@@ -199,6 +210,31 @@ export function createVoicePlayer({
     gain.gain.linearRampToValueAtTime(0, now + FADE_S);
     source.stop(now + FADE_S);
     unduck();
+  }
+
+  /** A scene stops under Settings: the voice stops, kept where it was. */
+  function pause() {
+    if (paused) return;
+    const voice = playing;
+    if (voice) {
+      const at = getContext().currentTime - voice.from;
+      const keepWaiting = waiting;
+      stop();
+      waiting = keepWaiting;
+      held = { id: voice.id, buffer: voice.buffer, at };
+    }
+    paused = true;
+  }
+
+  /** The scene goes on: the voice paused plays on from where it was. */
+  function resume() {
+    if (!paused) return;
+    paused = false;
+    const voice = held;
+    held = null;
+    if (voice && voice.at < voice.buffer.duration) {
+      start(voice.id, voice.buffer, voice.at);
+    }
   }
 
   /** `entry` is done for good (shown, or dropped): its voice stops and its buffer goes. */
@@ -222,5 +258,14 @@ export function createVoicePlayer({
     [...loads.keys()].forEach(drop);
   }
 
-  return Object.freeze({ queue, expect, play, stop, release, clear });
+  return Object.freeze({
+    queue,
+    expect,
+    play,
+    stop,
+    release,
+    clear,
+    pause,
+    resume,
+  });
 }

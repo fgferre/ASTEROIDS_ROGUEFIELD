@@ -1,0 +1,184 @@
+/* ============================================
+   MAIN MENU
+   ============================================ */
+#menu-screen {
+  background: var(--bg);
+  overflow: hidden;
+  padding: 0;
+}
+
+/* Scanlines + top haze over the Three.js background */
+#menu-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 0, 0, 0.15) 2px,
+      rgba(0, 0, 0, 0.15) 4px
+    ),
+    radial-gradient(ellipse at 50% 0%, var(--accent-soft) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.menu-screen__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+.menu-screen__overlay {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  text-align: left;
+  z-index: 2;
+  /* The scene stays in full behind the text: no dark band (Felipe, 18/11);
+     the letters carry the thin outline. */
+  text-shadow: var(--text-ink);
+}
+
+/* The game's name (step 1 of the menu) */
+.menu-screen__title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--text-xs);
+  letter-spacing: 0.2em;
+  line-height: 1.6;
+  color: var(--text);
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.menu-screen__title strong {
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+/* The name is a button back to the title (Felipe's pick B, 20/11): the back
+   mark on its left, the small line under it. */
+.menu-title-back {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: start;
+  column-gap: var(--space-2);
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  color: inherit;
+  text-align: left;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.menu-title-back__mark {
+  grid-row: 1 / span 2;
+  font-size: 2.4em;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.menu-title-back__tip {
+  grid-column: 2;
+  margin-top: 3px;
+  font: 600 9px / 1.4 var(--font-ui);
+  letter-spacing: 0.14em;
+  color: var(--accent);
+}
+
+.menu-title-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+/* A hull's name, role and stat percents (ui/hangar.js hullTraitsMarkup) */
+.hull-traits {
+  color: var(--text-dim);
+}
+
+.hull-traits__name {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.hull-traits__role {
+  color: var(--text);
+}
+
+.hull-traits__stat.is-better {
+  color: var(--status);
+}
+
+.hull-traits__stat.is-worse {
+  color: var(--danger);
+}
+
+/* Menu and pause actions: two columns, the first action spans both */
+.menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  width: min(100%, 30rem);
+}
+
+.menu-grid > :first-child {
+  grid-column: 1 / -1;
+}
+
+.menu-screen__button {
+  pointer-events: all;
+  padding: clamp(var(--space-2), 1.6vh, var(--space-4)) var(--space-5);
+  font-size: var(--text-md);
+  background: var(--surface-strong);
+}
+
+.menu-screen__button--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.menu-screen__button--primary:hover {
+  background: color-mix(in srgb, var(--accent) 85%, white);
+}
+
+.menu-screen__button--danger {
+  border-color: var(--danger-line);
+  color: var(--danger);
+}
+
+.menu-screen__button--danger:hover {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.menu-screen__button:disabled {
+  color: var(--text-dim);
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--surface-strong);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .menu-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

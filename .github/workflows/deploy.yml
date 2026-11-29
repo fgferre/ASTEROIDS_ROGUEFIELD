@@ -22,13 +22,13 @@ jobs:
     steps:
       # Depth 2: the version check compares with the main published before.
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 2
 
       # The Node pinned in .nvmrc, for every step below (the 2D game's build too).
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           cache: npm
           node-version-file: .nvmrc
@@ -55,25 +55,26 @@ jobs:
       - name: Build project
         run: npm run build
 
-      # The original Canvas 2D game, kept as it was (tag classic-2d), served
-      # next to the current game under /classic/; the credits link to it.
-      - name: Checkout the original 2D game (tag classic-2d)
-        uses: actions/checkout@v4
-        with:
-          ref: classic-2d
-          path: classic-src
-
-      - name: Build the original 2D game into dist/classic
-        working-directory: classic-src
+      # The original Canvas 2D game (tag classic-2d), kept as a museum and served
+      # next to the current game under /classic/; the credits link to it. It never
+      # changes, so it is not rebuilt on every publication: this is the ready-made
+      # site, built once from the tag with `npm ci` and `npx vite build --base
+      # /ASTEROIDS_ROGUEFIELD/classic/ --outDir <dir> --emptyOutDir` on the Node
+      # of .nvmrc, packed with the file order sorted and the dates fixed, and kept
+      # as the asset of the release classic-2d-site. To rebuild it, repeat that
+      # build on the tag, pack it again, replace the asset and the sha256 below.
+      - name: Fetch the original 2D game (ready-made site, checked by sha256)
         run: |
-          npm ci
-          npx vite build --base /ASTEROIDS_ROGUEFIELD/classic/ --outDir "$GITHUB_WORKSPACE/dist/classic" --emptyOutDir
+          curl -fsSL -o classic-2d-site.tar.gz https://github.com/fgferre/ASTEROIDS_ROGUEFIELD/releases/download/classic-2d-site/classic-2d-site.tar.gz
+          echo "5c9764c0cf46bde72d5d340c1cb245d51afd178cc81faddbe2e3ba006aff1914  classic-2d-site.tar.gz" | sha256sum -c -
+          mkdir -p dist/classic
+          tar -xzf classic-2d-site.tar.gz -C dist/classic
 
       - name: Setup Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: './dist'
 
@@ -91,7 +92,7 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         continue-on-error: true
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
       - name: Wait before trying again
         if: steps.deployment.outcome == 'failure'
@@ -100,4 +101,4 @@ jobs:
       - name: Deploy to GitHub Pages (second try)
         id: retry
         if: steps.deployment.outcome == 'failure'
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

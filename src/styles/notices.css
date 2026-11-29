@@ -1,0 +1,150 @@
+/* === First-run toast over the field === */
+
+/* === Quit confirmation state === */
+.btn.is-confirming,
+.menu-screen__button.is-confirming {
+  color: var(--danger);
+  border-color: var(--danger);
+  box-shadow: 0 0 12px rgba(255, 49, 49, 0.35);
+}
+
+/* === HUD editor that did not load (ui/hudEditorDoor.js): the editor's own
+   toast (.hed-toast, editorStyles.js), over Settings or the pause screen === */
+.hud-editor-notice {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 150;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  margin: 0;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-strong);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: var(--text);
+  pointer-events: none;
+}
+
+/* A phone held sideways: two lines between the panel's title and its close button. */
+@media (max-width: 900px) {
+  .hud-editor-notice {
+    max-width: min(calc(100vw - 48px), 460px);
+  }
+}
+
+/* === Door notice (mobileGuard): turn sideways; on a phone in the browser,
+   how to add the game to the Home Screen. The turn line only while upright. */
+.door-notice {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  padding: max(var(--space-6), env(safe-area-inset-top))
+    max(var(--space-6), env(safe-area-inset-right))
+    max(var(--space-6), env(safe-area-inset-bottom))
+    max(var(--space-6), env(safe-area-inset-left));
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  text-align: center;
+  color: var(--text);
+  background: var(--bg);
+  z-index: 10000; /* over the loading screen */
+}
+
+.door-notice:not(.is-upright) .door-notice__turn {
+  display: none;
+}
+
+.door-notice__install {
+  max-width: 34em;
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  color: var(--text-dim);
+}
+
+/* iPhone and iPad: the two steps to the Home Screen, with Safari's glyphs. */
+.door-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  font-family: var(--font-ui);
+}
+
+.door-step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  text-align: left;
+  font-size: var(--text-md);
+}
+
+.door-step > b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 13px;
+}
+
+.door-step__key {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: #1c2128;
+  color: #4da3ff;
+}
+
+.door-step__key svg {
+  width: 28px;
+  height: 28px;
+}
+
+.door-step small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.door-notice [hidden] {
+  display: none;
+}
+
+.menu-install__icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+}
+
+@media (prefers-reduced-motion: no-preference) {
+}

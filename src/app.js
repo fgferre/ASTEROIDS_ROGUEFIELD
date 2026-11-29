@@ -6,12 +6,10 @@ import {
 } from './core/debugLogging.js';
 import {
   PerformanceMonitor,
-  downloadJSON,
   statsRequestedByUrl,
 } from './utils/PerformanceMonitor.js';
 import { createFixedStepper } from './core/fixedStep.js';
 import { IS_DEV } from './core/env.js';
-import { serialize } from './core/replay.js';
 import { bootstrapServices } from './bootstrap/bootstrapServices.js';
 import { mobileGuard } from './bootstrap/mobileGuard.js';
 import { watchGameBox } from './core/viewport.js';
@@ -19,18 +17,20 @@ import { TouchControls } from './modules/input/touchControls.js';
 import { followBindingHints } from './modules/ui/bindingHints.js';
 import { playRemoteLink, remoteLinkLines } from './modules/ui/remoteLink.js';
 import { runModeFor } from './core/runMode.js';
-import { showStartFailure } from './modules/menu/loadingScreen.js';
 import {
-  activateProfileHarness,
-  startRun,
-} from './bootstrap/profileHarness.js';
+  holdLoadingForWarmUp,
+  showStartFailure,
+} from './modules/menu/loadingScreen.js';
 import {
   createReplayController,
   fetchRecording,
   getReplayUrl,
+  saveRunReplay,
   showReplayNotice,
+  startRun,
 } from './bootstrap/replaySession.js';
 import { DEFAULT_POOL_CONFIG } from './bootstrap/serviceManifest.js';
+import { resolveService } from './core/serviceUtils.js';
 import { installMathRandomGuard } from './utils/dev/mathRandomGuard.js';
 import GameSessionService from './services/GameSessionService.js';
 import { GameDebugLogger } from './utils/dev/GameDebugLogger.js';
@@ -39,19 +39,16 @@ import { GameDebugLogger } from './utils/dev/GameDebugLogger.js';
 import { DIContainer } from './core/DIContainer.js';
 import { ServiceRegistry } from './core/ServiceRegistry.js';
 
-const gameState = {
-  screen: 'menu',
-  isPaused: false,
-  canvas: null,
-  gameUI: null,
-  initialized: false,
-  lastTime: 0,
-  deathSnapshot: null, // Snapshot of game state at death for retry
-  randomSeed: null,
-  randomSeedSource: 'unknown',
-  randomSnapshot: null,
-  randomScope: 'uninitialized',
-};
+// The boot's seed, before init(): a harness (?profile=, ?content=) sets it.
+// The run's session state lives in the 'game-state' service
+// (services/session/sessionState.js).
+const bootSeed = { randomSeed: null, randomSeedSource: 'unknown' };
+let gameCanvas = null;
+let gameUI = null;
+let initialized = false;
+// The 'game-state' service: the loop's last frame time is there, as a run's
+// start resets it.
+let sessionState = null;
 
 // Performance monitoring (Week 1: Balance & Feel)
 const performanceMonitor = new PerformanceMonitor();
@@ -87,31 +84,6 @@ let servicesCache = {
 let servicesCacheInitialized = false;
 
 const DEV_MODE = IS_DEV;
-
-// The loading bar's last stretch: the 3D renderer compiles its shaders
-// (Renderer3D.warmUp) after the menu's preload, before the menu shows.
-const WARM_UP_SHARE = 0.4;
-
-function holdLoadingForWarmUp(menu, renderer) {
-  const { onProgress, onComplete } = menu.loadingState;
-  menu.setLoadingCallbacks(
-    (progress, message) => onProgress(progress * (1 - WARM_UP_SHARE), message),
-    async () => {
-      const start = performance.now();
-      try {
-        await renderer.warmUp((done) =>
-          onProgress(
-            1 - WARM_UP_SHARE + done * WARM_UP_SHARE,
-            'Compiling shaders'
-          )
-        );
-        performance.measure('renderer-warm-up', { start });
-      } finally {
-        onComplete();
-      }
-    }
-  );
-}
 
 function initializeDependencyInjection(manifestContext) {
   debugLog('[App] Initializing Dependency Injection system...');
@@ -172,18 +144,14 @@ function installStatsShortcut() {
   });
 }
 
+// F9 (dev): the run's recording as a file, from any screen.
 function installReplayDownloadShortcut() {
   window.addEventListener('keydown', (event) => {
-    const recorder = gameSessionService?.replayRecorder;
-    if (event.key !== 'F9' || !recorder) {
+    if (event.key !== 'F9' || !gameSessionService?.replayRecorder) {
       return;
     }
     event.preventDefault();
-    const recording = recorder.toJSON();
-    downloadJSON(
-      `roguefield-replay-${recording.seed}.json`,
-      serialize(recording)
-    );
+    saveRunReplay(gameSessionService);
   });
 }
 
@@ -202,27 +170,24 @@ function init(recording = null, touch = false) {
       mathRandomGuard = installMathRandomGuard({ logger: console });
     }
 
-    gameState.canvas = document.getElementById('game-canvas');
-    if (!gameState.canvas) {
+    gameCanvas = document.getElementById('game-canvas');
+    if (!gameCanvas) {
       throw new Error('Canvas not found');
     }
 
-    gameState.gameUI = document.getElementById('game-ui');
+    gameUI = document.getElementById('game-ui');
 
     const { seed: initialSeed, source: seedSource } = recording
       ? { seed: recording.seed, source: 'replay' }
-      : gameState.randomSeedSource === 'profile-harness'
-        ? { seed: gameState.randomSeed, source: gameState.randomSeedSource }
+      : bootSeed.randomSeedSource === 'profile-harness'
+        ? { seed: bootSeed.randomSeed, source: bootSeed.randomSeedSource }
         : GameSessionService.deriveInitialSeed();
     const seedInfo = { seed: initialSeed, source: seedSource };
-    gameState.randomSeed = initialSeed;
-    gameState.randomSeedSource = seedSource;
     if (DEV_MODE) {
       console.info(`[Seed] using ${initialSeed} (${seedSource})`);
     }
 
     const manifestContext = {
-      gameState,
       poolConfig: Object.fromEntries(
         Object.entries(DEFAULT_POOL_CONFIG).map(([key, value]) => [
           key,
@@ -260,6 +225,7 @@ function init(recording = null, touch = false) {
 
     // Store services for use in game loop
     gameSystemServices = services;
+    sessionState = resolveService('game-state', services);
 
     // Touch play: on a touch device for good, elsewhere once a finger
     // touches; the HUD takes the touch layout while it is on.
@@ -326,7 +292,7 @@ function init(recording = null, touch = false) {
       typeof gameSessionService.initialize === 'function'
     ) {
       gameSessionService.initialize({
-        canvas: gameState.canvas,
+        canvas: gameCanvas,
         seedInfo,
       });
     }
@@ -396,7 +362,7 @@ function init(recording = null, touch = false) {
       });
     }
 
-    gameState.initialized = true;
+    initialized = true;
 
     if (DEV_MODE) {
       mathRandomGuard?.activate?.({ reason: 'bootstrap-complete' });
@@ -445,14 +411,16 @@ function init(recording = null, touch = false) {
 }
 
 function gameLoop(currentTime) {
-  if (!gameState.initialized) return;
+  if (!initialized) return;
 
   // Start performance monitoring
   performanceMonitor.startFrame();
 
   const frameSeconds =
-    gameState.lastTime > 0 ? (currentTime - gameState.lastTime) / 1000 : 0;
-  gameState.lastTime = currentTime;
+    sessionState.lastTime > 0
+      ? (currentTime - sessionState.lastTime) / 1000
+      : 0;
+  sessionState.lastTime = currentTime;
 
   try {
     replayController.tick();
@@ -460,8 +428,8 @@ function gameLoop(currentTime) {
     const currentScreen = gameSessionService.getScreen();
     const shouldUpdateGame = gameSessionService.isRunning();
 
-    const shouldRenderGame = gameState.gameUI
-      ? !gameState.gameUI.classList.contains('hidden')
+    const shouldRenderGame = gameUI
+      ? !gameUI.classList.contains('hidden')
       : currentScreen === 'playing' || currentScreen === 'gameover';
 
     const effects = gameSystemServices?.['effects'];
@@ -609,13 +577,28 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // INFRA-01: ?profile=<scenario> activates the in-browser performance harness.
-    // No-op when the URL flag is absent. Mutates gameState.randomSeed when active.
-    activateProfileHarness({
-      gameState,
-      performanceMonitor,
-      getServices: () => gameSystemServices,
-    });
+    // ?content=<id>: an item of the content registry in front of the ship, on
+    // the published site too; its file comes only with such an address.
+    const contentOpened =
+      new URLSearchParams(window.location.search).has('content') &&
+      (await import('./bootstrap/contentScene.js')).openContentScene({
+        gameState: bootSeed,
+        getServices: () => gameSystemServices,
+      });
+
+    // INFRA-01 (dev): ?profile=<scenario> and ?scene=hero start the in-browser
+    // harness; it sets the boot seed before init(). The published build
+    // carries none of it, nor the test helper it loads.
+    if (IS_DEV && !contentOpened) {
+      const { activateProfileHarness } = await import(
+        './bootstrap/profileHarness.js'
+      );
+      activateProfileHarness({
+        gameState: bootSeed,
+        performanceMonitor,
+        getServices: () => gameSystemServices,
+      });
+    }
 
     // ?final=1 (dev): the last sector started at its boss, one hit from down.
     if (IS_DEV && new URLSearchParams(window.location.search).has('final')) {

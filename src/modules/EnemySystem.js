@@ -132,6 +132,7 @@ class EnemySystem extends BaseSystem {
     this.refreshServiceState({ force: true });
     this.enemyRandom.setupRandomGenerators();
     this.setupManagers(); // Initialize wave and reward managers
+    this.enemyRandom.markBootScopes();
     this.setupComponents(); // Initialize components
     this.setupSpawnSystem(); // Initialize spawn sub-system
     this.setupDamageSystem(); // Initialize damage sub-system
@@ -459,10 +460,6 @@ class EnemySystem extends BaseSystem {
     return this.world;
   }
 
-  getCachedProgression() {
-    return this.progression;
-  }
-
   getCachedXPOrbs() {
     return this.xpOrbs;
   }
@@ -481,10 +478,6 @@ class EnemySystem extends BaseSystem {
       this.combat = requireService('combat', this.dependencies, 'EnemySystem');
     }
     return this.combat;
-  }
-
-  getCachedHealthHearts() {
-    return this.healthHearts;
   }
 
   getCachedEffects() {
@@ -862,6 +855,7 @@ class EnemySystem extends BaseSystem {
     this._lastWaveManagerCompletionHandled = null;
     this.bosses._lastBossHudDamageUpdate = 0;
     this.bosses.bossHudState = this.bosses.createInitialBossHudState();
+    this.enemyRandom.closeRunScopes();
     this.refreshServiceState({ force: true });
     this.syncPhysicsIntegration(true);
 

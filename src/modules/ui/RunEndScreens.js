@@ -93,6 +93,8 @@ export class RunEndScreens {
    * `lastTransmission()`: the line shown since the death or the win, or null.
    * `cinematics`: the run's cinematics (playEnding).
    * `cancelQuit()`: disarms the death screen's Quit (PauseScreen asks twice).
+   * `watchingReplay()`: the run is a watched replay (the 'game-state'
+   * service's `watchingReplay`): its screens never open the choice.
    */
   constructor({
     refs,
@@ -104,6 +106,7 @@ export class RunEndScreens {
     lastTransmission,
     cinematics,
     cancelQuit,
+    watchingReplay = () => false,
     announceOverlay = () => {},
   }) {
     this.refs = refs;
@@ -115,6 +118,7 @@ export class RunEndScreens {
     this.lastTransmission = lastTransmission;
     this.cinematics = cinematics;
     this.announceOverlay = announceOverlay;
+    this.watchingReplay = watchingReplay;
     this.endCredits = new EndCredits({
       refs: refs.endCredits ?? {},
       showScreen,
@@ -123,8 +127,6 @@ export class RunEndScreens {
     });
     this.lockoutTimer = null;
     this.bestAtStart = 0;
-    // A `?replay=` run ('game-started'): it never opens the choice.
-    this.replay = false;
     // The won run's victory payload while the choice is on screen.
     this.choice = null;
     // Each screen, up, on the input layer stack; Enter and Space press the
@@ -167,10 +169,9 @@ export class RunEndScreens {
     if (!inputLayers.covered(layer)) button?.focus({ preventScroll: true });
   }
 
-  /** A run starts ('game-started' payload): the best layer it plays against. */
-  noteRunStart({ replay = false } = {}) {
+  /** A run starts ('game-started'): the best layer it plays against. */
+  noteRunStart() {
     this.bestAtStart = loadRecords().bestLayer;
-    this.replay = Boolean(replay);
     this.choice = null;
     this.refs.victory.field?.classList.remove('is-ending', 'is-severed');
   }
@@ -205,9 +206,13 @@ export class RunEndScreens {
       head.title = final.title;
       head.line = final.epitaph ?? head.line;
     }
-    const badge = head.badge
-      ? `<span class="end-badge">${head.badge}</span>`
-      : '';
+    const lost = this.notSaved();
+    // A replay is someone else's run: nothing on its screen compares with or
+    // claims anything for the viewer's pilot (badge, best, Salvage, invite).
+    const badge =
+      head.badge && !lost && !this.watchingReplay()
+        ? `<span class="end-badge">${head.badge}</span>`
+        : '';
     const of = head.of ? `<small>${head.of}</small>` : '';
     const killer =
       outcome === 'death'
@@ -224,8 +229,8 @@ export class RunEndScreens {
       timeline,
       outcome,
       layer,
-      // The best layer is a full run's record.
-      bestAtStart: sector ? 0 : this.bestAtStart,
+      // The best layer is a full run's record, and the viewer's.
+      bestAtStart: sector || this.watchingReplay() ? 0 : this.bestAtStart,
       sector,
     });
     const progression = this.progression();
@@ -252,7 +257,11 @@ export class RunEndScreens {
       )
       .join('');
     const award = salvageLine(this.hangar().lastAward);
-    const salvage = `<p class="end-salvage">${glyphMarkup('salvage')}<span class="end-salvage__v">${award.amount}</span><span>${award.text}</span></p>`;
+    const salvage = this.watchingReplay()
+      ? ''
+      : lost
+        ? '<p class="end-salvage">Not saved: this pilot was changed in another tab.</p>'
+        : `<p class="end-salvage">${glyphMarkup('salvage')}<span class="end-salvage__v">${award.amount}</span><span>${award.text}</span></p>`;
     return `<header class="end-head">
         <p class="end-kicker">${head.kicker}</p>
         <h1 class="end-title">${head.title}${of}</h1>
@@ -270,6 +279,14 @@ export class RunEndScreens {
       </div>`;
   }
 
+  // Another tab changed the pilot: this run kept nothing (HangarService.award),
+  // so the screen claims no Salvage, no best and no sector opened, and starts
+  // no run from this tab (menuButtons.js): its way out is back to the start
+  // gate, where Continue loads the pilot as it now is.
+  notSaved() {
+    return Boolean(this.hangar().lastAward?.lost);
+  }
+
   showGameOverScreen(payload) {
     // Show gameover as overlay so game canvas stays visible with asteroids wandering
     this.showScreen('gameover', { overlay: true, show: true });
@@ -279,25 +296,45 @@ export class RunEndScreens {
     const refs = this.refs.gameOver;
     const numbers = runNumbers(data, 'death');
     refs.body.innerHTML = this.bodyMarkup('death', data, numbers);
-    refs.invite.innerHTML = inviteLine({
-      outcome: 'death',
-      layer: numbers.layer,
-      bestAtStart: this.bestAtStart,
-      rush: data.rush ?? null,
-      sector: sectorById(data.sector?.id),
-    });
+    refs.invite.innerHTML =
+      this.notSaved() || this.watchingReplay()
+        ? ''
+        : inviteLine({
+            outcome: 'death',
+            layer: numbers.layer,
+            bestAtStart: this.bestAtStart,
+            rush: data.rush ?? null,
+            sector: sectorById(data.sector?.id),
+          });
     refs.seed.textContent = this.difficulty().runLabel();
     refs.copySeedBtn.textContent = 'Copy seed link';
     // The run's retry, while it's left, comes first: the bright look, the
     // ⏎ / A hint, and the focus once the buttons wake after the lockout, so
     // a key held through the death neither spends it nor starts a new run.
-    // A retry spent stays off.
+    // A retry spent stays off. A replay's way on is the menu alone (the
+    // session starts nothing from it); a Retry it recorded presses itself.
     const { retryBtn, restartBtn, quitBtn } = refs;
-    const primary = retryBtn && !retryBtn.disabled ? retryBtn : restartBtn;
-    [restartBtn, retryBtn].forEach((button) =>
+    const lost = this.notSaved();
+    const menuOnly = lost || this.watchingReplay();
+    [retryBtn, restartBtn].forEach((button) =>
+      button?.classList.toggle('hidden', menuOnly)
+    );
+    if (quitBtn) quitBtn.textContent = lost ? 'Back to start' : 'Quit to menu';
+    quitBtn?.classList.toggle('end-btn--quiet', !menuOnly);
+    // Not saved, or a replay, nothing is left to lose: the way out goes at
+    // one press, as the victory screen's does (PauseScreen asks twice
+    // otherwise).
+    quitBtn?.toggleAttribute('data-quits-at-once', menuOnly);
+    const primary = menuOnly
+      ? quitBtn
+      : retryBtn && !retryBtn.disabled
+        ? retryBtn
+        : restartBtn;
+    [restartBtn, retryBtn, quitBtn].forEach((button) =>
       button?.classList.toggle('end-btn--primary', button === primary)
     );
-    primary?.prepend(...refs.hints);
+    // Not on the way out: its label, set at each death, replaces what it holds.
+    if (!menuOnly) primary?.prepend(...refs.hints);
     const buttons = [restartBtn, retryBtn, quitBtn].filter(
       (button) => button && !button.disabled
     );
@@ -331,25 +368,34 @@ export class RunEndScreens {
     const refs = this.refs.victory;
     const { mode = FIRST_RUN_MODE } = data;
     const sector = sectorById(data.sector?.id);
-    const next = sectorById(data.sector?.next);
+    // Not saved: the next sector did not open, so nothing offers it; nor
+    // does a replay, whose way on is the menu alone (no Continue, no New
+    // Mission, no count of the viewer's endings).
+    const watched = this.watchingReplay();
+    const next =
+      this.notSaved() || watched ? null : sectorById(data.sector?.next);
     refs.body.innerHTML = this.bodyMarkup(
       'victory',
       data,
       runNumbers(data, 'victory'),
       finale ? STORY.ending[ending] ?? { title: 'Sovereign down' } : null
     );
-    refs.invite.innerHTML = finale
-      ? `<span class="end-endings">Endings found <b>${loadRecords().endings.length} / ${ENDINGS.length}</b></span>`
-      : inviteLine({
-          outcome: 'victory',
-          rush: data.rush ?? null,
-          sector,
-          next,
-        });
+    refs.invite.innerHTML =
+      finale && !watched
+        ? `<span class="end-endings">Endings found <b>${loadRecords().endings.length} / ${ENDINGS.length}</b></span>`
+        : this.notSaved() || watched
+          ? ''
+          : inviteLine({
+              outcome: 'victory',
+              rush: data.rush ?? null,
+              sector,
+              next,
+            });
     // A Boss Rush or a sector run ends here: no Deep Field after it; a
     // sector won opens the next one, and the map is where it goes back to
     // (ui/CampaignMap.js).
-    refs.continueBtn?.classList.toggle('hidden', !mode.goesOnAfterVictory);
+    const goesOn = mode.goesOnAfterVictory && !watched;
+    refs.continueBtn?.classList.toggle('hidden', !goesOn);
     if (refs.nextBtn) {
       refs.nextBtn.classList.toggle('hidden', !next);
       refs.nextBtn.dataset.sector = next?.id ?? '';
@@ -363,16 +409,23 @@ export class RunEndScreens {
       }
     }
     // The final card: back to the map (first) or the main menu, nothing else.
-    refs.restartBtn?.classList.toggle('hidden', finale);
-    refs.menuBtn?.classList.toggle('hidden', !finale);
+    // Not saved: back to the start gate, and the Deep Field's rest of the run.
+    const lost = this.notSaved();
+    refs.restartBtn?.classList.toggle('hidden', finale || lost || watched);
+    refs.menuBtn?.classList.toggle('hidden', !finale || lost || watched);
     if (refs.quitBtn) {
-      refs.quitBtn.textContent = finale
-        ? 'Campaign'
-        : sector
-          ? 'Campaign map'
-          : 'Quit to menu';
-      refs.quitBtn.classList.toggle('end-btn--primary', finale);
-      refs.quitBtn.classList.toggle('end-btn--quiet', !finale);
+      refs.quitBtn.textContent = lost
+        ? 'Back to start'
+        : watched
+          ? 'Quit to menu'
+          : finale
+            ? 'Campaign'
+            : sector
+              ? 'Campaign map'
+              : 'Quit to menu';
+      const first = finale || watched || (lost && !goesOn);
+      refs.quitBtn.classList.toggle('end-btn--primary', first);
+      refs.quitBtn.classList.toggle('end-btn--quiet', !first);
     }
 
     const buttons = [
@@ -390,13 +443,16 @@ export class RunEndScreens {
       buttons.forEach((button) => {
         if (button) button.disabled = false;
       });
-      const primary = finale
-        ? refs.quitBtn
-        : next
-          ? refs.nextBtn
-          : mode.goesOnAfterVictory
-            ? refs.continueBtn
-            : refs.restartBtn;
+      const primary =
+        finale || watched
+          ? refs.quitBtn
+          : next
+            ? refs.nextBtn
+            : goesOn
+              ? refs.continueBtn
+              : lost
+                ? refs.quitBtn
+                : refs.restartBtn;
       this.focusAfterLockout(this.victoryLayer, primary);
     }, SCREEN_INPUT_LOCKOUT_MS);
   }
@@ -407,7 +463,7 @@ export class RunEndScreens {
    * last sector, never on a replay.
    */
   opensChoice(sectorId) {
-    return sectorId === ENDING_SECTOR && !this.replay;
+    return sectorId === ENDING_SECTOR && !this.watchingReplay();
   }
 
   /**

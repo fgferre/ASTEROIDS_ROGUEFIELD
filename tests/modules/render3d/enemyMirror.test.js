@@ -5,6 +5,7 @@ import { ASTEROID_VARIANTS } from '../../../src/data/enemies/asteroid-configs.js
 import { BREAK_SECONDS } from '../../../src/modules/render3d/dissolve.js';
 import {
   EnemyMirror,
+  buildEnemyMirror,
   FOG_DIM,
   FOG_FADE_SECONDS,
   hullHeading,
@@ -19,6 +20,27 @@ import { LENS } from '../../../src/modules/render3d/enemies/sentinels/kit.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
 describe('EnemyMirror', () => {
+  it('builds in slices (the loading screen) to the same views, in the same order', () => {
+    const types = (mirror) => {
+      const list = [];
+      mirror.scene.traverse((object) => list.push(object.type));
+      return list;
+    };
+    const whole = new EnemyMirror(THREE, new THREE.Scene(), (fn) => fn());
+    const steps = buildEnemyMirror(THREE, new THREE.Scene(), (fn) => fn());
+    let slices = 0;
+    let step = steps.next();
+    while (!step.done) {
+      slices += 1;
+      step = steps.next();
+    }
+    expect(slices).toBeGreaterThan(1);
+    expect(types(step.value)).toEqual(types(whole));
+    expect(Object.keys(step.value.sentinelViews)).toEqual(
+      Object.keys(whole.sentinelViews)
+    );
+  });
+
   it('builds every registered enemy in the look its content file picks', () => {
     const mirror = new EnemyMirror(THREE, new THREE.Scene(), (fn) => fn());
     const roster = listContent('enemies');

@@ -229,6 +229,12 @@ export default class HangarService {
       };
       return this.lastAward;
     }
+    // Another tab changed this pilot: storage would drop the write, so
+    // announce nothing; the end screen says the run was not saved.
+    if (isPilotStale()) {
+      this.lastAward = { lost: true };
+      return this.lastAward;
+    }
     const wave = runSummary.wave;
     const layer = typeof wave === 'number' ? wave : wave?.current;
     const multiplier = this.difficulty.getModifiers().salvage;

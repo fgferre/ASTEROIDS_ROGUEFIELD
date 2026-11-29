@@ -29,13 +29,16 @@
 // over it without `element` (ui/padPointer.js). All but `name` and `passes`
 // may be left out. While any layer is up, nothing held moves the ship
 // (InputSystem.sampleInputFrame).
+// What a screen holds (the run, the scene clock) is said by its name in the
+// one table of holds (services/session/runHolds.js): its layer pushed holds,
+// removed lets go; the cinematics playing are a scene there.
 
-// Settings opens over any screen but the ending's acts: they do not hold the
-// run and play on wall-clock time (their beats, the renderer's beat
-// animation, the voice queue), so they would go on under Settings and the
-// end of act 1 would open the choice under it. Pausing them is a larger
-// change that reaches into render3d.
-const NO_SETTINGS_IN = ['revelation', 'ending'];
+import { runHolds } from '../../services/session/runHolds.js';
+
+// Settings opens over every cinematic, the ending's acts included: the scene
+// stops under it where it is (runHolds) and goes on when it closes; a screen
+// opened under it (the choice an act skipped before it asks for) hears
+// nothing until it closes (`push`).
 // A cinematic that holds the run takes Start as its skip key: the pause
 // passes only in the ones that play on, the epilogue and a Warden's arrival.
 const PAUSE_IN = ['epilogue', 'arrival'];
@@ -56,12 +59,19 @@ class InputLayerStack {
       this.key = { event, layer, taken: Boolean(layer?.onKey?.(event)) };
     };
     this.onKeyUp = (event) => this.top()?.onKeyUp?.(event);
-    this.onCinematicStarted = (event) => (this.cinematic = event?.kind);
-    this.onCinematicEnded = () => (this.cinematic = null);
+    this.onCinematicStarted = (event) => {
+      this.cinematic = event?.kind;
+      runHolds.hold('cinematic');
+    };
+    this.onCinematicEnded = () => {
+      this.cinematic = null;
+      runHolds.release('cinematic');
+    };
   }
 
   /** At boot (InputSystem): the key listeners, and the cinematics heard on
-   * `bus`; the stack starts empty (a second install replaces the first). */
+   * `bus`; the stack starts empty, nothing held (a second install replaces
+   * the first). */
   install(bus) {
     this.window?.removeEventListener('keydown', this.onKeyDown, true);
     this.window?.removeEventListener('keyup', this.onKeyUp, true);
@@ -77,15 +87,17 @@ class InputLayerStack {
     window.addEventListener('keyup', this.onKeyUp, true);
     bus?.on('cinematic-started', this.onCinematicStarted);
     bus?.on('cinematic-ended', this.onCinematicEnded);
+    runHolds.reset();
   }
 
   /** A screen opened: its layer goes on top, or under Settings when that
    * is up (the cards after a scene, the victory after the epilogue): what
    * is shown under Settings hears nothing until it closes. */
   push(layer) {
-    this.remove(layer);
+    this.layers = this.layers.filter((entry) => entry !== layer);
     const under = this.top()?.staysOnTop ? 1 : 0;
     this.layers.splice(this.layers.length - under, 0, layer);
+    runHolds.hold(layer.name);
   }
 
   /** The menu's own keys (the campaign map, Escape back to the title):
@@ -94,9 +106,12 @@ class InputLayerStack {
     this.base.push(onKey);
   }
 
-  /** A screen closed: its layer leaves, wherever it is. */
-  remove(layer) {
+  /** A screen closed: its layer leaves, wherever it is, and lets go of what
+   * it held; `keepHold`: its hold stays until it comes back (Settings handing
+   * the run to the HUD editor, its own page, which gives it back). */
+  remove(layer, { keepHold = false } = {}) {
     this.layers = this.layers.filter((entry) => entry !== layer);
+    if (!keepHold) runHolds.release(layer.name);
   }
 
   top() {
@@ -133,9 +148,7 @@ class InputLayerStack {
    * `event` (a keydown; none for the pad or touch) reaches the game. */
   passes(action, event) {
     if (action === 'openSettings') {
-      return (
-        !NO_SETTINGS_IN.includes(this.cinematic) && !this.top()?.noSettings
-      );
+      return !this.top()?.noSettings;
     }
     if (action === 'pause' && this.cinematic) {
       if (!PAUSE_IN.includes(this.cinematic)) return false;

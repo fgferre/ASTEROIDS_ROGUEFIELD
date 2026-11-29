@@ -1,6 +1,11 @@
 // src/services/DifficultyService.js
 
-import { holdProgress, loadJSON, saveProgress } from '../core/storage.js';
+import {
+  holdProgress,
+  isProgressHeld,
+  loadJSON,
+  saveProgress,
+} from '../core/storage.js';
 import { FIRST_RUN_MODE } from '../core/runMode.js';
 import {
   DEFAULT_DIFFICULTY,
@@ -53,6 +58,15 @@ export function dailySeed(dateKey) {
 export function dailyLabel(dateKey) {
   const [, month, day] = dateKey.split('-').map(Number);
   return `DAILY FIELD · ${day} ${MONTHS[month - 1]}`;
+}
+
+/** The difficulty the pilot chose for the next runs: the Hangar's Pressure
+ * `rung` (0 for none), else the Settings `preset`. The menu shows it and a
+ * run flies it (getSelectedDifficulty), one rule for both. */
+export function chosenDifficulty(preset, rung) {
+  return rung > 0
+    ? pressureId(rung)
+    : difficultyId(preset) ?? DEFAULT_DIFFICULTY;
 }
 
 /** The shareable link that replays `seed` at `difficulty`. */
@@ -113,7 +127,6 @@ export default class DifficultyService {
     this.urlDifficulty = difficultyId(urlParam('difficulty'));
     this.replayDifficulty = null;
     this.replayDateKey = null;
-    this.replayRun = false;
     this.mode = FIRST_RUN_MODE;
     this.dateKey = null;
     this.runDifficulty = null;
@@ -136,9 +149,10 @@ export default class DifficultyService {
     if (this.mode.forcedDifficulty) return this.mode.forcedDifficulty;
     return (
       this.urlDifficulty ??
-      (this.pressure > 0 ? pressureId(this.pressure) : null) ??
-      difficultyId(this.settings.getSetting('gameplay', 'difficulty')) ??
-      DEFAULT_DIFFICULTY
+      chosenDifficulty(
+        this.settings.getSetting('gameplay', 'difficulty'),
+        this.pressure
+      )
     );
   }
 
@@ -171,8 +185,10 @@ export default class DifficultyService {
       ? this.replayDateKey ?? this.todayKey()
       : null;
     this.runDifficulty = this.getSelectedDifficulty();
-    this.replayRun = this.replayDifficulty !== null;
-    holdProgress(this.replayRun || this.demo);
+    // An armed replay (useReplay) keeps no progress from here: the session's
+    // `state.watchingReplay` only comes on once the run is up, after the
+    // run's start has already written the records (its run count).
+    holdProgress(this.replayDifficulty !== null || this.demo);
     this.replayDifficulty = null;
     this.replayDateKey = null;
     if (!mode.usesTodaysSeed) {
@@ -212,10 +228,11 @@ export default class DifficultyService {
 
   /**
    * Raises today's record when the run was a Daily Field. A replayed Daily
-   * Field may be another day's: it leaves the record alone.
+   * Field may be another day's: it leaves the record alone (so does a demo
+   * run), as it keeps no progress.
    */
   recordRun({ layer, time }) {
-    if (!this.mode.writesTodaysRecord || this.replayRun) return null;
+    if (!this.mode.writesTodaysRecord || isProgressHeld()) return null;
     return updateDailyRecord({ dateKey: this.dateKey, layer, time });
   }
 

@@ -41,6 +41,7 @@ import { EndingHome, isHomeBeat } from './endingHome.js';
 import { LastImage } from './endingTwin.js';
 import { RING } from './ring/ringShape.js';
 import { pointStrength } from './three.js';
+import { sceneClock } from '../../core/sceneClock.js';
 
 const BEATS = new Set(REVELATION_BEATS.map((beat) => beat.id));
 const ALL_BEATS = new Set([
@@ -209,7 +210,7 @@ export class EndingScene {
   hold(id, durationMs, frozenAt) {
     if (!this.active) this.begin();
     this.beat = id;
-    this.startedAt = performance.now();
+    this.startedAt = sceneClock.now();
     this.durationMs = Math.max(1, durationMs);
     this.frozenAt = frozenAt;
   }
@@ -262,10 +263,10 @@ export class EndingScene {
 
   /**
    * Loading screen, after the opening's: the last image's slip built on its
-   * Wake, compiled and uploaded (LastImage; `post`: the composer draws).
+   * Wake, compiled and uploaded (LastImage).
    */
-  warm(compile, post) {
-    this.last.warm(compile, post);
+  warm(compile) {
+    this.last.warm(compile);
   }
 
   /** Loading screen, after the opening's: the beats at home drawn once. */
@@ -307,7 +308,7 @@ export class EndingScene {
 
   get progress() {
     if (this.frozenAt !== null) return Math.min(1, Math.max(0, this.frozenAt));
-    return Math.min(1, (performance.now() - this.startedAt) / this.durationMs);
+    return Math.min(1, (sceneClock.now() - this.startedAt) / this.durationMs);
   }
 
   /**

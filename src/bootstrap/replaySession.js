@@ -1,6 +1,10 @@
-// Records every run and plays back `?replay=<url>` recordings.
+// Records every run, saves it as a file (the dev F9) and plays back
+// `?replay=<url>` recordings.
 //
-// Recording starts when a run starts ('game-started') and stops at death; the
+// Recording starts when a run starts ('game-started') and stops at death,
+// going on from the death's step after a Retry (recorded as a hand-over, as
+// is the victory's Continue into the Deep Field, at the step it was pressed
+// at); a sector run that carried its build in keeps that build. The
 // run's seed, difficulty and Daily Field day come from the difficulty service,
 // its mode from the session and its control scheme and Stick Sensitivity (and
 // each change of it from the pause) from the player. An armed recording sets
@@ -13,15 +17,26 @@
 // InputSystem's per-step seam (`setInputSource`); level-up
 // picks (and the rerolls/banishes before them) are recorded in order and
 // re-applied at the next frame boundary, which is when a player's click lands
-// too (the loop stops stepping on level-up). A chest's cards, which wait for
+// too (the loop stops stepping on level-up). A recorded Retry is pressed as
+// soon as the death's screen is up; a recorded Continue before the step it
+// was pressed at, its victory screen kept shut. A chest's cards, which wait for
 // Continue, go on their own once the last has had its reveal, and the flight
 // briefing as soon as it takes Continue; the run is paused under them, so the
 // moment they go does not change it.
 
-import { createPlayer, createRecorder, deserialize } from '../core/replay.js';
+import {
+  REPLAY_VERSION,
+  createPlayer,
+  createRecorder,
+  deserialize,
+  serialize,
+} from '../core/replay.js';
 import { CHEST_REVEAL_MS } from '../data/pickups.js';
+import UPGRADE_LIBRARY from '../data/upgrades/index.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { replayModeOptions } from '../core/runMode.js';
+import { debugLog } from '../core/debugLogging.js';
+import { downloadJSON } from '../utils/PerformanceMonitor.js';
 
 /** `?replay=<url>` value, or null. */
 export function getReplayUrl() {
@@ -29,6 +44,18 @@ export function getReplayUrl() {
     return null;
   }
   return new URLSearchParams(window.location.search).get('replay') || null;
+}
+
+/**
+ * The address's `search` without its `replay` link, every other parameter
+ * kept; null when it has none.
+ */
+export function withoutReplay(search) {
+  const params = new URLSearchParams(search);
+  if (!params.has('replay')) return null;
+  params.delete('replay');
+  const rest = params.toString();
+  return rest ? `?${rest}` : '';
 }
 
 /** A replay link that never answers must not hold the game at "Loading the game". */
@@ -75,6 +102,41 @@ async function readCapped(response) {
   }
 }
 
+// Each card of the game with its ranks: a carried build holds no other.
+const CARD_RANKS = new Map(
+  UPGRADE_LIBRARY.map((card) => [card.id, card.levels.length])
+);
+
+/** Checks a recording's text: too large or invalid throws. */
+export function parseRecording(text) {
+  if (text.length > REPLAY_MAX_BYTES) {
+    throw new Error('[replay] Recording is too large');
+  }
+  return deserialize(text, { cardRanks: CARD_RANKS });
+}
+
+const pad = (value) => String(value).padStart(2, '0');
+
+/** 'asteroid-roguefield-daily-2026-11-28-2314.json' (the local time `at`). */
+export function replayFileName(recording, at = new Date()) {
+  const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  const time = `${pad(at.getHours())}${pad(at.getMinutes())}`;
+  // The recording's mode (core/replay.js REPLAY_MODES), in kebab case.
+  const mode = recording.mode.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  return `asteroid-roguefield-${mode}-${day}-${time}.json`;
+}
+
+/**
+ * Downloads the run's recording so far (the dev F9; the controller below
+ * keeps it on the session); false when the run has none.
+ */
+export function saveRunReplay(session) {
+  const recording = session.replayRecorder?.toJSON();
+  if (!recording) return false;
+  downloadJSON(replayFileName(recording), serialize(recording));
+  return true;
+}
+
 export async function fetchRecording(url) {
   const href = resolveReplayUrl(url);
   const controller = new AbortController();
@@ -84,7 +146,7 @@ export async function fetchRecording(url) {
     if (!response.ok) {
       throw new Error(`[replay] ${href}: HTTP ${response.status}`);
     }
-    return deserialize(await readCapped(response));
+    return parseRecording(await readCapped(response));
   } finally {
     clearTimeout(timer);
   }
@@ -106,7 +168,28 @@ export function createReplayController({
   let recorder = null;
   let player = null;
   let armedRecording = null;
+  // A replay started and not yet left.
+  let replayed = false;
+  // The replay is left (the menu: the session starts no run of the viewer's
+  // before it): the address stops pointing at it, so a reload opens the
+  // game, not the replay again; while it plays, a reload still replays it.
+  const leaveReplay = () => {
+    if (!replayed) return;
+    replayed = false;
+    // No page (the headless runs): no address.
+    if (typeof window === 'undefined') return;
+    const { pathname, search, hash } = window.location;
+    const rest = withoutReplay(search);
+    if (rest === null) return;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${pathname}${rest}${hash}`
+    );
+  };
   let pickPending = false;
+  // A replay's ship died where its recording holds a Retry.
+  let retryDue = false;
   // When a replay's chest cards, all revealed, go (Date.now ms), or null.
   let chestDoneAt = null;
   // The viewer's own Stick Sensitivity while a replay flies the recorded one.
@@ -123,8 +206,17 @@ export function createReplayController({
   };
 
   const replaySource = () => {
-    const frame = player.frameAt(runStep());
-    if (frame) playerService.stickSensitivity = player.stickAt(runStep());
+    const step = runStep();
+    // The victory's Continue goes before the step it was pressed at, as the
+    // player's did (no step runs under the victory screen). Only the effects'
+    // clock has run for this step, and nothing of a Continue reaches it.
+    const event = player.peekEvent();
+    if (event?.type === 'continue' && event.step <= step) {
+      player.takeEvent();
+      session.runEnd.continueBeyondVictory();
+    }
+    const frame = player.frameAt(step);
+    if (frame) playerService.stickSensitivity = player.stickAt(step);
     if (!frame) {
       // Recording over: hand control back to the devices.
       input.setInputSource(null);
@@ -133,15 +225,19 @@ export function createReplayController({
     return frame;
   };
 
-  eventBus.on('game-started', ({ carried = false } = {}) => {
+  eventBus.on('game-started', ({ build = null } = {}) => {
     runStartStep = getStep();
     pickPending = false;
+    retryDue = false;
 
     if (armedRecording) {
       player = createPlayer(armedRecording);
       viewerStick ??= playerService.stickSensitivity;
       armedRecording = null;
+      replayed = true;
       recorder = null;
+      // Someone else's run: nothing of it is the viewer's to save.
+      session.replayRecorder = null;
       input.setInputSource(replaySource);
       return;
     }
@@ -150,14 +246,6 @@ export function createReplayController({
     if (viewerStick) {
       playerService.stickSensitivity = viewerStick;
       viewerStick = null;
-    }
-    // A run that carries a build from the sector before cannot be played
-    // back from its seed alone: it is not recorded.
-    if (carried) {
-      recorder = null;
-      session.replayRecorder = null;
-      input.setInputSource(null);
-      return;
     }
     recorder = createRecorder({
       seed: difficulty.getRunSeed(),
@@ -168,6 +256,8 @@ export function createReplayController({
       sector: session.mode.sector?.id ?? null,
       stick: playerService.stickSensitivity,
       hangar: hangar.getRunSetup(),
+      // A sector run that carries the build of the sector before.
+      build,
     });
     session.replayRecorder = recorder;
     input.setInputSource(recordSource);
@@ -182,23 +272,59 @@ export function createReplayController({
     if (viewerStick) viewerStick = value;
   });
 
+  // The run's steps stop at the death: the field plays on under the end
+  // screen for as long as the clock keeps it up, and a Retry rewinds all of
+  // that to the death. A replay that recorded one waits for it. A death
+  // after the victory is not the run's (the session ignores it): the ship
+  // comes back with the Continue, and the recording goes on.
   eventBus.on('player-died', () => {
+    if (session.getSessionState() === 'victory') return;
     recorder = null;
-    player = null;
     input.setInputSource(null);
+    if (player?.peekEvent()?.type === 'retry') {
+      retryDue = true;
+      return;
+    }
+    player = null;
   });
 
-  // A Retry plays on past the death the recording ends at: the recording no
-  // longer tells this run, so it is not offered (the dev F9).
-  eventBus.on('session-retry-countdown', () => {
-    session.replayRecorder = null;
+  // The ship back from its death: the run's steps go on from the death's.
+  eventBus.on('screen-changed', ({ screen, source } = {}) => {
+    if (screen === 'menu') leaveReplay();
+    if (source !== 'retry-complete') return;
+    if (player) {
+      retryDue = false;
+      const event = player.takeEvent();
+      runStartStep = getStep() - (event?.step ?? runStep());
+      input.setInputSource(replaySource);
+      return;
+    }
+    recorder = session.replayRecorder;
+    if (!recorder) return;
+    runStartStep = getStep() - recorder.steps;
+    recorder.recordEvent(recorder.steps, 'retry');
+    input.setInputSource(recordSource);
+  });
+
+  // A run won by shots still flying under its death's screen goes on from
+  // steps its recording never took: its recording is dropped.
+  eventBus.on('run-continued', () => {
+    if (recorder) recorder.recordEvent(runStep(), 'continue');
+    else session.replayRecorder = null;
+  });
+
+  // "Equip for me" (session/headStart.js): one hand-over, its picks in it.
+  let equipping = false;
+  eventBus.on('head-start-equip', ({ phase } = {}) => {
+    equipping = phase === 'start';
+    if (equipping && recorder) recorder.recordEvent(runStep(), 'equip');
   });
 
   // A pick answers an offer on screen; a chest's cards (collectibles/
   // chests.js) land with none up, and the replayed run grants them itself.
   eventBus.on('upgrade-applied', (payload = {}) => {
     const picked = progression.pendingUpgradeOptions.length > 0;
-    if (recorder && payload.upgradeId && picked) {
+    if (recorder && payload.upgradeId && picked && !equipping) {
       recorder.recordUpgrade(runStep(), payload.upgradeId);
     }
   });
@@ -252,15 +378,32 @@ export function createReplayController({
         ...replayModeOptions(recording.mode),
         sector: recording.sector ?? null,
         hull: recording.hull,
+        build: recording.build ?? null,
       };
     },
     /**
-     * Once per frame, before the fixed steps: passes a chest's cards and the
-     * flight briefing (as soon as it takes Continue), and applies a pending
-     * replay pick after the rerolls/banishes/holds recorded before it.
+     * Once per frame, before the fixed steps: presses a recorded Retry once
+     * the death's screen is up, keeps a recorded Continue's victory screen
+     * shut, passes a chest's cards and the flight briefing (as soon as it
+     * takes Continue), and applies a pending replay pick after the
+     * rerolls/banishes/holds recorded before it.
      */
     tick() {
       if (!player) {
+        return;
+      }
+      // A recorded Continue is pressed at its step (the run's own), not when
+      // this victory screen would open on the clock: it does not open.
+      if (
+        player.peekEvent()?.type === 'continue' &&
+        session.getSessionState() === 'victory'
+      ) {
+        session.runEnd.clearPendingGameOverTransition();
+      }
+      // The recorded Retry, as soon as the death's screen is up.
+      if (retryDue && session.getScreen() === 'gameover') {
+        retryDue = false;
+        if (!session.retry.requestRetry({ source: 'replay' })) player = null;
         return;
       }
       passChestCards();
@@ -269,8 +412,13 @@ export function createReplayController({
         return;
       }
       pickPending = false;
-      let entry = player.takeUpgrade();
-      while (entry?.action) {
+      // "Equip for me" on this offer: the rerolls/banishes/holds made on it
+      // first, then the head start's picks left, made the same way.
+      const event = player.peekEvent();
+      const equip = event?.type === 'equip' && event.step <= runStep();
+      let entry = player.peekUpgrade();
+      while (entry?.action && (!equip || entry.step <= event.step)) {
+        player.takeUpgrade();
         const options =
           entry.action === 'reroll'
             ? progression.rerollUpgradeOptions()
@@ -282,8 +430,18 @@ export function createReplayController({
           ui.showGameUI();
           return;
         }
-        entry = player.takeUpgrade();
+        entry = player.peekUpgrade();
       }
+      // A pick made by hand before it, on an earlier offer, goes first.
+      if (equip && !(entry && entry.step <= event.step)) {
+        player.takeEvent();
+        session.headStart.equipRest();
+        // Its picks dealt their offers unseen, with no pick of the file's.
+        pickPending = false;
+        ui.showGameUI();
+        return;
+      }
+      entry = player.takeUpgrade();
       if (entry && progression.applyUpgrade(entry.upgradeId)) {
         ui.showGameUI();
       }
@@ -291,16 +449,26 @@ export function createReplayController({
   };
 }
 
+// Why a replay did not open, from the error deserialize() threw: its
+// version, older or newer than this game's; anything else (no version at
+// all included) could not be read.
+function replayNoticeText(message = '') {
+  const version = Number(/version (\d+)/.exec(message)?.[1]);
+  if (version < REPLAY_VERSION) {
+    return "This replay was made with an older version of the game and can't be played.";
+  }
+  return version > REPLAY_VERSION
+    ? 'This replay is from a newer version of the game.'
+    : "This replay couldn't be loaded.";
+}
+
 /**
  * Tells the player, on screen, why a `?replay=` did not open. It stays until
  * the first key or click: the loading screen outlasts any timer.
  */
 export function showReplayNotice(error) {
-  const refused = /version/.test(error?.message ?? '');
   const notice = document.createElement('div');
-  notice.textContent = refused
-    ? "This replay was made with an older version of the game and can't be played."
-    : "This replay couldn't be loaded.";
+  notice.textContent = replayNoticeText(error?.message);
   Object.assign(notice.style, {
     position: 'fixed',
     left: '50%',
@@ -318,4 +486,25 @@ export function showReplayNotice(error) {
   const dismiss = () => notice.remove();
   window.addEventListener('keydown', dismiss, { once: true });
   window.addEventListener('pointerdown', dismiss, { once: true });
+}
+
+/**
+ * Clicks the menu start button and waits for the first wave to begin, so a
+ * replay (and the dev scenes) runs without manual input. Bounded wait;
+ * failures are debug-logged.
+ */
+export async function startRun(enemiesService) {
+  // Clicking before the menu loader finishes lets it re-show the menu over
+  // the running game.
+  const loadingScreen = document.getElementById('loading-screen');
+  for (let i = 0; i < 240 && loadingScreen; i++) {
+    if (loadingScreen.classList.contains('hidden')) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  document.getElementById('start-game-btn')?.click();
+  for (let i = 0; i < 80; i++) {
+    if (enemiesService?.waveManager?.waveInProgress) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  debugLog('[replay] Run did not start within 20s');
 }

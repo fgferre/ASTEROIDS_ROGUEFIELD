@@ -27,6 +27,7 @@ import {
 import { IS_DEV } from '../core/env.js';
 import RandomService from '../core/RandomService.js';
 import { resolveService } from '../core/serviceUtils.js';
+import { sceneClock } from '../core/sceneClock.js';
 import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
 import {
   AUDIO_BIG_MOMENT_DUCK,
@@ -63,6 +64,7 @@ class AudioSystem extends BaseSystem {
     this.effectsGain = null;
     this.voiceGain = null;
     this.initialized = false;
+    this._initPromise = null;
     this.sounds = new Map();
     this.settings = resolveService('settings', this.dependencies);
     this.random =
@@ -378,32 +380,58 @@ class AudioSystem extends BaseSystem {
     document.addEventListener('touchstart', initOnInteraction, true);
   }
 
+  /**
+   * Builds the audio graph once. Every caller (the first-gesture listeners and
+   * the session service, none awaiting each other) shares the same pending
+   * build, so two gestures a millisecond apart cannot make two contexts. A
+   * failed build clears the shared promise so a later call can retry.
+   */
   async init() {
     if (this.initialized) return;
+    if (!this._initPromise) {
+      this._initPromise = this._buildGraph().finally(() => {
+        this._initPromise = null;
+      });
+    }
+    return this._initPromise;
+  }
 
+  async _buildGraph() {
+    let context = null;
     try {
-      this.context = new (window.AudioContext || window.webkitAudioContext)();
-      await this.context.resume();
+      context = new (window.AudioContext || window.webkitAudioContext)();
+      await context.resume();
 
-      this.masterGain = this.context.createGain();
-      this.masterGain.connect(this.context.destination);
+      const masterGain = context.createGain();
+      masterGain.connect(context.destination);
 
       // Soft limiter on the summed buses: music + effects → limiter → master.
-      this.masterLimiter = this.context.createDynamicsCompressor();
-      this.masterLimiter.threshold.value = AUDIO_MASTER_LIMITER.thresholdDb;
-      this.masterLimiter.knee.value = AUDIO_MASTER_LIMITER.kneeDb;
-      this.masterLimiter.ratio.value = AUDIO_MASTER_LIMITER.ratio;
-      this.masterLimiter.attack.value = AUDIO_MASTER_LIMITER.attackSeconds;
-      this.masterLimiter.release.value = AUDIO_MASTER_LIMITER.releaseSeconds;
-      this.masterLimiter.connect(this.masterGain);
+      const masterLimiter = context.createDynamicsCompressor();
+      masterLimiter.threshold.value = AUDIO_MASTER_LIMITER.thresholdDb;
+      masterLimiter.knee.value = AUDIO_MASTER_LIMITER.kneeDb;
+      masterLimiter.ratio.value = AUDIO_MASTER_LIMITER.ratio;
+      masterLimiter.attack.value = AUDIO_MASTER_LIMITER.attackSeconds;
+      masterLimiter.release.value = AUDIO_MASTER_LIMITER.releaseSeconds;
+      masterLimiter.connect(masterGain);
 
-      this.musicGain = this.context.createGain();
-      this.effectsGain = this.context.createGain();
-      this.voiceGain = this.context.createGain();
+      const musicGain = context.createGain();
+      const effectsGain = context.createGain();
+      const voiceGain = context.createGain();
 
-      this.musicGain.connect(this.masterLimiter);
-      this.effectsGain.connect(this.masterLimiter);
-      this.voiceGain.connect(this.masterLimiter);
+      musicGain.connect(masterLimiter);
+      effectsGain.connect(masterLimiter);
+      voiceGain.connect(masterLimiter);
+
+      // Publish the facade's references only once the context is awake and its
+      // slider stages exist; the stages below wire into these.
+      Object.assign(this, {
+        context,
+        masterGain,
+        masterLimiter,
+        musicGain,
+        effectsGain,
+        voiceGain,
+      });
 
       this.applyVolumeToNodes();
       // AUDIO-03 (D-11): splice the DEDICATED duck nodes. The controller creates
@@ -464,7 +492,37 @@ class AudioSystem extends BaseSystem {
     } catch (error) {
       console.warn('Áudio não disponível:', error);
       this.initialized = false;
+      if (context) this._undoBuild(context);
     }
+  }
+
+  /**
+   * A failed build leaves nothing half-built: every part it built on
+   * `context` (the effects bus, the file tracks, the duck stages, the
+   * recorded score) lets go of
+   * it, the published stages drop and the context closes, so a retry builds
+   * all of them again on a new one. What loaded stays (the engine's files,
+   * the screen the menu music follows).
+   */
+  _undoBuild(context) {
+    this.sfxBus.detach();
+    const screen = this.fileTrackManager.currentScreen;
+    this.fileTrackManager.dispose();
+    this.fileTrackManager.currentScreen = screen;
+    this.duckingController.dispose();
+    // The score holds no node yet, only the context and its target.
+    this.sectorScore.init(null, null);
+    if (this.context === context) {
+      Object.assign(this, {
+        context: null,
+        masterGain: null,
+        masterLimiter: null,
+        musicGain: null,
+        effectsGain: null,
+        voiceGain: null,
+      });
+    }
+    context.close().catch(() => {});
   }
 
   /**
@@ -477,6 +535,13 @@ class AudioSystem extends BaseSystem {
    */
   setupEventListeners() {
     registerAudioEventCues(this);
+    // A scene stopped under Settings (core/sceneClock.js): its voice and its
+    // story's or journey's score hold with it.
+    this.unhearScene = sceneClock.onChange((paused) => {
+      const act = paused ? 'pause' : 'resume';
+      this.voiceLines[act]();
+      this.journeyCue[act]();
+    });
   }
 
   updateWaveMusicIntensity(waveEvent = {}) {
@@ -487,6 +552,7 @@ class AudioSystem extends BaseSystem {
     const total = Number(waveEvent?.totalEnemies);
     this.runEnemyCount = Number.isFinite(total) ? Math.max(0, total) : 0;
     this.musicMixer.setRunState({ wave, enemyCount: this.runEnemyCount });
+    this.sectorScore.followLayer(wave);
   }
 
   /** Short music duck on big moments (level-up, large explosions). */
@@ -664,9 +730,12 @@ class AudioSystem extends BaseSystem {
       return;
     }
 
-    // Settings from the menu keep its music, muffled like the in-run pause.
+    // Settings from the menu keep its music, muffled like the in-run pause;
+    // so do the endings' tracks under Settings over a scene (it stops there).
     if (overlay === 'settings') {
-      this.fileTrackManager?.setMuffled(isOpen && source === 'menu');
+      this.fileTrackManager?.setMuffled(
+        isOpen && (source === 'menu' || sceneClock.paused)
+      );
       return;
     }
 
@@ -968,6 +1037,7 @@ class AudioSystem extends BaseSystem {
     if (this.sfxBus && typeof this.sfxBus.dispose === 'function') {
       this.sfxBus.dispose();
     }
+    this.unhearScene?.();
     this.journeyCue.stop();
     this.sectorScore.reset();
     this.voiceLines.clear();

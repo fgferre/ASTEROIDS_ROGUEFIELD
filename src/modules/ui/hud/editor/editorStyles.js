@@ -2,7 +2,7 @@
 //
 // The HUD editor's stylesheet, added while it is open: the stage over the
 // instruments (frames, grid, safe area, guides) and the chrome over the
-// window, in the game's tokens (style.css) — dark glass panels like the
+// window, in the game's tokens (styles/tokens.css) — dark glass panels like the
 // pause screen, Orbitron labels, Rajdhani text, neon only on the selected
 // frame and the guides.
 

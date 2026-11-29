@@ -1,0 +1,1801 @@
+/* ============================================
+   CARD SCREENS — the level-up and the chest's cards (ui/LevelUpScreen.js,
+   ui/ChestCeremony.js, ui/upgradeCard.js), and what they share with the run
+   end screens (runEndScreens.css): as the owner's mock-ups of 20/10 draw
+   them, laid out at 1920 × 1080 and scaled with the window (--u is 1px
+   there). Only the tokens.css tokens, PALETTE colours and their mixes. The
+   pause panel's build is the run end's (runRecap.endBuildMarkup), at its
+   1920 × 1080 size inside the pause panel's fixed width.
+   ============================================ */
+.cards-screen,
+.end-screen,
+.pause-build {
+  --u: min(calc(100vw / 1920), calc(100vh / 1080));
+  --fs: calc(var(--u) * var(--text-scale));
+  --amber: #ffb347; /* PALETTE.shot */
+  --apex: color-mix(in srgb, var(--amber) 35%, white);
+  --boss-light: color-mix(in srgb, var(--boss) 55%, white);
+  --text-faint: rgba(230, 238, 248, 0.38);
+}
+
+.pause-build {
+  --u: 1px;
+}
+
+.cards-screen,
+.end-screen {
+  padding: 0;
+  font-family: var(--font-ui);
+  font-weight: 500;
+  color: var(--text);
+  text-shadow: 0 1px 2px rgba(2, 4, 8, 0.85);
+}
+
+.cards-screen kbd,
+.end-screen kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+  padding: 0 calc(5 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(10 * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+  border: 1px solid rgba(230, 238, 248, 0.28);
+  border-radius: 3px;
+  background: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* The dim over the stopped field; the HUD's build and XP instruments stay
+   lit through it (holes at --hole-a-* and --hole-b-*, LevelUpScreen.js). */
+.cards-screen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --hole: transparent 72%, #000 100%;
+  background: radial-gradient(
+      ellipse 46% 44% at 50% 47%,
+      rgba(2, 4, 8, 0.55),
+      rgba(2, 4, 8, 0)
+    ),
+    rgba(2, 4, 8, 0.64);
+  -webkit-backdrop-filter: blur(calc(2 * var(--u))) saturate(0.8);
+  backdrop-filter: blur(calc(2 * var(--u))) saturate(0.8);
+  -webkit-mask-image: radial-gradient(
+      var(--hole-a-w, 1px) var(--hole-a-h, 1px) at var(--hole-a-x, -999px)
+        var(--hole-a-y, -999px),
+      var(--hole)
+    ),
+    radial-gradient(
+      var(--hole-b-w, 1px) var(--hole-b-h, 1px) at var(--hole-b-x, -999px)
+        var(--hole-b-y, -999px),
+      var(--hole)
+    );
+  -webkit-mask-composite: source-in;
+  mask-image: radial-gradient(
+      var(--hole-a-w, 1px) var(--hole-a-h, 1px) at var(--hole-a-x, -999px)
+        var(--hole-a-y, -999px),
+      var(--hole)
+    ),
+    radial-gradient(
+      var(--hole-b-w, 1px) var(--hole-b-h, 1px) at var(--hole-b-x, -999px)
+        var(--hole-b-y, -999px),
+      var(--hole)
+    );
+  mask-composite: intersect;
+}
+
+:root[data-contrast='high'] :is(.cards-screen, .end-screen)::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(2, 4, 8, 0.9);
+}
+
+/* ---------- LEVEL-UP AND CHEST ---------- */
+.cards-screen .levelup-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding-bottom: calc(60 * var(--u));
+}
+
+.lu-head {
+  display: grid;
+  justify-items: center;
+  gap: calc(10 * var(--u));
+  margin-bottom: calc(30 * var(--u));
+}
+
+.lu-title {
+  display: flex;
+  align-items: center;
+  gap: calc(18 * var(--u));
+  margin: 0;
+  font: inherit;
+}
+
+.lu-rule {
+  width: calc(140 * var(--u));
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--xp) 70%, transparent)
+  );
+}
+
+.lu-rule.is-right {
+  transform: scaleX(-1);
+}
+
+.lu-level {
+  font-family: var(--font-display);
+  color: var(--xp);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.lu-level small {
+  margin-right: calc(10 * var(--u));
+  font-size: calc(13 * var(--fs));
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.lu-level b {
+  font-size: calc(34 * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.lu-sub,
+.lu-picks {
+  margin: 0;
+  font-size: calc(17 * var(--fs));
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+.lu-picks {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  margin-top: calc(4 * var(--u));
+}
+
+.lu-picks__lbl {
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--fs));
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+/* A head start's picks: "Head start 3 / 16" over the level. */
+.lu-headstart {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--fs));
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.lu-headstart b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.lu-picks__slots {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+.lu-slot {
+  width: calc(13 * var(--u));
+  height: calc(13 * var(--u));
+  border: 1px solid rgba(230, 238, 248, 0.45);
+  transform: rotate(45deg);
+}
+
+.lu-slot.is-done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.lu-slot.is-now {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.cards-screen .upgrades-grid {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: calc(26 * var(--u));
+}
+
+/* A card: the rarity on its top edge, in its marks and in its frame. */
+.card {
+  --rar: var(--rarity-common);
+  --fam: var(--text-dim);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: calc(344 * var(--u));
+  min-height: calc(444 * var(--u));
+  margin: 0;
+  padding: calc(22 * var(--u)) calc(24 * var(--u)) 0;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  text-shadow: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(12, 17, 28, 0.92),
+    rgba(6, 9, 16, 0.94)
+  );
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: pointer;
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    outline-color var(--motion-fast) var(--ease-out);
+}
+
+article.card {
+  cursor: default;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: -1px;
+  height: 2px;
+  background: var(--rar);
+  border-radius: 4px 4px 0 0;
+  opacity: 0.8;
+}
+
+.card--common::before {
+  height: 1px;
+  opacity: 0.6;
+}
+
+.card--rare {
+  --rar: var(--rarity-rare);
+}
+
+.card--cursed {
+  --rar: var(--rarity-cursed);
+}
+
+.card--epic {
+  --rar: var(--rarity-epic);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--rar) 9%, rgba(12, 17, 28, 0.92)),
+    rgba(6, 9, 16, 0.94) 38%
+  );
+}
+
+.card--epic::before {
+  opacity: 1;
+  box-shadow:
+    0 0 14px var(--rar),
+    0 0 2px var(--rar);
+}
+
+.card.is-focused {
+  transform: translateY(calc(-10 * var(--u)));
+  border-color: rgba(230, 238, 248, 0.5);
+  outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: calc(5 * var(--u));
+}
+
+.card:focus-visible {
+  outline: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: calc(5 * var(--u));
+}
+
+#levelup-screen.is-banishing .card.is-focused {
+  border-color: var(--danger-line);
+  outline-color: var(--danger);
+}
+
+#levelup-screen.is-holding .card.is-focused,
+.card:has(.card__held) {
+  border-color: color-mix(in srgb, var(--xp) 60%, var(--line));
+  outline-color: var(--xp);
+}
+
+/* The card held for the next level-up's offer. */
+.card__held {
+  position: absolute;
+  top: 0;
+  left: calc(24 * var(--u));
+  z-index: 1;
+  padding: calc(3 * var(--u)) calc(12 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: rgba(6, 9, 16, 0.96);
+  background: var(--xp);
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+
+.card__top {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  height: calc(14 * var(--u));
+}
+
+.card__rar {
+  display: flex;
+  gap: calc(3 * var(--u));
+  transform: skewX(-18deg);
+}
+
+.card__rar i {
+  width: calc(13 * var(--u));
+  height: calc(6 * var(--u));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rar) 40%, transparent);
+}
+
+.card__rar i.is-on {
+  background: var(--rar);
+  box-shadow: none;
+}
+
+.card__rar-name {
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--rar);
+}
+
+.card__key {
+  margin-left: auto;
+}
+
+.card__id {
+  display: flex;
+  align-items: center;
+  gap: calc(14 * var(--u));
+  margin-top: calc(26 * var(--u));
+}
+
+.card__icon {
+  flex: none;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  fill: none;
+  stroke: var(--fam);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--fam) 45%, transparent));
+}
+
+.card__names {
+  display: grid;
+}
+
+.card__name {
+  font-size: calc(27 * var(--fs));
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: 0.01em;
+}
+
+.card__tag {
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  margin-top: calc(6 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(10.5 * var(--fs));
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--fam);
+}
+
+.glyph {
+  flex: none;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  fill: var(--fam);
+}
+
+.glyph.is-off {
+  fill: none;
+  stroke: var(--fam);
+  stroke-width: 1.2;
+  opacity: 0.55;
+}
+
+.card__sep {
+  color: var(--text-faint);
+}
+
+.card__state {
+  color: var(--text);
+}
+
+.card__fx {
+  display: block;
+  margin-top: calc(26 * var(--u));
+  font-size: calc(20 * var(--fs));
+  line-height: 1.32;
+}
+
+.card__fx b {
+  font-weight: 700;
+  color: #fff;
+}
+
+.card__fx2 {
+  display: block;
+  margin-top: calc(10 * var(--u));
+  font-size: calc(17 * var(--fs));
+  line-height: 1.3;
+  color: var(--text-dim);
+}
+
+/* The build line at the card's foot. */
+.card__build {
+  display: grid;
+  gap: calc(8 * var(--u));
+  margin: auto calc(-24 * var(--u)) 0;
+  padding: calc(16 * var(--u)) calc(24 * var(--u)) calc(20 * var(--u));
+  border-top: 1px solid var(--line);
+}
+
+/* The effect keeps clear of the build line when the card grows. */
+.card__fx:has(+ .card__build),
+.card__fx2 {
+  margin-bottom: calc(22 * var(--u));
+}
+
+.card__lbl {
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--fs));
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.card__row {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+}
+
+.card__end {
+  margin-left: auto;
+  font-size: calc(15 * var(--fs));
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+.card__what {
+  font-size: calc(22 * var(--fs));
+  font-weight: 700;
+  line-height: 1;
+  color: var(--fam);
+}
+
+.card__why {
+  margin-top: calc(-2 * var(--u));
+  font-size: calc(16 * var(--fs));
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+
+.card__build--completes {
+  border-top-color: color-mix(in srgb, var(--fam) 55%, transparent);
+  background: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--fam) 16%, transparent),
+    color-mix(in srgb, var(--fam) 3%, transparent)
+  );
+}
+
+.card__build--completes .card__lbl {
+  color: var(--fam);
+}
+
+.card__step {
+  display: flex;
+  align-items: baseline;
+  gap: calc(8 * var(--u));
+  font-size: calc(16 * var(--fs));
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+
+.card__step b {
+  font-size: calc(17 * var(--fs));
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--fam);
+}
+
+.card__at {
+  flex: none;
+  width: calc(38 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(10 * var(--fs));
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+/* Tracks: the HUD build instrument's cells. */
+.track {
+  display: flex;
+  align-items: center;
+  gap: calc(4 * var(--u));
+}
+
+.track-cell {
+  width: calc(30 * var(--u));
+  height: calc(6 * var(--u));
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px rgba(230, 238, 248, 0.32);
+}
+
+.track-cell.is-on {
+  background: var(--fam);
+  box-shadow: none;
+}
+
+.track-cell.is-new {
+  background: var(--fam);
+  box-shadow:
+    0 0 0 1px var(--fam),
+    0 0 10px var(--fam);
+}
+
+.track-notch {
+  width: 1px;
+  height: calc(14 * var(--u));
+  margin: 0 calc(4 * var(--u));
+  background: var(--fam);
+}
+
+/* The weapon card stands apart: gold, cut corners, its shot pattern. */
+.card--weapon {
+  --cut: calc(22 * var(--u));
+  margin-left: calc(30 * var(--u));
+  border: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--xp) 8%, rgba(12, 17, 28, 0.94)),
+    rgba(6, 9, 16, 0.95) 40%
+  );
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+}
+
+.card--weapon::before {
+  display: none;
+}
+
+.card:has(+ .card--weapon)::after {
+  content: '';
+  position: absolute;
+  right: calc(-42 * var(--u));
+  top: calc(40 * var(--u));
+  bottom: calc(40 * var(--u));
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    var(--line) 20% 80%,
+    transparent
+  );
+}
+
+.card--weapon.is-focused,
+.card--weapon:focus-visible {
+  outline: none;
+}
+
+.card__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  pointer-events: none;
+}
+
+.card__frame path {
+  vector-effect: non-scaling-stroke;
+}
+
+.card__frame-outer {
+  stroke: var(--xp);
+  stroke-opacity: 0.85;
+}
+
+.card__frame-inner {
+  stroke: rgba(230, 238, 248, 0.16);
+}
+
+.card__frame-edge {
+  stroke: var(--xp);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 6px var(--xp));
+}
+
+.card--weapon.is-focused .card__frame-outer {
+  stroke-opacity: 1;
+  stroke-width: 2;
+}
+
+.card--weapon.is-focused .card__frame-inner {
+  stroke: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.card__wtag {
+  margin-left: calc(6 * var(--u));
+  padding: calc(3 * var(--u)) calc(7 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(10.5 * var(--fs));
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  border: 1px solid rgba(230, 238, 248, 0.4);
+  border-radius: 2px;
+}
+
+.card__wname {
+  display: block;
+  margin-top: calc(24 * var(--u));
+  font-size: calc(25 * var(--fs));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.card__pattern {
+  display: block;
+  width: calc(200 * var(--u));
+  height: calc(120 * var(--u));
+  margin: calc(22 * var(--u)) auto 0;
+  overflow: visible;
+}
+
+.card__shots {
+  fill: none;
+  stroke: var(--shot);
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--shot) 70%, transparent));
+}
+
+.card__shots circle {
+  fill: var(--shot);
+}
+
+.card__muzzle {
+  fill: var(--text);
+  opacity: 0.85;
+}
+
+.card--weapon .card__fx {
+  margin-top: calc(14 * var(--u));
+}
+
+.card--weapon .card__build {
+  border-top-color: color-mix(in srgb, var(--xp) 40%, transparent);
+}
+
+.card__swap {
+  display: flex;
+  align-items: center;
+  gap: calc(12 * var(--u));
+  font-size: calc(17 * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.card__from {
+  color: var(--text-dim);
+  text-decoration: line-through;
+  text-decoration-color: rgba(230, 238, 248, 0.45);
+}
+
+.card__arrow {
+  font-family: var(--font-display);
+  font-size: calc(14 * var(--fs));
+  color: var(--xp);
+}
+
+/* Reroll and banish under the cards. */
+.cards-screen .levelup-actions {
+  display: flex;
+  justify-content: center;
+  gap: calc(34 * var(--u));
+  margin-top: calc(80 * var(--u));
+}
+
+.lu-ghost {
+  display: flex;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  padding: calc(6 * var(--u)) calc(8 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(12 * var(--fs));
+  font-weight: 500;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.lu-ghost:hover {
+  color: var(--text);
+}
+
+.lu-ghost:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.lu-ghost__n {
+  font-family: var(--font-ui);
+  font-size: calc(16 * var(--fs));
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.lu-ghost--danger kbd {
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+/* Equip for me: the head start's picks left, made in one go. */
+.lu-ghost--auto {
+  padding-left: calc(34 * var(--u));
+  border-left: 1px solid rgba(230, 238, 248, 0.18);
+}
+
+.lu-ghost--auto kbd {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+#levelup-banish-btn[aria-pressed='true'] {
+  color: var(--danger);
+}
+
+/* Hold: a card kept for the next level-up's offer. */
+.lu-ghost--hold kbd {
+  color: var(--xp);
+  border-color: color-mix(in srgb, var(--xp) 55%, transparent);
+}
+
+#levelup-hold-btn[aria-pressed='true'] {
+  color: var(--xp);
+}
+
+/* Armed: the next press makes the picks. */
+#levelup-equip-btn.is-armed {
+  color: var(--accent);
+  text-shadow: 0 0 calc(10 * var(--u))
+    color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+#levelup-equip-btn.is-armed kbd {
+  border-color: var(--accent);
+}
+
+.cards-screen .levelup-hint {
+  margin: calc(12 * var(--u)) 0 0;
+  text-align: center;
+  font-size: calc(15 * var(--fs));
+  color: var(--danger);
+}
+
+.cards-screen .levelup-hint--hold {
+  color: var(--xp);
+}
+
+.cards-screen .onboarding-cards-tip {
+  color: var(--text-dim);
+}
+
+/* Cancel stands in for Escape by touch only (below). */
+.levelup-cancel {
+  display: none;
+}
+
+/* Level-up by touch (body.touch-play, input/touchControls.js): no keys
+   named, the actions framed and finger-sized, and Cancel while banish, hold
+   or an armed "Equip for me" waits for the next tap. */
+body[data-input-device='touch']
+  #levelup-screen
+  :is(.card__key, .levelup-hint__keys) {
+  display: none;
+}
+
+body.touch-play #levelup-screen .levelup-actions {
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+body.touch-play #levelup-screen .lu-ghost {
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+  font-size: var(--text-sm);
+}
+
+body.touch-play #levelup-screen .lu-ghost__n {
+  font-size: var(--text-md);
+}
+
+body.touch-play #levelup-banish-btn[aria-pressed='true'] {
+  border-color: var(--danger);
+}
+
+body.touch-play #levelup-hold-btn[aria-pressed='true'] {
+  border-color: var(--xp);
+}
+
+body.touch-play #levelup-equip-btn.is-armed {
+  border-color: var(--accent);
+}
+
+body.touch-play #levelup-screen:is(.is-banishing, .is-holding) .levelup-cancel,
+body.touch-play #levelup-equip-btn.is-armed ~ .levelup-cancel {
+  display: flex;
+}
+
+/* Touch, iPad and up: the 1920 layout scaled to the window drew the cards'
+   text at 5 to 10 px; a floor on the unit and the type, small labels 12 px. */
+body.touch-play :is(#levelup-screen, #chest-screen, #flight-screen) {
+  --u: max(min(calc(100vw / 1920), calc(100vh / 1080)), 0.62px);
+  --fs: calc(
+    max(min(calc(100vw / 1920), calc(100vh / 1080)), 0.8px) * var(--text-scale)
+  );
+}
+
+/* The larger type needs wider cards; the iPad's width has the room. */
+body.touch-play :is(#levelup-screen, #chest-screen) .card {
+  width: calc(430 * var(--u));
+}
+
+body.touch-play
+  :is(#levelup-screen, #chest-screen)
+  :is(
+    .lu-level small,
+    .lu-picks__lbl,
+    .lu-headstart,
+    .card__held,
+    .card__rar-name,
+    .card__tag,
+    .card__lbl,
+    .card__end,
+    .card__at,
+    .card__wtag,
+    .card__arrow,
+    .card__trail,
+    .levelup-hint,
+    .run-tray__lbl,
+    .run-tray__full,
+    .run-tray__note,
+    .run-slot em,
+    .run-tray__n small
+  ) {
+  font-size: var(--text-xs);
+}
+
+/* A card's detail arrow shows on the phone only (below). */
+.card__more {
+  display: none;
+}
+
+/* Phone held sideways (Felipe's pick "B", 19/11): everything in view, no
+   scroll. The cards share the width and keep their essentials; a small arrow
+   on each opens its detail (the card widens, the others narrow to their name
+   and track). Under the cards one row: the run on the left (the trail as its
+   count only), the actions on the right. Sizes are the mock-up's, in --fs. */
+@media (max-height: 500px) {
+  body.touch-play #levelup-screen {
+    --u: 0.66px;
+    --fs: calc(0.8px * var(--text-scale));
+    padding: calc(env(safe-area-inset-top) + 6px)
+      calc(env(safe-area-inset-right) + 8px)
+      calc(env(safe-area-inset-bottom) + 4px)
+      calc(env(safe-area-inset-left) + 8px);
+  }
+
+  body.touch-play #levelup-screen .levelup-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 6px 12px;
+    align-items: stretch;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    padding: 0;
+  }
+
+  /* The bottom row's backdrop: what plays behind stays behind. */
+  body.touch-play #levelup-screen .levelup-content::before {
+    content: '';
+    grid-column: 1 / -1;
+    grid-row: 3;
+    margin: -4px -12px -6px;
+    background: rgba(6, 9, 16, 0.94);
+    border-top: 1px solid var(--line);
+  }
+
+  body.touch-play #levelup-screen .lu-head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 16px;
+    margin: 0;
+  }
+
+  body.touch-play #levelup-screen .lu-rule {
+    display: none;
+  }
+
+  body.touch-play #levelup-screen .lu-level b {
+    font-size: calc(27.5 * var(--fs));
+  }
+
+  body.touch-play #levelup-screen .lu-picks {
+    margin: 0;
+    font-size: var(--text-xs);
+  }
+
+  body.touch-play #levelup-screen .upgrades-grid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-height: 0;
+    gap: 10px;
+    align-self: stretch;
+  }
+
+  body.touch-play #levelup-screen .card {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 9px 12px 0;
+    overflow: hidden;
+  }
+
+  body.touch-play #levelup-screen .card__top {
+    padding-right: 38px;
+  }
+
+  body.touch-play #levelup-screen .card__id {
+    margin-top: 6px;
+    gap: 10px;
+  }
+
+  body.touch-play #levelup-screen .card__icon {
+    width: 28px;
+    height: 28px;
+  }
+
+  body.touch-play #levelup-screen .card__name {
+    font-size: calc(21.25 * var(--fs));
+  }
+
+  body.touch-play #levelup-screen .card__tag {
+    margin-top: 3px;
+  }
+
+  body.touch-play #levelup-screen .card__fx {
+    margin: 8px 0 0;
+    font-size: calc(17.5 * var(--fs));
+    line-height: 1.3;
+  }
+
+  body.touch-play #levelup-screen .card:not(.is-open) .card__fx {
+    font-size: calc(18.75 * var(--fs));
+  }
+
+  body.touch-play #levelup-screen .card__build {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 0 10px;
+    margin: auto -12px 0;
+    padding: 7px 12px 9px;
+  }
+
+  body.touch-play #levelup-screen .card__build--plain {
+    grid-template-columns: 1fr;
+  }
+
+  body.touch-play #levelup-screen .card__lbl {
+    white-space: nowrap;
+    letter-spacing: 0.12em;
+  }
+
+  body.touch-play #levelup-screen .card__row {
+    min-width: 0;
+    gap: 6px;
+  }
+
+  body.touch-play #levelup-screen .card__row .track {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  body.touch-play #levelup-screen .card__at {
+    width: auto;
+    white-space: nowrap;
+  }
+
+  /* Closed, a card keeps its effect and track; the rest waits behind the
+     arrow. */
+  body.touch-play
+    #levelup-screen
+    .card:not(.is-open)
+    :is(.card__fx2, .card__why, .card__step) {
+    display: none;
+  }
+
+  /* The arrow: its own target in the card's corner (a tap on it does not
+     pick the card), turned up while open. */
+  body.touch-play #levelup-screen .card__more {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  body.touch-play #levelup-screen .card__trail ~ .card__more {
+    top: 22px;
+  }
+
+  body.touch-play #levelup-screen .card__more i {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1px solid color-mix(in srgb, var(--fam) 70%, transparent);
+    border-radius: 50%;
+    background: rgba(6, 9, 16, 0.85);
+    transition: transform var(--motion-fast) var(--ease-out);
+  }
+
+  body.touch-play #levelup-screen .card__more svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--text);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__more i {
+    transform: rotate(180deg);
+    background: color-mix(in srgb, var(--fam) 30%, rgb(6, 9, 16));
+  }
+
+  /* One open: it takes two columns, the build on the right with its steps. */
+  body.touch-play #levelup-screen .upgrades-grid:has(.is-open) .card {
+    flex: 0.62 1 0;
+  }
+
+  body.touch-play #levelup-screen .upgrades-grid:has(.is-open) .card.is-open {
+    flex: 2 1 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    align-content: start;
+  }
+
+  body.touch-play #levelup-screen .card.is-open > :not(.card__build) {
+    grid-column: 1;
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__fx2 {
+    margin: 5px 0 0;
+    font-size: calc(16.25 * var(--fs));
+    line-height: 1.28;
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__build {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    grid-template-columns: 1fr;
+    align-content: start;
+    row-gap: 6px;
+    margin: 30px 0 10px;
+    padding: 0 0 0 14px;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__why {
+    font-size: calc(16.25 * var(--fs));
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__step {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 8px;
+    font-size: calc(15.6 * var(--fs));
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__step .card__at {
+    grid-row: 1 / span 2;
+  }
+
+  body.touch-play #levelup-screen .card.is-open .card__step b {
+    grid-column: 2;
+  }
+
+  /* The narrowed ones: name, trail step and track. */
+  body.touch-play
+    #levelup-screen
+    .upgrades-grid:has(.is-open)
+    .card:not(.is-open)
+    :is(.card__fx, .card__tag, .card__lbl) {
+    display: none;
+  }
+
+  body.touch-play
+    #levelup-screen
+    .upgrades-grid:has(.is-open)
+    .card:not(.is-open)
+    .card__rar-name {
+    visibility: hidden;
+  }
+
+  body.touch-play
+    #levelup-screen
+    .upgrades-grid:has(.is-open)
+    .card:not(.is-open)
+    .card__id {
+    margin-top: 14px;
+  }
+
+  body.touch-play
+    #levelup-screen
+    .upgrades-grid:has(.is-open)
+    .card:not(.is-open)
+    .card__name {
+    font-size: calc(18.75 * var(--fs));
+  }
+
+  body.touch-play
+    #levelup-screen
+    .upgrades-grid:has(.is-open)
+    .card:not(.is-open)
+    .card__trail {
+    max-width: calc(100% - 50px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    letter-spacing: 0.1em;
+  }
+
+  /* The bottom row: the run on the left, the actions on the right. */
+  body.touch-play #levelup-screen .levelup-actions {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+    flex-wrap: nowrap;
+    margin: 0;
+  }
+
+  body.touch-play #levelup-screen .run-tray {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    align-self: center;
+    align-items: center;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  body.touch-play #levelup-screen .run-tray__part {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+  }
+
+  body.touch-play #levelup-screen .run-tray__head {
+    gap: 6px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  body.touch-play #levelup-screen .run-tray__n {
+    font-size: calc(17.5 * var(--fs));
+  }
+
+  /* The trail shows its count only (Felipe, 19/11). */
+  body.touch-play #levelup-screen :is(.run-tray__note, .trail-map) {
+    display: none;
+  }
+
+  body.touch-play #levelup-screen .run-slots {
+    gap: 3px;
+  }
+
+  body.touch-play #levelup-screen .run-slot {
+    width: 9px;
+    height: 13px;
+    min-width: 0;
+    padding: 0;
+  }
+
+  body.touch-play #levelup-screen .run-slot svg {
+    width: 9px;
+    height: 9px;
+  }
+
+  body.touch-play #levelup-screen .run-slot em {
+    display: none;
+  }
+
+  /* Banish's and hold's line takes the run's place while it waits; the
+     run gives way, and never runs under the actions (Cancel widens them). */
+  body.touch-play #levelup-screen .run-tray {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  body.touch-play #levelup-screen:is(.is-banishing, .is-holding) .run-tray {
+    visibility: hidden;
+  }
+
+  body.touch-play
+    #levelup-screen
+    :is(#levelup-banish-hint, #levelup-hold-hint) {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: center;
+    z-index: 2;
+    margin: 0;
+  }
+
+  body.touch-play #levelup-screen .onboarding-cards-tip {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    margin: 0;
+  }
+}
+
+/* A piloting trail card: a cyan diamond on its top edge and its step. */
+.card:has(.card__trail) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.card:has(.card__trail)::before {
+  background: var(--accent);
+}
+
+.card__trail {
+  margin: calc(-6 * var(--u)) 0 calc(8 * var(--u));
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: calc(10.5 * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.card__trail-mark {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(17 * var(--u));
+  height: calc(17 * var(--u));
+  background: rgba(6, 9, 16, 0.96);
+  border: 2px solid var(--accent);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 calc(10 * var(--u))
+    color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.card__trail-mark::after {
+  content: '';
+  position: absolute;
+  inset: calc(3.5 * var(--u));
+  background: var(--accent);
+}
+
+/* The run's tray (LevelUpScreen.renderRunTray, upgradeCard.runTrayMarkup):
+   the card slots on the left, the piloting trail's map on the right. Last
+   in the column, under the onboarding tip. The pause panel's second column
+   reuses its parts (pause.css). */
+.cards-screen .run-tray {
+  order: 1;
+  display: flex;
+  gap: calc(28 * var(--u));
+  margin-top: calc(26 * var(--u));
+  padding: calc(16 * var(--u)) calc(24 * var(--u)) calc(18 * var(--u));
+  background: rgba(6, 9, 16, 0.82);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.cards-screen .run-tray__trail {
+  padding-left: calc(28 * var(--u));
+  border-left: 1px solid var(--line);
+}
+
+.run-tray__head {
+  display: flex;
+  align-items: baseline;
+  gap: calc(10 * var(--u));
+  margin: 0 0 calc(12 * var(--u));
+}
+
+.run-tray__lbl {
+  font-family: var(--font-display);
+  font-size: calc(11 * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.run-tray__trail .run-tray__lbl {
+  color: var(--accent);
+}
+
+.run-tray__n {
+  font-family: var(--font-display);
+  font-size: calc(17 * var(--fs));
+  font-weight: 700;
+  color: var(--text);
+}
+
+.run-tray__trail .run-tray__n {
+  color: var(--accent);
+}
+
+.run-tray__n small {
+  font-size: 0.6em;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.run-tray__cards.is-full .run-tray__n {
+  color: var(--amber);
+}
+
+.run-tray__full {
+  align-self: center;
+  padding: calc(2 * var(--u)) calc(7 * var(--u));
+  font-family: var(--font-display);
+  font-size: calc(9.5 * var(--fs));
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--amber);
+  border: 1px solid color-mix(in srgb, var(--amber) 70%, transparent);
+  border-radius: 2px;
+}
+
+.run-tray__note {
+  font-size: calc(12 * var(--fs));
+  color: var(--text-faint);
+}
+
+.run-slots {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+/* A slot: the card's line drawing in its family colour, its rank in the
+   corner; the weapon gold with a cut corner; an empty one dashed. */
+.run-slot {
+  --fam: var(--text-dim);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(46 * var(--u));
+  height: calc(46 * var(--u));
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--fam) 8%, rgba(6, 9, 16, 0.7));
+  border: 1px solid color-mix(in srgb, var(--fam) 55%, transparent);
+  border-bottom: 3px solid var(--fam);
+  font-style: normal;
+}
+
+.run-slot .card__icon {
+  width: calc(30 * var(--u));
+  height: calc(30 * var(--u));
+  stroke-width: 2.4;
+  filter: none;
+}
+
+.run-slot em {
+  position: absolute;
+  right: calc(3 * var(--u));
+  bottom: calc(1 * var(--u));
+  font-family: var(--font-ui);
+  font-size: calc(12 * var(--fs));
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+}
+
+.run-slot.is-weapon {
+  clip-path: polygon(
+    calc(10 * var(--u)) 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 calc(10 * var(--u))
+  );
+}
+
+.run-slot.is-ghost {
+  background: none;
+  border: 1px dashed var(--fam);
+  clip-path: none;
+}
+
+.run-slot.is-ghost .card__icon {
+  opacity: 0.6;
+}
+
+.run-slot.is-empty {
+  background: none;
+  border: 1px dashed rgba(230, 238, 248, 0.2);
+}
+
+/* The trail's map: done steps filled cyan, the step an offered card brings
+   ringed, the Flight Computer gold. */
+.trail-map {
+  display: block;
+  width: calc(380 * var(--u));
+  height: auto;
+  overflow: visible;
+}
+
+.trail-map__edge {
+  fill: none;
+  stroke: rgba(230, 238, 248, 0.28);
+  stroke-width: 1.2;
+}
+
+.trail-map__edge.is-done {
+  stroke: var(--accent);
+  stroke-width: 1.6;
+}
+
+.trail-map__node {
+  fill: rgba(6, 9, 16, 0.9);
+  stroke: rgba(230, 238, 248, 0.5);
+  stroke-width: 1.2;
+}
+
+.trail-map__node.is-done {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+.trail-map__node.is-offered {
+  fill: var(--text);
+  stroke: none;
+}
+
+.trail-map__ring {
+  fill: rgba(6, 9, 16, 0.9);
+  stroke: var(--accent);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px var(--accent));
+}
+
+.trail-map__goal {
+  fill: rgba(6, 9, 16, 0.9);
+  stroke: var(--xp);
+  stroke-width: 1.8;
+}
+
+.trail-map__goal.is-done {
+  fill: var(--xp);
+}
+
+.trail-map__lbl {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  fill: rgba(230, 238, 248, 0.45);
+}
+
+.trail-map__lbl.is-on {
+  font-weight: 700;
+  fill: var(--text);
+}
+
+.trail-map__lbl.is-done {
+  font-weight: 600;
+  fill: var(--accent);
+}
+
+.trail-map__lbl.is-goal {
+  font-weight: 700;
+  fill: var(--xp);
+}
+
+/* Cards in and out (ui/levelUpTransition.js): rise in staggered by
+   --enter-delay; on a pick the chosen card shrinks toward the HUD's build
+   instrument (--fly-x/--fly-y), the rest fall away and the overlay clears. */
+@media (prefers-reduced-motion: no-preference) {
+  .card.is-entering {
+    animation: levelup-card-rise 260ms var(--ease-out) var(--enter-delay, 0ms)
+      backwards;
+  }
+
+  .card.is-picked {
+    animation: levelup-card-pick var(--motion-slow) var(--ease-out) forwards;
+  }
+
+  .card.is-dismissed {
+    animation: levelup-card-fall var(--motion-slow) ease-in forwards;
+  }
+
+  #levelup-screen.is-leaving {
+    opacity: 0;
+    transition: opacity var(--motion-slow) cubic-bezier(0.7, 0, 0.85, 0);
+  }
+
+  #levelup-screen.is-leaving :is(.lu-head, .levelup-actions) {
+    opacity: 0;
+    transition: opacity var(--motion-fast) var(--ease-out);
+  }
+
+  .card.is-revealing {
+    animation: chest-card-reveal 420ms var(--ease-out) both;
+  }
+}
+
+@keyframes levelup-card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes levelup-card-pick {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--fly-x), var(--fly-y)) scale(0.15);
+  }
+}
+
+@keyframes levelup-card-fall {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(48px) scale(0.96);
+  }
+}
+
+/* A chest's card rises in with a flash of light (ChestCeremony.js); with
+   Reduce Flashing it only fades in. */
+@keyframes chest-card-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+    filter: brightness(2.4);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.03);
+    filter: brightness(1.5);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+body.flashing-reduced .card.is-revealing {
+  animation-name: chest-card-fade;
+}
+
+@keyframes chest-card-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.card.is-waiting {
+  opacity: 0;
+}
+
+.chest-title {
+  margin-bottom: calc(34 * var(--u));
+}
+
+.chest-title__name {
+  font-family: var(--font-display);
+  font-size: calc(26 * var(--fs));
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.chest-title__count {
+  font-family: var(--font-display);
+  font-size: calc(13 * var(--fs));
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.chest-cards.is-many .card {
+  width: calc(300 * var(--u));
+}
+
+.chest-continue {
+  margin-top: calc(64 * var(--u));
+  opacity: 0.35;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+
+.chest-continue.is-ready {
+  opacity: 1;
+}
+
+/* The new flight's briefing (ui/FlightBriefing.js): the Flight Computer's
+   keys, read before the run goes on. */
+.flight-keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 26em);
+  gap: calc(14 * var(--u)) calc(28 * var(--u));
+  align-items: baseline;
+  margin: 0;
+  font-size: calc(24 * var(--fs));
+}
+
+.flight-keys dt {
+  font-family: var(--font-display);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--amber);
+  text-align: right;
+}
+
+.flight-keys dd {
+  margin: 0;
+  color: var(--text);
+}
+
+/* Chest and Flight Computer by touch: no keys named, Continue / Fly a
+   finger-sized button. */
+body.touch-play[data-input-device='touch']
+  :is(#chest-screen, #flight-screen)
+  kbd {
+  display: none;
+}
+
+body.touch-play :is(#chest-screen, #flight-screen) .chest-continue {
+  min-height: 44px;
+}
+
+/* Phone held sideways, as the level-up: the smaller unit inside the safe
+   areas, the cards sharing the width, the column scrolling. */
+@media (max-height: 500px) {
+  body.touch-play :is(#chest-screen, #flight-screen) {
+    --u: 0.66px;
+    --fs: calc(0.8px * var(--text-scale));
+    padding: calc(env(safe-area-inset-top) + 6px)
+      calc(env(safe-area-inset-right) + 8px)
+      calc(env(safe-area-inset-bottom) + 4px)
+      calc(env(safe-area-inset-left) + 8px);
+  }
+
+  body.touch-play :is(#chest-screen, #flight-screen) .levelup-content {
+    max-height: 100%;
+    overflow-y: auto;
+    padding-bottom: var(--space-2);
+  }
+
+  body.touch-play #chest-screen .chest-cards {
+    align-self: stretch;
+  }
+
+  body.touch-play #chest-screen .card {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  body.touch-play :is(#chest-screen, #flight-screen) .chest-title {
+    margin-bottom: var(--space-3);
+  }
+
+  body.touch-play :is(#chest-screen, #flight-screen) .chest-continue {
+    margin-top: var(--space-3);
+    padding: 0 var(--space-6);
+  }
+}
+
+/* The count and Continue at 12 px on every touch screen. */
+body.touch-play
+  :is(#chest-screen, #flight-screen)
+  :is(.chest-title__count, .chest-continue) {
+  font-size: var(--text-xs);
+}

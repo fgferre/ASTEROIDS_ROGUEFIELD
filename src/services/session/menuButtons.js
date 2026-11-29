@@ -1,10 +1,32 @@
 // src/services/session/menuButtons.js
 //
 // The page's run buttons, heard with one document-level click listener: start
-// (Descent, Daily Field, Boss Rush), a sector (the campaign map's Launch, the
-// victory screen's Next Chapter), New Mission, Retry, Quit (the final
+// (Descent, Daily Field, Boss Rush), a sector (the Flight deck's campaign
+// Launch, the victory screen's Next Chapter), the menu's Quick Launch (as the
+// Launch it names in `data-source`), New Mission, Retry, Quit (the final
 // card's Campaign and Main menu too), the victory screen's continue, and the
-// menu's settings, credits and version (What's new).
+// menu's settings, credits and version (What's new). A tab whose pilot
+// another tab changed (core/storage.js) starts no run: from an end screen
+// it goes back to the start gate instead, where Continue loads the pilot as
+// it now is; on the menu the gate's own check takes it there
+// (loadingScreen.js).
+
+import { isPilotStale } from '../../core/storage.js';
+
+// The buttons that start a run on the menu, then on an end screen.
+const MENU_STARTS = [
+  'start-game-btn',
+  'daily-field-btn',
+  'boss-rush-btn',
+  'campaign-launch-btn',
+  'menu-quick-launch-btn',
+];
+const END_STARTS = [
+  'restart-game-btn',
+  'victory-restart-btn',
+  'victory-next-btn',
+  'retry-game-btn',
+];
 
 export class MenuButtons {
   /**
@@ -86,7 +108,10 @@ export class MenuButtons {
       return;
     }
 
-    const { id } = button;
+    // Quick Launch starts as the Launch it repeats: that Launch's id is the
+    // run's source (the story and the journey read it, runCinematics.js).
+    const id =
+      button.id === 'menu-quick-launch-btn' ? button.dataset.source : button.id;
     if (!id) {
       return;
     }
@@ -101,6 +126,12 @@ export class MenuButtons {
         );
       }
     };
+
+    if (isPilotStale() && [...MENU_STARTS, ...END_STARTS].includes(button.id)) {
+      preventDefault();
+      if (END_STARTS.includes(id)) this.exitToMenu({ source: 'not-saved' });
+      return;
+    }
 
     switch (id) {
       case 'start-game-btn':
@@ -121,7 +152,7 @@ export class MenuButtons {
           bossRush: restart ? undefined : id === 'boss-rush-btn',
         };
         if (restart) this.startNewRun(options);
-        else this.linkIn(options, () => this.startNewRun(options), button);
+        else this.linkIn(options, () => this.startUnlessStale(options), button);
         break;
       }
       case 'campaign-launch-btn':
@@ -136,7 +167,7 @@ export class MenuButtons {
           carry: id === 'victory-next-btn',
         };
         if (options.carry) this.startNewRun(options);
-        else this.linkIn(options, () => this.startNewRun(options), button);
+        else this.linkIn(options, () => this.startUnlessStale(options), button);
         break;
       }
       case 'retry-game-btn': {
@@ -194,6 +225,12 @@ export class MenuButtons {
       default:
         break;
     }
+  }
+
+  // The way into a run takes a few seconds: a pilot changed meanwhile starts
+  // none (the link clears onto the menu, which goes to the gate).
+  startUnlessStale(options) {
+    if (!isPilotStale()) this.startNewRun(options);
   }
 
   emitCreditsMenuRequest({

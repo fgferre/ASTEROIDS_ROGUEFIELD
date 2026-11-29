@@ -5,9 +5,97 @@
 // one plain object. The two renderers take it from here (sceneSetup.js,
 // MenuBackgroundSystem.js) and hand it on as the `THREE` parameter every
 // render module receives. Plain, not the module namespace: threeUuid.js
-// swaps MathUtils on it.
+// swaps MathUtils on it. Imported BY NAME, only what the game uses, so the
+// build leaves out the rest of the library (animation, loaders, helpers,
+// audio); tests/process/threeNames.test.js keeps this list equal to the
+// names the game reads. In dev a name not on the object throws.
 
-import * as core from 'three';
+import {
+  WebGLRenderer as CoreWebGLRenderer,
+  AdditiveBlending,
+  AmbientLight,
+  BackSide,
+  Box3,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
+  CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
+  ClampToEdgeWrapping,
+  Color,
+  ConeGeometry,
+  CustomBlending,
+  CylinderGeometry,
+  DataTexture,
+  DirectionalLight,
+  DoubleSide,
+  DynamicDrawUsage,
+  Euler,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
+  Frustum,
+  Group,
+  HalfFloatType,
+  HemisphereLight,
+  IcosahedronGeometry,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  LOD,
+  LatheGeometry,
+  LineBasicMaterial,
+  LineSegments,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  LinearSRGBColorSpace,
+  LinearToneMapping,
+  MathUtils,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  MirroredRepeatWrapping,
+  NoToneMapping,
+  NormalBlending,
+  Object3D,
+  OctahedronGeometry,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  PCFShadowMap,
+  PMREMGenerator,
+  Path,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PointLight,
+  Points,
+  Quaternion,
+  RGBAFormat,
+  RGFormat,
+  Raycaster,
+  RedFormat,
+  RepeatWrapping,
+  RingGeometry,
+  SRGBColorSpace,
+  Scene,
+  ShaderChunk,
+  ShaderMaterial,
+  Shape,
+  Sphere,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  Timer,
+  TorusGeometry,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+} from 'three';
+import { IS_DEV } from '../../core/env.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -64,7 +152,7 @@ export function forgetDeadHandles(gl, canvas) {
   });
 }
 
-class WebGLRenderer extends core.WebGLRenderer {
+class WebGLRenderer extends CoreWebGLRenderer {
   constructor(...args) {
     super(...args);
     forgetDeadHandles(this.getContext(), this.domElement);
@@ -72,7 +160,88 @@ class WebGLRenderer extends core.WebGLRenderer {
 }
 
 const THREE = {
-  ...core,
+  AdditiveBlending,
+  AmbientLight,
+  BackSide,
+  Box3,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
+  CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
+  ClampToEdgeWrapping,
+  Color,
+  ConeGeometry,
+  CustomBlending,
+  CylinderGeometry,
+  DataTexture,
+  DirectionalLight,
+  DoubleSide,
+  DynamicDrawUsage,
+  Euler,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
+  Frustum,
+  Group,
+  HalfFloatType,
+  HemisphereLight,
+  IcosahedronGeometry,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  LOD,
+  LatheGeometry,
+  LineBasicMaterial,
+  LineSegments,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  LinearSRGBColorSpace,
+  LinearToneMapping,
+  MathUtils,
+  Matrix3,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  MirroredRepeatWrapping,
+  NoToneMapping,
+  NormalBlending,
+  Object3D,
+  OctahedronGeometry,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+  PCFShadowMap,
+  PMREMGenerator,
+  Path,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PointLight,
+  Points,
+  Quaternion,
+  RGBAFormat,
+  RGFormat,
+  Raycaster,
+  RedFormat,
+  RepeatWrapping,
+  RingGeometry,
+  SRGBColorSpace,
+  Scene,
+  ShaderChunk,
+  ShaderMaterial,
+  Shape,
+  Sphere,
+  SphereGeometry,
+  Sprite,
+  SpriteMaterial,
+  Timer,
+  TorusGeometry,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
   WebGLRenderer,
   EffectComposer,
   RenderPass,
@@ -81,4 +250,26 @@ const THREE = {
   SMAAPass,
 };
 
-export default THREE;
+// Dev only: a name the object lacks is a typo or a name missing from the list
+// above; it would otherwise be undefined until a rare scene runs. `Math` is
+// read on purpose (threeUuid.js looks for the old alias); symbols and
+// `then` are what the engine itself probes.
+const LEGACY_PROBES = new Set(['Math', 'then', 'toJSON', 'asymmetricMatch']);
+const checked = IS_DEV
+  ? new Proxy(THREE, {
+      get(target, name, receiver) {
+        if (
+          typeof name === 'string' &&
+          !(name in target) &&
+          !LEGACY_PROBES.has(name)
+        ) {
+          throw new Error(
+            `THREE.${name} is not on the game's three object: add it to the import list in src/modules/render3d/three.js`
+          );
+        }
+        return Reflect.get(target, name, receiver);
+      },
+    })
+  : THREE;
+
+export default checked;

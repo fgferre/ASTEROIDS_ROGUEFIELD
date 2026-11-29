@@ -11,8 +11,9 @@
 // layouts (built-in presets and the player's own, kept by the settings
 // service: layoutStore.js), undo and redo, the grid, the safe area, the
 // window shapes to preview, reset and layout codes. The run stays paused
-// behind; its door (ui/hudEditorDoor.js), which loads this file on the
-// first press, hides the screens on open and brings them back in `onClose`.
+// behind; its door (ui/hudEditorDoor.js), which loads this file once
+// Settings or the pause opens, hides the screens on open and brings them back
+// in `onClose`.
 
 import { DEFAULT_HUD_PRESET } from '../../../../data/ui/hudPresets.js';
 import { pickFocusTarget } from '../../gamepadNav.js';
@@ -35,6 +36,7 @@ import {
   stageMarkup,
 } from './editorView.js';
 import { getEditorCss } from './editorStyles.js';
+import { createIcons } from '../../icons.js';
 import { mountThumb, pushFeedSample, wardenSample } from './editorThumbs.js';
 import {
   canRedo,
@@ -1153,7 +1155,7 @@ export class HudEditor {
       if (shown !== s.inspectorShown) insp.scrollTop = 0;
       s.inspectorShown = shown;
       if (item) this.mountThumbs(item);
-      globalThis.lucide?.createIcons();
+      createIcons();
       if (focused) {
         const again = twin && insp.querySelector(`[data-${twin}="${value}"]`);
         (again ?? this.chrome).focus({ preventScroll: true });

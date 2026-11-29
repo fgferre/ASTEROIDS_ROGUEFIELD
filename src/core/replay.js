@@ -10,8 +10,8 @@
 // integers replay exactly. Dependency-free on purpose:
 // the browser (F9 download, `?replay=`) and the headless tests share it.
 
-export const REPLAY_VERSION = 13;
-// Recordings before version 13 are refused, as they no longer play back the
+export const REPLAY_VERSION = 14;
+// Recordings before version 14 are refused, as they no longer play back the
 // same: 8 drew its random streams from the page's boot seed, before 9 none
 // stored the run's Hangar setup, in 9 a pad's left stick held back fired the
 // dash forward and its D-pad lost thrust while the right stick aimed
@@ -21,9 +21,16 @@ export const REPLAY_VERSION = 13;
 // taken from the pool again kept leftovers of its last life: a reused Tether
 // went off the step it appeared, without its blast, and Seeker Swarm
 // missiles chased enemies already released, at the field's corner (outside
-// audit 7, 25/11). Since 12 a recording also holds the strafe (Z and C, the
+// audit 7, 25/11), and in 13 a pickup dropped while another was being
+// collected in the same step was lost (found with outside audit 10, 28/11).
+// Since 12 a recording also holds the strafe (Z and C, the
 // strafe hold); a pad's left stick pushed sideways strafes the start's
-// flight.
+// flight. Since 14 it may also hold the build a sector run carried in
+// (`build`, the one the victory screen's Next Sector carries) and the run's
+// hand-overs (`events`): a Retry at the step the ship died at, the
+// victory's Continue into the Deep Field at the step it was pressed at, and
+// the head start's Equip for me. Both
+// are optional, so a file without them (written before 28/11) still plays.
 
 // One step of input. Movement fields are held state; the rest are presses
 // that happened since the previous step. Field order is the bit order of the
@@ -111,7 +118,9 @@ export function decodeInputFrame(mask, analog = []) {
  * 'daily' or 'bossRush'; `date` is the Daily Field's UTC day ('YYYY-MM-DD'),
  * which its seed is drawn from, and null on any other run. `sector` is a
  * sector run's sector id (a 'normal' run), null on any other. `hangar` is the run's
- * start-of-run Hangar setup (JSON-safe HangarService modifiers).
+ * start-of-run Hangar setup (JSON-safe HangarService modifiers). `build` is
+ * the build a sector run carried in (DeathSnapshot.captureBuild), null on
+ * any other.
  */
 export function createRecorder({
   seed,
@@ -121,12 +130,16 @@ export function createRecorder({
   date = null,
   sector = null,
   hangar = null,
+  build = null,
   stick = 'medium',
   version = REPLAY_VERSION,
 }) {
   const inputs = [];
   const upgrades = [];
+  const events = [];
   const sticks = [[0, stick]];
+  // Copied now: the file keeps the build as the run started with it.
+  const carried = build === null ? null : JSON.parse(JSON.stringify(build));
   let lastKey = null;
   let steps = 0;
 
@@ -161,6 +174,17 @@ export function createRecorder({
     recordHold(step, upgradeId) {
       upgrades.push([step, { type: 'hold', id: upgradeId }]);
     },
+    /**
+     * A hand-over of the run after `step` steps (REPLAY_EVENTS): 'retry',
+     * the ship back from its death at `step` (the steps the field played on
+     * under the end screen are not the run's: the Retry rewinds them);
+     * 'continue', the victory's Continue pressed with `step` steps run;
+     * 'equip', the head start's "Equip for me" (its picks are not recorded:
+     * a replay makes them the same way).
+     */
+    recordEvent(step, type) {
+      events.push([step, type]);
+    },
     get steps() {
       return steps;
     },
@@ -174,6 +198,7 @@ export function createRecorder({
         date,
         sector,
         hangar,
+        build: carried === null ? null : JSON.parse(JSON.stringify(carried)),
         stick: sticks.map((entry) => [...entry]),
         steps,
         inputs: inputs.map((entry) => [...entry]),
@@ -181,6 +206,7 @@ export function createRecorder({
           step,
           typeof entry === 'string' ? entry : { ...entry },
         ]),
+        events: events.map((entry) => [...entry]),
       };
     },
   };
@@ -189,8 +215,10 @@ export function createRecorder({
 /** Plays back a recording produced by `createRecorder().toJSON()`. */
 export function createPlayer(recording) {
   const { inputs, upgrades, steps, stick } = recording;
+  const events = recording.events ?? [];
   let cursor = 0;
   let nextUpgrade = 0;
+  let nextEvent = 0;
 
   return {
     recording,
@@ -214,9 +242,14 @@ export function createPlayer(recording) {
      * banish or a hold `{ step, action: 'banish' | 'hold', upgradeId }`.
      */
     takeUpgrade() {
+      const action = this.peekUpgrade();
+      if (action) nextUpgrade += 1;
+      return action;
+    },
+    /** The next recorded level-up action, left in line; null when none are left. */
+    peekUpgrade() {
       if (nextUpgrade >= upgrades.length) return null;
       const [step, entry] = upgrades[nextUpgrade];
-      nextUpgrade += 1;
       if (typeof entry === 'string') {
         return { step, upgradeId: entry };
       }
@@ -224,12 +257,21 @@ export function createPlayer(recording) {
         ? { step, action: 'reroll' }
         : { step, action: entry.type, upgradeId: entry.id };
     },
+    /** The next recorded hand-over, `{ step, type }`, or null; left in line. */
+    peekEvent() {
+      if (nextEvent >= events.length) return null;
+      const [step, type] = events[nextEvent];
+      return { step, type };
+    },
+    /** The next recorded hand-over, taken out of line, or null. */
+    takeEvent() {
+      const event = this.peekEvent();
+      if (event) nextEvent += 1;
+      return event;
+    },
     /** The Stick Sensitivity flown at `step`. */
     stickAt(step) {
       return stick.findLast(([from]) => from <= step)[1];
-    },
-    isFinished(step) {
-      return step >= steps;
     },
   };
 }
@@ -329,18 +371,119 @@ const HANGAR_FIELDS = {
   startingCard: (value) => value === null || isText(value),
 };
 
+// Every key of `fields` and no other, each valid.
+const hasFields = (value, fields) =>
+  isObject(value) &&
+  Object.keys(value).length === Object.keys(fields).length &&
+  Object.entries(fields).every(
+    ([key, valid]) => key in value && valid(value[key])
+  );
+
 function checkHangar(hangar) {
-  const wellFormed =
-    isObject(hangar) &&
-    Object.keys(hangar).length === Object.keys(HANGAR_FIELDS).length &&
-    Object.entries(HANGAR_FIELDS).every(
-      ([key, valid]) => key in hangar && valid(hangar[key])
-    );
-  if (!wellFormed) fail('hangar');
+  if (!hasFields(hangar, HANGAR_FIELDS)) fail('hangar');
 }
 
-/** Parses and checks a recording: anything the player could not read throws. */
-export function deserialize(text) {
+/** The hand-overs a recording may hold (createRecorder's recordEvent). */
+export const REPLAY_EVENTS = Object.freeze(['retry', 'continue', 'equip']);
+
+// In step order, none past the end, one Continue at most (a won run goes on
+// once) and one Equip for me (a run has one head start).
+function checkEvents(events, steps) {
+  const wellFormed =
+    Array.isArray(events) &&
+    events.every(
+      (entry, index) =>
+        Array.isArray(entry) &&
+        entry.length === 2 &&
+        isStep(entry[0]) &&
+        entry[0] <= steps &&
+        (index === 0 || entry[0] > events[index - 1][0]) &&
+        REPLAY_EVENTS.includes(entry[1])
+    ) &&
+    ['continue', 'equip'].every(
+      (once) => events.filter(([, type]) => type === once).length <= 1
+    );
+  if (!wellFormed) fail('events');
+}
+
+// A carried build (DeathSnapshot.captureBuild: ProgressionSystem.serialize,
+// the hull's max): every key it writes and no other, its numbers within what
+// a run can reach, with room to spare. `cardRanks` (card id -> its ranks),
+// when given, also holds every card to the game's own cards and ranks.
+const isWhole = (max) => (value) =>
+  Number.isInteger(value) && value >= 0 && value <= max;
+const isAmount = (min, max) => (value) =>
+  Number.isFinite(value) && value >= min && value <= max;
+const isUniqueTextList = (value) =>
+  isTextList(value) && new Set(value).size === value.length;
+const BUILD_LEVEL_MAX = 1000;
+const COMBO_FIELDS = {
+  comboCount: isWhole(1e6),
+  comboTimer: isAmount(0, 60),
+  comboTimeout: isAmount(0, 60),
+  comboMultiplier: isAmount(1, 100),
+};
+const progressionFields = (cardRanks) => {
+  const isCard = (id) => isText(id) && (!cardRanks || cardRanks.has(id));
+  const isRank = (id, rank) =>
+    Number.isInteger(rank) &&
+    rank >= 1 &&
+    rank <= (cardRanks ? cardRanks.get(id) : 20);
+  return {
+    level: (value) =>
+      Number.isInteger(value) && value >= 1 && value <= BUILD_LEVEL_MAX,
+    experience: isAmount(0, 1e9),
+    experienceToNext: (value) =>
+      Number.isFinite(value) && value > 0 && value <= 1e9,
+    totalExperience: isAmount(0, 1e12),
+    appliedUpgrades: (value) =>
+      Array.isArray(value) &&
+      value.every(
+        (entry) =>
+          Array.isArray(entry) &&
+          entry.length === 2 &&
+          isCard(entry[0]) &&
+          isRank(entry[0], entry[1])
+      ) &&
+      new Set(value.map(([id]) => id)).size === value.length,
+    rerollsLeft: isWhole(99),
+    banishesLeft: isWhole(99),
+    holdsLeft: isWhole(99),
+    heldCard: (value) =>
+      value === null ||
+      hasFields(value, {
+        id: isCard,
+        level: (level) =>
+          Number.isInteger(level) && level >= 1 && level <= BUILD_LEVEL_MAX,
+      }),
+    banishedUpgrades: (value) => isUniqueTextList(value) && value.every(isCard),
+    owed: (value) =>
+      Array.isArray(value) &&
+      value.length <= BUILD_LEVEL_MAX &&
+      value.every(
+        (level) =>
+          Number.isInteger(level) && level >= 1 && level <= BUILD_LEVEL_MAX
+      ),
+    comboState: (value) => hasFields(value, COMBO_FIELDS),
+  };
+};
+
+/** Checks a carried build; throws as a bad recording does. */
+export function checkBuild(build, cardRanks = null) {
+  const wellFormed = hasFields(build, {
+    progression: (value) => hasFields(value, progressionFields(cardRanks)),
+    // A hull's whole: 100 a hull, times its Hangar plating and its cards.
+    maxHealth: isAmount(1, 5000),
+    upgrades: (value) => value === null || isTextList(value),
+  });
+  if (!wellFormed) fail('build');
+}
+
+/**
+ * Parses and checks a recording: anything the player could not read throws.
+ * `cardRanks` (card id -> its ranks): see checkBuild.
+ */
+export function deserialize(text, { cardRanks = null } = {}) {
   const data = typeof text === 'string' ? JSON.parse(text) : text;
   if (!data || data?.version !== REPLAY_VERSION) {
     throw new Error(
@@ -378,6 +521,14 @@ export function deserialize(text) {
   if (sector !== null && !isText(sector)) fail('sector');
   const hangar = data.hangar ?? null;
   if (hangar !== null) checkHangar(hangar);
+  // Only a sector run carries a build in.
+  const build = data.build ?? null;
+  if (build !== null) {
+    if (sector === null) fail('build');
+    checkBuild(build, cardRanks);
+  }
+  const events = data.events ?? [];
+  checkEvents(events, data.steps);
   return {
     version: data.version,
     seed: data.seed,
@@ -387,9 +538,11 @@ export function deserialize(text) {
     date,
     sector,
     hangar,
+    build,
     stick,
     steps: data.steps,
     inputs: data.inputs,
     upgrades,
+    events,
   };
 }

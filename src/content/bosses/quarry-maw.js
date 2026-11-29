@@ -5,7 +5,7 @@
 // gently in, the open core takes full damage), EJECT (the jaws shut, it turns
 // to the ship and spits what it ate as a fan of small rocks), a drift, again.
 // Below `phaseThresholds` one phase change: a faster cycle, a wider fan.
-// Behavior: src/modules/enemies/types/SentinelQuarryMaw.js; listed by
+// Behavior: src/modules/enemies/types/bosses/quarry-maw.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
 export default {

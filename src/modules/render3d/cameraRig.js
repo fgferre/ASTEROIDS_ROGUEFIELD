@@ -20,6 +20,7 @@ import { CAMERA_DIRECTOR } from '../../data/constants/camera.js';
 import { SHIP_MAX_SPEED } from '../../data/constants/physics.js';
 import { HALF_H, HALF_W } from './batches.js';
 import { FOV, KEY_SHADOW } from './sceneSetup.js';
+import { sceneClock } from '../../core/sceneClock.js';
 
 const DEG = Math.PI / 180;
 const TILT = 18 * DEG;
@@ -78,7 +79,7 @@ export class CameraRig {
     this.cameraScene = createCameraScene();
     this.roll = { value: 0, velocity: 0 };
     this.dolly = 1;
-    // The run's intro/epilogue camera (core/cinematics.js), on render time.
+    // The run's intro/epilogue camera (core/cinematics.js), on the scene clock.
     this.cinematic = null;
     this.cinePose = followPose();
     this.cinematicFreeze = IS_DEV ? cinematicFreezeFromUrl() : null;
@@ -104,7 +105,7 @@ export class CameraRig {
     const freeze = this.cinematicFreeze;
     this.cinematic = {
       path,
-      startedAt: performance.now(),
+      startedAt: sceneClock.now(),
       durationMs,
       hold,
       frozenAt: freeze?.kind === kind ? freeze.t : null,
@@ -116,7 +117,7 @@ export class CameraRig {
     if (!this.cinematic) return;
     this.cinematic = {
       from: { ...this.cinePose },
-      startedAt: performance.now(),
+      startedAt: sceneClock.now(),
       durationMs: CINEMATIC_HANDBACK_MS,
     };
   }
@@ -206,7 +207,7 @@ export class CameraRig {
     const oy = shaking ? shake.offsetY / zoom : 0;
     const { x: cx, y: cy } = this.clampToField(distance, t.camera.aspect);
     // A cinematic poses the camera relative to the follow shot it ends on.
-    const pose = this.cinematicPose(performance.now()) || FOLLOW_POSE;
+    const pose = this.cinematicPose(sceneClock.now()) || FOLLOW_POSE;
     const tilt = (pose.tilt * Math.PI) / 180;
     const range = distance * pose.distance;
     const tx = cx - HALF_W - ox + pose.offsetX;
@@ -258,7 +259,7 @@ export class CameraRig {
     this.camera.x = shot.x;
     this.camera.y = shot.y;
 
-    const cine = this.cinematicPose(performance.now());
+    const cine = this.cinematicPose(sceneClock.now());
     const tilt = cine ? cine.tilt * DEG : shot.tilt;
     const yaw = cine ? 0 : shot.yaw;
     const range = shot.distance * (cine ? cine.distance : 1);

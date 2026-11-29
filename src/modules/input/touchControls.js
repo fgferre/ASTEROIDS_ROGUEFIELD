@@ -5,7 +5,7 @@
 // a time: a second finger there is ignored), DASH and SHIELD by the right
 // thumb, STRAFE above them (held: the stick's sideways part strafes, as LB on
 // a pad), a pause button by the clock, and the HUD's mode words toggle the
-// modes. Styles: style.css, body.touch-play. The stick feeds the same step
+// modes. Styles: styles/gameUi.css, body.touch-play. The stick feeds the same step
 // input as the pad's left stick (InputSystem.sampleInputFrame -> merge). In
 // classic flight `?toque=` picks how it flies the ship: 'teclas' (default)
 // works like the pad (sideways turn, up thrusts, down brakes), 'aponta' turns
@@ -325,7 +325,7 @@ export class TouchControls {
     this.stick = CENTRED;
     this.strafing = false;
     if (this.input.isGameRunning()) {
-      this.eventBus.emit('toggle-pause');
+      this.eventBus.emit('toggle-pause', { source: 'auto' });
     }
   }
 

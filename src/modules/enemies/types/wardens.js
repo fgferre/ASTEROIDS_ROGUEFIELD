@@ -1,33 +1,27 @@
-import { BossEnemy } from './BossEnemy.js';
-import { SentinelFoundryMother } from './SentinelFoundryMother.js';
-import { SentinelGatekeeper } from './SentinelGatekeeper.js';
-import { SentinelInterdictor } from './SentinelInterdictor.js';
-import { SentinelKilnEngine } from './SentinelKilnEngine.js';
-import { SentinelPrismCrown } from './SentinelPrismCrown.js';
-import { SentinelQuarryMaw } from './SentinelQuarryMaw.js';
-import { Sovereign } from './Sovereign.js';
-import { WardenChoir } from './WardenChoir.js';
-import { WardenNull } from './WardenNull.js';
+import { BOSS_KINDS, bossFactoryKey } from '../../../data/enemies/boss.js';
 
 // Boss class per `bossKind` (src/data/enemies/boss.js BOSS_KINDS: the Wardens,
 // the Sentinels and Sovereign) and the factory key EnemySystem registers it
-// under.
-// Every one keeps type 'boss'.
-export const WARDEN_CLASSES = Object.freeze({
-  prime: BossEnemy,
-  choir: WardenChoir,
-  null: WardenNull,
-  'quarry-maw': SentinelQuarryMaw,
-  gatekeeper: SentinelGatekeeper,
-  'kiln-engine': SentinelKilnEngine,
-  'prism-crown': SentinelPrismCrown,
-  'foundry-mother': SentinelFoundryMother,
-  interdictor: SentinelInterdictor,
-  sovereign: Sovereign,
-});
+// under. A boss's class is the default export of bosses/<id>.js, named like
+// its content file (src/content/bosses/<id>.js): the file registers it, in
+// BOSS_KINDS order. Every one keeps type 'boss'.
+const files = import.meta.glob('./bosses/*.js', { eager: true });
 
+export const WARDEN_CLASSES = Object.freeze(
+  Object.fromEntries(
+    Object.keys(BOSS_KINDS).map((kind) => {
+      const file = files[`./bosses/${kind}.js`];
+      if (!file) {
+        throw new Error(
+          `[wardens] boss '${kind}' has no class: add src/modules/enemies/types/bosses/${kind}.js`
+        );
+      }
+      return [kind, file.default];
+    })
+  )
+);
+
+/** A boss kind's factory key (bossFactoryKey); an unknown kind is Prime's. */
 export function wardenFactoryKey(kind) {
-  return kind && kind !== 'prime' && WARDEN_CLASSES[kind]
-    ? `boss-${kind}`
-    : 'boss';
+  return WARDEN_CLASSES[kind] ? bossFactoryKey(kind) : 'boss';
 }

@@ -9,10 +9,11 @@ import { collectBuild, endBuildMarkup, runLocationLine } from './runRecap.js';
 import { runTrayMarkup } from './upgradeCard.js';
 import { FIRST_RUN_MODE } from '../../core/runMode.js';
 import { inputLayers } from '../input/inputLayers.js';
+import { isPilotStale } from '../../core/storage.js';
 
 export class PauseScreen {
   /**
-   * `refs`: the overlay's nodes { container, resumeBtn, settingsBtn, editHudBtn, exitBtn, location, build, tools, seed, run }.
+   * `refs`: the overlay's nodes { container, resumeBtn, settingsBtn, editHudBtn, exitBtn, location, build, tools, seed, run, notSaved }.
    * `gameOverQuitBtn`: the death recap's Quit, which asks twice too.
    * `emit(name, payload)`: sends ui-hover, toggle-pause, settings-menu-requested, exit-to-menu-requested.
    * `showScreen(name, options)`: shows or hides the pause overlay.
@@ -133,8 +134,10 @@ export class PauseScreen {
 
     const quitBtn = this.gameOverQuitBtn;
     if (quitBtn) {
-      // Runs before GameSessionService's document-level click handler.
+      // Runs before GameSessionService's document-level click handler. A
+      // not-saved run's Back to start, or a watched replay's, does not ask.
       quitBtn.addEventListener('click', (event) => {
+        if (quitBtn.hasAttribute('data-quits-at-once')) return;
         if (!this.confirmQuit(quitBtn)) {
           event.stopPropagation();
         }
@@ -196,7 +199,8 @@ export class PauseScreen {
     const resumeBtn = this.refs.resumeBtn;
     if (shouldPause) {
       this.renderPauseBuild();
-      resumeBtn?.focus({ preventScroll: true });
+      this.showNotSaved();
+      this.focusResume();
     } else {
       this.cancelQuitConfirm();
       resumeBtn?.blur();
@@ -209,9 +213,19 @@ export class PauseScreen {
     }
   }
 
+  focusResume() {
+    this.refs.resumeBtn?.focus({ preventScroll: true });
+  }
+
+  /** The line that says this run is not saved: another tab changed the
+   * pilot (core/storage.js). */
+  showNotSaved() {
+    this.refs.notSaved?.classList.toggle('hidden', !isPilotStale());
+  }
+
   // The pause panel: the run end's build block (runRecap.endBuildMarkup),
   // plus the rerolls and banishes left and where the run is; the card slots
-  // and the trail in a second column (the panel widens, style.css).
+  // and the trail in a second column (the panel widens, styles/pause.css).
   renderPauseBuild() {
     const refs = this.refs;
     const progression = this.progression();

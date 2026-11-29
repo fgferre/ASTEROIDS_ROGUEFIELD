@@ -25,4 +25,15 @@ describe('service manifest order', () => {
     }
     expect(late).toEqual([]);
   });
+
+  // Two games in one page or one test process do not hear each other.
+  it('gives each game its own event bus', () => {
+    const bus = () =>
+      createServiceManifest({})
+        .find((entry) => entry.name === 'event-bus')
+        .factory({ resolved: {}, context: {} });
+    const first = bus();
+    expect(first).not.toBe(bus());
+    expect(typeof first.emit).toBe('function');
+  });
 });

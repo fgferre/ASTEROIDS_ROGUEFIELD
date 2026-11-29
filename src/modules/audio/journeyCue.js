@@ -6,6 +6,8 @@
 // file so the hit lands on the leap, a hop's at the start. `end` fades it
 // over MUSIC_JOURNEY.fadeSeconds, or MUSIC_JOURNEY.skipFadeSeconds when the
 // journey is cut short; a new run or the audio's teardown stop it too.
+// Under Settings over its scene it holds with the picture (`pause`: stopped
+// there, started again where it was on `resume`).
 import { MUSIC_JOURNEY } from '../../data/audio/music.js';
 import {
   JOURNEY_CUES,
@@ -37,8 +39,11 @@ export function createJourneyCue({
   const buffers = new Map(); // url -> Promise<AudioBuffer | null>
   // url -> Promise<ArrayBuffer | null>: fetched before the audio woke.
   const prefetched = new Map();
-  let playing = null; // { context, source, out, endAt, timer }
+  let playing = null; // { context, source, out, decoded, from, endAt, timer }
   let token = 0;
+  let loading = null; // { startedAt } of a cue still loading
+  let pausedAt = null; // the context's time when the scene paused
+  let held = null; // { decoded, at, endAt } the cue paused, `at` s in
 
   function buffer(url) {
     const context = getContext();
@@ -123,32 +128,70 @@ export function createJourneyCue({
     if (!pending) return false;
 
     const mine = ++token;
-    const startedAt = context.currentTime;
+    // Shifted on by a pause while it loads (resume).
+    const job = { startedAt: context.currentTime };
+    loading = job;
     const leap = moments.find((m) => m.id === 'leap')?.at;
     // Where the file stands as the journey starts: negative = it waits.
     const base =
       leap === undefined ? 0 : Math.max(0, JOURNEY_CUE_HIT_SECONDS - leap);
     pending.then((decoded) => {
       if (mine !== token || !decoded) return;
-      const now = context.currentTime;
+      loading = null;
+      const now = pausedAt ?? context.currentTime;
       // Late by the load, the file catches up.
-      const position = base + (now - startedAt);
-      const source = context.createBufferSource();
-      source.buffer = decoded;
-      const out = context.createGain();
-      source.connect(out);
-      out.connect(getDestination());
-      const cue = { context, source, out, endAt: startedAt + duration };
-      source.onended = () => release(cue);
-      source.start(now, Math.min(position, decoded.duration));
-      playing = cue;
+      const position = base + (now - job.startedAt);
+      begin(context, decoded, position, job.startedAt + duration);
     });
     return true;
+  }
+
+  // The file from `position` s in, now; paused, it waits for resume().
+  function begin(context, decoded, position, endAt) {
+    if (pausedAt !== null) {
+      held = { decoded, at: position, endAt };
+      return;
+    }
+    const now = context.currentTime;
+    const source = context.createBufferSource();
+    source.buffer = decoded;
+    const out = context.createGain();
+    source.connect(out);
+    out.connect(getDestination());
+    const cue = { context, source, out, decoded, from: now - position, endAt };
+    source.onended = () => release(cue);
+    source.start(now, Math.min(position, decoded.duration));
+    playing = cue;
+  }
+
+  /** A scene stops under Settings: the cue stops, kept where it was. */
+  function pause() {
+    const context = getContext();
+    if (pausedAt !== null || !context) return;
+    pausedAt = context.currentTime;
+    const cue = playing;
+    if (!cue) return;
+    playing = null;
+    held = { decoded: cue.decoded, at: pausedAt - cue.from, endAt: cue.endAt };
+    fadeOut(cue, MUSIC_JOURNEY.skipFadeSeconds);
+  }
+
+  /** The scene goes on: the cue plays on from where it was. */
+  function resume() {
+    if (pausedAt === null) return;
+    const context = getContext();
+    const away = context.currentTime - pausedAt;
+    pausedAt = null;
+    if (loading) loading.startedAt += away;
+    const cue = held;
+    held = null;
+    if (cue) begin(context, cue.decoded, cue.at, cue.endAt + away);
   }
 
   /** The journey ended: a cut short (a skip) fades fast, else gently. */
   function end() {
     token++; // a cue still loading never starts
+    held = null;
     const cue = playing;
     if (!cue) return;
     playing = null;
@@ -163,11 +206,12 @@ export function createJourneyCue({
   /** Whatever plays stops over MUSIC_JOURNEY.skipFadeSeconds; nothing starts after. */
   function stop() {
     token++;
+    held = null;
     const cue = playing;
     if (!cue) return;
     playing = null;
     fadeOut(cue, MUSIC_JOURNEY.skipFadeSeconds);
   }
 
-  return Object.freeze({ play, end, stop, prefetch });
+  return Object.freeze({ play, end, stop, prefetch, pause, resume });
 }

@@ -41,7 +41,6 @@ const EXCUSED = [
 const sources = files('src')
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => !f.startsWith('src/exported-assets/'))
-  .filter((f) => !f.startsWith('src/public/libs/'))
   .map((f) => ({ f, text: readFileSync(f, 'utf8') }));
 
 const effects = declaredCardEffects();

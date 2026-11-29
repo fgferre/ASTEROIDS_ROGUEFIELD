@@ -20,10 +20,9 @@
  *   1. enables PerformanceMonitor auto-logging at 1000ms cadence (real-frame
  *      capture per D-09 step 4),
  *   2. dynamically imports the test-only scriptedPlayer helper via
- *      `await import('../../tests/__helpers__/scriptedPlayer.js')` — STATIC
- *      import is FORBIDDEN here because Vite would otherwise statically pull
- *      a test-only helper into the production bundle. The dynamic-only form
- *      is the contract enforced by CONTEXT D-09,
+ *      `await import('../../tests/__helpers__/scriptedPlayer.js')`. This whole
+ *      file loads only in dev (src/app.js imports it behind IS_DEV), so the
+ *      published build carries neither it nor the test helper,
  *   3. polls briefly for live game services (window-exposed in DEV_MODE; in
  *      release-style boots the harness gracefully captures real frames driven
  *      by the developer manually — the auto-log still records the truth),
@@ -39,8 +38,9 @@
  * steers the ship in a slow circle so the camera and telegraphs get exercised.
  *
  * `?content=<id>` (contentScene.js) is the same run with any item of the content
- * registry in front of the ship instead of the fixed hero picture; it records
- * nothing and has no time limit.
+ * registry in front of the ship instead of the fixed hero picture; app.js opens
+ * it without this file (it works on the published site too). An unknown id
+ * lands here as the hero scene.
  *
  * Per CONTEXT D-08 the existing `scripts/benchmarks/performance-baseline.js`
  * Node bench is NOT replaced — it's a synthetic micro-bench. INFRA-01's
@@ -56,21 +56,19 @@
  */
 
 import { debugLog } from '../core/debugLogging.js';
-import { IS_DEV } from '../core/env.js';
 import { GAME_WIDTH } from '../core/GameConstants.js';
 import { applyBaseTransform } from '../core/viewport.js';
 import {
-  composeContentScene,
   freezeSpawner,
   jumpToLayer,
   NO_LEVEL_UP_XP,
-  readContentScene,
+  SCENE_SEED,
   spawnViaFactory,
   undoWhenRunEnds,
+  useSceneSeed,
+  waitForServices,
 } from './contentScene.js';
-
-// CONTEXT D-09: deterministic seed forced across all scenarios.
-const PROFILE_HARNESS_SEED = 0xb45e;
+import { startRun } from './replaySession.js';
 
 // CONTEXT D-10: scenario inventory. `wave: 'boss'` is the sentinel that
 // triggers boss-wave force-advance; numeric values name an explicit wave.
@@ -84,12 +82,6 @@ const SCENARIOS = Object.freeze({
 });
 
 const SCENARIO_NAMES = Object.keys(SCENARIOS);
-
-// Cap services-poll attempts so a release-style boot (no DEV_MODE singleton
-// exposure on window) doesn't spin forever. At 250ms × 40 = 10s wall-clock,
-// which is the realistic upper-bound for first paint + bootstrap completion.
-const SERVICES_POLL_INTERVAL_MS = 250;
-const SERVICES_POLL_MAX_ATTEMPTS = 40;
 
 // Driver tick cadence. 60Hz aligns with the existing scriptedPlayer helper
 // (its FIRE_INTERVAL_TICKS is denominated in 60fps ticks per Phase 0
@@ -126,13 +118,12 @@ function getScenarioFromURL() {
 
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.has('content')) {
-      return 'content';
-    }
-    if (IS_DEV && params.get('scene') === 'hero') {
+    // A ?content= id app.js could not open (unknown, warned once): the
+    // plain hero scene instead.
+    if (params.has('content') || params.get('scene') === 'hero') {
       return 'hero';
     }
-    if (!IS_DEV || !params.has('profile')) {
+    if (!params.has('profile')) {
       return null;
     }
 
@@ -288,53 +279,6 @@ function paintCompletionOverlay(scenario, filename) {
 }
 
 /**
- * Polls `window` for the live game-services map exposed by DEV_MODE bootstrap.
- * Returns the services object or null after `SERVICES_POLL_MAX_ATTEMPTS`.
- * The scripted-player driver runs only when services are accessible; the
- * auto-log capture runs regardless (real-frame data is still gathered when
- * the developer drives the game manually).
- */
-function pollForGameServices(getServices) {
-  return new Promise((resolve) => {
-    let attempts = 0;
-    const tick = () => {
-      attempts += 1;
-      const candidate = getServices?.() || null;
-      if (candidate) {
-        resolve(candidate);
-        return;
-      }
-      if (attempts >= SERVICES_POLL_MAX_ATTEMPTS) {
-        resolve(null);
-        return;
-      }
-      setTimeout(tick, SERVICES_POLL_INTERVAL_MS);
-    };
-    setTimeout(tick, SERVICES_POLL_INTERVAL_MS);
-  });
-}
-
-/**
- * Clicks the menu start button and waits for the first wave to begin, so the
- * scenario runs without manual input. Bounded wait; failures are debug-logged.
- */
-export async function startRun(enemiesService) {
-  // Clicking before the menu loader finishes lets it re-show the menu over
-  // the running game.
-  const loadingScreen = document.getElementById('loading-screen');
-  for (let i = 0; i < 240 && loadingScreen; i++) {
-    if (loadingScreen.classList.contains('hidden')) break;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  document.getElementById('start-game-btn')?.click();
-  for (let i = 0; i < 80; i++) {
-    if (enemiesService?.waveManager?.waveInProgress) return;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  debugLog('[profileHarness] Run did not start within 20s');
-}
-
-/**
  * Runs the scripted-player driver for `durationSec` simulated seconds, or
  * until `driver.bossKilled === true` for boss-arena, or until the run ends
  * (menu, death, victory). Uses setInterval at 60Hz cadence.
@@ -398,7 +342,7 @@ export function activateProfileHarness({
   performanceMonitor,
   getServices,
 } = {}) {
-  let scenario = getScenarioFromURL();
+  const scenario = getScenarioFromURL();
   if (!scenario) {
     return { active: false };
   }
@@ -409,18 +353,11 @@ export function activateProfileHarness({
     return { active: false };
   }
 
-  gameState.randomSeed = PROFILE_HARNESS_SEED;
-  gameState.randomSeedSource = 'profile-harness';
+  useSceneSeed(gameState);
   debugLog(
-    `[profileHarness] Activating scenario "${scenario}"; seed=0x${PROFILE_HARNESS_SEED.toString(16).toUpperCase()}`
+    `[profileHarness] Activating scenario "${scenario}"; seed=0x${SCENE_SEED.toString(16).toUpperCase()}`
   );
 
-  // An unknown `?content=` id has warned once: the plain hero scene instead.
-  const contentScene =
-    scenario === 'content' ? readContentScene(window.location.search) : null;
-  if (scenario === 'content' && !contentScene) {
-    scenario = 'hero';
-  }
   const config = SCENARIOS[scenario] ?? {};
 
   // Defer the scenario driver past the synchronous return so init() can
@@ -430,7 +367,6 @@ export function activateProfileHarness({
     void runDeferredScenario({
       scenario,
       config,
-      contentScene,
       performanceMonitor,
       getServices,
     });
@@ -447,35 +383,21 @@ export function activateProfileHarness({
 async function runDeferredScenario({
   scenario,
   config,
-  contentScene,
   performanceMonitor,
   getServices,
 }) {
   try {
-    // A content scene has no time limit: an auto-log that grows for as long as
-    // the page is open would cost frames in the very scene meant to measure.
-    if (!contentScene) {
-      performanceMonitor.enableAutoLog(1000);
-      debugLog(
-        `[profileHarness] Auto-log enabled at 1000ms cadence; awaiting scenario "${scenario}"`
-      );
-    }
+    performanceMonitor.enableAutoLog(1000);
+    debugLog(
+      `[profileHarness] Auto-log enabled at 1000ms cadence; awaiting scenario "${scenario}"`
+    );
 
-    const services = await pollForGameServices(getServices);
-    if (contentScene) {
-      // Nothing to save to disk; the scene holds until the page is left.
-      if (services) {
-        await startRun(services['enemies']);
-        composeContentScene({ scene: contentScene, services });
-      }
-      return;
-    }
+    const services = await waitForServices(getServices);
     let driver = null;
 
     if (services) {
       try {
-        // DYNAMIC import per CONTEXT D-09 — Vite's production tree-shaker
-        // will not statically pull this path into release bundles.
+        // A test helper: dev only, like this file.
         const { createScriptedPlayer } = await import(
           '../../tests/__helpers__/scriptedPlayer.js'
         );

@@ -74,7 +74,7 @@ export function registerEnemyTypes(factory, { getAvailableBossMinionTypes }) {
     });
     // Choir, Null and the Sentinels: their own classes.
     for (const kind of Object.keys(BOSS_KINDS)) {
-      if (kind === 'prime') continue;
+      if (wardenFactoryKey(kind) === 'boss') continue;
       factory.registerType(wardenFactoryKey(kind), {
         class: WARDEN_CLASSES[kind],
         defaults: { ...bossDefaults, components: wardenComponents(kind) },

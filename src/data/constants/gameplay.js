@@ -110,8 +110,6 @@ export const XP_ORB_CLUSTER_CONFIG = deepFreeze({
 
 // === SHIELD SYSTEM ===
 
-export const SHIELD_DEFAULT_HITS = 3;
-
 export const SHIELD_COOLDOWN_DURATION = 15; // [NEO-ARCADE] Faster shield regen (was 20)
 
 export const SHIELD_SHOCKWAVE_RADIUS = 300;
@@ -300,8 +298,6 @@ export const COMBAT_AIMING_UPGRADE_CONFIG = deepFreeze({
 export const ASTEROIDS_PER_WAVE_BASE = 6; // was 4
 
 export const ASTEROIDS_PER_WAVE_MULTIPLIER = 1.26; // was 1.3
-
-export const WAVE_DURATION = 60; // segundos
 
 export const WAVE_BREAK_TIME = 5; // segundos
 

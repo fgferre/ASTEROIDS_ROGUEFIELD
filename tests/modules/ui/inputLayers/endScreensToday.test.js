@@ -260,7 +260,16 @@ pinTable('the intro, a real cinematic', intro, [
   ['Enter', { sent: {}, prevented: true }],
   ['Escape', { sent: {}, prevented: true }],
   ['Digit1', { sent: {}, prevented: true }],
-  ['F10', { sent: {}, prevented: true }],
+  [
+    'F10',
+    {
+      top: 'settings',
+      focus: 'settings:game',
+      settings: true,
+      sent: { 'settings-menu-requested': 1 },
+      prevented: false,
+    },
+  ],
   ['pad:START', { scene: null, held: false, sent: {} }],
   ['pad:A', { sent: { 'input-confirmed': 1 } }],
   [
@@ -523,24 +532,25 @@ pinTable(
   ]
 );
 
-// Nothing focused on the menu: the d-pad (and A) first lands on Launch.
+// Nothing focused on the menu: the d-pad (and A) first lands on the step's
+// forward control (Next, on the Destination).
 pinTable(
   'pad on the menu alone',
   (rig) => {
     layOut(all(rig, '[data-campaign-chapter]'), { across: true });
     layOut(all(rig, '[data-campaign-row]'), { at: 100 });
-    layOut([byId(rig, 'campaign-launch-btn')], { at: 300 });
+    layOut([byId(rig, 'menu-next-btn')], { at: 300 });
     layOut(
       ['menu-codex-btn', 'open-settings-btn'].map((id) => byId(rig, id)),
       { across: true, at: 400 }
     );
   },
   [
-    ['pad:DOWN', { focus: 'campaign-launch-btn', pad: 'press:menu', sent: {} }],
+    ['pad:DOWN', { focus: 'menu-next-btn', pad: 'press:menu', sent: {} }],
     [
       'pad:A',
       {
-        focus: 'campaign-launch-btn',
+        focus: 'menu-next-btn',
         pad: 'press:menu',
         sent: { 'input-confirmed': 1 },
       },

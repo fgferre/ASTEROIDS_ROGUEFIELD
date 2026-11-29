@@ -15,7 +15,6 @@ import { resolveService } from '../../core/serviceUtils.js';
 export class RetryCountdown {
   /**
    * `eventBus`: emits 'session-retry-countdown'.
-   * `gameState`: the raw game state (its canvas, before the session's).
    * `canvas()`: the session's canvas, once initialized.
    * `services`: the session's services, found with resolveService.
    * `hasDeathSnapshot()` / `getDeathSnapshot()`: what the retry restores.
@@ -27,7 +26,6 @@ export class RetryCountdown {
    */
   constructor({
     eventBus,
-    gameState,
     canvas,
     services,
     hasDeathSnapshot,
@@ -40,7 +38,6 @@ export class RetryCountdown {
     setSessionState,
   }) {
     this.eventBus = eventBus;
-    this.gameState = gameState;
     this.canvas = canvas;
     this.services = services;
     this.hasDeathSnapshot = hasDeathSnapshot;
@@ -395,7 +392,7 @@ export class RetryCountdown {
     };
 
     const enemies = resolveService('enemies', this.services);
-    const canvas = this.canvas() || this.gameState?.canvas || null;
+    const canvas = this.canvas() || null;
 
     if (!enemies || !canvas) {
       return fallback;

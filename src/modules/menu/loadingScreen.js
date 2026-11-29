@@ -32,9 +32,9 @@ const TOUCH_WAKE_HINT = 'Tap the screen';
 const TOUCH_HINT = 'Tap to begin';
 // A second touch this soon after the waking one counts as the same touch.
 const WAKE_GRACE_MS = 500;
-// The start's blink and fade (style.css .loading-screen--starting).
+// The start's blink and fade (styles/startGate.css .loading-screen--starting).
 const START_EFFECT_MS = 1000;
-// The opening's fade off the scene (style.css .loading-screen--leaving).
+// The opening's fade off the scene (styles/loadingRoute.css .loading-screen--leaving).
 const LEAVE_MS = 600;
 // The loading line: the true step and a joke take turns this often.
 const LINE_MS = 2400;
@@ -42,6 +42,9 @@ const LINE_MS = 2400;
 // gate. A proposal; Felipe judges it by playing.
 export const MENU_IDLE_MS = 120000;
 const IDLE_CHECK_MS = 250;
+// The loading bar's last stretch: the 3D renderer compiles its shaders
+// (Renderer3D.warmUp) after the menu's preload, before the menu shows.
+const WARM_UP_SHARE = 0.4;
 // A service failed to start (app.js): the opening stops on this line.
 export const START_FAILED_LINE =
   'The game could not start. Reload the page to try again.';
@@ -84,6 +87,10 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
     line.classList.toggle('is-real', !joking);
   }
   const lineTimer = setInterval(() => {
+    if (failed()) {
+      clearInterval(lineTimer);
+      return;
+    }
     joking = !joking;
     if (joking) joke = (joke + 1) % LOADING_JOKES.length;
     drawLine();
@@ -130,8 +137,10 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
 
   // Escape with nothing open, the game's name or the idle time takes the menu
   // back to the gate. A menu key (input/inputLayers.js): with a screen open
-  // its Escape closes that screen, and only that. Not while the remote link
-  // covers the menu (inert): the run is starting.
+  // its Escape closes that screen, and only that; on the menu's second or
+  // third step it goes back one step (ui/MainMenu.js, which takes the key
+  // first). Not while the remote link covers the menu (inert): the run is
+  // starting.
   let watching = false;
   let lastInput = 0;
   const input = () => (lastInput = performance.now());
@@ -146,7 +155,13 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
     inputLayers.addBase((event) => {
       input();
       // A held Escape's repeats: its first press closed a panel, only that.
-      if (event.key === 'Escape' && !event.repeat && onMenu() && !panelOpen())
+      if (
+        event.key === 'Escape' &&
+        !event.repeat &&
+        !event.defaultPrevented &&
+        onMenu() &&
+        !panelOpen()
+      )
         backToGate();
     });
     for (const type of ['pointerdown', 'pointermove', 'wheel']) {
@@ -212,7 +227,7 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
 
     const onClick = () => goOn(true);
 
-    const opening = loadingLayer('opening', (event) => {
+    const opening = loadingLayer('press-any-key', (event) => {
       if (
         event.repeat ||
         ['Control', 'Meta', 'Alt', 'Shift'].includes(event.key)
@@ -351,6 +366,37 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
 }
 
 /**
+ * Holds the menu's loading (app.js) for the 3D renderer's warm-up. A renderer
+ * whose setup failed would start an invisible match: the failure line
+ * instead. So does a warm-up that rejects: it stopped halfway, and a run drew
+ * what it left (the probe of 28/11: pooled enemies over the field, and the
+ * Ring across it, its pose set by the story's warm-up that never ran). The
+ * console keeps the error.
+ */
+export function holdLoadingForWarmUp(menu, renderer) {
+  const { onProgress, onComplete } = menu.loadingState;
+  menu.setLoadingCallbacks(
+    (progress, message) => onProgress(progress * (1 - WARM_UP_SHARE), message),
+    async () => {
+      let warmed = false;
+      try {
+        await renderer.warmUp((done) =>
+          onProgress(
+            1 - WARM_UP_SHARE + done * WARM_UP_SHARE,
+            'Compiling shaders'
+          )
+        );
+        warmed = true;
+      } catch (error) {
+        console.error('[App] Renderer warm-up failed:', error);
+      }
+      if (!warmed || renderer.failed) showStartFailure();
+      else onComplete();
+    }
+  );
+}
+
+/**
  * A service failed to start: the loading screen stays, its line says so and
  * the menu stays shut (its Launch would do nothing). The console keeps the
  * error.
@@ -393,11 +439,9 @@ function loadingLayer(name, onKey) {
 }
 
 // Something over the menu that Escape closes first: a screen on the input
-// layer stack (Settings, Credits, Codex, Hangar, the pilots), a dialog or
-// the phone's Wake log.
+// layer stack (Settings, Credits, Codex, Hangar, the pilots) or a dialog.
 function panelOpen() {
   if (inputLayers.top()) return true;
-  if (document.querySelector('.is-log-open')) return true;
   return Array.from(
     document.querySelectorAll('.screen--overlay, [aria-modal="true"]')
   ).some((el) => !el.closest('.hidden'));

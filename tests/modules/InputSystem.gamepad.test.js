@@ -18,13 +18,16 @@ describe('InputSystem gamepad', () => {
     restoreDom = installDomStubs();
     fake = installFakeGamepad();
     eventBus = new EventBus();
-    gameState = { screen: 'playing', paused: false };
+    gameState = { screen: 'playing', paused: false, watchingReplay: false };
     settingValues = { controls: {}, accessibility: {} };
     input = new InputSystem({
       eventBus,
       'game-state': {
         getScreen: () => gameState.screen,
         isPaused: () => gameState.paused,
+        get watchingReplay() {
+          return gameState.watchingReplay;
+        },
       },
       settings: {
         getCategoryValues: () => null,
@@ -117,7 +120,7 @@ describe('InputSystem gamepad', () => {
     expect(pauses).toEqual([true]);
   });
 
-  it("opens no Settings over the ending's acts, as before over the other cinematics", () => {
+  it("opens Settings over the ending's acts as over the other cinematics", () => {
     const opened = [];
     eventBus.on('settings-menu-requested', () => opened.push(true));
     const tapView = () => {
@@ -131,12 +134,12 @@ describe('InputSystem gamepad', () => {
       tapView();
       eventBus.emit('cinematic-ended', { kind });
     });
-    expect(opened).toEqual([]);
+    expect(opened).toEqual([true, true]);
     eventBus.emit('cinematic-started', { kind: 'story' });
     tapView();
     eventBus.emit('cinematic-ended', { kind: 'story' });
     tapView();
-    expect(opened).toEqual([true, true]);
+    expect(opened).toEqual([true, true, true, true]);
   });
 
   it('ignores pad presses on the pause screen', () => {
@@ -225,13 +228,14 @@ describe('InputSystem gamepad', () => {
 
   it("keeps the pad quiet through a replayed run, not the viewer's own", () => {
     step();
-    eventBus.emit('game-started', { replay: true });
+    // The session says the run is a watched replay ('game-state').
+    gameState.watchingReplay = true;
     eventBus.emit('player-took-damage', { damage: 10 });
     eventBus.emit('boss-spawned', {});
     eventBus.emit('player-dashed', {});
     expect(fake.effects).toEqual([]);
 
-    eventBus.emit('game-started', {});
+    gameState.watchingReplay = false;
     eventBus.emit('player-dashed', {});
     expect(fake.effects).toHaveLength(1);
   });

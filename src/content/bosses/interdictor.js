@@ -13,7 +13,7 @@
 // resting, its shell lets `shellDamageFactor` through. Below
 // `phaseThresholds`: one more beam, a faster aim, a smaller, faster cage with
 // a narrower doorway, a shorter rest. Behavior:
-// src/modules/enemies/types/SentinelInterdictor.js; listed by
+// src/modules/enemies/types/bosses/interdictor.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px. Numbers:
 // proposta 12/11 and 13/11 — the owner's play decides.
 export default {

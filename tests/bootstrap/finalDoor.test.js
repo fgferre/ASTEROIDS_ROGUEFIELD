@@ -41,7 +41,10 @@ describe('the final door (?final=1)', () => {
           this.mode = runModeFor(options);
         },
       },
-      'event-bus': { on: (name, fn) => (listeners[name] = fn) },
+      'event-bus': {
+        on: (name, fn) => (listeners[name] = fn),
+        off: (name) => delete listeners[name],
+      },
     };
     // behind its shells the boss takes half of what a hit asks
     const boss = {

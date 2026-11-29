@@ -1,7 +1,7 @@
 // What every boss and Herald item (src/content/bosses) owes the lists built
 // from it: a `tier` that names its list (boss.js, herald.js, elite.js and the
 // Codex read it), a name, a Codex entry, the layer a Sentinel fights on, and
-// for a boss the class it is built from (the one hand-kept map left).
+// for a boss the class it is built from (src/modules/enemies/types/bosses/<id>.js).
 import { describe, expect, it } from 'vitest';
 import { listContent } from '../../src/content/registry.js';
 import { WARDEN_CLASSES } from '../../src/modules/enemies/types/wardens.js';
@@ -47,7 +47,7 @@ describe('boss content', () => {
     ({ id }) => {
       expect(
         typeof WARDEN_CLASSES[id],
-        `bosses/${id}.js: no class for '${id}' in WARDEN_CLASSES (src/modules/enemies/types/wardens.js)`
+        `bosses/${id}.js: no class in src/modules/enemies/types/bosses/${id}.js`
       ).toBe('function');
     }
   );

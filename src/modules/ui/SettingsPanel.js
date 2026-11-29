@@ -7,6 +7,7 @@
 // accessibility and video preferences applied to the page as they change.
 
 import { settingPreview } from './settingsPreview.js';
+import { deriveVisualPreferences } from '../../data/settingsSchema.js';
 import {
   formatBindingLabel,
   resolveKeyboardBindingFromPayload,
@@ -397,20 +398,12 @@ export class SettingsPanel {
     this.applyVisualPreferences(payload.values);
   }
 
-  applyAccessibilitySettings(values = {}, derived = null) {
+  applyAccessibilitySettings(values, derived) {
     const body = document.body;
     const root = document.documentElement;
 
-    const highContrast = derived?.contrast
-      ? derived.contrast === 'high'
-      : Boolean(values.highContrastHud);
-    const reducedMotion =
-      derived?.reducedMotion ?? Boolean(values.reducedMotion);
-    const colorVision = derived?.colorVision
-      ? derived.colorVision
-      : values.colorBlindPalette
-        ? 'assist'
-        : 'standard';
+    const highContrast = derived.contrast === 'high';
+    const { reducedMotion, colorVision } = derived;
 
     const textScale = Number(values.textScale);
 
@@ -432,61 +425,15 @@ export class SettingsPanel {
     }
   }
 
-  applyVideoSettings(values = {}, derived = null) {
-    const hudScale = Number.isFinite(Number(derived?.hudScale))
-      ? Number(derived.hudScale)
-      : Number.isFinite(Number(values.hudScale))
-        ? Number(values.hudScale)
-        : 1;
-
-    this.setHudBaseScale(hudScale);
-  }
-
-  deriveVisualPreferences(
-    accessibility = {},
-    video = {},
-    graphics = {},
-    gameplay = {}
-  ) {
-    const highContrast = Boolean(accessibility.highContrastHud);
-    const reducedMotion = Boolean(accessibility.reducedMotion);
-    const colorVision = accessibility.colorBlindPalette ? 'assist' : 'standard';
-    const hudScale = Number.isFinite(Number(video.hudScale))
-      ? Number(video.hudScale)
-      : 1;
-    const damageFlash = video.damageFlash !== false;
-
-    const screenShake = Number.isFinite(Number(gameplay?.screenShake))
-      ? Number(gameplay.screenShake)
-      : 1;
-
-    return {
-      contrast: highContrast ? 'high' : 'normal',
-      reducedMotion,
-      colorVision,
-      hudScale,
-      damageFlash,
-
-      screenShake,
-      postProcessing: graphics?.postProcessing !== false,
-      bloom: graphics?.bloom !== false,
-      chromaticAberration: graphics?.chromaticAberration !== false,
-      antialiasing: graphics?.antialiasing || 'SMAA',
-      hitMarkers: gameplay?.hitMarkers !== false,
-    };
+  applyVideoSettings(derived) {
+    this.setHudBaseScale(derived.hudScale);
   }
 
   applyVisualPreferences(values = {}) {
-    const accessibility = values.accessibility || {};
-    const video = values.video || {};
-    const graphics = values.graphics || {};
-    const gameplay = values.gameplay || {};
-    const derived =
-      values.derived ||
-      this.deriveVisualPreferences(accessibility, video, graphics, gameplay);
-
-    this.applyAccessibilitySettings(accessibility, derived);
-    this.applyVideoSettings(video, derived);
+    // At boot the panel derives them itself from the two categories it applies.
+    const derived = values.derived ?? deriveVisualPreferences(values);
+    this.applyAccessibilitySettings(values.accessibility || {}, derived);
+    this.applyVideoSettings(derived);
   }
 
   handleSettingsInputChange(event) {
@@ -654,19 +601,11 @@ export class SettingsPanel {
     return true;
   }
 
-  /** The run goes back to play under it (the cards closed, a scene over, a
-   * Retry's countdown ended): it waits paused, as when Settings opens in
-   * flight; closing resumes it. Only a run in play is paused, so a second
-   * call changes nothing. */
-  holdRun() {
-    if (!this.settingsState.isOpen) return;
-    this.settingsState.source = 'playing';
-    const state = resolveService('game-state', this.dependencies);
-    if (state.getScreen() === 'playing' && !state.isPaused()) {
-      this.emit('toggle-pause');
-    }
-  }
-
+  /** Open, it holds the run (services/session/runHolds.js): the run waits
+   * paused under it, in flight or back in play under it (the cards closed, a
+   * scene over, a Retry's countdown ended), and goes on when it closes.
+   * `resumeRun` false: its hold stays (the HUD editor, its own page, opens
+   * in its place and reopens it when it closes). */
   closeSettingsPanel({ resumeRun = true } = {}) {
     if (!this.settingsState.isOpen) {
       return;
@@ -700,9 +639,8 @@ export class SettingsPanel {
 
     this.cancelBindingCapture();
     this.settingsState.isOpen = false;
-    inputLayers.remove(this.inputLayer);
     this.announceVisibility(false, { source });
-    if (resumeRun && source === 'playing') this.emit('toggle-pause');
+    inputLayers.remove(this.inputLayer, { keepHold: !resumeRun });
   }
 
   renderSettingsNav() {

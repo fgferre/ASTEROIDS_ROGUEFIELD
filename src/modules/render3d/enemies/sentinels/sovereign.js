@@ -99,7 +99,7 @@ const band = (t0, t1, d0, d1, steps = 1) => {
   return [...outer, ...inner].flat();
 };
 
-export function createSovereign(sk) {
+export default function createSovereign(sk) {
   const {
     THREE,
     kit,

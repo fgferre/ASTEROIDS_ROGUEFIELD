@@ -49,7 +49,6 @@ const CHECKS = [
 const sources = files('src')
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => !f.startsWith('src/exported-assets/'))
-  .filter((f) => !f.startsWith('src/public/libs/'))
   .filter((f) => !ALLOWED.includes(f));
 
 const codeLines = (f) =>

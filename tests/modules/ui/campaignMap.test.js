@@ -205,87 +205,101 @@ describe('campaign map', () => {
     expect(markup).toContain('class="campaign-ending" data-ending="severance"');
   });
 
-  it('a chapter shows its rows; Launch carries the selected row, and a locked one cannot launch', () => {
+  it('a chapter shows its rows; Next follows the selected row, and a locked one says why and cannot go on', () => {
     const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
-    const text = () => ({ textContent: '', hidden: false });
+    const lock = new Set();
     const refs = {
       nodes: list(),
       sectors: list(),
-      detailTitle: text(),
-      detailHeadStart: text(),
-      launchBtn: { dataset: {}, disabled: false },
+      detailTitle: { textContent: '' },
+      detailHeadStart: {
+        textContent: '',
+        classList: { toggle: (name, on) => lock[on ? 'add' : 'delete'](name) },
+      },
+      nextBtn: { disabled: false },
     };
     const prepareTravel = vi.fn();
-    const map = new CampaignMap({ refs, prepareTravel });
+    const onSelect = vi.fn();
+    const map = new CampaignMap({ refs, prepareTravel, onSelect });
     map.chapters = campaignChapters(records(['debris-wake']));
 
     map.selectSector('salvage-lanes');
-    // The journey this Launch would fly readies its voices now.
+    // The journey a Launch of it would fly readies its voices now.
     expect(prepareTravel).toHaveBeenCalledWith({
       sector: 'salvage-lanes',
       source: 'campaign-launch-btn',
     });
+    expect(onSelect).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'salvage-lanes', state: 'open' })
+    );
+    expect(map.selectedRow().id).toBe('salvage-lanes');
     expect(refs.detailTitle.textContent).toBe('CHAPTER I / THE OUTER RING');
     expect(refs.sectors.innerHTML.match(/data-campaign-row=/g)).toHaveLength(3);
-    expect(refs.launchBtn).toEqual({
-      dataset: { sector: 'salvage-lanes' },
-      disabled: false,
-    });
+    expect(refs.nextBtn.disabled).toBe(false);
+    expect(refs.detailHeadStart.textContent).toBe(
+      `Starts with ${sectorById('salvage-lanes').headStart} card picks`
+    );
 
     map.selectSector('prime-gate');
-    expect(refs.launchBtn.disabled).toBe(true);
+    expect(refs.nextBtn.disabled).toBe(true);
+    expect(refs.detailHeadStart.textContent).toMatch(
+      /^Locked · Defeat Sentinel .+ to unlock$/
+    );
+    expect(lock.has('is-lock')).toBe(true);
 
     map.selectChapter(2);
     expect(refs.detailTitle.textContent).toBe('CHAPTER II / THE DENSE CORE');
-    expect(refs.launchBtn.dataset.sector).toBe('furnace-drift');
-    expect(refs.launchBtn.disabled).toBe(true);
-    expect(refs.detailHeadStart.textContent).toBe(
-      `Starts with ${sectorById('furnace-drift').headStart} card picks`
-    );
+    expect(map.selectedId).toBe('furnace-drift');
+    expect(refs.nextBtn.disabled).toBe(true);
   });
 
-  it('Enter, Space or the pad confirm on the selected row launches it; a mouse click only selects', () => {
+  it('a press on the row already selected goes on to the Flight deck, by key, pad, click or tap; the press that selects a row only selects it; a locked row never goes on', () => {
     vi.stubGlobal('document', { addEventListener: () => {} });
     const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
-    const text = () => ({ textContent: '', hidden: false });
-    let onClick;
+    const text = () => ({
+      textContent: '',
+      hidden: false,
+      classList: { toggle: () => {} },
+    });
+    const on = {};
     const refs = {
-      root: {
-        addEventListener: (name, fn) => {
-          if (name === 'click') onClick = fn;
-        },
-      },
+      root: { addEventListener: (name, fn) => (on[name] = fn) },
       nodes: list(),
       sectors: list(),
       detailTitle: text(),
       detailHeadStart: text(),
-      launchBtn: { dataset: {}, disabled: false, click: vi.fn() },
+      nextBtn: { disabled: false, click: vi.fn() },
     };
     const map = new CampaignMap({ refs, prepareTravel: () => {} });
     map.bindCampaignControls();
     map.chapters = campaignChapters(records(['debris-wake']));
-    const click = (id, detail) =>
-      onClick({
-        detail,
-        target: {
-          closest: (selector) =>
-            selector === '[data-campaign-row]'
-              ? { dataset: { campaignRow: id } }
-              : null,
-        },
-      });
+    const target = (id) => ({
+      closest: (selector) =>
+        selector === '[data-campaign-row]'
+          ? { dataset: { campaignRow: id } }
+          : null,
+    });
+    // A pointer or a finger: down, the focus selects the row, then the click.
+    const tap = (id) => {
+      on.pointerdown({ target: target(id) });
+      map.selectSector(id);
+      on.click({ detail: 1, target: target(id) });
+    };
+    const key = (id) => on.click({ detail: 0, target: target(id) });
 
     map.selectSector('debris-wake');
-    click('salvage-lanes', 1);
+    tap('salvage-lanes');
     expect(map.selectedId).toBe('salvage-lanes');
-    click('salvage-lanes', 1);
-    expect(refs.launchBtn.click).not.toHaveBeenCalled();
-    click('salvage-lanes', 0);
-    expect(refs.launchBtn.click).toHaveBeenCalledTimes(1);
+    expect(refs.nextBtn.click).not.toHaveBeenCalled();
+    tap('salvage-lanes');
+    expect(refs.nextBtn.click).toHaveBeenCalledTimes(1);
+    key('salvage-lanes');
+    expect(refs.nextBtn.click).toHaveBeenCalledTimes(2);
 
-    map.selectSector('prime-gate');
-    click('prime-gate', 0);
-    expect(refs.launchBtn.click).toHaveBeenCalledTimes(1);
+    tap('prime-gate');
+    tap('prime-gate');
+    key('prime-gate');
+    expect(refs.nextBtn.click).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 
@@ -302,14 +316,18 @@ describe('campaign map', () => {
     vi.spyOn(inputLayers, 'addBase').mockImplementation((fn) => (onKey = fn));
     vi.stubGlobal('document', fakeDocument);
     const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
-    const text = () => ({ textContent: '', hidden: false });
+    const text = () => ({
+      textContent: '',
+      hidden: false,
+      classList: { toggle: () => {} },
+    });
     const refs = {
       root: { addEventListener: () => {} },
       nodes: list(),
       sectors: { ...list(), checkVisibility: () => true },
       detailTitle: text(),
       detailHeadStart: text(),
-      launchBtn: { dataset: {}, disabled: false },
+      nextBtn: { disabled: false },
     };
     const focused = [];
     // A row that takes the focus is the selection, as focusin makes it.
@@ -341,7 +359,11 @@ describe('campaign map', () => {
     vi.spyOn(inputLayers, 'addBase').mockImplementation((fn) => (onKey = fn));
     vi.stubGlobal('document', fakeDocument);
     const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
-    const text = () => ({ textContent: '', hidden: false });
+    const text = () => ({
+      textContent: '',
+      hidden: false,
+      classList: { toggle: () => {} },
+    });
     let visible = true;
     const refs = {
       root: { addEventListener: () => {} },
@@ -349,7 +371,7 @@ describe('campaign map', () => {
       sectors: { ...list(), checkVisibility: () => visible },
       detailTitle: text(),
       detailHeadStart: text(),
-      launchBtn: { dataset: {}, disabled: false },
+      nextBtn: { disabled: false },
     };
     const map = new CampaignMap({ refs, prepareTravel: () => {} });
     map.bindCampaignControls();
@@ -377,45 +399,28 @@ describe('campaign map', () => {
     vi.restoreAllMocks();
   });
 
-  it('draws the panel each time the menu is shown; after a sector run it also shows the Campaign tab and focuses the next sector', async () => {
+  it('draws the panel from the records with the sector asked for selected, else the next one to fly', () => {
     const restoreDom = installDomStubs();
     updateRecords({ sectorWon: 'debris-wake', sectorTime: 250 });
-    const list = () => ({
-      innerHTML: '',
-      querySelectorAll: () => [],
-      querySelector: () => ({ focus }),
-    });
-    const text = () => ({
-      textContent: '',
-      hidden: false,
-      replaceChildren() {},
-    });
-    const focus = vi.fn();
+    const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
     const refs = {
       root: { addEventListener: () => {} },
       nodes: list(),
       sectors: list(),
-      detailTitle: text(),
-      detailHeadStart: text(),
-      launchBtn: { dataset: {}, disabled: false },
+      detailTitle: { textContent: '' },
+      detailHeadStart: { textContent: '', classList: { toggle: () => {} } },
+      nextBtn: { disabled: false },
     };
-    const showTab = vi.fn();
-    const map = new CampaignMap({ refs, showTab, prepareTravel: () => {} });
-    vi.spyOn(map, 'renderLog').mockImplementation(() => {});
+    const map = new CampaignMap({ refs, prepareTravel: () => {} });
 
-    map.menuShown();
+    map.render();
     expect(refs.nodes.innerHTML).toContain('data-campaign-chapter="1"');
-    expect(refs.launchBtn.dataset.sector).toBe('salvage-lanes');
-    expect(showTab).not.toHaveBeenCalled();
-    expect(focus).not.toHaveBeenCalled();
-
-    map.noteRunStart('debris-wake');
-    map.menuShown();
-    map.menuShown();
-    await Promise.resolve();
-    expect(showTab).toHaveBeenCalledTimes(1);
-    expect(focus).toHaveBeenCalledTimes(1);
-    expect(map.returnToMap).toBe(false);
+    expect(map.selectedId).toBe('salvage-lanes');
+    map.render('debris-wake');
+    expect(map.selectedId).toBe('debris-wake');
+    // A sector the records do not know: the next one to fly.
+    map.render('nowhere');
+    expect(map.selectedId).toBe('salvage-lanes');
     restoreDom();
   });
 
@@ -448,11 +453,15 @@ describe('campaign map', () => {
 });
 
 describe('campaign map focus', () => {
-  it('a pad passing over a locked row leaves Launch alone; the keyboard still selects it', () => {
+  it('a pad passing over a locked row leaves Next alone; the keyboard still selects it', () => {
     const body = { dataset: { inputDevice: 'gamepad' } };
     vi.stubGlobal('document', { body, addEventListener: () => {} });
     const list = () => ({ innerHTML: '', querySelectorAll: () => [] });
-    const text = () => ({ textContent: '', hidden: false });
+    const text = () => ({
+      textContent: '',
+      hidden: false,
+      classList: { toggle: () => {} },
+    });
     let onFocusIn;
     const refs = {
       root: {
@@ -464,7 +473,7 @@ describe('campaign map focus', () => {
       sectors: list(),
       detailTitle: text(),
       detailHeadStart: text(),
-      launchBtn: { dataset: {}, disabled: false },
+      nextBtn: { disabled: false },
     };
     const map = new CampaignMap({ refs, prepareTravel: () => {} });
     map.bindCampaignControls();
@@ -481,13 +490,13 @@ describe('campaign map focus', () => {
 
     map.selectSector('salvage-lanes');
     focusRow('prime-gate', true);
-    expect(refs.launchBtn.dataset.sector).toBe('salvage-lanes');
-    expect(refs.launchBtn.disabled).toBe(false);
+    expect(map.selectedId).toBe('salvage-lanes');
+    expect(refs.nextBtn.disabled).toBe(false);
 
     body.dataset.inputDevice = 'keyboard';
     focusRow('prime-gate', true);
-    expect(refs.launchBtn.dataset.sector).toBe('prime-gate');
-    expect(refs.launchBtn.disabled).toBe(true);
+    expect(map.selectedId).toBe('prime-gate');
+    expect(refs.nextBtn.disabled).toBe(true);
     vi.unstubAllGlobals();
   });
 });

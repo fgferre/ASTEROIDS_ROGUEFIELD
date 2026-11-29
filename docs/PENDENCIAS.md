@@ -4,9 +4,50 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 66.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 70.**
 
-## O BASTÃO — onde as sessões pararam (28/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
+## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
+
+**29/11, publicação da 0.8.3 (vale sobre o que estiver mais abaixo e disser outra coisa):** terminada a revisão de
+sobras, ele disse _"me avisa quando terminar, aeh podemos publicar."_; à pergunta "Publico como versão 0.8.3, com esta
+lista e a limpeza das pastas e ramos?", _"Sim, publica"_. Entram os itens 66 a 69 (as auditorias 9 e 10, o menu em
+funil, as leituras do Codex e do Gemini) e a revisão de sobras; os botões Save replay e Open replay não entram (item
+62). A versão não tem novidade: cinco melhorias e oito consertos. Ficam de fora, como antes: as vozes das cinco falas
+novas do final, o passe de equilíbrio, a segunda parte da abertura que ele ainda não viu rodar no Tesla, um botão no
+celular para as Settings sobre as cartas e quatro sobras de tela pequena. Nenhum item fecha antes de ele jogar: ele não
+disse que jogou o jogo de teste, e ninguém conferiu um controle, um celular nem o Safari de verdade. O passo novo de
+publicar (a cópia pronta do jogo clássico) roda no GitHub pela primeira vez nesta publicação.
+
+**29/11, manhã (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado, e a pergunta de
+publicar não foi feita de novo (ele disse "Ainda não" duas vezes):** ele colou as leituras do Codex e do Gemini sobre o
+ramo `auditoria-10/conjunto`: _"veja o que o codex e o Gemini falaram :"_. Cada ponto foi provado antes de mexer e
+todos estão consertados no mesmo ramo (item 69). Depois pediu uma revisão de sobras (_"pode rever para ter certeza que
+nao estamos deixando lixo para trás?"_) e, quando a coordenadora quis adiar parte dela, _"porque deixar para depois?
+qual sua logica aqui?"_: código morto (o novo e o antigo), regras escritas em dobro e as quatro marcas de replay foram
+limpos no mesmo ramo, e os botões Save replay e Open replay saíram por decisão dele (item 62). Ele ainda não jogou nada
+disso.
+
+**28/11, noite (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado (ramo
+`auditoria-10/conjunto`, que contém o `auditoria-9/proposta`):** à pergunta de publicar a 0.8.3 ele respondeu _"Ainda
+não"_ e colou a volta do Codex sobre o trabalho da auditoria 9 e uma auditoria nova do Gemini sobre a 0.8.2:
+_"coordene os trabalhos por favor"_. Quando a coordenadora cortou pontos por conta própria: _"quem pediu isso para vc?
+nao é para cortar nada..."_; das arrumações internas: _"isso nao melhora o desenvolvimento futuro a arquitetura?
+melhora a eficiencia e entendeimento do projeto para novas AIs?"_. Todos os pontos dos dois relatórios estão feitos ou
+com veredito provado (item 67). Ele liberou duas coisas, _"Sim, libero os dois"_: as letras do jogo guardadas dentro do
+jogo, e o jeito de publicar (com a cópia pronta do jogo clássico guardada no GitHub). Depois passou uma linha nova,
+_"segue uma linha q acho q vale a pena:"_, o menu principal em funil; viu três maquetes navegáveis e aprovou a
+recomendação da coordenadora: _"Ok aprovado sua recomendação."_ (item 68). Ele não jogou nem viu nada do que foi
+construído, só as maquetes. Com tudo pronto e mostrado numa página, à pergunta "publico como versão 0.8.3, com a
+lista que está na página?" ele respondeu, em 29/11: _"Ainda não"_. A versão nova e a limpeza esperam a palavra dele. Ninguém conferiu num
+aparelho de verdade: celular, controle, o navegador do carro, o som no iPhone, o Safari.
+
+**28/11, fim da tarde — depois da 0.8.2, ainda NÃO publicado (ramo `auditoria-9/proposta`):** ele colou uma auditoria
+de fora (Gemini) sobre a 0.8.2 — _"recebi uma auditoria do gemini:"_. Os oito pontos foram conferidos no jogo rodando
+e os confirmados estão consertados no ramo (item 66). A coordenadora mandou quatro perguntas numa página; ele
+respondeu: _"Não entendo essas perguntas que você me mandou. Existe só uma decisão. O que melhora o produto? O que
+melhora a experiência do usuário? O que uma empresa, uma software house séria faria nesses casos? Não entendo você me
+mandar umas perguntas assim. Resolve."_ As três questões de produto foram decididas pela coordenadora (item 66). Ele
+não disse "publica": publicar a 0.8.3 e a limpeza esperam essa palavra.
 
 **28/11 (vale sobre o que estiver mais abaixo e disser outra coisa):** a versão 0.8.2 vai ao ar por ordem dele — à
 pergunta "Publico a versão 0.8.2 com esta lista, a limpeza e a linha das regras?", _"Sim, publica"_ (27/11, perto da
@@ -419,23 +460,86 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   apontados pelo gemini antes de fazer outras coisas? duvida honesta e aceito sua decisao"_. Recusados por ele, não se
   constroem: o Retry como recomeço da fase (_"nao vamos fazer isso."_), o botão de salvar replay (_"nao precisa tb"_) e o
   jogo instalado sem internet (_"nao quero..."_). Sobre o limite de 1.200 linhas: _"pode ser revisto sempre..."_; fica, e
-  arquivo no limite se reparte. Em curso no ramo `reformas/auditorias-7-e-8`, um item por vez.
+  arquivo no limite se reparte. Publicado na 0.8.2. Atenção: o botão de salvar
+  replay, recusado aqui, foi construído em 28/11 na auditoria 10 (item 67), quando o Gemini o pediu de novo e ele disse
+  _"nao é para cortar nada..."_; em 29/11, à pergunta se fica ou sai: _"eu acho que nao é um fearture para o usuário.. é algo mais interno
+  mesmo. porque gostariamos que um usuario repetisse a mesma partida?"_ e _"Sim, tira"_. Os botões Save replay e Open
+  replay saíram antes de publicar; a gravação segue como ferramenta interna (F9 em dev, link `?replay=`).
 - **(63)** As cartas fazem o que dizem (25/11): _"queria ter certeza que todos os upgrades e cartas estao funcionando e que
   fazem real diferença no jogo e que nao sao apresentados no sorteio se nao servem mais para nada... isso deve ter uma
   matriz de evolucao que demonstra em algum liugar no codigo para gente nao conseguir criar coisas defeituosas assim,
   certo? fizemso algo assim? depois dos consertos grandes que fizemos nessas rodadas algo pode ter parado de funionar?"_;
-  e _"vamos resolver tudo antes de publicar,,,"_. Em curso no ramo `cartas/consertos-e-matriz`: os consertos e um teste
+  e _"vamos resolver tudo antes de publicar,,,"_. Publicado na 0.8.2: os consertos e um teste
   que falha quando alguém cria uma carta defeituosa. Fecha quando ele aprovar jogando.
 - **(64)** O Retry no meio da luta com um chefe continua a luta de onde parou (26/11): à pergunta "As duas reformas
   grandes ficam para depois de publicar?", _"Não, antes"_; com _"vamos resolver tudo antes de publicar,,,"_ (25/11).
-  Recusado por ele, não se constrói: o Retry refeito como recomeço da fase (_"nao vamos fazer isso."_). Em curso no ramo
-  `reformas/retry-chefes`: o chefe e cada inimigo voltam como estavam na morte, o ataque em curso incluído, e um teste
+  Recusado por ele, não se constrói: o Retry refeito como recomeço da fase (_"nao vamos fazer isso."_). Publicado na 0.8.2: o
+  chefe e cada inimigo voltam como estavam na morte, o ataque em curso incluído, e um teste
   falha se um chefe ou inimigo novo voltar diferente. Fica mais duro que no jogo publicado. Fecha quando ele aprovar
   jogando.
 - **(65)** As cartas falam com o jogo por um caminho só (26/11, ponto B6 da auditoria de fora 8). À pergunta se as duas
   reformas grandes ficavam para depois de publicar: _"Não, antes"_; com o que ele já tinha dito em 25/11: _"vamos
-  resolver tudo antes de publicar,,,"_. Em curso no ramo `cartas/ligacao-unica`: cada carta diz a que parte do jogo o
+  resolver tudo antes de publicar,,,"_. Publicado na 0.8.2: cada carta diz a que parte do jogo o
   efeito vai, e um ponto só o entrega; nada muda no jogo.
+- **(66)** A auditoria do Gemini sobre a 0.8.2 (28/11): _"recebi uma auditoria do gemini:"_, com oito pontos colados.
+  Conferidos um a um no jogo rodando. Às quatro perguntas que a coordenadora mandou depois: _"Existe só uma decisão. O
+  que melhora o produto? O que melhora a experiência do usuário? O que uma empresa, uma software house séria faria
+  nesses casos? [...] Resolve."_ No ramo `auditoria-9/proposta`: o Retry que perdia a carta devida (morrer no instante
+  entre subir de nível e a carta abrir); a abertura que ficava presa para sempre ou deixava começar uma partida de tela
+  preta quando algo falhava ao montar o jogo (agora o aviso que já existia); o som que podia se montar duas vezes e
+  deixar música e efeitos sem obedecer ao volume e ao Mute All (visto só com atraso forçado; em iPhone ninguém
+  testou); a checagem deste Mac que aceitava um jogo montado de outro conteúdo. Decidido pela coordenadora, por ordem
+  dele, sem o olho dele: com Post-Processing desligado o jogo segue a qualidade escolhida e a cor do jogo com efeitos
+  (quem tinha a chave desligada vê a imagem mudar); a partida que termina numa aba que não grava mais diz "Not saved:
+  this pilot was changed in another tab." e não anuncia Salvage, recorde nem setor aberto; o View do controle abre
+  Settings também nas duas cenas do final, com a cena seguindo por baixo (a limitação era da coordenadora, não decisão
+  dele). Feito depois, no item 67: a cena para de verdade sob as Settings e o F10 abre Settings
+  durante as cenas. Sem novidade: a abertura que paga pelo jogo inteiro (é a
+  frente da abertura). Fecha quando ele jogar e disser.
+- **(67)** A volta do Codex e a auditoria 10, do Gemini, sobre a 0.8.2 (28/11): _"coordene os trabalhos por favor"_;
+  _"nao é para cortar nada..."_. Cada ponto conferido com prova antes de construir. Para quem joga: a cena de história
+  para de verdade sob as Settings (imagem, falas e vozes) e o F10 abre Settings nas cenas; a aba que não grava mais
+  avisa na hora e pausa; a abertura chega ao "Press any key" uns 0,5 s antes e o carregamento não trava mais por um
+  segundo (em máquina lenta, de 3,6 s para uns 0,55 s); se a abertura falha, ou um arquivo do jogo não baixa, o jogo
+  diz para recarregar; a mesma semente dá a mesma partida, não importa quantas partidas vieram antes; uma peça solta
+  por um inimigo morto por outra peça não some mais; as
+  letras vêm de dentro do jogo, sem servidor do Google; o jogo ficou uns 540 kB menor antes da compressão (a
+  biblioteca 3D, medida comprimida: de 232 para 188 kB). Por dentro (o que
+  ele perguntou se melhora a arquitetura): um lugar só para o que pausa o jogo e para o que cada tela é; o estado da
+  partida num lugar só; chefe achado pelo nome do arquivo; cada opção das Settings descrita numa entrada só; o estilo
+  cortado em um arquivo por tela; um canal de eventos por jogo; a política de segurança da página; as ações do GitHub
+  presas por número e o jogo clássico vindo de uma cópia pronta. Os replays gravados antes desta versão deixam de
+  tocar. Medido e não feito, com a prova no livro da auditoria (`quadro/auditoria-10-livro.md`): unir os dois
+  desenhistas 3D, o alvo de 8 bits, carregar cenas e sons mais tarde, a partição dos efeitos sonoros, o índice da
+  explosão em cadeia, os Heralds numa classe só. Fecha quando ele jogar e disser.
+- **(68)** O menu principal em funil (28/11): _"segue uma linha q acho q vale a pena:"_; das três maquetes, _"Ok aprovado
+  sua recomendação."_ (o jeito C). Três telas: a primeira com o Quick Launch (voa a última escolha de novo num toque),
+  depois o destino (os quatro modos, o Anel e os setores), depois a nave, a dificuldade, o Seal e a carta da Flight
+  School, com um Launch só. Saíram do menu, por já estarem ditos em outro lugar: a leitura da qualidade gráfica, o
+  manual das teclas de voo e o segundo seletor de dificuldade; o Wake Log é lido em Codex & Log. Decidido pela
+  coordenadora, sem o olho dele: depois de um setor vencido o Quick Launch oferece o próximo aberto; o casco e a
+  dificuldade escolhidos valem para todos os pilotos do aparelho, como já era; com controle em tela baixa a faixa de
+  botões some e cada botão mostra a própria letra. Diferente da maquete: o fundo é o 3D vivo, não uma foto; sem a
+  sombra escura à esquerda (regra dele de 18/11). Conferido por teclado, mouse, toque imitado e controle imitado;
+  ninguém conferiu num celular nem num controle de verdade. Em 29/11, depois do "Ainda não", ele passou a leitura do
+  Gemini sobre o menu construído: _"veja o que o gemini falou para vc:"_. Os quatro pontos conferidos e feitos: quem
+  nunca voou lê "Start Campaign" no lugar de Quick Launch, com a dica de boas-vindas contando as três telas; clicar ou
+  tocar de novo no setor escolhido avança; a linha do casco mostra só o casco escolhido e nenhum texto das três telas
+  é cortado; e as três sobras (o "Back to start" que pedia para apertar de novo, as linhas do piloto de quem assiste
+  na tela final de um replay, o replay que tocava de novo ao recarregar). Fecha quando ele jogar e disser.
+
+- **(69)** Leituras do Codex e do Gemini sobre o conjunto (29/11): _"veja o que o codex e o Gemini falaram :"_. Cinco
+  pontos, cada um provado antes do conserto. Um replay de um setor que começava com uma carta por escolher ficava parado
+  antes da primeira onda ao ser aberto numa página nova: agora a carta vem no mesmo instante da partida gravada. O fim
+  de um replay oferecia Next Sector, New Mission, Retry e Continue, e Next Sector começava uma partida gravada de quem
+  assistia, com as cartas da gravação, até em setor trancado: agora o fim de um replay só leva ao menu, em um toque, e
+  a regra está na sessão, não só nos botões. Uma fala cujo arquivo ainda carregava quando as Settings pausavam a cena
+  ficava muda na volta: o tempo nas Settings não conta mais contra ela. Depois de uma falha no meio do início do som, a
+  tentativa seguinte reaproveitava peças do som que falhou: agora monta tudo de novo. E a ferramenta de checagem final
+  não marca mais um jogo montado com a identificação de outro conteúdo. Uma revisão independente do conserto do replay
+  não achou nada errado para quem joga. Ninguém conferiu: o cartão final da campanha e o Boss Rush num replay em
+  navegador (só por teste), um controle e um celular de verdade, e com que frequência a falha do som acontece num
+  aparelho real.
 
 ## Som (palavras dele, 19/11)
 
@@ -562,7 +666,7 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
 - **(61)** O motor 3D novo (25/11, a uma auditoria de fora que propôs trocar o three r128, de 2021, por uma versão
   atual): _"pode ser uma boa sim. vamos fazer, pode melhorar o app"_; e, sobre trazer antes e depois de cada cena,
   _"nao preicsa antes depois do three... nao deve ser tao complexo assim..."_; e, na conversa do motor,
-  _"nao precisa ser 100% igual, pode variar um pouco cores sem problema..."_. Construído no ramo `motor/three-novo`:
+  _"nao precisa ser 100% igual, pode variar um pouco cores sem problema..."_. Publicado na 0.8.2:
   o three vem do npm, fixado na r187 (a mais nova, de 30/10/2026), num arquivo próprio que quem volta não baixa de novo;
   subiu de dez em dez versões, cada degrau com o menu, a nave do Hangar, um setor em ultra e em low, um chefe de perto,
   a história, a viagem e o final comparados quadro a quadro com o jogo de hoje: a mesma cara (diferença só em bordas

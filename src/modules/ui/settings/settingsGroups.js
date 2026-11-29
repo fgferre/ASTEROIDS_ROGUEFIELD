@@ -6,7 +6,9 @@
 // A field is 'category.key'. `bindings: true` marks the Controls group whose
 // rows follow the Keyboard | Gamepad switch. Touch Controls shows only on a
 // screen that does not declare touch (a phone or tablet always plays by it).
+// Why a row is greyed is its schema field's own rule (`inactive`).
 
+import SETTINGS_SCHEMA from '../../../data/settingsSchema.js';
 import { declaresTouch } from '../../../bootstrap/mobileGuard.js';
 
 export const SETTINGS_SECTIONS = [
@@ -186,44 +188,16 @@ export function splitFieldRef(ref) {
   return { categoryId: ref.slice(0, dot), key: ref.slice(dot + 1) };
 }
 
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+const FIELDS_BY_REF = new Map(
+  SETTINGS_SCHEMA.flatMap((category) =>
+    category.fields.map((field) => [`${category.id}.${field.key}`, field])
+  )
+);
 
 /**
- * Why a field is greyed, or null. `state`: { value(category, key),
- * pressureRung, aimByNose }, read afresh at every render.
+ * Why a field is greyed, or null: its schema field's `inactive` rule.
+ * `state`: { value(category, key), pressureRung, aimByNose }.
  */
 export function inactiveReason(ref, state) {
-  switch (ref) {
-    case 'controls.cameraLead':
-      return state.value('graphics', 'cameraMode') === 'classic'
-        ? 'Only with the Dynamic camera.'
-        : null;
-    case 'graphics.bloom':
-    case 'graphics.chromaticAberration':
-    case 'graphics.antialiasing':
-      return state.value('graphics', 'postProcessing') === false
-        ? 'Needs Post-Processing.'
-        : null;
-    case 'graphics.bloomIntensity':
-      if (state.value('graphics', 'postProcessing') === false) {
-        return 'Needs Post-Processing.';
-      }
-      return state.value('graphics', 'bloom') === false
-        ? 'Turn Bloom on to adjust it.'
-        : null;
-    case 'controls.vibration':
-      return state.value('accessibility', 'reducedMotion') === true
-        ? 'Off while Reduce Motion is on.'
-        : null;
-    case 'gameplay.difficulty': {
-      const rung = state.pressureRung;
-      return rung > 0
-        ? `Pressure ${ROMAN[rung] ?? rung} is on, set in the Hangar. Turn it off there to use this.`
-        : null;
-    }
-    case 'controls.toggleAimMode':
-      return state.aimByNose ? 'Works after the Auto Turret card.' : null;
-    default:
-      return null;
-  }
+  return FIELDS_BY_REF.get(ref)?.inactive?.(state) ?? null;
 }

@@ -10,7 +10,7 @@ vi.mock('nipplejs', () => ({ default: { create: () => ({ on() {} }) } }));
 // The on-screen buttons that act without the keyboard (DASH, SHIELD,
 // STRAFE, the pause button, the HUD's mode words, the cinematic's SKIP),
 // tapped with a screen on top, TODAY. `reachable`: whether a tap can land
-// on the button, as style.css decides it (the touch layer is [hidden] off
+// on the button, as styles/gameUi.css decides it (the touch layer is [hidden] off
 // 'playing', display:none under body.is-paused, visibility:hidden under
 // body.is-cinematic; SKIP sits at z-index 9500, over every screen, once its
 // hint shows); the rest is what the button's own code does if it is
@@ -59,7 +59,7 @@ describe('the SKIP button with Settings over the scene, today', () => {
     expect(hint.classList.contains('is-showing')).toBe(true);
     rig.send('pad:VIEW'); // opens Settings
     expect(rig.ui.settingsPanel.settingsState.isOpen).toBe(true);
-    // Hidden at once (style.css: no fade), so a touch there reaches Settings.
+    // Hidden at once (styles/cinematics.css: no fade), so a touch there reaches Settings.
     expect(hint.classList.contains('is-showing')).toBe(false);
     expect(hint.classList.contains('is-covered')).toBe(true);
     const skip = hint.querySelector('.skip-hold__button');

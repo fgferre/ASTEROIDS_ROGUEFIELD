@@ -4,12 +4,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { NEXT, RELEASES } from '../../src/data/changelog.js';
+import { UNSEEN } from '../../src/data/changelogUnseen.js';
 
 const GROUPS = ['new', 'improved', 'fixed'];
 const numbers = (v) => v.split('.').map(Number);
 const lines = (entry) => GROUPS.flatMap((g) => entry[g]);
-// The sentences for changes nobody sees: never in the game, kept for Felipe.
-const unseen = (entry) => entry.unseen ?? [];
+// The sentences for changes nobody sees: never in the game, kept for Felipe
+// (NEXT's in NEXT, a published version's in changelogUnseen.js).
+const unseen = (entry) =>
+  entry === NEXT ? NEXT.unseen : UNSEEN[entry.version] ?? [];
 
 describe('the changelog', () => {
   it("tops with the game's own version (package.json, as the menu shows it)", () => {
@@ -38,6 +41,13 @@ describe('the changelog', () => {
     expect(Array.isArray(NEXT.unseen)).toBe(true);
     for (const entry of RELEASES)
       expect(lines(entry).length).toBeGreaterThan(0);
+  });
+
+  it("keeps a published version's unseen sentences apart, under a number it has", () => {
+    const versions = RELEASES.map((entry) => entry.version);
+    for (const entry of RELEASES) expect(entry).not.toHaveProperty('unseen');
+    for (const version of Object.keys(UNSEEN))
+      expect(versions).toContain(version);
   });
 
   it('never lists a line twice (a branch merged after a publication brings old lines back)', () => {

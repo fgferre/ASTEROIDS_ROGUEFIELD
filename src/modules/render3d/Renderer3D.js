@@ -27,6 +27,7 @@ import { AutoQuality, qualityFromUrl } from '../../core/qualityPresets.js';
 import { getViewport } from '../../core/viewport.js';
 import { BiomeTransition } from '../../data/biomes.js';
 import { resolveService } from '../../core/serviceUtils.js';
+import { sceneClock } from '../../core/sceneClock.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ENDING_SECTOR } from '../../data/story.js';
 import { HALF_H, HALF_W } from './batches.js';
@@ -60,10 +61,11 @@ import {
 } from './overlayMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { setRimLight } from './rimLight.js';
-import { BLOOM, FOV, SCENE_FOV, setupThree } from './sceneSetup.js';
+import { BLOOM, FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
+import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
-import { TravelScene } from './travelScene.js';
+import { buildTravelScene } from './travelScene.js';
 import { warmEnding, warmUp } from './warmUp.js';
 
 // proposta 18/10: Settings > Bloom Intensity scales the preset's strength
@@ -209,9 +211,10 @@ class Renderer3D extends BaseSystem {
     );
 
     // Three.js draws UUIDs from Math.random: object creation runs inside the
-    // menu's seeded swap, so the dev RandomGuard stays quiet.
-    const menu = resolveService('menu-background', this.dependencies);
-    this.seeded = (fn) => menu.withSeededMathRandom(fn);
+    // seeded swap of the stream the menu draws from too (three-stream), so
+    // the dev RandomGuard stays quiet.
+    const stream = resolveService('three-stream', this.dependencies);
+    this.seeded = (fn) => stream.seeded(fn);
 
     // 'settings-graphics-changed' comes at startup, on every graphics edit and
     // after Reset All; accessibility edits arrive as 'settings-changed'.
@@ -580,8 +583,10 @@ class Renderer3D extends BaseSystem {
     this.impact.kick(strength);
   }
 
-  // The graphics settings: postProcessing off skips the composer (no bloom,
-  // no SMAA); antialiasing 'None' drops the SMAA pass.
+  // The graphics settings: postProcessing off drops the effects (bloom, SMAA,
+  // the impact pass), never the composer: the scene still draws at the
+  // preset's size and ends in the tone curve and sRGB (syncSize, drawFrame);
+  // antialiasing 'None' drops the SMAA pass.
   applyGraphicsPreferences(values = {}) {
     this.graphics.postProcessing = values.postProcessing !== false;
     this.graphics.bloom = values.bloom !== false;
@@ -643,9 +648,7 @@ class Renderer3D extends BaseSystem {
       key.shadow.mapSize.set(size, size);
       key.shadow.map?.dispose();
       key.shadow.map = null;
-      renderer.setRenderTarget(
-        this.graphics.postProcessing ? composer.readBuffer : null
-      );
+      renderer.setRenderTarget(composer.readBuffer);
       this.seeded(() => renderer.render(scene, camera));
       renderer.setRenderTarget(null);
     }
@@ -751,30 +754,47 @@ class Renderer3D extends BaseSystem {
 
   // --- setup -----------------------------------------------------------------
 
-  setup() {
-    this.three = setupThree(this.seeded);
-    this.travel = new TravelScene(this.three, (event, payload) =>
+  // The WebGL side as a generator: each `yield` a place the loading screen
+  // may repaint (setupSlice). `three` is set once the whole is built.
+  *setupSteps() {
+    const t = yield* setupThreeSteps(this.seeded);
+    yield;
+    this.travel = yield* buildTravelScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
     );
-    this.story = new StoryScene(this.three, (event, payload) =>
+    yield;
+    this.story = new StoryScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
     );
-    this.ending = new EndingScene(this.three, this.eventBus, this.story);
+    this.ending = new EndingScene(t, this.eventBus, this.story);
+    this.three = t;
     this.applyQuality();
   }
 
-  // The WebGL side, built on first use; false once setup has failed.
+  // The WebGL side, built on first use (what a sliced build left, at once);
+  // false once setup has failed.
   ready() {
     if (this.failed) return false;
     if (this.three) return true;
+    this.setupSlice(Infinity);
+    return !this.failed;
+  }
+
+  /**
+   * The loading screen (warmUp.js): about `budgetMs` of the setup, seeded,
+   * continuing where the last slice stopped. True once built or failed.
+   */
+  setupSlice(budgetMs) {
+    if (this.failed || this.three) return true;
     try {
-      this.seeded(() => this.setup());
-      return true;
+      this.building ??= this.setupSteps();
+      if (!runSlice(this.seeded, this.building, budgetMs)) return false;
     } catch (error) {
       this.failed = true;
       console.error('[Renderer3D] WebGL setup failed:', error);
-      return false;
     }
+    this.building = null;
+    return true;
   }
 
   // --- warm-up ---------------------------------------------------------------
@@ -804,6 +824,10 @@ class Renderer3D extends BaseSystem {
         ? 0
         : Math.min(0.1, Math.max(0, (now - this.lastRenderTime) / 1000));
     const time = now / 1000;
+    // The scenes' own time (core/sceneClock.js): under Settings their
+    // picture holds still, drawn every frame all the same, and the camera
+    // takes no step (a Warden's entrance flies on its springs).
+    const sceneTime = sceneClock.now() / 1000;
     this.syncSize();
 
     const player = this.cachedPlayer;
@@ -818,7 +842,7 @@ class Renderer3D extends BaseSystem {
       effects,
       this.cachedCombat,
       this.cachedXPOrbs,
-      dt,
+      sceneClock.paused ? 0 : dt,
       this.lastRenderTime === null,
       this.reducedMotion
     );
@@ -826,7 +850,7 @@ class Renderer3D extends BaseSystem {
 
     const t = this.three;
     travel?.frame(t.camera, t.height);
-    story?.frame(t.camera, time);
+    story?.frame(t.camera, sceneTime);
     this.ending?.frame(t.camera);
     // The ambient field spawns around the view and muzzle flashes are queued
     // until a draw: both are fed here, once per frame.
@@ -873,10 +897,18 @@ class Renderer3D extends BaseSystem {
       this.reducedMotion
     );
     if (story) {
-      story.poseShip(t.player, player?.getHullVisualLevels().thruster, time);
+      story.poseShip(
+        t.player,
+        player?.getHullVisualLevels().thruster,
+        sceneTime
+      );
       this.shipOnScreen = null;
     } else if (travel) {
-      travel.poseShip(t.player, player?.getHullVisualLevels().thruster, time);
+      travel.poseShip(
+        t.player,
+        player?.getHullVisualLevels().thruster,
+        sceneTime
+      );
       this.shipOnScreen = null;
     } else {
       this.trackShip(this.ending?.active ? null : player);
@@ -925,7 +957,7 @@ class Renderer3D extends BaseSystem {
       : travel
         ? SCENE_FOV + (FOV - SCENE_FOV) * travel.risen
         : t.camera.fov;
-    const pointScale = t.height / (2 * Math.tan((lens * Math.PI) / 360));
+    const pointScale = this.pointScale(lens);
     this.biome.update(dt);
     t.biomes.update(travel?.look ?? this.ending?.look ?? this.biome, fog);
     const ship = t.player.group.visible && (travel?.focus || player?.position);
@@ -968,15 +1000,28 @@ class Renderer3D extends BaseSystem {
     // The story draws its own scene in the field's place (the ending's
     // black, an empty one).
     const drawn = story ? story.scene : this.ending?.scene ?? t.scene;
-    t.composer.passes[0].scene = drawn;
-    this.ending?.pose(time);
-    if (this.graphics.postProcessing) t.composer.render(dt);
-    else t.renderer.render(drawn, t.camera);
+    this.ending?.pose(sceneTime);
+    this.present(drawn, dt);
     this.ending?.showField();
     t.renderer.autoClear = false;
     t.renderer.render(t.overlay, t.camera);
     t.renderer.autoClear = true;
     this.recordStats();
+  }
+
+  // Pixels per unit of tan(half `lens`) on the frame the composer draws, the
+  // points' size (one frame height, Post-Processing on or off).
+  pointScale(lens) {
+    return this.three.height / (2 * Math.tan((lens * Math.PI) / 360));
+  }
+
+  // The frame's scene (`drawn`) through the composer, effects on or off:
+  // one size (syncSize) and one colour path, the tone curve and sRGB at its
+  // end; without effects only the scene and that last step run.
+  present(drawn, dt) {
+    const { composer } = this.three;
+    composer.passes[0].scene = drawn;
+    composer.render(dt);
   }
 
   // The canvas stays at native size; the composer draws at the preset's

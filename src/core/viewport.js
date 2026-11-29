@@ -8,9 +8,7 @@
 // Rules for the rest of the code:
 //   * never read `canvas.width/height` as the game size: use GAME_WIDTH/HEIGHT;
 //   * to draw in "screen space" (ignoring screen shake), call
-//     applyBaseTransform(ctx), never setTransform(1, 0, 0, 1, 0, 0);
-//   * an offscreen sprite cache bakes at `size * getRenderScale()` pixels and
-//     is drawn with an explicit logical destination size.
+//     applyBaseTransform(ctx), never setTransform(1, 0, 0, 1, 0, 0).
 
 import { GAME_HEIGHT, GAME_WIDTH } from './GameConstants.js';
 
@@ -97,11 +95,6 @@ export function watchGameBox(box) {
     };
     settle();
   }).observe(box);
-}
-
-/** Backing pixels per logical unit (uniform while the 4:3 box is preserved). */
-export function getRenderScale() {
-  return state.scaleX;
 }
 
 export function getViewport() {

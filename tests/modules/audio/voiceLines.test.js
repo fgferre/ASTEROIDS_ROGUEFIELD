@@ -1,12 +1,21 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import manifest from '../../../src/public/audio/voice/manifest.json' with { type: 'json' };
 import { STORY } from '../../../src/data/story.js';
 import { SECTORS } from '../../../src/data/sectors.js';
 import { BIOMES } from '../../../src/data/biomes.js';
 import { TRAVEL } from '../../../src/core/cinematics.js';
 import { runModeFor } from '../../../src/core/runMode.js';
+import { sceneClock } from '../../../src/core/sceneClock.js';
 import {
   createVoicePlayer,
   loadVoiceManifest,
@@ -242,8 +251,22 @@ describe('the journey fits its spoken lines', () => {
 describe('createVoicePlayer', () => {
   const line = chapterTransmission('outer-ring');
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  // The page's clock (the scene clock runs on it), in ms.
+  let pageMs = 0;
+  let pageClock;
+  let unhearScene = null;
+  beforeEach(() => {
+    pageClock = vi.spyOn(performance, 'now').mockImplementation(() => pageMs);
+  });
+  afterEach(() => {
+    sceneClock.resume();
+    unhearScene?.();
+    unhearScene = null;
+    pageClock.mockRestore();
+  });
 
-  // A player whose decoded buffers name the file they came from.
+  // A player whose decoded buffers name the file they came from; `at(s)`
+  // moves the audio and the page clocks to `s` seconds.
   function makePlayer({
     audible = () => true,
     fail = () => false,
@@ -278,7 +301,11 @@ describe('createVoicePlayer', () => {
         return { arrayBuffer: async () => file };
       },
     });
-    return { player, sources, fetched, duck, unduck, context };
+    const at = (seconds) => {
+      context.currentTime = seconds;
+      pageMs = seconds * 1000;
+    };
+    return { player, sources, fetched, duck, unduck, context, at };
   }
 
   async function readyPlayer(options) {
@@ -294,6 +321,30 @@ describe('createVoicePlayer', () => {
     expect(sources).toHaveLength(1);
     expect(sources[0].start).toHaveBeenCalled();
     expect(duck).toHaveBeenCalled();
+  });
+
+  it('paused with its scene, a voice stops and plays on from where it was, the music ducked for the rest', async () => {
+    const { player, sources, duck, unduck, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.pause();
+    expect(sources[0].stop).toHaveBeenCalled();
+    expect(unduck).toHaveBeenCalled();
+    context.currentTime = 40;
+    player.resume();
+    expect(sources).toHaveLength(2);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+    expect(duck).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it('a line dropped while its scene is paused says nothing more on resume', async () => {
+    const { player, sources } = await readyPlayer();
+    player.play(line);
+    player.pause();
+    player.release(line);
+    player.resume();
+    expect(sources).toHaveLength(1);
   });
 
   it('a cleared line stops its voice and lets the music back up', async () => {
@@ -434,15 +485,15 @@ describe('createVoicePlayer', () => {
 
   it('starts a late voice when it still fits, keeps it silent when it would be cut', async () => {
     let deliver;
-    const { player, sources, context } = makePlayer({
+    const { player, sources, at } = makePlayer({
       arrive: () => new Promise((resolve) => (deliver = resolve)),
     });
     // decodeAudioData stub: every recording lasts 2 s.
     const show = async (onScreenMs, lateS) => {
       player.queue(line);
-      context.currentTime = 10;
+      at(10);
       player.play({ ...line, onScreenMs });
-      context.currentTime = 10 + lateS;
+      at(10 + lateS);
       deliver();
       await settle();
       await settle();
@@ -452,6 +503,52 @@ describe('createVoicePlayer', () => {
     expect(sources).toHaveLength(1);
     await show(3000, 1.2);
     expect(sources).toHaveLength(1);
+  });
+
+  it('a late voice counts only scene time: a pause under Settings while it loads costs it nothing', async () => {
+    let deliver;
+    const { player, sources, at } = makePlayer({
+      arrive: () => new Promise((resolve) => (deliver = resolve)),
+    });
+    // Settings over the scene stops the scene clock, and the voice with it
+    // (AudioSystem's wiring).
+    unhearScene = sceneClock.onChange((paused) =>
+      paused ? player.pause() : player.resume()
+    );
+    // decodeAudioData stub: every recording lasts 2 s; the caption shows 3 s.
+    const show = async ({ pauseAt, arriveAt = null, resumeAt, lateAfter }) => {
+      sources.length = 0;
+      player.queue(line);
+      at(10);
+      player.play({ ...line, onScreenMs: 3000 });
+      at(10 + pauseAt);
+      sceneClock.pause();
+      if (arriveAt !== null) {
+        at(10 + arriveAt);
+        deliver();
+        await settle();
+        await settle();
+      }
+      at(10 + resumeAt);
+      sceneClock.resume();
+      if (arriveAt === null) {
+        at(10 + resumeAt + lateAfter);
+        deliver();
+        await settle();
+        await settle();
+      }
+      const said = sources.length;
+      player.release(line);
+      return said;
+    };
+    // The file arrives during the pause: it plays on resume, from the start.
+    expect(await show({ pauseAt: 0.1, arriveAt: 5, resumeAt: 30 })).toBe(1);
+    expect(sources[0].start).toHaveBeenCalledWith(0, 0);
+    // Its caption really ran out in scene time (1.5 s + 2 s > 3 s): silent.
+    expect(await show({ pauseAt: 1.5, arriveAt: 5, resumeAt: 30 })).toBe(0);
+    // Loading through the pause, it arrives after: the pause does not count.
+    expect(await show({ pauseAt: 0.1, resumeAt: 30, lateAfter: 0.5 })).toBe(1);
+    expect(await show({ pauseAt: 0.1, resumeAt: 30, lateAfter: 1.2 })).toBe(0);
   });
 
   it('with the voices off a line ducks nothing (its source still plays)', async () => {

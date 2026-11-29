@@ -5,6 +5,101 @@ import RandomService from '../../src/core/RandomService.js';
 
 const testRandom = new RandomService('spatial-hash-test');
 
+// The key of the cell at (column, row).
+const cellAt = (hash, column, row) =>
+  hash.getCellsForBounds({
+    minX: column * hash.cellSize,
+    minY: row * hash.cellSize,
+    maxX: column * hash.cellSize,
+    maxY: row * hash.cellSize,
+  })[0];
+
+// The hash as it was before numeric cell keys and the query stamp (string
+// keys, a Map of results): the reference the query must match, result for
+// result and in the same order.
+class StringKeyHash {
+  constructor(cellSize) {
+    this.cellSize = cellSize;
+    this.grid = new Map();
+    this.objects = new Map();
+    this.objectChecks = 0;
+  }
+  cells(minX, minY, maxX, maxY) {
+    const cells = [];
+    const cs = this.cellSize;
+    for (let x = Math.floor(minX / cs); x <= Math.floor(maxX / cs); x++) {
+      for (let y = Math.floor(minY / cs); y <= Math.floor(maxY / cs); y++) {
+        cells.push(`${x},${y}`);
+      }
+    }
+    return cells;
+  }
+  remove(object) {
+    const data = this.objects.get(object);
+    if (!data) return;
+    for (const key of data.cells) this.grid.get(key)?.delete(object);
+    this.objects.delete(object);
+  }
+  update(object, x, y, radius) {
+    const bounds = {
+      minX: x - radius,
+      minY: y - radius,
+      maxX: x + radius,
+      maxY: y + radius,
+    };
+    const cells = this.cells(
+      bounds.minX,
+      bounds.minY,
+      bounds.maxX,
+      bounds.maxY
+    );
+    const data = this.objects.get(object);
+    const same =
+      data &&
+      data.cells.size === cells.length &&
+      cells.every((key) => data.cells.has(key));
+    if (data && !same) this.remove(object);
+    if (!data || !same) {
+      for (const key of cells) {
+        if (!this.grid.has(key)) this.grid.set(key, new Set());
+        this.grid.get(key).add(object);
+      }
+    }
+    this.objects.set(object, { x, y, bounds, cells: new Set(cells) });
+  }
+  query(x, y, radius, { filter, sorted = true } = {}) {
+    const q = {
+      minX: x - radius,
+      minY: y - radius,
+      maxX: x + radius,
+      maxY: y + radius,
+    };
+    const results = new Map();
+    for (const key of this.cells(q.minX, q.minY, q.maxX, q.maxY)) {
+      const cell = this.grid.get(key);
+      if (!cell) continue;
+      for (const object of cell) {
+        if (results.has(object)) continue;
+        this.objectChecks++;
+        if (filter && !filter(object)) continue;
+        const { bounds: b, x: ox, y: oy } = this.objects.get(object);
+        if (
+          !(
+            q.maxX < b.minX ||
+            b.maxX < q.minX ||
+            q.maxY < b.minY ||
+            b.maxY < q.minY
+          )
+        ) {
+          results.set(object, (ox - x) ** 2 + (oy - y) ** 2);
+        }
+      }
+    }
+    if (!sorted) return [...results.keys()];
+    return [...results.entries()].sort((a, b) => a[1] - b[1]).map(([o]) => o);
+  }
+}
+
 function legacyUpdate(hash, object, x, y, radius) {
   const objectData = hash.objects.get(object);
   if (!objectData) return hash.insert(object, x, y, radius);
@@ -133,8 +228,9 @@ describe('SpatialHash', () => {
       spatialHash.insert(testObjects.bullet, 16, 16, 5);
 
       // Object at (16,16) with radius 5 should span cells (0,0)
-      expect(spatialHash.grid.has('0,0')).toBe(true);
-      expect(spatialHash.grid.get('0,0').has(testObjects.bullet)).toBe(true);
+      const key = cellAt(spatialHash, 0, 0);
+      expect(spatialHash.grid.has(key)).toBe(true);
+      expect(spatialHash.grid.get(key).has(testObjects.bullet)).toBe(true);
     });
 
     it('should place large objects in multiple cells', () => {
@@ -229,7 +325,7 @@ describe('SpatialHash', () => {
       spatialHash.update(testObjects.bullet, 200, 200, 5);
 
       const objectData = spatialHash.objects.get(testObjects.bullet);
-      expect(objectData.cells.has('6,6')).toBe(true); // New cell
+      expect(objectData.cells.has(cellAt(spatialHash, 6, 6))).toBe(true); // New cell
     });
 
     it('should insert non-existent object on update', () => {
@@ -366,6 +462,66 @@ describe('SpatialHash', () => {
       expect(results).toEqual([testObjects.bullet]);
     });
 
+    it.each([32, 96])(
+      'returns what the string-key hash returned, in its order (cell %i)',
+      (cellSize) => {
+        const random = new RandomService(`spatial-hash-reference-${cellSize}`);
+        const actual = new SpatialHash(cellSize, { dynamicResize: false });
+        const reference = new StringKeyHash(cellSize);
+        const objects = Array.from({ length: 60 }, (_, id) => ({ id }));
+        // The arena (800 x 600) plus a wide margin on every side, negative
+        // coordinates included; radii up to 160 span many cells.
+        const place = (object) => {
+          const x = random.range(-1200, 2000);
+          const y = random.range(-1200, 1800);
+          const radius = random.chance(0.2)
+            ? random.range(60, 160)
+            : random.range(0, 40);
+          actual.update(object, x, y, radius);
+          reference.update(object, x, y, radius);
+        };
+        objects.forEach(place);
+        let checks = 0;
+        for (let i = 0; i < 4000; i += 1) {
+          const roll = random.float();
+          if (roll < 0.3) place(random.pick(objects));
+          else if (roll < 0.35) {
+            const object = random.pick(objects);
+            actual.remove(object);
+            reference.remove(object);
+          }
+          const x = random.range(-1300, 2100);
+          const y = random.range(-1300, 1900);
+          const radius = random.range(0, 260);
+          const odd = random.chance(0.5);
+          const filter = odd ? (object) => object.id % 2 === 1 : undefined;
+          const before = actual.stats.objectChecks;
+          const got = actual.query(x, y, radius, { filter, sorted: false });
+          const want = reference.query(x, y, radius, { filter, sorted: false });
+          expect(got).toEqual(want);
+          expect(actual.stats.objectChecks - before).toBe(
+            reference.objectChecks - checks
+          );
+          checks = reference.objectChecks;
+          expect(actual.query(x, y, radius, { filter })).toEqual(
+            reference.query(x, y, radius, { filter })
+          );
+          checks = reference.objectChecks;
+        }
+      }
+    );
+
+    it('keeps every result past the cell range, where the edge cell holds them', () => {
+      const hash = new SpatialHash(96, { dynamicResize: false });
+      const far = { id: 'far' };
+      const farther = { id: 'farther' };
+      hash.insert(far, 2e9, -2e9, 10);
+      hash.insert(farther, 3e9, -3e9, 10);
+      expect(hash.query(2e9, -2e9, 20)).toEqual([far]);
+      expect(hash.query(3e9, -3e9, 20)).toEqual([farther]);
+      expect(hash.query(2.5e9, -2.5e9, 20)).toEqual([]);
+    });
+
     it('should update query statistics', () => {
       const { spatialHash } = withInsertedObjects();
       const initialQueries = spatialHash.stats.queries;
@@ -376,94 +532,14 @@ describe('SpatialHash', () => {
     });
   });
 
-  describe.concurrent('Collision Detection', () => {
-    it('should detect collision between overlapping objects', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      const collision = spatialHash.checkCollision(
-        testObjects.bullet,
-        testObjects.asteroid
-      );
-
-      expect(collision).toBe(true);
-    });
-
-    it('should not detect collision between distant objects', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.player, 100, 100, 8);
-      const collision = spatialHash.checkCollision(
-        testObjects.bullet,
-        testObjects.player
-      );
-
-      expect(collision).toBe(false);
-    });
-
-    it('should handle non-existent objects in collision check', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      const collision = spatialHash.checkCollision(
-        testObjects.bullet,
-        testObjects.enemy
-      );
-
-      expect(collision).toBe(false);
-    });
-
-    it('should find all collision pairs', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      spatialHash.insert(testObjects.player, 100, 100, 8);
-      const collisions = spatialHash.findAllCollisions();
-
-      expect(collisions.length).toBeGreaterThan(0);
-      const bulletAsteroidPair = collisions.find(
-        (pair) =>
-          pair.includes(testObjects.bullet) &&
-          pair.includes(testObjects.asteroid)
-      );
-      expect(bulletAsteroidPair).toBeDefined();
-    });
-
-    it('should apply filter to collision detection', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      spatialHash.insert(testObjects.player, 100, 100, 8);
-      const filter = (objA, objB) =>
-        objA.type === 'bullet' || objB.type === 'bullet';
-      const collisions = spatialHash.findAllCollisions({ filter });
-
-      expect(collisions.length).toBeGreaterThan(0);
-      for (const [objA, objB] of collisions) {
-        expect(objA.type === 'bullet' || objB.type === 'bullet').toBe(true);
-      }
-    });
-
-    it('should call callback for each collision', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      const collisionPairs = [];
-      const callback = (objA, objB) => collisionPairs.push([objA, objB]);
-
-      spatialHash.findAllCollisions({ callback });
-
-      expect(collisionPairs.length).toBeGreaterThan(0);
-    });
-  });
-
   describe.concurrent('Bounds Calculations', () => {
     // Optimization: beforeAll instead of beforeEach (immutable setup for read-only tests)
     let calculatedBounds;
     let cellsForBounds;
-    let intersectionResults;
+    let boundsHash;
 
     beforeAll(() => {
-      const boundsHash = new SpatialHash(32);
+      boundsHash = new SpatialHash(32);
       calculatedBounds = boundsHash.calculateBounds(50, 50, 10);
       cellsForBounds = boundsHash.getCellsForBounds({
         minX: 30,
@@ -471,13 +547,6 @@ describe('SpatialHash', () => {
         maxX: 70,
         maxY: 70,
       });
-      const boundsA = { minX: 0, minY: 0, maxX: 50, maxY: 50 };
-      const boundsB = { minX: 25, minY: 25, maxX: 75, maxY: 75 };
-      const boundsC = { minX: 100, minY: 100, maxX: 150, maxY: 150 };
-      intersectionResults = {
-        ab: boundsHash.boundsIntersect(boundsA, boundsB),
-        ac: boundsHash.boundsIntersect(boundsA, boundsC),
-      };
     });
 
     it('should calculate correct bounds for object', () => {
@@ -490,14 +559,10 @@ describe('SpatialHash', () => {
     });
 
     it('should get correct cells for bounds', () => {
-      expect(cellsForBounds).toContain('0,0');
-      expect(cellsForBounds).toContain('1,1');
-      expect(cellsForBounds).toContain('2,2');
-    });
-
-    it('should detect bounds intersection correctly', () => {
-      expect(intersectionResults.ab).toBe(true);
-      expect(intersectionResults.ac).toBe(false);
+      expect(cellsForBounds).toHaveLength(9);
+      expect(cellsForBounds).toContain(cellAt(boundsHash, 0, 0));
+      expect(cellsForBounds).toContain(cellAt(boundsHash, 1, 1));
+      expect(cellsForBounds).toContain(cellAt(boundsHash, 2, 2));
     });
   });
 
@@ -683,29 +748,6 @@ describe('SpatialHash', () => {
   });
 
   describe.concurrent('Performance Characteristics', () => {
-    it('should scale better than O(n²) for collision detection', () => {
-      const spatialHash = new SpatialHash(32);
-      const objects = [];
-
-      // Add objects in a grid pattern
-      for (let x = 0; x < 10; x++) {
-        for (let y = 0; y < 10; y++) {
-          const obj = { id: `obj${x}-${y}` };
-          objects.push(obj);
-          spatialHash.insert(obj, x * 50, y * 50, 8);
-        }
-      }
-
-      const startTime = performance.now();
-      spatialHash.findAllCollisions();
-      const endTime = performance.now();
-
-      expect(endTime - startTime).toBeLessThan(50); // Should be fast
-      expect(spatialHash.stats.objectChecks).toBeLessThan(
-        objects.length * objects.length
-      ); // Better than O(n²)
-    });
-
     it('should maintain reasonable memory usage', () => {
       const spatialHash = new SpatialHash(32);
       // Add many objects

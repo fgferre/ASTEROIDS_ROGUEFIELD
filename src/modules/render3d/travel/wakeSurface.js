@@ -282,9 +282,10 @@ function plates(random, size, min, max) {
 /**
  * Hull plating, tileable: plates of mixed sizes with fine seams, a few
  * access hatches, louvres and stencilled labels; paint chipped to steel and
- * rust along the seams, scratches, dirt run down from the seams.
+ * rust along the seams, scratches, dirt run down from the seams. A generator:
+ * a `yield` every few plates and between the last passes.
  */
-export function bakeWakeHull(THREE, seed, size = 1024) {
+export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
   const random = createSeededRandom(seed);
   const s = sheet(size);
   const k = size / 1024;
@@ -298,7 +299,8 @@ export function bakeWakeHull(THREE, seed, size = 1024) {
   const worn = fbm(random, 4, 2);
   const grain = fbm(random, 96, 2);
   const list = plates(random, size, size / 11, size / 2.6);
-  list.forEach((plate) => {
+  for (const plate of list) {
+    yield;
     const { x0, y0, x1, y1, w, h } = plate;
     const tone = 0.88 + random() * 0.12;
     const roll = random();
@@ -405,7 +407,8 @@ export function bakeWakeHull(THREE, seed, size = 1024) {
         rusty ? 0.5 + random() * 0.4 : 0
       );
     }
-  });
+  }
+  yield;
   // Broad, soft dirt down the whole plating.
   for (let n = 0; n < 16; n += 1) {
     streak(
@@ -429,11 +432,13 @@ export function bakeWakeHull(THREE, seed, size = 1024) {
     );
   }
   for (let i = 0; i < size * size; i += 1) {
+    if (i % (size * 64) === 0) yield;
     const u = (i % size) / size;
     const v = Math.floor(i / size) / size;
     s.shade[i] *= (0.76 + blotch(u, v) * 0.3) * (0.95 + grain(u, v) * 0.1);
     s.height[i] += (grain(u, v) - 0.5) * 0.05;
   }
+  yield;
   return finish(THREE, s, { strength: 2 * k, tile: true });
 }
 
@@ -638,7 +643,7 @@ function patchPaint(shader) {
     );
 }
 
-/** The painted material of a baked set (bakeWakeHull, bakeWakeCargo). */
+/** The painted material of a baked set (bakeWakeHullSteps, bakeWakeCargo). */
 export function wakePaint(THREE, maps) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,

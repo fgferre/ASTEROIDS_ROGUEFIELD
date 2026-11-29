@@ -184,9 +184,9 @@ describe('upgrade card build line', () => {
     expect(markup).toContain('<kbd class="card__key">3</kbd>');
   });
 
-  it('family and rarity accents are style.css tokens Colorblind Mode swaps', () => {
+  it('family and rarity accents are styles/tokens.css tokens Colorblind Mode swaps', () => {
     const css = readFileSync(
-      new URL('../../../src/style.css', import.meta.url),
+      new URL('../../../src/styles/tokens.css', import.meta.url),
       'utf8'
     );
     const tokens = (selector) =>

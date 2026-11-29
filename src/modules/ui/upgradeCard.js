@@ -58,7 +58,7 @@ const CURSED_ICON =
 
 const RARITY_MARKS = { common: 1, rare: 2, epic: 3 };
 
-/** A family's accent: its style.css token, which Colorblind Mode swaps. */
+/** A family's accent: its styles/tokens.css token, which Colorblind Mode swaps. */
 export const familyAccent = (family) => `var(--family-${family})`;
 
 /** A family's colour on the screens (Maneuver's violet lightened to read). */

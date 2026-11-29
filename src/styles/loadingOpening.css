@@ -1,0 +1,247 @@
+/* ============================================
+   LOADING SCREEN
+   ============================================ */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #03070d;
+}
+
+/* The studio's mark (index.html's #pipo-brand): its <symbol> sits in a
+   sizeless box; every use keeps the drawing's proportions. */
+.pipo-brand-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.pipo-brand {
+  display: block;
+  aspect-ratio: 430 / 361;
+  width: auto;
+  height: 56px;
+  overflow: visible;
+}
+
+/* The opening (option C, the owner's pick, 19/11): stars and outlined rocks
+   drift, the ship crosses the route as --load (0..1) grows, tips take turns;
+   loaded, it asks for a tap, click or key. Everything that moves is a
+   transform or an opacity, so it keeps moving while shaders compile. */
+.opening {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  color: var(--text);
+  text-shadow: var(--text-ink);
+  transition: opacity 0.6s ease-in;
+}
+
+.opening__stars {
+  position: absolute;
+  animation: openingDrift linear infinite;
+  will-change: transform;
+}
+
+.opening__stars--far {
+  --tile: 509px;
+  inset: -509px 0 0 -509px;
+  background-size: 509px 509px;
+  background-image: radial-gradient(
+      1px 1px at 165px 485px,
+      #6f8798 50%,
+      transparent 51%
+    ),
+    radial-gradient(1px 1px at 202px 333px, #9fb7c9 50%, transparent 51%),
+    radial-gradient(1px 1px at 37px 420px, #9fb7c9 50%, transparent 51%),
+    radial-gradient(1px 1px at 187px 298px, #9fb7c9 50%, transparent 51%),
+    radial-gradient(1px 1px at 465px 259px, #6f8798 50%, transparent 51%),
+    radial-gradient(1px 1px at 19px 44px, #c3d5e0 50%, transparent 51%),
+    radial-gradient(1px 1px at 214px 35px, #6f8798 50%, transparent 51%),
+    radial-gradient(1px 1px at 46px 282px, #c3d5e0 50%, transparent 51%),
+    radial-gradient(1px 1px at 30px 423px, #9fb7c9 50%, transparent 51%),
+    radial-gradient(1px 1px at 485px 114px, #9fb7c9 50%, transparent 51%),
+    radial-gradient(1px 1px at 295px 299px, #c3d5e0 50%, transparent 51%),
+    radial-gradient(1px 1px at 25px 499px, #6f8798 50%, transparent 51%),
+    radial-gradient(1px 1px at 23px 285px, #6f8798 50%, transparent 51%),
+    radial-gradient(1px 1px at 148px 214px, #6f8798 50%, transparent 51%),
+    radial-gradient(1px 1px at 276px 60px, #6f8798 50%, transparent 51%),
+    radial-gradient(1px 1px at 286px 417px, #6f8798 50%, transparent 51%);
+  opacity: 0.75;
+  animation-duration: 120s;
+}
+
+.opening__stars--near {
+  --tile: 743px;
+  inset: -743px 0 0 -743px;
+  background-size: 743px 743px;
+  background-image: radial-gradient(
+      1.5px 1.5px at 105px 595px,
+      #cfe6f2 50%,
+      transparent 51%
+    ),
+    radial-gradient(1.5px 1.5px at 654px 192px, #8fdcea 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 99px 560px, #cfe6f2 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 64px 577px, #cfe6f2 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 633px 210px, #8fdcea 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 696px 544px, #8fdcea 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 321px 476px, #cfe6f2 50%, transparent 51%);
+  animation-duration: 70s;
+}
+
+@keyframes openingDrift {
+  to {
+    transform: translateX(var(--tile));
+  }
+}
+
+.opening__rock {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke: rgba(167, 201, 215, 0.34);
+  stroke-width: 1.2;
+  will-change: transform;
+  animation: openingRock linear infinite;
+}
+
+.opening__rock polygon {
+  vector-effect: non-scaling-stroke;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: openingSpin 30s linear infinite;
+}
+
+.opening__rock:nth-child(1) {
+  top: 36%;
+  width: 9vmin;
+  height: 9vmin;
+  animation-duration: 70s;
+  animation-delay: -20s;
+}
+
+.opening__rock:nth-child(2) {
+  top: 70%;
+  width: 15vmin;
+  height: 15vmin;
+  animation-duration: 55s;
+  animation-delay: -38s;
+}
+
+.opening__rock:nth-child(3) {
+  top: 30%;
+  width: 5vmin;
+  height: 5vmin;
+  animation-duration: 90s;
+  animation-delay: -70s;
+}
+
+.opening__rock:nth-child(4) {
+  top: 82%;
+  width: 6vmin;
+  height: 6vmin;
+  animation-duration: 80s;
+  animation-delay: -12s;
+}
+
+@keyframes openingRock {
+  from {
+    transform: translateX(110vw);
+  }
+
+  to {
+    transform: translateX(-30vw);
+  }
+}
+
+@keyframes openingSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes openingRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.opening__studio {
+  position: absolute;
+  top: max(6%, 12px);
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6em;
+  font-family: var(--font-ui);
+  font-size: clamp(13px, 1.2vmin + 6px, 16px);
+  letter-spacing: 0.5em;
+  padding-left: 0.5em;
+  color: #a7c9d7;
+  animation: openingRise 1.4s ease-out both;
+}
+
+/* The mark, sized by the screen's height so it clears the route. */
+.opening__brand {
+  position: relative;
+  height: min(150px, 28vh);
+}
+
+/* While it becomes the title (openingMorph.js) its overlay stands in. */
+.loading-screen--morphing .opening__brand {
+  visibility: hidden;
+}
+
+/* The stage: the drawing's units as px, its origin at the drawing's 0 0,
+   scaled as a whole as the old viewBox (-135 -133 532 361) was fitted to
+   the mark's 430:361 box: to its width, centred in its height. */
+.opening__brand .om-stage {
+  height: 100%;
+  /* --om-s: the mark's height in the drawing's units (index.html sets it
+     before the first paint); without it, the full-height mark's. */
+  transform: translateY(50%) scale(var(--om-s, 0.3358))
+    translate(135px, -47.5px);
+}
+
+/* Each piece is a box at its parent's origin; its drawing an <svg> that
+   shows all around that point. */
+.opening__brand div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.opening__brand svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+
+.opening__brand .om-word svg {
+  fill: none;
+  stroke: #eaf3f7;
+  stroke-width: 24px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The face shows only inside the head's oval. */
+.opening__brand .om-ball {
+  left: -52px;
+  top: -60px;
+  width: 104px;
+  height: 120px;
+  clip-path: ellipse(52px 60px);
+}

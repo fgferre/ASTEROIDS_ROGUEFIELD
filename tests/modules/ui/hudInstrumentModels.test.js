@@ -466,7 +466,7 @@ describe('HUD feed models', () => {
   });
 });
 
-// In Chrome, a child left on style.css's `box-sizing: inherit` is restyled
+// In Chrome, a child left on styles/base.css's `box-sizing: inherit` is restyled
 // with its parent, and that restyle gets dearer with every new position, so
 // what moves each frame sets box-sizing on its children itself.
 describe('HUD parts that move every frame', () => {

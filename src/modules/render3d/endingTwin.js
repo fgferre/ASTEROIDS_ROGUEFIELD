@@ -74,10 +74,10 @@ export class LastImage {
    * Loading screen, after the opening's (its Wake built): the slip built on
    * its arc, shown while `compile` builds its programs and one draw of the
    * scene as it stands (its lights as compiled), the slip unculled, uploads
-   * what is its own (into the composer's target when `post`, as the frames
-   * draw), then hidden.
+   * what is its own (into the composer's target, as the frames draw), then
+   * hidden.
    */
-  warm(compile, post) {
+  warm(compile) {
     const t = this.t;
     const set = t.backdrop.places.built.get(CRUCIBLE);
     this.slip = set.slip(this.story.wake);
@@ -92,7 +92,7 @@ export class LastImage {
     this.slip.object.traverse((part) => parts.push(part));
     const culled = parts.map((part) => part.frustumCulled);
     parts.forEach((part) => (part.frustumCulled = false));
-    t.renderer.setRenderTarget(post ? t.composer.readBuffer : null);
+    t.renderer.setRenderTarget(t.composer.readBuffer);
     t.renderer.render(t.scene, t.camera);
     t.renderer.setRenderTarget(null);
     parts.forEach((part, i) => (part.frustumCulled = culled[i]));

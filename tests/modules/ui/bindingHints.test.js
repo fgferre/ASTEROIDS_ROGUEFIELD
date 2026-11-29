@@ -83,11 +83,13 @@ describe('Key hints follow the bindings', () => {
     expect(shield.textContent).toBe('Q');
   });
 
-  it('are marked in the menu and pause lists and the briefing', () => {
+  // The menu's list left with the flight keys' manual (Felipe's pick C,
+  // 28/11): the pause keeps it.
+  it('are marked in the pause lists and the briefing', () => {
     expect(html.match(/<kbd data-binding="dash">Shift<\/kbd>/g)).toHaveLength(
-      2
+      1
     );
-    expect(html.match(/<kbd data-binding="dash">RB<\/kbd>/g)).toHaveLength(2);
+    expect(html.match(/<kbd data-binding="dash">RB<\/kbd>/g)).toHaveLength(1);
     const briefing = html.slice(html.indexOf('id="flight-screen"'));
     expect(briefing).toMatch(/<kbd data-binding="strafeLeft">Z<\/kbd>/);
   });

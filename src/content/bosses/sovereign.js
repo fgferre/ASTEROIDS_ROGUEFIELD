@@ -14,7 +14,7 @@
 // a wall and the lanes; every assembly, done or scrapped, the two halves
 // trade places after a warning, so the open side has to be chased round it. It ends the Crucible, the campaign's tenth sector,
 // asked for by kind like a Sentinel but ranked above the Wardens (`tier`).
-// Behavior: src/modules/enemies/types/Sovereign.js; listed by
+// Behavior: src/modules/enemies/types/bosses/sovereign.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
 export default {

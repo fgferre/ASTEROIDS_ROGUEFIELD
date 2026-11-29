@@ -12,9 +12,9 @@
 // 3. Key = the tree as `git add -A` would stage it (built in a temporary copy
 //    of the index; *.md left out except under src/public/, which ships) +
 //    this Node's version + the tests' pinned one + the installed lockfile. A
-//    stamp for the key skips the tests and the build (the build still runs
-//    when dist/index.html is gone). Stamps live in the git
-//    common dir, shared by every worktree, one file per key; every run
+//    stamp for the key skips the tests, and the build too when dist/.done-key
+//    (written after each build) holds this key; otherwise only the build runs.
+//    Stamps live in the git common dir, shared by every worktree, one file per key; every run
 //    appends a line to done-log there.
 // GOLDEN_UPDATE in the environment runs everything and never stamps.
 
@@ -161,6 +161,34 @@ export function contentKey(root) {
   );
 }
 
+// dist/.done-key: the content key dist was built from (the build empties dist,
+// so it is written after the build). A hit trusts dist only when it matches.
+const builtKeyFile = (root) => join(root, 'dist', '.done-key');
+
+function readBuiltKey(root) {
+  try {
+    return readFileSync(builtKeyFile(root), 'utf8').trim();
+  } catch {
+    return null;
+  }
+}
+
+function writeBuiltKey(root, key) {
+  mkdirSync(join(root, 'dist'), { recursive: true });
+  writeFileSync(builtKeyFile(root), `${key}\n`);
+}
+
+// Whether the tree still is the one the key was taken from: an edit made
+// while a step ran must not leave that step's result marked with the old key.
+function unchanged(root, key) {
+  try {
+    return contentKey(root) === key;
+  } catch {
+    // a file vanished under another edit: the content changed
+    return false;
+  }
+}
+
 function runCommand(step, command, root) {
   process.stdout.write(`\n> ${command}\n`);
   return (
@@ -216,10 +244,22 @@ export function main({
   key = contentKey(root);
   const stamp = join(common, 'done-stamps', key);
   if (!force && !golden && existsSync(stamp)) {
-    if (!existsSync(join(root, 'dist', 'index.html'))) {
-      print('\njá verificado, mas não há dist/: só o build roda de novo\n');
+    const builtFrom = readBuiltKey(root);
+    if (!existsSync(join(root, 'dist', 'index.html')) || builtFrom !== key) {
+      print(
+        '\njá verificado, mas o dist/ não é deste conteúdo: só o build roda de novo\n'
+      );
       const status = run('build', 'npm run build', root);
-      return finish(status === 0 ? 'hit+rebuilt' : 'fail at build', status);
+      if (status !== 0) return finish('fail at build', status);
+      if (!unchanged(root, key)) {
+        rmSync(builtKeyFile(root), { force: true });
+        print(
+          '\nbuild refeito, mas o conteúdo mudou durante ele: o dist/ fica sem marca\n'
+        );
+        return finish('hit+rebuilt-not-marked (changed)', 0);
+      }
+      writeBuiltKey(root, key);
+      return finish('hit+rebuilt', 0);
     }
     const at = new Date(readFileSync(stamp, 'utf8').split('\n')[0]);
     const hhmm = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
@@ -238,21 +278,18 @@ export function main({
   }
 
   if (golden) {
+    rmSync(builtKeyFile(root), { force: true });
     print(
       '\npassou, não carimbado: GOLDEN_UPDATE está ligado (referências regravadas)\n'
     );
     return finish('pass-not-stamped (GOLDEN_UPDATE)', 0);
   }
-  let after = null;
-  try {
-    after = contentKey(root);
-  } catch {
-    // a file vanished under another edit: the content changed
-  }
-  if (after !== key) {
+  if (!unchanged(root, key)) {
+    rmSync(builtKeyFile(root), { force: true });
     print('\npassou, não carimbado: o conteúdo mudou durante a verificação\n');
     return finish('pass-not-stamped (changed)', 0);
   }
+  writeBuiltKey(root, key);
   mkdirSync(dirname(stamp), { recursive: true });
   const head = git(root, ['rev-parse', '--short', 'HEAD']).trim();
   const temp = `${stamp}.${process.pid}.tmp`;

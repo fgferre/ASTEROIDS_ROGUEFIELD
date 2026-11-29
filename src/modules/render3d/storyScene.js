@@ -12,10 +12,12 @@
 
 import { STORY_MS, STORY_SHOT_MS, easeInOut } from '../../core/cinematics.js';
 import { STORY_SKY, buildStorySky } from './story/storySky.js';
-import { buildWake, setWakeLight } from './travel/wake.js';
+import { buildWakeSteps, setWakeLight } from './travel/wake.js';
+import { drain, runSlice } from '../../core/seededMathRandom.js';
 import { buildFieldRocks } from './story/storyRocks.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
+import { sceneClock } from '../../core/sceneClock.js';
 
 // proposta 18/11: the shots, in order: `ms` long, the camera from `from` to
 // `to` ([eye, aim], world units about the Wake: +x its bow, y up, −z port),
@@ -160,6 +162,25 @@ export class StoryScene {
   /** Builds the Wake and its stage (about a second): before it plays. */
   build() {
     if (this.built) return;
+    this.building ??= this.buildSteps();
+    drain(this.building);
+    this.building = null;
+  }
+
+  /**
+   * The loading screen (Renderer3D.storySlice): about `budgetMs` of the
+   * build, continuing where the last slice stopped; true once built.
+   */
+  buildSlice(seeded, budgetMs) {
+    if (this.built) return true;
+    this.building ??= this.buildSteps();
+    if (!runSlice(seeded, this.building, budgetMs)) return false;
+    this.building = null;
+    return true;
+  }
+
+  // The build as a generator: each `yield` a place the page may repaint.
+  *buildSteps() {
     const { THREE, t } = this;
     const scene = new THREE.Scene();
     scene.environment = t.scene.environment;
@@ -167,7 +188,7 @@ export class StoryScene {
     this.sky = buildStorySky(THREE);
     this.sky.mesh.visible = true;
     scene.add(this.sky.mesh);
-    this.wake = buildWake(THREE);
+    this.wake = yield* buildWakeSteps(THREE);
     scene.add(this.wake.group);
     this.wake.group.updateMatrixWorld(true);
     this.rig = lightWake(THREE, this.wake, -1);
@@ -241,7 +262,7 @@ export class StoryScene {
   /** Plays it from now; `frozenAt` (dev) holds one t. */
   start(frozenAt = null) {
     this.build();
-    this.startedAt = performance.now();
+    this.startedAt = sceneClock.now();
     this.frozenAt = frozenAt;
     this.cued = null;
     this.beat = null;
@@ -252,7 +273,7 @@ export class StoryScene {
 
   /** Plays on from `ms` in. */
   seek(ms) {
-    this.startedAt = performance.now() - ms;
+    this.startedAt = sceneClock.now() - ms;
   }
 
   // The Ring and the player's ship stand in the story's scene meanwhile
@@ -295,7 +316,7 @@ export class StoryScene {
 
   get progress() {
     if (this.frozenAt !== null) return Math.min(1, Math.max(0, this.frozenAt));
-    return Math.min(1, (performance.now() - this.startedAt) / STORY_MS);
+    return Math.min(1, (sceneClock.now() - this.startedAt) / STORY_MS);
   }
 
   // The shot at t and how far through it (0..1).

@@ -1,0 +1,254 @@
+/* ============================================
+   PAUSE
+   ============================================ */
+#pause-screen {
+  flex-direction: column;
+  text-align: center;
+}
+
+/* The recap's layout: header, build card, actions grid, hints */
+.pause-content {
+  width: min(560px, 94vw);
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  overflow-y: auto;
+}
+
+.pause-title {
+  font-size: var(--text-xl);
+  color: var(--accent);
+  text-shadow: var(--glow-accent);
+}
+
+.pause-build {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: left;
+}
+
+.pause-build__block {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-inset);
+}
+
+.pause-build__tools {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.pause-actions {
+  width: 100%;
+}
+
+/* The new flight: the panel widens, the build on the left, the run's card
+   slots and piloting trail on the right (cardScreens.css draws them). */
+.pause-content:has(.pause-run:not(.hidden)) {
+  width: min(960px, 94vw);
+}
+
+/* A short window: the run tray makes the panel taller, so it tightens to
+   fit without scrolling (1280x800 overflowed by 57 px). */
+@media (max-height: 860px) {
+  .pause-content:has(.pause-run:not(.hidden)) {
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-6);
+  }
+
+  .pause-content:has(.pause-run:not(.hidden)) .controls-hints {
+    padding-top: var(--space-3);
+  }
+}
+
+.pause-build:has(.pause-run:not(.hidden)) {
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  column-gap: var(--space-4);
+  align-items: start;
+}
+
+.pause-build > :not(.pause-run) {
+  grid-column: 1;
+}
+
+.pause-run {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pause-run .run-tray__part {
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-inset);
+}
+
+.pause-run .run-tray__head {
+  justify-content: space-between;
+}
+
+.pause-run .run-tray__note {
+  display: none;
+}
+
+.pause-run .run-slots {
+  display: grid;
+  grid-template-columns: repeat(5, 46px);
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pause-run .trail-map {
+  width: 100%;
+}
+
+/* Resume, then Settings and Edit HUD side by side, then Quit across */
+.pause-actions > :last-child {
+  grid-column: 1 / -1;
+}
+
+.pause-content .controls-hints {
+  width: 100%;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+/* Phone held sideways (body.touch-play, input/touchControls.js): the panel
+   fills the screen inside the safe areas; the header and the build scroll on
+   the left, the four buttons stand finger-sized in a column on the right. */
+@media (max-height: 500px) {
+  body.touch-play #pause-screen .pause-content {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: var(--space-3) var(--space-5);
+    width: calc(
+      100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px
+    );
+    height: calc(
+      100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px
+    );
+    align-items: start;
+    padding: var(--space-4) var(--space-5);
+    overflow: hidden;
+  }
+
+  body.touch-play #pause-screen .pause-header {
+    grid-area: 1 / 1;
+  }
+
+  body.touch-play #pause-screen .pause-build {
+    display: flex;
+    grid-area: 2 / 1 / 4;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  body.touch-play #pause-screen .pause-actions {
+    display: flex;
+    flex-direction: column;
+    grid-area: 1 / 2 / 3;
+    align-self: center;
+    gap: var(--space-2);
+  }
+
+  body.touch-play #pause-screen .pause-actions > * {
+    min-height: 48px;
+  }
+
+  body.touch-play #pause-screen .controls-hints {
+    grid-area: 3 / 2;
+    padding-top: var(--space-2);
+  }
+
+  body.touch-play #pause-screen .run-tray__n small {
+    font-size: var(--text-xs);
+  }
+}
+
+/* Hints for the last device used (UISystem sets data-input-device). */
+body:is([data-input-device='gamepad'], [data-input-device='touch'])
+  [data-device='keyboard'],
+body:not([data-input-device='gamepad']) [data-device='gamepad'],
+body:not([data-input-device='touch']) [data-device='touch'] {
+  display: none;
+}
+
+/* By touch the keys do nothing: only the note stays; a key brings them back. */
+body[data-input-device='touch'] .controls-hints li:not(.controls-hints__note) {
+  display: none;
+}
+
+/* The pause list has no classic note: by touch it would be an empty rule. */
+body[data-input-device='touch'][data-controls='classic']
+  #pause-screen
+  .controls-hints {
+  display: none;
+}
+
+/* Keyboard hints for the control scheme (UISystem sets data-controls). */
+body[data-controls='classic'] [data-scheme='modern'],
+body:not([data-controls='classic']) [data-scheme='classic'] {
+  display: none;
+}
+
+/* Control hints (menu + pause) */
+.controls-hints {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.controls-hints li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.controls-hints__note {
+  flex-basis: 100%;
+  justify-content: center;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: var(--text-xs);
+}
+
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 1px var(--space-1);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-inset);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* A key hint whose binding was cleared (ui/bindingHints.js). */
+kbd[data-binding][hidden] {
+  display: none;
+}

@@ -55,6 +55,11 @@ export class PickupSystem extends BaseSystem {
       'PickupSystem'
     );
     this.pickups = [];
+    // The list update() fills with the survivors, swapped with `pickups`
+    // after each step; and the reused views getActivePickups() hands out.
+    this.nextPickups = [];
+    this.pickupViews = [];
+    this.activeView = [];
     this.overchargeRemaining = 0;
     this.rockDropChance = 0;
     this.layer = 1;
@@ -190,9 +195,18 @@ export class PickupSystem extends BaseSystem {
     const damping = Math.max(0, 1 - PICKUP_TOKEN.driftDamping * deltaTime);
     const margin = PICKUP_TOKEN.fieldMargin;
 
-    this.pickups = this.pickups.filter((pickup) => {
+    // The survivors go to the spare list while `pickups` stays as it was
+    // until the step ends. A pickup spawned by a collect in this loop (a
+    // Pulse kills an Elite) lands past `count`: it joins the field after the
+    // survivors and first moves, ages or is taken next step.
+    const list = this.pickups;
+    const kept = this.nextPickups;
+    const count = list.length;
+    let keptCount = 0;
+    for (let i = 0; i < count; i += 1) {
+      const pickup = list[i];
       pickup.age += deltaTime;
-      if (pickup.age >= pickup.lifetime) return false;
+      if (pickup.age >= pickup.lifetime) continue;
 
       pickup.vx *= damping;
       pickup.vy *= damping;
@@ -211,10 +225,15 @@ export class PickupSystem extends BaseSystem {
       const dy = pickup.y - position.y;
       if (canCollect && dx * dx + dy * dy <= reachSq) {
         this.collect(pickup);
-        return false;
+        continue;
       }
-      return true;
-    });
+      kept[keptCount++] = pickup;
+    }
+    for (let i = count; i < list.length; i += 1) kept[keptCount++] = list[i];
+    // Shortened, not emptied: its slots stay allocated for the next step.
+    kept.length = keptCount;
+    this.nextPickups = list;
+    this.pickups = kept;
   }
 
   collect(pickup) {
@@ -319,20 +338,28 @@ export class PickupSystem extends BaseSystem {
   /**
    * Plain snapshot for other renderers (3D mirrors, radar, edge arrows): the
    * tokens, then the chests (kind 'chest', chests.js), which no Leech eats.
+   * The list and the token views are reused: the next call rewrites them, so
+   * read them at once and keep none.
    */
   getActivePickups() {
-    const tokens = this.pickups.map(
-      ({ kind, x, y, radius, age, lifetime, color }) => ({
-        kind,
-        x,
-        y,
-        radius,
-        age,
-        lifetime,
-        color,
-      })
-    );
-    return tokens.concat(this.chests.snapshots());
+    const view = this.activeView;
+    const views = this.pickupViews;
+    const count = this.pickups.length;
+    for (let i = 0; i < count; i += 1) {
+      const pickup = this.pickups[i];
+      const token = (views[i] ??= {});
+      token.kind = pickup.kind;
+      token.x = pickup.x;
+      token.y = pickup.y;
+      token.radius = pickup.radius;
+      token.age = pickup.age;
+      token.lifetime = pickup.lifetime;
+      token.color = pickup.color;
+      view[i] = token;
+    }
+    view.length = count;
+    if (this.chests.list.length) view.push(...this.chests.snapshots());
+    return view;
   }
 
   // The pickups and chests on the field as plain data (the chest opening by

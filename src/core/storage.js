@@ -26,6 +26,7 @@ export const SLOT_KEYS = Object.freeze([
   'roguefield:codex:v1',
   'roguefield:daily:v1',
   'roguefield:onboarding:v1',
+  'roguefield:launch:v1', // the menu's Quick Launch (ui/quickLaunch.js)
 ]);
 
 function browserStorage() {
@@ -56,13 +57,26 @@ export const slotDeletions = (slot) => readIndex().deleted?.[slot] ?? 0;
 let activeSlot = readActiveSlot();
 let loadedDeletions = slotDeletions(activeSlot);
 let changedElsewhere = false;
+// The moment the pilot goes stale is told once a page (`onPilotStale`).
+let staleListener = null;
+let staleTold = false;
 if (typeof window !== 'undefined') {
   window.addEventListener?.('storage', ({ key }) => {
     // null: another tab cleared the whole storage.
     if (key === null || SLOT_KEYS.some((k) => slotStorageKey(k) === key)) {
       changedElsewhere = true;
     }
+    if (!staleTold && isPilotStale()) {
+      staleTold = true;
+      staleListener?.();
+    }
   });
+}
+
+/** `listener()` hears the moment another tab changes this page's pilot
+ * (the notice over a run, ui/NotSavedNotice.js); one listener. */
+export function onPilotStale(listener) {
+  staleListener = listener;
 }
 
 /** True once another tab deleted or wrote the pilot this page holds. */
@@ -80,6 +94,7 @@ export function resolveActiveSlot() {
   activeSlot = readActiveSlot();
   loadedDeletions = slotDeletions(activeSlot);
   changedElsewhere = false;
+  staleTold = false;
   return activeSlot;
 }
 

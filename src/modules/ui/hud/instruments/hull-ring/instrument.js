@@ -31,7 +31,7 @@ const SEGMENT_PATHS = Array.from({ length: SEGMENTS }, (_, i) => {
   return `<path class="hr-track" d="${d}"/><path class="hr-lit" d="${d}" pathLength="1" stroke-dasharray="0 1"/><path class="hr-lost" d="${d}" pathLength="1" stroke-dasharray="0 1"/>`;
 }).join('');
 
-// The paths sit in one <g> that sets box-sizing itself: with style.css's
+// The paths sit in one <g> that sets box-sizing itself: with styles/base.css's
 // `box-sizing: inherit`, each move of the ring would restyle its children in
 // Chrome, a restyle that gets dearer with every new position.
 const MARKUP = `

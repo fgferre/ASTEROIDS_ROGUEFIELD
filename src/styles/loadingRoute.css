@@ -1,0 +1,205 @@
+/* The route: dashes, the cyan trail behind the ship, the goal ring. */
+.opening__route {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 58%;
+  height: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(167, 201, 215, 0.3) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.opening__trail {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(0, 242, 255, 0), var(--accent));
+  transform-origin: 0 50%;
+  transform: scaleX(var(--load, 0));
+  transition: transform 1.2s ease-out;
+}
+
+.opening__end {
+  position: absolute;
+  right: -5px;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border: 1px solid rgba(167, 201, 215, 0.6);
+  border-radius: 50%;
+}
+
+.opening__track {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--load, 0) * 100%));
+  transition: transform 1.2s ease-out;
+}
+
+.opening__ship {
+  position: absolute;
+  left: -14px;
+  top: -10px;
+  width: 26px;
+  height: 22px;
+  overflow: visible;
+  animation: openingBob 1.8s ease-in-out infinite;
+}
+
+.opening__ship path {
+  fill: #03070d;
+  stroke: #e3f2f7;
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.opening__ship .opening__jet {
+  fill: var(--accent);
+  stroke: none;
+  transform-origin: 100% 50%;
+  transform-box: fill-box;
+  animation: openingJet 0.18s steps(2, end) infinite;
+}
+
+@keyframes openingBob {
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes openingJet {
+  50% {
+    transform: scaleX(0.6);
+  }
+}
+
+/* Under the route: the tips while it loads, then the line that goes on. */
+.opening__under {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(58% + 26px);
+  display: grid;
+  justify-items: center;
+}
+
+.opening__under > * {
+  grid-area: 1 / 1;
+}
+
+.opening__line {
+  width: min(760px, 90vw);
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: clamp(14px, 1.4vmin + 6px, 19px);
+  letter-spacing: 0.05em;
+  text-align: center;
+  color: #a7c9d7;
+  transition: opacity 0.4s;
+}
+
+/* A true step (loadingLines.js) in the accent, marked; a joke stays pale. */
+.opening__line.is-real {
+  color: var(--accent);
+}
+
+.opening__line.is-real::before {
+  content: '› ';
+}
+
+.opening__continue {
+  align-self: center;
+  margin: 0;
+  font-size: clamp(13px, 1.6vmin + 6px, 18px);
+  letter-spacing: 0.3em;
+  padding-left: 0.3em;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.5s ease-out;
+}
+
+/* A service failed to start (loadingScreen.js): the jet goes out, the line
+   says so in red. */
+.loading-screen--failed .opening__jet {
+  opacity: 0;
+}
+
+.loading-screen--failed .opening__line {
+  color: var(--danger);
+}
+
+/* Loaded (loadingScreen.js): the ship has arrived, the line asks to go on. */
+.loading-screen--ready .opening__end {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: 0 0 12px var(--accent);
+}
+
+.loading-screen--ready .opening__jet,
+.loading-screen--ready .opening__line {
+  opacity: 0;
+}
+
+.loading-screen--ready .opening__continue {
+  opacity: 1;
+  animation: openingBreath 2s ease-in-out 0.5s infinite;
+}
+
+@keyframes openingBreath {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Going on: the opening fades off the live scene, then the gate shows. */
+.loading-screen--leaving {
+  transition: background-color 0.6s ease-in;
+  background-color: rgba(3, 7, 13, 0);
+}
+
+.loading-screen--leaving .opening {
+  opacity: 0;
+}
+
+/* Phone held sideways with the browser's bars: a little higher. */
+@media (max-height: 420px) {
+  .opening__route {
+    top: 56%;
+  }
+
+  /* Room above for the robot's hops. */
+  .opening__studio {
+    top: max(4%, 22px);
+    gap: 0.3em;
+  }
+
+  .opening__under {
+    top: calc(56% + 18px);
+  }
+}
+
+/* Reduced motion: nothing drifts; the ship still follows the loading. */
+@media (prefers-reduced-motion: reduce) {
+  .opening *,
+  .opening {
+    animation: none !important;
+  }
+
+  .opening__rocks {
+    display: none;
+  }
+}
+
+body.motion-reduced .opening__rocks,
+html[data-motion='reduced'] .opening__rocks {
+  display: none;
+}
+
+/* The mark's scene (om- keyframes) shows its end at once. */
+body.motion-reduced .opening__brand *,
+html[data-motion='reduced'] .opening__brand * {
+  animation: none;
+}

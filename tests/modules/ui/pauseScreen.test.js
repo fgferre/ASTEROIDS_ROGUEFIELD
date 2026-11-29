@@ -85,4 +85,38 @@ describe('Pause screen', () => {
     pause.confirmQuit(exitBtn);
     expect(exitBtn.textContent).toBe('Quit? Tap again');
   });
+
+  it("the death screen's Back to start of a run not saved goes at one press", () => {
+    const attributes = new Set();
+    let click = null;
+    const quitBtn = {
+      textContent: 'Back to start',
+      addEventListener: (name, handler) => (click = handler),
+      hasAttribute: (name) => attributes.has(name),
+      setAttribute: () => {},
+      removeAttribute: () => {},
+      classList: { add: () => {}, remove: () => {} },
+    };
+    const pause = new PauseScreen({
+      refs: {},
+      gameOverQuitBtn: quitBtn,
+      showScreen: () => {},
+      progression: () => null,
+    });
+    pause.bindPauseControls();
+    const press = () => {
+      let stopped = false;
+      click({ stopPropagation: () => (stopped = true) });
+      return stopped;
+    };
+
+    attributes.add('data-quits-at-once');
+    expect(press()).toBe(false);
+    expect(quitBtn.textContent).toBe('Back to start');
+    // A saved run's Quit to menu still asks first.
+    attributes.clear();
+    quitBtn.textContent = 'Quit to menu';
+    expect([press(), quitBtn.textContent]).toEqual([true, 'Quit? Press again']);
+    pause.cancelQuitConfirm();
+  });
 });

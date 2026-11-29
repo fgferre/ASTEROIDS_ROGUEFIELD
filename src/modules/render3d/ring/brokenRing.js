@@ -20,7 +20,6 @@ import { MODULE_COUNT, RING, moduleStart } from './ringShape.js';
 // its stretch of the centre line (Ring units), level 2 within `near`. The
 // gameplay camera never comes within ~1300 of it.
 export const RING_LOD = { mid: 520, near: 240 };
-export const RING_LEVELS = 3;
 // A chunk's stretch reaches this far past its end modules (torn pieces,
 // the debris off the stump).
 const CHUNK_PAD = 120;

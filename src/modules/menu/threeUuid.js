@@ -17,8 +17,6 @@ export function createThreeMathUtilsState() {
   return {
     originalMathUtils: null,
     originalMath: undefined,
-    originalMathRandom: undefined,
-    seededMathRandomDepth: 0,
     deterministicMathUtils: null,
     deterministicUuidGenerator: null,
     generateUuidDescriptors: new Map(),

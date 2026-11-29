@@ -48,46 +48,31 @@ export class EventBus {
     if (this.debug) {
       console.log(`[EventBus] Emitting: ${eventName}`, data);
     }
-
-    if (this.events.has(eventName)) {
-      const listeners = this.events.get(eventName);
-      listeners.forEach(({ callback, context }) => {
-        try {
-          if (context) {
-            callback.call(context, data);
-          } else {
-            callback(data);
-          }
-        } catch (error) {
-          console.error(
-            `[EventBus] Error in listener for ${eventName}:`,
-            error
-          );
-        }
-      });
-    }
+    this.emitSilently(eventName, data);
   }
 
-  // Disparar evento sem logar no console (para eventos de alta frequência)
+  // Disparar evento sem logar no console (para eventos de alta frequência).
+  // off() never edits a list being sent (it swaps in a copy and marks the
+  // removed entry), so a removal mid-emit skips nobody; a listener added
+  // mid-emit lands past the length read here and waits for the next emit.
   emitSilently(eventName, data = null) {
-    if (this.events.has(eventName)) {
-      const listeners = this.events.get(eventName);
-      listeners.forEach(({ callback, context }) => {
-        try {
-          if (context) {
-            callback.call(context, data);
-          } else {
-            callback(data);
-          }
-        } catch (error) {
-          console.error(
-            `[EventBus] Error in listener for ${eventName}:`,
-            error
-          );
+    const listeners = this.events.get(eventName);
+    if (!listeners) return;
+    for (let i = 0, count = listeners.length; i < count; i++) {
+      const { callback, context, removed } = listeners[i];
+      if (removed) continue;
+      try {
+        if (context) {
+          callback.call(context, data);
+        } else {
+          callback(data);
         }
-      });
+      } catch (error) {
+        console.error(`[EventBus] Error in listener for ${eventName}:`, error);
+      }
     }
   }
+
   // Remover listener específico
   off(eventName, callback) {
     if (this.events.has(eventName)) {
@@ -96,7 +81,11 @@ export class EventBus {
         (listener) => listener.callback === callback
       );
       if (index > -1) {
-        listeners.splice(index, 1);
+        listeners[index].removed = true;
+        this.events.set(
+          eventName,
+          listeners.filter((_, i) => i !== index)
+        );
         if (this.debug) {
           console.log(`[EventBus] Removed listener for: ${eventName}`);
         }
@@ -107,20 +96,14 @@ export class EventBus {
   // Remover todos os listeners de um evento
   clear(eventName) {
     if (this.events.has(eventName)) {
+      for (const listener of this.events.get(eventName)) {
+        listener.removed = true;
+      }
       this.events.delete(eventName);
       if (this.debug) {
         console.log(`[EventBus] Cleared all listeners for: ${eventName}`);
       }
     }
-  }
-
-  // Debug: listar todos os eventos
-  listEvents() {
-    const eventNames = Array.from(this.events.keys());
-    console.log('[EventBus] Registered events:', eventNames);
-    eventNames.forEach((name) => {
-      console.log(`  ${name}: ${this.events.get(name).length} listeners`);
-    });
   }
 
   // Limpar tudo
@@ -136,8 +119,3 @@ export class EventBus {
     }
   }
 }
-
-// Singleton global
-export const gameEvents = new EventBus();
-
-// No global exposure in browsers; use DI to access the singleton.

@@ -66,51 +66,75 @@ export function createShipEngine(sfx) {
   let shotPending = false;
   let make = null; // () => a new model on the decoded files, once decoded
   let story = null; // the story's engines: { port, starboard, ship, clock }
+  // The decoded files ({ buffers, level }), kept when the buses go
+  // (detach: a failed audio start) for the model the next buses build.
+  let decoded = null;
 
   /** Decode what was fetched, once the AudioContext and the buses exist. */
   async function decode() {
     const context = sfx.context;
-    const destination = sfx.protectedDestination();
-    if (disposed || !fetched || !context || !destination) return;
-    const { manifest, files } = fetched;
-    fetched = null;
+    if (disposed || !context || !sfx.protectedDestination()) return;
     try {
-      const decoded = new Map(
-        await Promise.all(
-          files.map(async ([path, file]) => [
-            path,
-            await context.decodeAudioData(file),
-          ])
-        )
-      );
-      if (disposed) return;
-      const buffers = {};
-      Object.entries(manifest.loops).forEach(([layer, loop]) => {
-        buffers[layer] = { ...loop, buffer: decoded.get(loop.file) };
-      });
-      Object.entries(manifest.oneshots).forEach(([kind, oneshot]) => {
-        buffers[kind] = oneshot.files.map((path) => decoded.get(path));
-      });
-      // The sample layer's seeded scope (reseeded per run), read live.
-      const random = () =>
-        sfx.resolveRandom(sfx.randomScopes?.families?.impact).float();
-      make = () => {
-        const engine = createEngineModel({
-          context,
-          destination,
-          buffers,
-          random,
+      if (fetched) {
+        const { manifest, files } = fetched;
+        fetched = null;
+        const byPath = new Map(
+          await Promise.all(
+            files.map(async ([path, file]) => [
+              path,
+              await context.decodeAudioData(file),
+            ])
+          )
+        );
+        if (disposed) return;
+        const buffers = {};
+        Object.entries(manifest.loops).forEach(([layer, loop]) => {
+          buffers[layer] = { ...loop, buffer: byPath.get(loop.file) };
         });
-        engine.setVolume(dbToGain(manifest.level));
-        return engine;
-      };
-      model = make();
+        Object.entries(manifest.oneshots).forEach(([kind, oneshot]) => {
+          buffers[kind] = oneshot.files.map((path) => byPath.get(path));
+        });
+        decoded = { buffers, level: manifest.level };
+      }
+      build();
     } catch (error) {
       console.warn(
         '[Engine] The engine files did not decode; the thrusters stay synthesized.',
         error
       );
     }
+  }
+
+  // The model on the live context and protected bus (none while the buses
+  // are down: the next decode() builds it).
+  function build() {
+    const context = sfx.context;
+    const destination = sfx.protectedDestination();
+    if (disposed || model || !decoded || !context || !destination) return;
+    const { buffers, level } = decoded;
+    // The sample layer's seeded scope (reseeded per run), read live.
+    const random = () =>
+      sfx.resolveRandom(sfx.randomScopes?.families?.impact).float();
+    make = () => {
+      const engine = createEngineModel({
+        context,
+        destination,
+        buffers,
+        random,
+      });
+      engine.setVolume(dbToGain(level));
+      return engine;
+    };
+    model = make();
+  }
+
+  /** The buses go (a failed audio start): the model goes, the files stay. */
+  function detach() {
+    stopStory();
+    model?.dispose();
+    model = null;
+    make = null;
+    stop(); // its clock was the old context's
   }
 
   /** Fetch the manifest and every file (the boot warm-up); never throws. */
@@ -264,12 +288,12 @@ export function createShipEngine(sfx) {
     reset: stop,
     /** The model's numbers (engineModel snapshot), null when not playing. */
     snapshot: () => model?.snapshot() ?? null,
+    detach,
     dispose() {
       disposed = true;
       fetched = null;
-      stopStory();
-      model?.dispose();
-      model = null;
+      decoded = null;
+      detach();
     },
   });
 }

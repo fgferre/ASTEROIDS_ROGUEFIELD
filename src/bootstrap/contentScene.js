@@ -9,9 +9,11 @@
  * "preciso fazer um teste com os upgrades para entender como que é a evolução
  * em cada modo").
  *
- * profileHarness.js reads the URL and starts the run; this file composes the
- * scene through the public spawn paths (factory, upgrade system, game session).
- * Not gated behind IS_DEV: the owner opens it on the published site.
+ * app.js opens it (openContentScene) when the address carries `content`; this
+ * file starts the run and composes the scene through the public spawn paths
+ * (factory, upgrade system, game session). Not gated behind IS_DEV: the owner
+ * opens it on the published site. It is its own file, fetched only for such an
+ * address, so a player who never types it downloads none of it.
  */
 
 import { getContent, listContent } from '../content/registry.js';
@@ -19,6 +21,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
 import { SENTINEL_KINDS, bossKindForLayer } from '../data/enemies/boss.js';
 import { HERALD_KINDS } from '../data/enemies/herald.js';
 import UPGRADE_LIBRARY from '../data/upgrades/index.js';
+import { startRun } from './replaySession.js';
 
 // Registry kinds a bare `?content=<id>` is looked up in, in this order.
 export const CONTENT_KINDS = Object.freeze([
@@ -121,9 +124,65 @@ export function resolveContent(ref, lookup = findContent) {
   return null;
 }
 
+// The run's seed under every scene of this file and of profileHarness.js; its
+// source makes the difficulty service treat the run as a demo.
+export const SCENE_SEED = 0xb45e;
+
+export function useSceneSeed(gameState) {
+  gameState.randomSeed = SCENE_SEED;
+  gameState.randomSeedSource = 'profile-harness';
+}
+
+// The game's services appear once app.js's init() has run: looked for every
+// 250 ms for 10 s, then null.
+const SERVICES_POLL_INTERVAL_MS = 250;
+const SERVICES_POLL_MAX_ATTEMPTS = 40;
+
+export function waitForServices(getServices) {
+  return new Promise((resolve) => {
+    let attempts = 0;
+    const tick = () => {
+      attempts += 1;
+      const candidate = getServices?.() || null;
+      if (candidate) {
+        resolve(candidate);
+        return;
+      }
+      if (attempts >= SERVICES_POLL_MAX_ATTEMPTS) {
+        resolve(null);
+        return;
+      }
+      setTimeout(tick, SERVICES_POLL_INTERVAL_MS);
+    };
+    setTimeout(tick, SERVICES_POLL_INTERVAL_MS);
+  });
+}
+
+/**
+ * Called by app.js before init() for an address with `content`: sets the
+ * scene's seed and, once the game is up, starts the run and composes the
+ * scene; it holds until the page is left. False for an unknown id (warned).
+ */
+export function openContentScene({
+  gameState,
+  getServices,
+  search = window.location.search,
+}) {
+  const scene = readContentScene(search);
+  if (!scene) return false;
+  useSceneSeed(gameState);
+  setTimeout(async () => {
+    const services = await waitForServices(getServices);
+    if (!services) return;
+    await startRun(services['enemies']);
+    composeContentScene({ scene, services });
+  }, 0);
+  return true;
+}
+
 /**
  * The scene a URL asks for: { kind, id, item, count, fire }. An unknown id
- * logs one warning and returns null (the caller falls back to the hero scene).
+ * logs one warning and returns null (on the dev server the hero scene follows).
  */
 export function readContentScene(search) {
   const params = parseContentParams(search);
@@ -132,7 +191,7 @@ export function readContentScene(search) {
   const found = resolveContent(params.ref);
   if (!found) {
     console.warn(
-      `[contentScene] Unknown content "${params.ref}". Valid kinds: ${CONTENT_KINDS.join(', ')}; use ?content=<id> or ?content=<kind>/<id>. Showing the plain hero scene.`
+      `[contentScene] Unknown content "${params.ref}". Valid kinds: ${CONTENT_KINDS.join(', ')}; use ?content=<id> or ?content=<kind>/<id>.`
     );
     return null;
   }
@@ -190,17 +249,14 @@ function override(target, key, value) {
   };
 }
 
-/**
- * Runs `undo` once, the first time the run ends. The listener stays on the
- * bus: EventBus.emit skips the next listener when one is removed mid-emit.
- */
+/** Runs `undo` once, the first time the run ends, and leaves the bus. */
 export function undoWhenRunEnds(eventBus, undo) {
-  let pending = true;
-  eventBus.on('session-state-changed', ({ state }) => {
-    if (!pending || !RUN_END_STATES.includes(state)) return;
-    pending = false;
+  const onState = ({ state }) => {
+    if (!RUN_END_STATES.includes(state)) return;
+    eventBus.off('session-state-changed', onState);
     undo();
-  });
+  };
+  eventBus.on('session-state-changed', onState);
 }
 
 /**

@@ -42,12 +42,6 @@ const SIMULATION_SERVICES = [
 function createGame(bootSeed, bootSource) {
   GamePools.releaseAll();
 
-  const gameState = {
-    screen: 'menu',
-    isPaused: false,
-    randomSeed: bootSeed,
-    randomSeedSource: bootSource,
-  };
   const eventBus = new EventBus();
   const ui = {
     chestCeremony: { current: null },
@@ -67,7 +61,6 @@ function createGame(bootSeed, bootSource) {
   // Same registration as ServiceRegistry.setupServices, with the stubs above
   // and everything lazy so only the services resolved below are built.
   const context = {
-    gameState,
     seed: bootSeed,
     randomSeed: bootSeed,
     randomSeedSource: bootSource,

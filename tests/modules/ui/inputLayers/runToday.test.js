@@ -4,6 +4,7 @@ import { HOLD_MS } from '../../../../src/modules/ui/skipHold.js';
 import { listenForHold } from '../../../../src/modules/ui/skipHold.js';
 import { inputLayers } from '../../../../src/modules/input/inputLayers.js';
 import { RunCinematics } from '../../../../src/modules/ui/runCinematics.js';
+import { runHolds } from '../../../../src/services/session/runHolds.js';
 
 // What the keyboard, the pad and a confirm on the bus do TODAY on the run's
 // other screens (pause, Settings over the run, end credits, HUD editor, a
@@ -135,8 +136,9 @@ pinTable(
   ]
 );
 
-// Opened in flight (F10): the session pauses and the pause screen shows
-// under Settings; closing Settings resumes the run.
+// Opened in flight (F10): Settings holds the run, paused, the pause screen
+// under it; closing Settings resumes the run (its hold goes: no
+// 'toggle-pause' asked).
 pinTable(
   'Settings opened in flight',
   (rig) => {
@@ -151,7 +153,7 @@ pinTable(
         focus: 'body',
         pause: false,
         settings: false,
-        sent: { 'toggle-pause': 1 },
+        sent: {},
         prevented: true,
       },
     ],
@@ -164,7 +166,7 @@ pinTable(
         pause: false,
         settings: false,
         pad: 'back:settings',
-        sent: { 'toggle-pause': 1 },
+        sent: {},
       },
     ],
   ]
@@ -240,7 +242,8 @@ pinTable(
 );
 
 // Every key stops at the editor (window capture); the pad's Start still
-// reaches the session, and the editor asks to close and keeps the pause.
+// reaches the session, which keeps the pause under the editor (no resume
+// and pause again), and the editor asks to close, the focus on Resume.
 pinTable(
   'HUD editor over the pause',
   (rig) => {
@@ -259,7 +262,7 @@ pinTable(
     ['KeyW', { sent: {}, prevented: false }],
     [
       'pad:START',
-      { top: 'pause', focus: 'pause-resume-btn', sent: { 'toggle-pause': 2 } },
+      { top: 'pause', focus: 'pause-resume-btn', sent: { 'toggle-pause': 1 } },
     ],
     ['pad:B', { top: 'pause', focus: 'pause-edit-hud-btn', sent: {} }],
     // Settings does not open over it: the editor is Settings' own page,
@@ -268,13 +271,22 @@ pinTable(
   ]
 );
 
-// Every key stops at the skip hold (window capture); Space and Start are its
-// own. The pad's View still opens Settings over the scene (not over the
-// ending's acts).
+// Every key stops at the skip hold (window capture) but Settings' own (F10),
+// which opens it over the scene as the pad's View does; Space and Start are
+// the skip hold's own.
 pinTable("a cinematic's skip hold over the flight", startCinematic, [
   ['Escape', { sent: {}, prevented: true }],
   ['Enter', { sent: {}, prevented: true }],
-  ['F10', { sent: {}, prevented: true }],
+  [
+    'F10',
+    {
+      top: 'settings',
+      focus: 'settings:game',
+      settings: true,
+      sent: { 'settings-menu-requested': 1 },
+      prevented: false,
+    },
+  ],
   ['KeyP', { sent: {}, prevented: true }],
   ['Digit1', { sent: {}, prevented: true }],
   ['Space', { nextLine: 1, sent: {}, prevented: true }],
@@ -360,12 +372,10 @@ describe("the run's screens, hidden rules today", () => {
     expect(after).toHaveBeenCalledTimes(1);
   });
 
-  it("the game's own actions follow the cinematic: no Settings over the ending's acts, the pause only in the epilogue and a Warden's arrival", () => {
+  it("the game's own actions follow the cinematic: the pause only in the epilogue and a Warden's arrival", () => {
     rig.fly();
     rig.bus.emit('cinematic-started', { kind: 'ending' });
-    rig.send('pad:VIEW');
     rig.send('pad:START');
-    expect(rig.count('settings-menu-requested')).toBe(0);
     expect(rig.count('toggle-pause')).toBe(0);
 
     rig.bus.emit('cinematic-started', { kind: 'epilogue' });
@@ -390,7 +400,7 @@ describe("the run's screens, hidden rules today", () => {
       eventBus: rig.bus,
       renderer: () => ({ playIntro: () => true, endCinematic: () => {} }),
       hud: () => ({ cancelBanner() {}, showLetterbox() {} }),
-      holdSim: (held) => rig.ui.holdSim(held),
+      holdSim: (held) => runHolds.set('opening', held),
       onIntroEnd: () => {},
     });
     rig.cleanups.push(() => cinematics.stop());

@@ -220,6 +220,25 @@ describe('INFRA-03 — no reachable dev globals in production build', () => {
       ).toEqual([]);
     });
 
+    // The dev harness (?profile=, ?scene=hero) and the test helper it loads
+    // come only through src/app.js's IS_DEV import; the ?content= scene ships,
+    // in its own chunk fetched only for such an address.
+    it('ships no dev harness, no file from tests/, and the content scene apart', () => {
+      const chunks = readdirSync(DIST_ASSETS).filter((n) => n.endsWith('.js'));
+      expect(chunks.filter((n) => n.startsWith('scriptedPlayer'))).toEqual([]);
+      for (const name of chunks) {
+        const source = readFileSync(join(DIST_ASSETS, name), 'utf8');
+        expect(source, name).not.toContain('[profileHarness]');
+        expect(source, name).not.toContain('createScriptedPlayer');
+      }
+      expect(bundleSource).not.toContain('[contentScene]');
+      expect(
+        chunks.filter((n) =>
+          readFileSync(join(DIST_ASSETS, n), 'utf8').includes('[contentScene]')
+        )
+      ).toHaveLength(1);
+    });
+
     it('evaluates every enumerated window.__* name to undefined at runtime', () => {
       // Genuine runtime evaluation of the production artifact (NOT a string check):
       // run the bundle body in a sandbox with a fresh `window` and assert each

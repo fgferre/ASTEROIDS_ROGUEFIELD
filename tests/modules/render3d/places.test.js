@@ -9,6 +9,7 @@ import { createPlaceKit } from '../../../src/modules/render3d/places/kit.js';
 import { crystal } from '../../../src/modules/render3d/places/pieces.js';
 import { buildWake } from '../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../src/modules/render3d/travel/wakeRig.js';
+import { ShaderLib } from 'three';
 import THREE from '../../../src/modules/render3d/three.js';
 
 // A BiomeController look standing in one place.
@@ -86,8 +87,8 @@ describe('place backdrop sets', () => {
     expect(gem.roughness).toBeLessThan(kit.materials.get('matte').roughness);
     const shader = {
       uniforms: {},
-      vertexShader: THREE.ShaderLib.standard.vertexShader,
-      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
     };
     gem.onBeforeCompile(shader);
     expect(shader.fragmentShader).toContain('totalEmissiveRadiance += vColor');

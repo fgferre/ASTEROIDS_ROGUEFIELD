@@ -23,7 +23,6 @@ import {
 } from './ui/runStory.js';
 import {
   handleScreenChanged,
-  holdSim,
   showGameUI,
   showScreen,
 } from './ui/screenSwitch.js';
@@ -32,6 +31,7 @@ import { LevelUpScreen } from './ui/LevelUpScreen.js';
 import { ChestCeremony } from './ui/ChestCeremony.js';
 import { FlightBriefing } from './ui/FlightBriefing.js';
 import { PauseScreen } from './ui/PauseScreen.js';
+import { NotSavedNotice } from './ui/NotSavedNotice.js';
 import { RunEndScreens } from './ui/RunEndScreens.js';
 import { CreditsOverlay, fillChangelog } from './ui/CreditsOverlay.js';
 import { TacticalHud } from './ui/TacticalHud.js';
@@ -50,8 +50,9 @@ import {
 } from './ui/transmissions.js';
 import { GamepadMenuNav } from './ui/gamepadNav.js';
 import { PadPointer } from './ui/padPointer.js';
-import { setSkipPad } from './ui/skipHold.js';
+import { setSkipInput } from './ui/skipHold.js';
 import { inputLayers } from './input/inputLayers.js';
+import { runHolds } from '../services/session/runHolds.js';
 
 class UISystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -85,7 +86,7 @@ class UISystem extends BaseSystem {
       eventBus: this.eventBus,
       renderer: () => resolveService('renderer', this.dependencies),
       hud: () => this.tacticalHud.layout,
-      holdSim: (held) => this.holdSim(held),
+      holdSim: (held) => runHolds.set('opening', held),
       // A head start holds the first layer: its title card waits for it.
       onIntroEnd: () =>
         resolveService('enemies', this.dependencies)?.waveManager
@@ -95,8 +96,9 @@ class UISystem extends BaseSystem {
       hush: () => this.transmissions?.clear(),
       nextLine: () => this.transmissions?.next() ?? false,
     });
-    // The skip key's Start is read on the pad the game reads.
-    setSkipPad(() => resolveService('input', this.dependencies)?.gamepad);
+    // The skip key's Start is read on the pad the game reads, and the key
+    // bound to Settings passes it.
+    setSkipInput(() => resolveService('input', this.dependencies));
     this.onboarding = new Onboarding(
       {
         showTip: (id) => showOnboardingTip(this, id),
@@ -196,6 +198,7 @@ class UISystem extends BaseSystem {
       closeSettings: () => this.settingsPanel.closeSettingsPanel(),
       openHudEditor: () => this.openHudEditor(),
     });
+    this.notSavedNotice = new NotSavedNotice(this);
     this.runEndScreens = new RunEndScreens({
       refs: this.domRefs,
       showScreen: (name, options) => this.showScreen(name, options),
@@ -206,6 +209,8 @@ class UISystem extends BaseSystem {
       lastTransmission: () => this.lastTransmission,
       cinematics: this.cinematics,
       cancelQuit: () => this.pauseScreen.cancelQuitConfirm(),
+      watchingReplay: () =>
+        resolveService('game-state', this.dependencies).watchingReplay,
       announceOverlay: (...args) => this.emitOverlayVisibilityChanged(...args),
     });
     this.creditsOverlay = new CreditsOverlay({
@@ -225,14 +230,15 @@ class UISystem extends BaseSystem {
     });
     this.mainMenu = new MainMenu({
       refs: this.domRefs.menu,
+      deckRefs: this.domRefs.deck,
       settings: this.settings,
       emit: (name, payload) => this.eventBus?.emit?.(name, payload),
       hangar: () => resolveService('hangar', this.dependencies),
       codex: () => resolveService('codex', this.dependencies),
       achievements: () => resolveService('achievements', this.dependencies),
       difficulty: () => resolveService('difficulty', this.dependencies),
-      player: () => resolveService('player', this.dependencies),
-      livePreset: () => this.liveQualityPreset,
+      campaignMap: () => this.campaignMap,
+      moveFocus: (root, direction) => this.padNav.move(root, direction),
     });
     this.padNav = new GamepadMenuNav(this);
     this.padNav.watchScreens();
@@ -245,14 +251,14 @@ class UISystem extends BaseSystem {
       announceVisibility: (isOpen, payload) =>
         this.emitOverlayVisibilityChanged('hangar', isOpen, payload),
       hangar: () => resolveService('hangar', this.dependencies),
-      selectedHullId: () => this.mainMenu.getSelectedHullId(),
-      hullName: (hull) => this.mainMenu.getHullDisplayName(hull),
-      refreshShipSelector: () => this.mainMenu.requestMenuShipSelectorRefresh(),
+      selectedHullId: () => this.mainMenu.deck.selectedHull(),
+      hullName: (hull) => hull.name,
+      refreshShipSelector: () => this.mainMenu.requestRefresh(),
     });
     this.campaignMap = new CampaignMap({
       refs: this.domRefs.campaign,
-      showTab: () => this.mainMenu.setPrepTab('campaign'),
       prepareTravel: (start) => this.cinematics.prepareTravel(start),
+      onSelect: () => this.mainMenu.sectorSelected(),
     });
     this.codexScreen = new CodexScreen({
       refs: this.domRefs.codex,
@@ -262,7 +268,7 @@ class UISystem extends BaseSystem {
       codex: () => resolveService('codex', this.dependencies),
       achievements: () => resolveService('achievements', this.dependencies),
     });
-    // The static keyboard hints show the scheme the ship flies (style.css):
+    // The static keyboard hints show the scheme the ship flies (styles/pause.css):
     // the player's, which every run starts classic.
     document.body.dataset.controls = resolveService(
       'player',
@@ -301,9 +307,6 @@ class UISystem extends BaseSystem {
     this.hangarScreen.bindHangarControls();
     this.campaignMap.bindCampaignControls();
     this.mainMenu.bindMainMenuControls();
-    this.mainMenu.initializeMenuShipSelector();
-    this.mainMenu.refreshMenuStatus();
-    this.mainMenu.refreshBossRushLock();
     this.settingsPanel.bootstrapSettingsState();
     this.viewport.initializeViewportScaling();
   }
@@ -397,10 +400,10 @@ class UISystem extends BaseSystem {
       this.tacticalHud.onLayerModifierEnded(payload);
     });
 
-    this.registerEventListener('game-started', () => {
-      // A sector run returns to the campaign map when it ends.
+    this.registerEventListener('game-started', (payload) => {
       this.tacticalHud.onGameStarted();
-      this.campaignMap.noteRunStart(runModeOf(this).sector?.id);
+      // The pilot's last launch, for the menu's Quick Launch.
+      this.mainMenu.noteRunStart(payload);
     });
     this.registerEventListener('aim-stick-changed', (payload) => {
       this.tacticalHud.onAimStickChanged(payload);
@@ -440,17 +443,18 @@ class UISystem extends BaseSystem {
     });
 
     this.registerEventListener('pause-state-changed', (data) => {
-      // The pad's Start resumes from anywhere: the editor keeps the run
-      // paused and asks before it closes.
+      // The run left play under the editor: it asks before it closes.
       if (this.hudEditor?.isOpen) {
-        if (!data?.isPaused) {
-          queueMicrotask(() => this.eventBus.emit('toggle-pause'));
-          this.hudEditor.requestClose();
-        }
+        if (!data?.isPaused) this.hudEditor.requestClose();
         return;
       }
-      if (!data?.isPaused && this.settingsPanel.isOpenFrom('playing')) {
-        this.settingsPanel.closeSettingsPanel({ resumeRun: false });
+      const settings = this.settingsPanel;
+      // Paused under Settings: closing it resumes the run.
+      if (data?.isPaused && settings.settingsState.isOpen) {
+        settings.settingsState.source = 'playing';
+      }
+      if (!data?.isPaused && settings.isOpenFrom('playing')) {
+        settings.closeSettingsPanel();
       }
       this.pauseScreen.updatePauseScreen(Boolean(data?.isPaused));
     });
@@ -460,30 +464,35 @@ class UISystem extends BaseSystem {
     });
 
     this.registerEventListener('hangar-purchased', ({ id } = {}) => {
-      this.mainMenu.refreshMenuStatus();
+      this.mainMenu.requestRefresh();
       this.hangarScreen.showPurchaseLine(hangarTransmission(id));
     });
 
-    // Renderer3D's Auto quality picked a preset: menu strip and the
-    // Graphics preview name it.
+    // Renderer3D's Auto quality picked a preset: the Graphics preview
+    // names it.
     this.registerEventListener('quality-changed', ({ preset } = {}) => {
       this.liveQualityPreset = preset;
-      this.mainMenu.refreshMenuStatus();
       this.settingsPanel.refreshCategory('graphics');
     });
 
     this.registerEventListener('toggle-pause', () => {
       if (
-        resolveService('game-state', this.dependencies)?.getRawState?.()
-          ?.sessionState === 'quitting'
+        resolveService('game-state', this.dependencies).getSessionState() ===
+        'quitting'
       ) {
         return;
       }
-      // The HUD editor holds the pause screen (pause-state-changed below).
+      const appState = resolveService('game-state', this.dependencies);
+      // The pad's Start resumes from anywhere: the editor keeps the run
+      // paused (services/session/runHolds.js) and asks before it closes.
       if (this.hudEditor?.isOpen) {
+        if (appState.getScreen() === 'playing' && appState.isPaused()) {
+          this.hudEditor.requestClose();
+          // Closed at once (nothing unsaved): back on the pause's Resume.
+          if (!this.hudEditor.isOpen) this.pauseScreen.focusResume();
+        }
         return;
       }
-      const appState = resolveService('game-state', this.dependencies);
       if (appState && typeof appState.isPaused === 'function') {
         this.pauseScreen.updatePauseScreen(Boolean(appState.isPaused()));
       }
@@ -503,6 +512,8 @@ class UISystem extends BaseSystem {
     // win's lines are about that sector.
     this.registerEventListener('run-won', ({ wave, sector } = {}) => {
       this.runWon = true;
+      // Quick Launch goes on to the next sector (ui/quickLaunch.js).
+      this.mainMenu.noteRunWon(sector);
       this.chestCeremony.clear();
       this.lastTransmission = null;
       // The ending's act 1 says Sovereign's last words itself. Its scenes play
@@ -526,12 +537,10 @@ class UISystem extends BaseSystem {
       this.runWon = false;
       this.pilotDown = false;
       this.chestCeremony.clear();
-      this.runEndScreens.noteRunStart(payload);
+      this.runEndScreens.noteRunStart();
       this.transmissions?.clear();
       this.cinematics.stop();
       this.cinematics.armTravel(payload);
-      // After startNewRun has unpaused: the intro holds the first step.
-      queueMicrotask(() => this.cinematics.startIntro());
       removeOnboardingCardsTip();
       this.onboarding.menuActed('menu');
       if (this.isOnboardingEnabled()) {
@@ -565,17 +574,13 @@ class UISystem extends BaseSystem {
 
     this.registerEventListener('settings-menu-requested', (payload = {}) => {
       const appState = resolveService('game-state', this.dependencies);
-      if (appState?.getRawState?.()?.sessionState === 'quitting') {
+      if (appState.getSessionState() === 'quitting') {
         return;
       }
+      // Over a run, Settings holds it (services/session/runHolds.js).
       let source = payload.source || 'menu';
-      if (appState?.getScreen?.() === 'playing') {
-        if (appState.isPaused?.()) {
-          source = 'pause';
-        } else {
-          this.eventBus?.emit?.('toggle-pause');
-          source = 'playing';
-        }
+      if (appState.getScreen() === 'playing') {
+        source = appState.isPaused() ? 'pause' : 'playing';
       }
       this.settingsPanel.handleSettingsMenuRequest({ ...payload, source });
     });
@@ -656,23 +661,15 @@ class UISystem extends BaseSystem {
     this.padNav.refreshHints();
   }
 
-  // The menu strip, the ship selector and the onboarding tips follow a
-  // setting change.
+  // The menu (the hull, the difficulty, Quick Launch) and the onboarding
+  // tips follow a setting change.
   followSettingsChange(change) {
     if (!change) {
       return;
     }
 
     if (change.category === 'gameplay' || change.type === 'reset-all') {
-      this.mainMenu.requestMenuShipSelectorRefresh();
-    }
-
-    if (
-      change.category === 'graphics' ||
-      change.key === 'difficulty' ||
-      change.type === 'reset-all'
-    ) {
-      this.mainMenu.refreshMenuStatus();
+      this.mainMenu.requestRefresh();
     }
 
     if (change.category === 'gameplay' && change.key === 'onboardingTips') {
@@ -720,8 +717,10 @@ class UISystem extends BaseSystem {
     showGameUI(this, options);
   }
 
-  holdSim(held) {
-    holdSim(this, held);
+  /** The run has started (GameSessionService.startNewRun, its last act):
+   * its opening plays, the intro holding the first step. */
+  playRunOpening() {
+    this.cinematics.startIntro();
   }
 
   /** GameSessionService clears the cards when a run starts or ends. */
