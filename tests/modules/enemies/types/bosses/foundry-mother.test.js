@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOSS_KINDS, WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import { wardenTransmission } from '../../../src/modules/ui/transmissions.js';
-import SentinelFoundryMother from '../../../src/modules/enemies/types/SentinelFoundryMother.js';
+import { BOSS_KINDS, WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import SentinelFoundryMother from '../../../../../src/modules/enemies/types/bosses/foundry-mother.js';
 
 const MOTHER = BOSS_KINDS['foundry-mother'];
 const STEP = 1 / 60;

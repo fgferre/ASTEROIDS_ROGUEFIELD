@@ -1,7 +1,7 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
-import { BOSS_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { driftToCentre } from '../boss/drift.js';
-import { BossEnemy } from './BossEnemy.js';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { driftToCentre } from '../../boss/drift.js';
+import { BossEnemy } from '../BossEnemy.js';
 
 const CROWN = BOSS_KINDS['prism-crown'];
 const TAU = Math.PI * 2;

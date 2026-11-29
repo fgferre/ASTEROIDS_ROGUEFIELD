@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOSS_KINDS } from '../../../src/data/enemies/boss.js';
-import Sovereign from '../../../src/modules/enemies/types/Sovereign.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
+import Sovereign from '../../../../../src/modules/enemies/types/bosses/sovereign.js';
 
 const SOV = BOSS_KINDS.sovereign;
 const STEP = 1 / 60;

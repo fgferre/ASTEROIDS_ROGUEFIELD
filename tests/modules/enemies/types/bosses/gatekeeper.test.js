@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOSS_KINDS, WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import { wardenTransmission } from '../../../src/modules/ui/transmissions.js';
-import SentinelGatekeeper from '../../../src/modules/enemies/types/SentinelGatekeeper.js';
+import { BOSS_KINDS, WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import SentinelGatekeeper from '../../../../../src/modules/enemies/types/bosses/gatekeeper.js';
 import {
   barrierHits,
   barrierOffset,
-} from '../../../src/modules/enemies/boss/barrier.js';
-import { SHIP_REACH } from '../../../src/modules/enemies/boss/playerTarget.js';
+} from '../../../../../src/modules/enemies/boss/barrier.js';
+import { SHIP_REACH } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 
 const GATE = BOSS_KINDS.gatekeeper;
 const STEP = 1 / 60;

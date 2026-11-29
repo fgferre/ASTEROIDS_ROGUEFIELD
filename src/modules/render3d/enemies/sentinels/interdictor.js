@@ -158,7 +158,7 @@ void main() {
 }
 `;
 
-export function createInterdictor(sk) {
+export default function createInterdictor(sk) {
   const { THREE, kit, recipeViews, panelMaterial, hull, dark, steel, slab } =
     sk;
   const { box, drum, merge, both, soot, paint } = sk;

@@ -104,7 +104,7 @@ const MAW_LIGHTS = Object.freeze({
   ],
 });
 
-export function createQuarryMaw(sk) {
+export default function createQuarryMaw(sk) {
   const {
     THREE,
     kit,

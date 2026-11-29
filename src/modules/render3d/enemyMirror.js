@@ -37,7 +37,7 @@ import {
   SENTINEL_VIEW_KINDS,
   createSentinelViews,
 } from './enemies/sentinels.js';
-import { createWardenViews } from './enemies/wardens.js';
+import { WARDEN_VIEW_KINDS, createWardenViews } from './enemies/wardens.js';
 import { GlowBatch } from './glowBatch.js';
 import { SHINE, shiny } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
@@ -97,11 +97,7 @@ export const KNOWN_KINDS = new Set([
 export const HERALD_VIEW_KINDS = Object.keys(HERALD_KINDS).map(
   (kind) => `herald-${kind}`
 );
-const BOSS_VIEW_KINDS = new Set([
-  'boss-choir',
-  'boss-null',
-  ...SENTINEL_VIEW_KINDS,
-]);
+const BOSS_VIEW_KINDS = new Set([...WARDEN_VIEW_KINDS, ...SENTINEL_VIEW_KINDS]);
 export const VIEW_KINDS = [
   ...KNOWN_KINDS,
   ...BOSS_VIEW_KINDS,
@@ -659,13 +655,12 @@ export class EnemyMirror {
 
   create(kind) {
     if (this.sentinelViews.has(kind)) return this.sentinelViews.create(kind);
+    if (kind === 'boss' || WARDEN_VIEW_KINDS.includes(kind)) {
+      return this.wardenViews.createWarden(kind);
+    }
     switch (kind) {
       case 'asteroid':
         return this.rockViews.createRock();
-      case 'boss':
-      case 'boss-choir':
-      case 'boss-null':
-        return this.wardenViews.createWarden(kind);
       case 'herald-dust':
         return this.heraldViews.createDust();
       case 'herald-heat':
