@@ -460,10 +460,6 @@ class EnemySystem extends BaseSystem {
     return this.world;
   }
 
-  getCachedProgression() {
-    return this.progression;
-  }
-
   getCachedXPOrbs() {
     return this.xpOrbs;
   }
@@ -482,10 +478,6 @@ class EnemySystem extends BaseSystem {
       this.combat = requireService('combat', this.dependencies, 'EnemySystem');
     }
     return this.combat;
-  }
-
-  getCachedHealthHearts() {
-    return this.healthHearts;
   }
 
   getCachedEffects() {

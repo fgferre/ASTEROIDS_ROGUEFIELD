@@ -169,47 +169,6 @@ export class AAAHudLayout {
     this._instruments = new Map();
   }
 
-  unmount() {
-    this._destroyInstruments();
-    this._slotStates.clear();
-    if (this._root && this._root.parentNode) {
-      this._root.parentNode.removeChild(this._root);
-    }
-
-    if (this._styleElement && this._styleElement.parentNode) {
-      this._styleElement.parentNode.removeChild(this._styleElement);
-    }
-
-    this._mounted = false;
-    this._styleElement = null;
-    this._root = null;
-    this._layer = null;
-    this.els = null;
-    this._lastCombo = null;
-    this._lastComboTier = 'text';
-    this._aimStick = false;
-    this._buffs = [];
-    this._beams = 0;
-    this._wardenMarker = null;
-    this._arcPool = [];
-    this._arrowPool = [];
-    this._panelCorners = null;
-    this.radarJammed = false;
-    this.radarRangeFactor = 1;
-    this._timers.forEach((id) => window.clearTimeout(id));
-    this._timers.clear();
-    this._bannerTimer = null;
-    this._queuedBanners.clear();
-    this._bannerTone = null;
-    this._bannerEndsAt = 0;
-    this._bossIntroEndsAt = 0;
-    this._transmissionHideTimer = null;
-    this._onboardingHideTimer = null;
-    this._noticeTimer = null;
-    this._tip = null;
-    this._bossBarHeldUntil = 0;
-  }
-
   _later(fn, ms) {
     const id = window.setTimeout(() => {
       this._timers.delete(id);

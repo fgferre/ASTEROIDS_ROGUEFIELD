@@ -43,6 +43,3 @@ export function withAlpha(hex, alpha) {
   const b = n & 255;
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
-
-// Line weights (logical px). One scale, used everywhere.
-export const LINE = Object.freeze({ hair: 1, thin: 1.5, base: 2, bold: 3 });

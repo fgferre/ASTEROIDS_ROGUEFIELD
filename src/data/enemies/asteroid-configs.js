@@ -183,12 +183,6 @@ export const ASTEROID_SIZE_ORB_FACTOR = Object.freeze({
   small: 1.0, // 1x orbs
 });
 
-export const ASTEROID_ORB_DROP_MULTIPLIER = Object.freeze({
-  large: 2.0,
-  medium: 1.0,
-  small: 0.6,
-});
-
 // === ASTEROID VARIANTS ===
 export const ASTEROID_VARIANTS = deepFreeze({
   common: {

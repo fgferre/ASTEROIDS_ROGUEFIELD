@@ -95,9 +95,3 @@ export function installMathRandomGuard({ logger = console } = {}) {
     restore: guardState.restore,
   };
 }
-
-export function enableMathRandomWarningsAfterBootstrap(options) {
-  const guard = installMathRandomGuard(options);
-  guard.activate?.({ reason: 'post-bootstrap' });
-  return guard;
-}

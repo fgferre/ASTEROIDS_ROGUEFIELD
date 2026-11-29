@@ -273,9 +273,6 @@ export function createPlayer(recording) {
     stickAt(step) {
       return stick.findLast(([from]) => from <= step)[1];
     },
-    isFinished(step) {
-      return step >= steps;
-    },
   };
 }
 

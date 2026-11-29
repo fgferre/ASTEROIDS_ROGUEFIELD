@@ -464,18 +464,6 @@ class SettingsSystem {
     }));
   }
 
-  getCategorySchema(categoryId) {
-    const category = this.schema.find((entry) => entry.id === categoryId);
-    return category
-      ? {
-          id: category.id,
-          label: category.label,
-          description: category.description,
-          fields: category.fields.map((field) => ({ ...field })),
-        }
-      : null;
-  }
-
   resetSetting(categoryId, key, options = {}) {
     if (!this.defaults[categoryId] || !(key in this.defaults[categoryId])) {
       return;
