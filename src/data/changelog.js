@@ -42,6 +42,7 @@ export const NEXT = {
     'If the same pilot is changed in another tab during a run, the game now pauses at once and says "This pilot was changed in another tab. This run will not be saved here.", with "Keep playing, unsaved" or "Back to start"; the pause screen and the end screen keep saying "Not saved", the end screen claims no Salvage, new best or sector opened, the Salvage sound stays silent, and Retry, New mission and Next Sector are replaced by "Back to start", so no new run starts in that tab.', // not confirmed
     'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
     'A pickup dropped by an enemy that a pickup you just took destroyed (a Pulse that kills an Elite) no longer vanishes: it now stays on the field for you to take.', // not confirmed
+    "A replay watched to its end now leads only back to the menu, at one press: its end screens no longer offer Retry or Continue into the Deep Field, which went on with someone else's run in your hands, nor Next Sector or New mission, which started a saved run of your own, Next Sector with the replay's cards and even in a sector you have not opened; and the final card no longer shows your own Endings found.", // not confirmed
   ],
   unseen: [
     "The 3D builds that must come out the same every time (Three names what it makes with Math.random) now lend it the seeded generator only for each piece of work done at once, never across a wait: before, the menu's loading held it for about a second and a half while the rest of the page ran. The values drawn are the same.", // not confirmed
@@ -69,6 +70,7 @@ export const NEXT = {
     "Reduce Motion now names each style that moves instead of testing every element of the page on every change, the HUD's in flight included; every animation and transition still takes no time, and the few it keeps still play.", // not confirmed
     'The one big stylesheet is cut into a file per screen (menu, Hangar, Settings, pause, loading and so on), in the same order: the cut alone left the published styles byte for byte the same, and every screen looks the same.', // not confirmed
     "The menu's 3D picture now lets three.js make its graphics context with the same settings the menu asked for by hand, so three listens for a lost context before the context exists; a lost and restored context on the menu, the Hangar and during a run already came back the same before, so nobody sees a difference.", // not confirmed
+    'A saved replay of a sector run entered by Next Sector with a card still to choose (a level gained as the sector was won) no longer waits forever on that card when opened in a fresh page: the card now comes at the same moment as in the run it recorded. Replays carrying a build are new in this version, so no player has met it.', // not confirmed
   ],
 };
 

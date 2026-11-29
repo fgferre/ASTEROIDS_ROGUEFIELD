@@ -118,11 +118,17 @@ export function showScreen(ui, screenName, options = {}) {
 
 /**
  * Back to play; several level-ups at once deal their card choices first,
- * then a chest waiting shows its cards.
+ * then a chest waiting shows its cards. Nothing is dealt before the run is
+ * running: a run's start shows its screen first, and a carried build's owed
+ * cards come on the run's own clock, after its 'game-started' (a replay of
+ * it, on a page that saw no victory, meets them at the step they were dealt).
  */
 export function showGameUI(ui, options = {}) {
   ui.levelUpScreen.resetLevelUpState();
-  if (!ui.runWon && !ui.pilotDown) {
+  const running =
+    resolveService('game-state', ui.dependencies).getSessionState() ===
+    'running';
+  if (running && !ui.runWon && !ui.pilotDown) {
     if (resolveService('progression', ui.dependencies).openNextLevelUpOffer())
       return;
 

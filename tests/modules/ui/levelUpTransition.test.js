@@ -583,7 +583,13 @@ describe('Level-up card choices', () => {
         tacticalHud: { refreshHudFromServices: () => {} },
         queueTransmission: () => {},
         getRandomFork: () => new RandomService(1),
-        dependencies: { serviceResolver: () => progression },
+        // The run is running: its cards are dealt (screenSwitch.js).
+        dependencies: {
+          serviceResolver: (name) =>
+            name === 'game-state'
+              ? { getSessionState: () => 'running' }
+              : progression,
+        },
         showScreen: (name) => screens.push(name),
         cinematics: { afterTravel: (show) => show() },
         registerEventListener: (name, fn) => eventBus.on(name, fn),
@@ -690,7 +696,10 @@ describe('UISystem overlay handoffs', () => {
           openNext: () => (calls.push('chest'), true),
         },
         dependencies: {
-          serviceResolver: () => ({ openNextLevelUpOffer: () => false }),
+          serviceResolver: () => ({
+            openNextLevelUpOffer: () => false,
+            getSessionState: () => 'running',
+          }),
         },
         showScreen: (...args) => calls.push(args),
         tacticalHud: { refreshHudFromServices: vi.fn() },
