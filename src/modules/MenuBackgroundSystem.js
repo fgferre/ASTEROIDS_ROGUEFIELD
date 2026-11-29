@@ -406,20 +406,6 @@ class MenuBackgroundSystem extends BaseSystem {
     this.loadingState.onComplete = onComplete;
   }
 
-  /**
-   * Returns whether the system has finished loading.
-   */
-  isPreloadComplete() {
-    return this.loadingState.isReady;
-  }
-
-  /**
-   * Returns the current loading progress (0-1).
-   */
-  getLoadingProgress() {
-    return this.loadingState.progress;
-  }
-
   // Any settings change may pick another hull or turn reduced motion on.
   setupSettingsSubscription() {
     try {

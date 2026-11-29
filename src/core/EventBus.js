@@ -106,15 +106,6 @@ export class EventBus {
     }
   }
 
-  // Debug: listar todos os eventos
-  listEvents() {
-    const eventNames = Array.from(this.events.keys());
-    console.log('[EventBus] Registered events:', eventNames);
-    eventNames.forEach((name) => {
-      console.log(`  ${name}: ${this.events.get(name).length} listeners`);
-    });
-  }
-
   // Limpar tudo
   destroy() {
     this.events.clear();

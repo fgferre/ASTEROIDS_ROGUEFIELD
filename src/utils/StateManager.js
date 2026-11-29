@@ -26,18 +26,6 @@ export function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-export function shallowClone(obj) {
-  if (obj === null || typeof obj !== 'object') {
-    return obj;
-  }
-
-  if (Array.isArray(obj)) {
-    return obj.slice();
-  }
-
-  return { ...obj };
-}
-
 // --- Snapshot validation helpers ---
 export function hasRequiredFields(snapshot, fields = []) {
   if (!fields || fields.length === 0) {

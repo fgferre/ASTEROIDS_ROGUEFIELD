@@ -408,13 +408,6 @@
   min-width: 140px;
 }
 
-.settings-empty-state {
-  padding: var(--space-5);
-  font-size: var(--text-md);
-  color: var(--text-dim);
-  text-align: center;
-}
-
 @media (max-width: 700px) {
   .settings-container {
     max-height: 95vh;

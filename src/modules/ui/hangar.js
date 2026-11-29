@@ -133,7 +133,7 @@ export function medalMarkup(medal) {
     !earned && medal.target ? ` · ${medal.progress} / ${medal.target}` : '';
   const reward = medalRewardText(medal.reward);
   const key = medal.reward?.opensPressure ? ' is-key' : '';
-  return `<li class="medal ${earned ? 'is-earned' : 'is-locked'}${key}" data-medal="${medal.id}">
+  return `<li class="medal ${earned ? 'is-earned' : 'is-locked'}${key}">
     <span class="achievement-card__glyph medal__glyph" aria-hidden="true">${medal.glyph}</span>
     <div class="medal__text">
       <h3 class="medal__title">${medal.title}</h3>
