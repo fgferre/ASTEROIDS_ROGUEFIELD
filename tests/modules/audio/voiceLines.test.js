@@ -478,6 +478,47 @@ describe('createVoicePlayer', () => {
     expect(sources).toHaveLength(1);
   });
 
+  it('a late voice counts only scene time: a pause under Settings while it loads costs it nothing', async () => {
+    let deliver;
+    const { player, sources, context } = makePlayer({
+      arrive: () => new Promise((resolve) => (deliver = resolve)),
+    });
+    // decodeAudioData stub: every recording lasts 2 s; the caption shows 3 s.
+    const show = async ({ pauseAt, arriveAt = null, resumeAt, lateAfter }) => {
+      sources.length = 0;
+      player.queue(line);
+      context.currentTime = 10;
+      player.play({ ...line, onScreenMs: 3000 });
+      context.currentTime = 10 + pauseAt;
+      player.pause();
+      if (arriveAt !== null) {
+        context.currentTime = 10 + arriveAt;
+        deliver();
+        await settle();
+        await settle();
+      }
+      context.currentTime = 10 + resumeAt;
+      player.resume();
+      if (arriveAt === null) {
+        context.currentTime = 10 + resumeAt + lateAfter;
+        deliver();
+        await settle();
+        await settle();
+      }
+      const said = sources.length;
+      player.release(line);
+      return said;
+    };
+    // The file arrives during the pause: it plays on resume, from the start.
+    expect(await show({ pauseAt: 0.1, arriveAt: 5, resumeAt: 30 })).toBe(1);
+    expect(sources[0].start).toHaveBeenCalledWith(0, 0);
+    // Its caption really ran out in scene time (1.5 s + 2 s > 3 s): silent.
+    expect(await show({ pauseAt: 1.5, arriveAt: 5, resumeAt: 30 })).toBe(0);
+    // Loading through the pause, it arrives after: the pause does not count.
+    expect(await show({ pauseAt: 0.1, resumeAt: 30, lateAfter: 0.5 })).toBe(1);
+    expect(await show({ pauseAt: 0.1, resumeAt: 30, lateAfter: 1.2 })).toBe(0);
+  });
+
   it('with the voices off a line ducks nothing (its source still plays)', async () => {
     const { player, sources, duck } = await readyPlayer({
       audible: () => false,

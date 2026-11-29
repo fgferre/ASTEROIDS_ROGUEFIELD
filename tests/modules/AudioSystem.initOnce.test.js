@@ -1,11 +1,23 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import AudioSystem from '../../src/modules/AudioSystem.js';
+import { createEngineModel } from '../../src/modules/audio/engineModel.js';
 import RandomService from '../../src/core/RandomService.js';
 import { setupGlobalMocks, cleanupGlobalState } from '../__helpers__/setup.js';
 import {
   createAudioContextStub,
   createSettingsStub,
 } from '../__helpers__/stubs.js';
+
+// The engine's model, on whichever context it is given.
+vi.mock('../../src/modules/audio/engineModel.js', () => ({
+  createEngineModel: vi.fn(({ context }) => ({
+    context,
+    setVolume() {},
+    stop() {},
+    dispose() {},
+  })),
+}));
 
 // A context whose resume() waits until the test lets it go, like a phone where
 // the first tap's pointerdown and touchstart both arrive before it settles.
@@ -37,6 +49,12 @@ function stubAudioContexts() {
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const ENGINE_MANIFEST = JSON.parse(
+  readFileSync(
+    new URL('../../src/public/audio/engine/manifest.json', import.meta.url)
+  )
+);
 
 describe('AudioSystem builds itself once', () => {
   let audio;
@@ -114,6 +132,87 @@ describe('AudioSystem builds itself once', () => {
     expect(audio.duckingController._musicSpliceTo).toBe(audio.musicGain);
     expect(audio.fileTrackManager.context).toBe(contexts.made[1]);
   });
+
+  // The duck stages exist from the effects bus on; the effects bus and the
+  // file tracks too by the recorded score's turn, and the score by the menu
+  // music's.
+  it.each([
+    ['the effects bus', (audio) => [audio.sfxBus, 'init']],
+    ['the recorded score', (audio) => [audio.sectorScore, 'init']],
+    ['the menu music', (audio) => [audio, '_syncMenuTrackForCurrentScreen']],
+  ])(
+    'a build that fails at %s, past the duck stages, leaves none of its parts on the closed context',
+    async (_, failingStep) => {
+      // The retry's nodes remember the context that made them.
+      const tag = (context) =>
+        ['createGain', 'createBiquadFilter'].forEach((name) => {
+          const make = context[name];
+          context[name] = vi.fn((...args) =>
+            Object.assign(make(...args), { context })
+          );
+        });
+      const made = (context) =>
+        ['createGain', 'createBiquadFilter', 'createBufferSource'].map(
+          (name) => context[name].mock.calls.length
+        );
+      // The engine's files are in (the boot); the menu shows.
+      await audio.sfxBus.engine.load(async (path) =>
+        path === 'manifest.json'
+          ? { json: async () => ENGINE_MANIFEST }
+          : { arrayBuffer: async () => new ArrayBuffer(8) }
+      );
+      createEngineModel.mockClear();
+      audio.fileTrackManager.currentScreen = 'menu';
+      const menuMusic = vi.spyOn(audio, 'playFileTrack');
+      let madeOnClosed;
+      vi.spyOn(...failingStep(audio)).mockImplementationOnce(() => {
+        madeOnClosed = made(contexts.made[0]);
+        throw new Error('a node the device refused');
+      });
+      const failing = audio.init();
+      await settle();
+      contexts.resumes[0].resolve();
+      await failing;
+      expect(audio.initialized).toBe(false);
+      expect(contexts.made[0].state).toBe('closed');
+      // Until the retry, no part holds the closed context.
+      [
+        audio.duckingController,
+        audio.fileTrackManager,
+        audio.sectorScore,
+      ].forEach((part) => expect(part.context).toBeNull());
+      expect(audio.sfxBus.ambientBus).toBeNull();
+
+      const retry = audio.init();
+      await settle();
+      tag(contexts.made[1]);
+      contexts.resumes[1].resolve();
+      await retry;
+      await settle();
+      expect(audio.initialized).toBe(true);
+      const live = contexts.made[1];
+      expect(audio.context).toBe(live);
+      const ducking = audio.duckingController;
+      expect(ducking.context).toBe(live);
+      expect(ducking._musicSpliceTo).toBe(audio.musicGain);
+      [
+        ducking.musicDuckGain,
+        ducking.musicVoiceDuckGain,
+        ducking.effectsDuckGain,
+        audio.sfxBus.ambientBus,
+        audio.sfxBus.protectedBus,
+        audio.fileTrackManager._muffle.gain,
+      ].forEach((node) => expect(node.context).toBe(live));
+      expect(audio.fileTrackManager.context).toBe(live);
+      expect(audio.fileTrackManager.targetNode).toBe(ducking.musicDuckGain);
+      // Nothing more was built on the closed context; the engine plays.
+      expect(made(contexts.made[0])).toEqual(madeOnClosed);
+      expect(
+        createEngineModel.mock.calls.map(([{ context }]) => context)
+      ).toEqual([live]);
+      expect(menuMusic).toHaveBeenCalledWith('menu-opening');
+    }
+  );
 
   it('a call after a successful build does nothing', async () => {
     const first = audio.init();
