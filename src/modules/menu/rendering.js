@@ -10,20 +10,13 @@ import { debugLog } from '../../core/debugLogging.js';
 import { resolveDevicePixelRatio } from '../../core/viewport.js';
 
 export function createMenuRenderer(THREE, canvas) {
-  // WebGL2 upgrade - enables #version 300 es shaders like the study
-  const gl2Context = canvas.getContext('webgl2', {
+  // three makes the WebGL2 context itself, listening for its loss first.
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
     antialias: true,
     alpha: true,
     premultipliedAlpha: true,
     powerPreference: 'high-performance',
-  });
-
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    context: gl2Context,
-    antialias: true,
-    alpha: true,
-    premultipliedAlpha: true,
   });
 
   // Log WebGL version for debugging

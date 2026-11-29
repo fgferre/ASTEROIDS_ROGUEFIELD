@@ -67,6 +67,7 @@ export const NEXT = {
     'Each game now gets its own message channel between its parts instead of one shared by the whole page, so two games built in one page or one test no longer hear each other; the game itself has one and behaves the same.', // not confirmed
     "Reduce Motion now names each style that moves instead of testing every element of the page on every change, the HUD's in flight included; every animation and transition still takes no time, and the few it keeps still play.", // not confirmed
     'The one big stylesheet is cut into a file per screen (menu, Hangar, Settings, pause, loading and so on), in the same order: the cut alone left the published styles byte for byte the same, and every screen looks the same.', // not confirmed
+    "The menu's 3D picture now lets three.js make its graphics context with the same settings the menu asked for by hand, so three listens for a lost context before the context exists; a lost and restored context on the menu, the Hangar and during a run already came back the same before, so nobody sees a difference.", // not confirmed
   ],
 };
 
