@@ -21,6 +21,7 @@ import * as loadingScreen from './menu/loadingScreen.js';
 import { createOpeningScene, openingShotFromUrl } from './menu/openingScene.js';
 import * as rendering from './menu/rendering.js';
 import * as threeUuid from './menu/threeUuid.js';
+import { createSeeded } from '../core/seededMathRandom.js';
 
 class MenuBackgroundSystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -74,6 +75,7 @@ class MenuBackgroundSystem extends BaseSystem {
     this.THREE = this.ready ? THREE : null;
 
     this._threeMathUtilsState = threeUuid.createThreeMathUtilsState();
+    this.seededBuild = createSeeded(() => this.ensureThreeUuidRandom().float());
 
     this.animationFrame = null;
     this.isActive = false;
@@ -228,43 +230,13 @@ class MenuBackgroundSystem extends BaseSystem {
 
   /**
    * Three.js draws its internal UUIDs (and its rand* helpers) from the global
-   * Math.random, bypassing MathUtils.generateUUID. While `fn` runs (the async
-   * scene build, or a runtime Three allocation) the global is swapped for the
-   * menu's seeded fork, so the menu stays reproducible and the dev
-   * Math.random guard stays quiet. The original is restored when the
-   * outermost call settles (awaited when `fn` returns a promise).
+   * Math.random, bypassing MathUtils.generateUUID. While `fn` runs (a scene
+   * build, or a runtime Three allocation) the global is the menu's seeded
+   * fork, so the menu stays reproducible and the dev Math.random guard stays
+   * quiet; synchronous only (core/seededMathRandom.js).
    */
   withSeededMathRandom(fn) {
-    const state = this._threeMathUtilsState;
-    if (state.seededMathRandomDepth === 0) {
-      // eslint-disable-next-line no-restricted-properties -- Three.js reads Math.random; swapped for the seeded generator while the menu scene builds
-      state.originalMathRandom = Math.random;
-      // eslint-disable-next-line no-restricted-properties -- Three.js reads Math.random; swapped for the seeded generator while the menu scene builds
-      Math.random = () => this.ensureThreeUuidRandom().float();
-    }
-    state.seededMathRandomDepth += 1;
-
-    const release = () => {
-      state.seededMathRandomDepth -= 1;
-      if (state.seededMathRandomDepth === 0) {
-        // eslint-disable-next-line no-restricted-properties -- Three.js reads Math.random; swapped for the seeded generator while the menu scene builds
-        Math.random = state.originalMathRandom;
-        state.originalMathRandom = undefined;
-      }
-    };
-
-    let result;
-    try {
-      result = fn();
-    } catch (error) {
-      release();
-      throw error;
-    }
-    if (result && typeof result.then === 'function') {
-      return result.finally(release);
-    }
-    release();
-    return result;
+    return this.seededBuild(fn);
   }
 
   destroy() {
@@ -347,7 +319,7 @@ class MenuBackgroundSystem extends BaseSystem {
     this.hoveredHull = null;
     this.hoveredHullLocked = false;
 
-    this.withSeededMathRandom(() => this.preloadAssets());
+    this.preloadAssets();
   }
 
   /**
@@ -374,16 +346,20 @@ class MenuBackgroundSystem extends BaseSystem {
 
     try {
       await yieldToMain();
-      this.opening = createOpeningScene(
-        this,
-        () => this.randomFloat('asteroids'),
-        openingShotFromUrl()
+      this.opening = this.withSeededMathRandom(() =>
+        createOpeningScene(
+          this,
+          () => this.randomFloat('asteroids'),
+          openingShotFromUrl()
+        )
       );
       updateProgress('Building the field');
       await yieldToMain();
 
-      this.opening.update(0, true);
-      this.opening.render();
+      this.withSeededMathRandom(() => {
+        this.opening.update(0, true);
+        this.opening.render();
+      });
       updateProgress('Lighting the field');
 
       ls.isLoading = false;

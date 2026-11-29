@@ -12,7 +12,8 @@
 
 import { STORY_MS, STORY_SHOT_MS, easeInOut } from '../../core/cinematics.js';
 import { STORY_SKY, buildStorySky } from './story/storySky.js';
-import { buildWake, setWakeLight } from './travel/wake.js';
+import { buildWakeSteps, setWakeLight } from './travel/wake.js';
+import { drain, runSlice } from '../../core/seededMathRandom.js';
 import { buildFieldRocks } from './story/storyRocks.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
@@ -161,6 +162,25 @@ export class StoryScene {
   /** Builds the Wake and its stage (about a second): before it plays. */
   build() {
     if (this.built) return;
+    this.building ??= this.buildSteps();
+    drain(this.building);
+    this.building = null;
+  }
+
+  /**
+   * The loading screen (Renderer3D.storySlice): about `budgetMs` of the
+   * build, continuing where the last slice stopped; true once built.
+   */
+  buildSlice(seeded, budgetMs) {
+    if (this.built) return true;
+    this.building ??= this.buildSteps();
+    if (!runSlice(seeded, this.building, budgetMs)) return false;
+    this.building = null;
+    return true;
+  }
+
+  // The build as a generator: each `yield` a place the page may repaint.
+  *buildSteps() {
     const { THREE, t } = this;
     const scene = new THREE.Scene();
     scene.environment = t.scene.environment;
@@ -168,7 +188,7 @@ export class StoryScene {
     this.sky = buildStorySky(THREE);
     this.sky.mesh.visible = true;
     scene.add(this.sky.mesh);
-    this.wake = buildWake(THREE);
+    this.wake = yield* buildWakeSteps(THREE);
     scene.add(this.wake.group);
     this.wake.group.updateMatrixWorld(true);
     this.rig = lightWake(THREE, this.wake, -1);

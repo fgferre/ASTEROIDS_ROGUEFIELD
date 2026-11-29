@@ -95,8 +95,15 @@ describe('Renderer3D.warmUp', () => {
     const bind = vi.spyOn(enemies, 'bind');
     const rebuild = vi.spyOn(player, 'rebuild');
     const progress = [];
-    // The story is untold here: its freighter is made too.
-    renderer.story = { warm: vi.fn() };
+    // The story is untold here: its freighter is made too, in slices.
+    renderer.story = {
+      buildSlice: vi
+        .fn()
+        .mockReturnValueOnce(false)
+        .mockReturnValueOnce(false)
+        .mockReturnValue(true),
+      warm: vi.fn(),
+    };
     // The ending waits for the way to the Crucible.
     renderer.ending = { warm: vi.fn(), warmHome: vi.fn() };
 
@@ -104,6 +111,7 @@ describe('Renderer3D.warmUp', () => {
     await vi.runAllTimersAsync();
     await done;
     vi.useRealTimers();
+    expect(renderer.story.buildSlice).toHaveBeenCalledTimes(3);
     expect(renderer.story.warm).toHaveBeenCalledTimes(1);
     expect(renderer.ending.warm).not.toHaveBeenCalled();
     expect(renderer.ending.warmHome).not.toHaveBeenCalled();
@@ -180,7 +188,7 @@ describe('Renderer3D.warmUp', () => {
     vi.useFakeTimers();
     const { renderer } = warmable();
     const { enemies, composer, impactPass } = renderer.three;
-    renderer.story = { warm: vi.fn() };
+    renderer.story = { buildSlice: () => true, warm: vi.fn() };
     composer.render.mockImplementation(() => {
       throw new Error('draw');
     });

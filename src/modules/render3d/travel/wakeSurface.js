@@ -13,6 +13,7 @@
 import { createSeededRandom } from '../asteroidMesh.js';
 import { patchShine } from '../hullModel.js';
 import { addRimLight } from '../rimLight.js';
+import { drain } from '../../../core/seededMathRandom.js';
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smoothstep = (a, b, x) => {
@@ -285,6 +286,12 @@ function plates(random, size, min, max) {
  * rust along the seams, scratches, dirt run down from the seams.
  */
 export function bakeWakeHull(THREE, seed, size = 1024) {
+  return drain(bakeWakeHullSteps(THREE, seed, size));
+}
+
+// The same bake, a generator: a `yield` every few plates and between the
+// last passes (its own seeded stream, drawn in the same order).
+export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
   const random = createSeededRandom(seed);
   const s = sheet(size);
   const k = size / 1024;
@@ -298,7 +305,8 @@ export function bakeWakeHull(THREE, seed, size = 1024) {
   const worn = fbm(random, 4, 2);
   const grain = fbm(random, 96, 2);
   const list = plates(random, size, size / 11, size / 2.6);
-  list.forEach((plate) => {
+  for (const plate of list) {
+    yield;
     const { x0, y0, x1, y1, w, h } = plate;
     const tone = 0.88 + random() * 0.12;
     const roll = random();
@@ -405,7 +413,8 @@ export function bakeWakeHull(THREE, seed, size = 1024) {
         rusty ? 0.5 + random() * 0.4 : 0
       );
     }
-  });
+  }
+  yield;
   // Broad, soft dirt down the whole plating.
   for (let n = 0; n < 16; n += 1) {
     streak(
@@ -429,11 +438,13 @@ export function bakeWakeHull(THREE, seed, size = 1024) {
     );
   }
   for (let i = 0; i < size * size; i += 1) {
+    if (i % (size * 64) === 0) yield;
     const u = (i % size) / size;
     const v = Math.floor(i / size) / size;
     s.shade[i] *= (0.76 + blotch(u, v) * 0.3) * (0.95 + grain(u, v) * 0.1);
     s.height[i] += (grain(u, v) - 0.5) * 0.05;
   }
+  yield;
   return finish(THREE, s, { strength: 2 * k, tile: true });
 }
 

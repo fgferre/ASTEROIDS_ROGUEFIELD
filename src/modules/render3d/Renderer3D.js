@@ -61,7 +61,8 @@ import {
 } from './overlayMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { setRimLight } from './rimLight.js';
-import { BLOOM, FOV, SCENE_FOV, setupThree } from './sceneSetup.js';
+import { BLOOM, FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
+import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
 import { TravelScene } from './travelScene.js';
@@ -752,30 +753,48 @@ class Renderer3D extends BaseSystem {
 
   // --- setup -----------------------------------------------------------------
 
-  setup() {
-    this.three = setupThree(this.seeded);
-    this.travel = new TravelScene(this.three, (event, payload) =>
+  // The WebGL side as a generator: each `yield` a place the loading screen
+  // may repaint (setupSlice). `three` is set once the whole is built.
+  *setupSteps() {
+    const t = yield* setupThreeSteps(this.seeded);
+    yield;
+    // (its ring's close levels, ~0.4 s, in one piece: travelScene.js)
+    this.travel = new TravelScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
     );
-    this.story = new StoryScene(this.three, (event, payload) =>
+    yield;
+    this.story = new StoryScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
     );
-    this.ending = new EndingScene(this.three, this.eventBus, this.story);
+    this.ending = new EndingScene(t, this.eventBus, this.story);
+    this.three = t;
     this.applyQuality();
   }
 
-  // The WebGL side, built on first use; false once setup has failed.
+  // The WebGL side, built on first use (what a sliced build left, at once);
+  // false once setup has failed.
   ready() {
     if (this.failed) return false;
     if (this.three) return true;
+    this.setupSlice(Infinity);
+    return !this.failed;
+  }
+
+  /**
+   * The loading screen (warmUp.js): about `budgetMs` of the setup, seeded,
+   * continuing where the last slice stopped. True once built or failed.
+   */
+  setupSlice(budgetMs) {
+    if (this.failed || this.three) return true;
     try {
-      this.seeded(() => this.setup());
-      return true;
+      this.building ??= this.setupSteps();
+      if (!runSlice(this.seeded, this.building, budgetMs)) return false;
     } catch (error) {
       this.failed = true;
       console.error('[Renderer3D] WebGL setup failed:', error);
-      return false;
     }
+    this.building = null;
+    return true;
   }
 
   // --- warm-up ---------------------------------------------------------------

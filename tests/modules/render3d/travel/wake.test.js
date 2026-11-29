@@ -5,6 +5,10 @@ import {
   setWakeLight,
 } from '../../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../../src/modules/render3d/travel/wakeRig.js';
+import {
+  bakeWakeHull,
+  bakeWakeHullSteps,
+} from '../../../../src/modules/render3d/travel/wakeSurface.js';
 import THREE from '../../../../src/modules/render3d/three.js';
 
 describe('the Wake', () => {
@@ -61,6 +65,21 @@ describe('the Wake', () => {
     expect(engines.map((e) => Math.sign(e.position.z))).toEqual([-1, 0, 1]);
     engines.forEach((e) =>
       expect(e.position.x).toBeLessThan(hangar.position.x)
+    );
+  });
+
+  it('bakes its plating in slices to the same maps as at once (the loading screen)', () => {
+    const whole = bakeWakeHull(THREE, 7, 128);
+    const steps = bakeWakeHullSteps(THREE, 7, 128);
+    let slices = 0;
+    let step = steps.next();
+    while (!step.done) {
+      slices += 1;
+      step = steps.next();
+    }
+    expect(slices).toBeGreaterThan(10);
+    ['map', 'normalMap', 'finishMap'].forEach((name) =>
+      expect(step.value[name].image.data, name).toEqual(whole[name].image.data)
     );
   });
 });
