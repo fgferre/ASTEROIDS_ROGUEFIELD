@@ -28,6 +28,8 @@ export const NEXT = {
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
     'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now less than half as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
+    'The opening reaches "Press any key" about half a second sooner, with the same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
+    "The game no longer needs Google's servers to show its letters: it brings its own fonts, so they show even where Google is slow or blocked, and they look the same.", // not confirmed
   ],
   fixed: [
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed
@@ -50,6 +52,7 @@ export const NEXT = {
     'The search for rocks near each shot no longer builds text keys and a lookup table on every check: about half the time and a third of the memory, and it finds the same rocks in the same order, so every hit is the same.', // not confirmed
     'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
     "A boss's behaviour and 3D model are now found by the boss's name, like its data, so adding a boss no longer means editing hand-kept lists; every boss plays and looks the same.", // not confirmed
+    "The published page now carries a security policy that lets it load scripts, styles, pictures, sounds and fonts only from the game's own site, and no inline script; the game uses nothing else, so nobody sees a change.", // not confirmed
   ],
 };
 
