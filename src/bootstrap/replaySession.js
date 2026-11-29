@@ -45,6 +45,18 @@ export function getReplayUrl() {
   return new URLSearchParams(window.location.search).get('replay') || null;
 }
 
+/**
+ * The address's `search` without its `replay` (a link's, or a file's with
+ * no link), every other parameter kept; null when it has none.
+ */
+export function withoutReplay(search) {
+  const params = new URLSearchParams(search);
+  if (!params.has('replay')) return null;
+  params.delete('replay');
+  const rest = params.toString();
+  return rest ? `?${rest}` : '';
+}
+
 /** A replay link that never answers must not hold the game at "Loading the game". */
 export const REPLAY_FETCH_TIMEOUT_MS = 10000;
 
@@ -172,6 +184,25 @@ export function createReplayController({
   let recorder = null;
   let player = null;
   let armedRecording = null;
+  // A replay started and not yet left.
+  let replayed = false;
+  // The replay is left (the menu, or the viewer's own run after it): the
+  // address stops pointing at it, so a reload opens the game, not the
+  // replay again; while it plays, a reload still replays it.
+  const leaveReplay = () => {
+    if (!replayed) return;
+    replayed = false;
+    // No page (the headless runs): no address.
+    if (typeof window === 'undefined') return;
+    const { pathname, search, hash } = window.location;
+    const rest = withoutReplay(search);
+    if (rest === null) return;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${pathname}${rest}${hash}`
+    );
+  };
   let pickPending = false;
   // A replay's ship died where its recording holds a Retry.
   let retryDue = false;
@@ -219,6 +250,7 @@ export function createReplayController({
       player = createPlayer(armedRecording);
       viewerStick ??= playerService.stickSensitivity;
       armedRecording = null;
+      replayed = true;
       recorder = null;
       // Someone else's run: nothing of it is the viewer's to save.
       session.replayRecorder = null;
@@ -226,6 +258,7 @@ export function createReplayController({
       return;
     }
 
+    leaveReplay();
     player = null;
     if (viewerStick) {
       playerService.stickSensitivity = viewerStick;
@@ -273,7 +306,8 @@ export function createReplayController({
   });
 
   // The ship back from its death: the run's steps go on from the death's.
-  eventBus.on('screen-changed', ({ source } = {}) => {
+  eventBus.on('screen-changed', ({ screen, source } = {}) => {
+    if (screen === 'menu') leaveReplay();
     if (source !== 'retry-complete') return;
     if (player) {
       retryDue = false;

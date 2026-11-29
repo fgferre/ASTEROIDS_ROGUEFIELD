@@ -102,8 +102,11 @@ describe('Run end screens', () => {
         textContent,
         disabled: false,
         children: [],
+        attributes: new Set(),
         prepend: (...nodes) => node.children.unshift(...nodes),
         focus: () => focused.push(node),
+        toggleAttribute: (name, on) =>
+          on ? node.attributes.add(name) : node.attributes.delete(name),
         classList: {
           toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
           contains: (name) => classes.has(name),
@@ -144,6 +147,8 @@ describe('Run end screens', () => {
     expect(quitBtn.classList.contains('end-btn--primary')).toBe(true);
     expect(quitBtn.children).toEqual([]);
     expect(focused).toEqual([quitBtn]);
+    // Nothing is left to lose: it goes at one press (PauseScreen).
+    expect(quitBtn.attributes.has('data-quits-at-once')).toBe(true);
 
     // A saved death puts them back.
     lastAward = { amount: 0, total: 0 };
@@ -152,6 +157,7 @@ describe('Run end screens', () => {
     expect(restartBtn.classList.contains('hidden')).toBe(false);
     expect(quitBtn.textContent).toBe('Quit to menu');
     expect(quitBtn.classList.contains('end-btn--quiet')).toBe(true);
+    expect(quitBtn.attributes.has('data-quits-at-once')).toBe(false);
     vi.useRealTimers();
   });
 
@@ -165,6 +171,7 @@ describe('Run end screens', () => {
         children: [],
         prepend: (...nodes) => node.children.unshift(...nodes),
         focus: () => focused.push(node),
+        toggleAttribute: () => {},
         classList: {
           toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
         },
@@ -319,6 +326,45 @@ describe('Run end screens', () => {
     expect(replay.victory.body.innerHTML).toContain('The end');
     expect(replay.victory.invite.innerHTML).toContain('0 / 2');
     expect(loadRecords().endings).toEqual([]);
+  });
+
+  it("a replay claims nothing for the viewer's pilot: no Salvage, best, badge nor invite", () => {
+    const gameOver = { body: {}, invite: {}, seed: {}, copySeedBtn: {} };
+    const screens = new RunEndScreens({
+      refs: { gameOver, victory: {} },
+      showScreen: () => {},
+      progression: () => null,
+      difficulty: () => ({ runLabel: () => '' }),
+      hangar: () => ({ lastAward: { amount: 0, total: 340 } }),
+      lastTransmission: () => null,
+    });
+    screens.noteRunStart({ replay: true });
+    // The viewer's own best, ahead of where the replay ended.
+    screens.bestAtStart = 6;
+    screens.showGameOverScreen({
+      data: { wave: { current: 4 }, stats: { timeElapsed: 200 } },
+    });
+    expect(gameOver.body.innerHTML).toContain('Layer 4');
+    expect(gameOver.body.innerHTML).not.toContain('end-salvage');
+    expect(gameOver.body.innerHTML).not.toContain('Your best');
+    expect(gameOver.invite.innerHTML).toBe('');
+
+    const replay = victoryScreen();
+    replay.screens.noteRunStart({ replay: true });
+    replay.win({ ...CRUCIBLE, id: 'wardens-reach', next: 'the-crucible' });
+    expect(replay.victory.body.innerHTML).toContain('end-stats');
+    expect(replay.victory.body.innerHTML).not.toContain('end-salvage');
+    expect(replay.victory.body.innerHTML).not.toContain('end-badge');
+    expect(replay.victory.invite.innerHTML).toBe('');
+    // The viewer's own next run shows them again.
+    screens.noteRunStart({});
+    screens.bestAtStart = 6;
+    screens.showGameOverScreen({
+      data: { wave: { current: 4 }, stats: { timeElapsed: 200 } },
+    });
+    expect(gameOver.body.innerHTML).toContain('340 to spend in the Hangar');
+    expect(gameOver.body.innerHTML).toContain('Your best');
+    expect(gameOver.invite.innerHTML).toContain('Your best is');
   });
 
   it('each option of the choice says what it means for the Ring, the archive and the Wake', () => {
