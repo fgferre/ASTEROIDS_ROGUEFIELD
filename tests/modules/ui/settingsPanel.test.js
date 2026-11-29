@@ -373,8 +373,13 @@ describe('Accessibility settings on the page', () => {
   afterEach(() => restoreDom());
 
   it('sets text scale, contrast, flashing and subtitle hooks, and clears them live', () => {
-    const panel = new SettingsPanel({ refs: {}, schema: SETTINGS_SCHEMA });
-    const apply = (values) => panel.applyAccessibilitySettings(values);
+    const panel = new SettingsPanel({
+      refs: {},
+      schema: SETTINGS_SCHEMA,
+      setHudBaseScale() {},
+    });
+    const apply = (accessibility) =>
+      panel.applyVisualPreferences({ accessibility });
     const { body, documentElement: root } = document;
 
     apply({

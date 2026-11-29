@@ -331,7 +331,7 @@ export function formatRangeValue(field, value) {
   }
 
   const isPercentage = Number(field.max) === 1 && Number(field.min) === 0;
-  if (isPercentage || field.key === 'hudScale') {
+  if (isPercentage || field.percent) {
     return `${Math.round(value * 100)}%`;
   }
 
