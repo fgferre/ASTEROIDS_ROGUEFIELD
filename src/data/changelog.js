@@ -34,6 +34,7 @@ export const NEXT = {
   ],
   unseen: [
     'The full check on the work machine no longer accepts a built game left over from other content: the build records what it was made from, and a check that already passed rebuilds it when the two do not match. The site never took that path (the publication builds on its own).', // not confirmed
+    "Rocks no longer build the old 2D game's outline and crack drawings when they appear: the 3D rock never used them, and the small burst of cracks and sparks a rock throws as it cracks further is now drawn up only at that moment, with the same counts, colours, speeds and life.", // not confirmed
   ],
 };
 

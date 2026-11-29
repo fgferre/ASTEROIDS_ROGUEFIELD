@@ -12,13 +12,11 @@ import RandomService from '../../../core/RandomService.js';
 import { BaseEnemy } from '../base/BaseEnemy.js';
 import { wrapScreenEdges } from '../components/MovementComponent.js';
 import FragmentationSystem from '../systems/FragmentationSystem.js';
-import CrackGenerationService from '../../../services/CrackGenerationService.js';
 import {
   ASTEROID_CRACK_THRESHOLDS,
   ASTEROID_SPEEDS,
 } from '../../../data/constants/physics.js';
 import {
-  ASTEROID_CRACK_PROFILES,
   ASTEROID_FRAGMENT_RULES,
   ASTEROID_VARIANTS,
 } from '../../../data/enemies/asteroid-configs.js';
@@ -42,9 +40,8 @@ export const PLAIN_VARIANTS = new Set(['common', 'iron', 'denseCore']);
  * enemy system architecture.
  *
  * Features:
- * - Procedural shape generation with seeded randomness
- * - Multi-stage crack system with visual damage progression
- *   (delegated to CrackGenerationService for reusability)
+ * - Crack stages with damage (the 3D rock draws them; CrackEffects throws
+ *   the debris when a stage is reached)
  * - Variant system (common, iron, gold, crystal, volatile, parasite)
  * - Advanced fragmentation with inheritance (delegated to FragmentationSystem)
  * - Behavior systems (parasite tracking, volatile explosion)
@@ -63,7 +60,6 @@ export class Asteroid extends BaseEnemy {
     this.variantConfig = null;
     this.crackProfileKey = 'default';
     this.fragmentProfileKey = 'default';
-    this.crackProfile = null;
     this.fragmentProfile = null;
     this.behavior = null;
 
@@ -74,10 +70,6 @@ export class Asteroid extends BaseEnemy {
     this.crackSeed = 0;
     this.crackStage = 0;
 
-    this.vertices = [];
-    this.polygonEdges = [];
-    this.minSurfaceRadius = 0;
-    this.crackLayers = [];
     this.variantState = {};
     this.visualState = {};
     this.spawnTime = 0;
@@ -245,9 +237,6 @@ export class Asteroid extends BaseEnemy {
       this.variantConfig?.crackProfile || this.variant || 'default';
     this.fragmentProfileKey =
       this.variantConfig?.fragmentProfile || this.variant || 'default';
-    this.crackProfile =
-      ASTEROID_CRACK_PROFILES[this.crackProfileKey] ||
-      ASTEROID_CRACK_PROFILES.default;
     this.fragmentProfile =
       ASTEROID_FRAGMENT_RULES[this.fragmentProfileKey] ||
       ASTEROID_FRAGMENT_RULES.default;
@@ -348,12 +337,6 @@ export class Asteroid extends BaseEnemy {
     this.crackSeed = cracksRandom.int(0, 999999);
     this.crackStage = 0;
 
-    this.vertices = this.generateVertices();
-    this.rebuildPolygonCache();
-
-    const crackData = this.generateCrackLayers();
-    this.crackLayers = crackData.layers;
-
     this.variantState = this.initializeVariantState();
     this.visualState = this.initializeVisualState();
     this.offscreenTimer = 0;
@@ -380,7 +363,6 @@ export class Asteroid extends BaseEnemy {
     this.variantConfig = null;
     this.crackProfileKey = 'default';
     this.fragmentProfileKey = 'default';
-    this.crackProfile = null;
     this.fragmentProfile = null;
     this.behavior = null;
     this.mass = 0;
@@ -397,10 +379,6 @@ export class Asteroid extends BaseEnemy {
     this.destroyed = true;
     this.crackSeed = 0;
     this.crackStage = 0;
-    this.vertices = [];
-    this.polygonEdges = [];
-    this.minSurfaceRadius = 0;
-    this.crackLayers = [];
     this.variantState = {};
     this.visualState = {};
     this.spawnTime = 0;
@@ -509,86 +487,6 @@ export class Asteroid extends BaseEnemy {
     }
 
     return state;
-  }
-
-  createSeededRandom(seed) {
-    let state = seed >>> 0;
-    return () => {
-      state += 0x6d2b79f5;
-      let t = Math.imul(state ^ (state >>> 15), 1 | state);
-      t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  generateVertices() {
-    const vertices = [];
-    const seededRandom = this.createSeededRandom(this.crackSeed ^ 0x45f1);
-    const numVertices = 7 + Math.floor(seededRandom() * 4);
-
-    for (let i = 0; i < numVertices; i += 1) {
-      const angle = (i / numVertices) * Math.PI * 2;
-      const radiusVariation = 0.78 + seededRandom() * 0.42;
-      const radius = this.radius * radiusVariation;
-      vertices.push({
-        x: Math.cos(angle) * radius,
-        y: Math.sin(angle) * radius,
-      });
-    }
-
-    return vertices;
-  }
-
-  rebuildPolygonCache() {
-    if (!Array.isArray(this.vertices) || this.vertices.length < 3) {
-      this.polygonEdges = [];
-      this.minSurfaceRadius = this.radius;
-      return;
-    }
-
-    const edges = [];
-    for (let i = 0; i < this.vertices.length; i += 1) {
-      const current = this.vertices[i];
-      const next = this.vertices[(i + 1) % this.vertices.length];
-      edges.push({
-        ax: current.x,
-        ay: current.y,
-        bx: next.x,
-        by: next.y,
-        dx: next.x - current.x,
-        dy: next.y - current.y,
-      });
-    }
-
-    this.polygonEdges = edges;
-    this.minSurfaceRadius = CrackGenerationService.computeMinSurfaceRadius(
-      this.polygonEdges,
-      this.radius,
-      this.vertices
-    );
-  }
-
-  generateCrackLayers() {
-    const crackRandomSeed = this.crackSeed ^ 0x9e3779;
-    const crackRng = this.createSeededRandom(crackRandomSeed);
-
-    const context = {
-      vertices: this.vertices,
-      polygonEdges: this.polygonEdges,
-      radius: this.radius,
-      minSurfaceRadius: this.minSurfaceRadius,
-      crackSeed: this.crackSeed,
-      randomSeed: crackRandomSeed,
-      rng: crackRng,
-      crackProfileKey: this.crackProfileKey,
-      id: this.id,
-      generation: this.generation,
-    };
-
-    return CrackGenerationService.generateCrackLayers(
-      context,
-      this.crackProfile
-    );
   }
 
   updateVisualState(deltaTime) {
@@ -910,112 +808,11 @@ export class Asteroid extends BaseEnemy {
       this.crackStage = newStage;
       const eventBus = this.getEventBus();
       if (eventBus?.emit) {
-        const layer = this.crackLayers[this.crackStage - 1] || null;
-        const segmentList = Array.isArray(layer?.segments)
-          ? layer.segments.map((segment) => {
-              if (!segment) {
-                return null;
-              }
-
-              const startX = Number.isFinite(segment.x1)
-                ? segment.x1
-                : Number.isFinite(segment.start?.x)
-                  ? segment.start.x
-                  : 0;
-              const startY = Number.isFinite(segment.y1)
-                ? segment.y1
-                : Number.isFinite(segment.start?.y)
-                  ? segment.start.y
-                  : 0;
-              const endX = Number.isFinite(segment.x2)
-                ? segment.x2
-                : Number.isFinite(segment.end?.x)
-                  ? segment.end.x
-                  : 0;
-              const endY = Number.isFinite(segment.y2)
-                ? segment.y2
-                : Number.isFinite(segment.end?.y)
-                  ? segment.end.y
-                  : 0;
-              const length = Number.isFinite(segment.length)
-                ? segment.length
-                : Math.hypot(endX - startX, endY - startY);
-
-              return {
-                id: segment.id || null,
-                parentId: segment.parentId ?? null,
-                rootId: segment.rootId ?? null,
-                stage: segment.stage ?? this.crackStage,
-                type: segment.type || 'line',
-                width: Number.isFinite(segment.width) ? segment.width : 1,
-                length,
-                start: { x: startX, y: startY },
-                end: { x: endX, y: endY },
-              };
-            })
-          : [];
-
-        const seenSegmentKeys = new Set();
-        const sanitizedSegments = [];
-
-        segmentList.forEach((segment) => {
-          if (!segment) {
-            return;
-          }
-
-          const startX = Number.isFinite(segment.start?.x)
-            ? segment.start.x
-            : 0;
-          const startY = Number.isFinite(segment.start?.y)
-            ? segment.start.y
-            : 0;
-          const endX = Number.isFinite(segment.end?.x) ? segment.end.x : 0;
-          const endY = Number.isFinite(segment.end?.y) ? segment.end.y : 0;
-          const type = segment.type || 'line';
-          const key = [
-            segment.id ?? 'no-id',
-            startX.toFixed(4),
-            startY.toFixed(4),
-            endX.toFixed(4),
-            endY.toFixed(4),
-            type,
-          ].join(':');
-
-          if (seenSegmentKeys.has(key)) {
-            return;
-          }
-
-          seenSegmentKeys.add(key);
-          sanitizedSegments.push(segment);
-        });
-
-        const sanitizedSegmentIds = [];
-        const seenSegmentIds = new Set();
-
-        sanitizedSegments.forEach((segment) => {
-          if (!segment?.id) {
-            return;
-          }
-
-          if (seenSegmentIds.has(segment.id)) {
-            return;
-          }
-
-          seenSegmentIds.add(segment.id);
-          sanitizedSegmentIds.push(segment.id);
-        });
-
-        if (layer) {
-          layer.segmentIds = sanitizedSegmentIds;
-        }
-
         eventBus.emit('asteroid-crack-stage-changed', {
           asteroidId: this.id,
-          layerId: layer?.id ?? null,
           profile: this.crackProfileKey,
           stage: this.crackStage,
-          intensity: layer?.intensity ?? this.crackStage,
-          burst: layer?.burst ?? null,
+          crackSeed: this.crackSeed,
           ratio,
           variant: this.variant,
           size: this.size,
@@ -1023,8 +820,6 @@ export class Asteroid extends BaseEnemy {
           radius: this.radius,
           velocity: { x: this.vx, y: this.vy },
           rotation: this.rotation,
-          segmentIds: sanitizedSegmentIds,
-          segments: sanitizedSegments,
         });
       }
     }

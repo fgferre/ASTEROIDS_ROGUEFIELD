@@ -3,32 +3,37 @@
 // The asteroids' crack debris: the cracks, shards and sparks a rock shows
 // when it changes stage. EnemyEffects owns it and EffectsSystem's
 // crack-stage listener lands here through it.
+//
+// The cracks are drawn up at that instant from the rock's radius, stage and
+// crackSeed, on a generator of their own: the same rock reaching the same
+// stage throws the same debris, and nothing is built for a rock that never
+// cracks. Counts per stage are its profile's (ASTEROID_CRACK_PROFILES).
 
 import { PALETTE } from '../../data/constants/palette.js';
-import { ASTEROID_VARIANTS } from '../../data/enemies/asteroid-configs.js';
-import { SpaceParticle } from '../EffectEntities.js';
+import {
+  ASTEROID_CRACK_PROFILES,
+  ASTEROID_VARIANTS,
+} from '../../data/enemies/asteroid-configs.js';
+import { FragmentationSystem } from '../enemies/systems/FragmentationSystem.js';
+
+// A crack streak lives this long, plus up to 0.12 s for a long one.
+const CRACK_LIFE = 0.28;
 
 export class CrackEffects {
   /**
    * `particleEffects`: the effects' Particles; every particle lands in its list.
    * `createParticle(x, y, vx, vy, color, size, life, type)`: the effects' createParticle, not Particles' own, as in PlayerEffects.
-   * `randomFloat(fork)`: the effects' random helper; rolls draw from 'explosions'.
-   * `getRandomFork(name)`: the effects' random fork; a SpaceParticle built here rolls its spin from it.
    * `getScaledParticleCount(count, options)`: the effects' count of a burst: rounded, never below `minimum` (1) unless `allowZero`.
    * `motionReduced()`: the Reduced Motion setting, read live; on means no crack sparks.
    */
   constructor({
     particleEffects,
     createParticle,
-    randomFloat,
-    getRandomFork,
     getScaledParticleCount,
     motionReduced,
   }) {
     this.particleEffects = particleEffects;
     this.createParticle = createParticle;
-    this.randomFloat = randomFloat;
-    this.getRandomFork = getRandomFork;
     this.getScaledParticleCount = getScaledParticleCount;
     this.motionReduced = motionReduced;
   }
@@ -45,199 +50,196 @@ export class CrackEffects {
     };
   }
 
+  // The stage's cracks, in world space, longest first: stage + 2 trunks run
+  // out from near the rock's middle, the other outward cracks branch off
+  // them, and the profile's `ring` of them run around the middle.
+  drawCracks({ cracks: [min, max], ring }, stage, center, radius, random) {
+    const count = min + Math.floor(random() * (max - min + 1));
+    const ringCount = Math.min(ring, count);
+    const outward = count - ringCount;
+    const trunkCount = Math.min(outward, stage + 2);
+    const cracks = [];
+
+    const push = (x, y, angle, length) => {
+      cracks.push({
+        start: { x, y },
+        end: {
+          x: x + Math.cos(angle) * length,
+          y: y + Math.sin(angle) * length,
+        },
+        angle,
+        length,
+      });
+    };
+
+    const base = random() * Math.PI * 2;
+    for (let i = 0; i < trunkCount; i += 1) {
+      const at = base + (i / trunkCount) * Math.PI * 2 + (random() - 0.5) * 0.4;
+      const from = radius * (0.18 + random() * 0.14);
+      push(
+        center.x + Math.cos(at) * from,
+        center.y + Math.sin(at) * from,
+        at + (random() - 0.5) * 0.3,
+        radius * (0.45 + random() * 0.25)
+      );
+    }
+    for (let i = trunkCount; i < outward; i += 1) {
+      const trunk = cracks[i % trunkCount];
+      const t = 0.35 + random() * 0.5;
+      const side = random() < 0.5 ? -1 : 1;
+      push(
+        trunk.start.x + (trunk.end.x - trunk.start.x) * t,
+        trunk.start.y + (trunk.end.y - trunk.start.y) * t,
+        trunk.angle + side * (0.35 + random() * 0.4),
+        radius * (0.15 + random() * 0.17)
+      );
+    }
+
+    const ringRadius = radius * (0.45 + random() * 0.27);
+    const ringBase = random() * Math.PI * 2;
+    for (let i = 0; i < ringCount; i += 1) {
+      const at = ringBase + (i / ringCount) * Math.PI * 2;
+      const length = radius * (0.2 + random() * 0.2);
+      const tangent = at + Math.PI / 2;
+      push(
+        center.x + Math.cos(at) * ringRadius - Math.cos(tangent) * length * 0.5,
+        center.y + Math.sin(at) * ringRadius - Math.sin(tangent) * length * 0.5,
+        tangent,
+        length
+      );
+    }
+
+    return cracks.sort((a, b) => b.length - a.length);
+  }
+
   createCrackDebris(event = {}) {
     if (!event || !event.position) {
       return;
     }
 
-    const position = event.position;
-    const rotation = Number.isFinite(event.rotation) ? event.rotation : 0;
-    const radius = Number.isFinite(event.radius)
-      ? Math.max(event.radius, 6)
-      : 18;
-    const variant = event.variant || 'common';
-
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-
-    const toWorldPoint = (point) => ({
-      x: position.x + point.x * cos - point.y * sin,
-      y: position.y + point.x * sin + point.y * cos,
-    });
-
-    const rotateVector = (vector) => ({
-      x: vector.x * cos - vector.y * sin,
-      y: vector.x * sin + vector.y * cos,
-    });
-
-    const colors = this.resolveAsteroidColors(variant);
-    const intensity = Math.max(1, Math.round(event.intensity ?? 1));
-    const baseLifetime = 0.2 + intensity * 0.08;
-    const burst = event.burst || {};
-
-    // Asteroid already sanitizes and de-duplicates; only the too-short ones go.
-    const segments = (event.segments ?? []).filter(
-      (segment) => Number.isFinite(segment.length) && segment.length > 0.2
-    );
-
-    if (!segments.length) {
+    const stage = Math.round(event.stage ?? 0);
+    const profile =
+      ASTEROID_CRACK_PROFILES[event.profile] || ASTEROID_CRACK_PROFILES.default;
+    const stageConfig = profile[stage - 1];
+    if (!stageConfig) {
       return;
     }
 
-    segments.sort((a, b) => b.length - a.length);
+    const radius = Number.isFinite(event.radius)
+      ? Math.max(event.radius, 6)
+      : 18;
+    const colors = this.resolveAsteroidColors(event.variant || 'common');
+    const burst = stageConfig.burst;
+    const random = FragmentationSystem.createSeededRandom(
+      ((event.crackSeed ?? 0) * 4 + stage) ^ 0x2c1b3c6d
+    );
 
-    const baseCrackCount = Math.max(1, Math.round(segments.length * 1.1));
+    const cracks = this.drawCracks(
+      stageConfig,
+      stage,
+      event.position,
+      radius,
+      random
+    );
+    if (!cracks.length) {
+      return;
+    }
 
     const cracksToSpawn = Math.max(
       1,
       Math.min(
-        segments.length,
-        this.getScaledParticleCount(baseCrackCount, {
+        cracks.length,
+        this.getScaledParticleCount(Math.round(cracks.length * 1.1), {
           allowZero: false,
           minimum: 1,
         })
       )
     );
+    const selected = cracks.slice(0, cracksToSpawn);
 
-    const selectedSegments = segments.slice(0, cracksToSpawn);
-
-    selectedSegments.forEach((segment) => {
-      const worldStart = toWorldPoint(segment.start);
-      const worldEnd = toWorldPoint(segment.end);
-      const midX = (worldStart.x + worldEnd.x) * 0.5;
-      const midY = (worldStart.y + worldEnd.y) * 0.5;
-      const angle = Math.atan2(
-        worldEnd.y - worldStart.y,
-        worldEnd.x - worldStart.x
+    const emit = (x, y, angle, speed, color, size, life, type) => {
+      const particle = this.createParticle(
+        x,
+        y,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        color,
+        size,
+        life,
+        type
       );
-      const crackLength = Math.max(0.5, segment.length);
+      particle.rotation = random() * Math.PI * 2;
+      particle.rotationSpeed = (random() - 0.5) * 4;
+      this.particleEffects.particles.push(particle);
+      return particle;
+    };
+    const pointOn = (crack, t) => ({
+      x: crack.start.x + (crack.end.x - crack.start.x) * t,
+      y: crack.start.y + (crack.end.y - crack.start.y) * t,
+    });
 
-      const crack = new SpaceParticle(
-        midX,
-        midY,
-        0,
+    selected.forEach((crack) => {
+      const streak = emit(
+        (crack.start.x + crack.end.x) * 0.5,
+        (crack.start.y + crack.end.y) * 0.5,
+        crack.angle,
         0,
         colors.cracks,
-        Math.max(0.55, crackLength / 3.2),
-        baseLifetime + Math.min(0.12, crackLength / (radius * 6)),
-        'crack',
-        this.getRandomFork('explosions')
+        Math.max(0.55, crack.length / 3.2),
+        CRACK_LIFE + Math.min(0.12, crack.length / (radius * 6)),
+        'crack'
       );
-      crack.rotation = angle;
-      crack.rotationSpeed = 0;
-      this.particleEffects.particles.push(crack);
+      streak.rotation = crack.angle;
+      streak.rotationSpeed = 0;
 
       if (!this.motionReduced()) {
-        const sparkSpeed = 22 + this.randomFloat('explosions') * 28;
-        this.particleEffects.particles.push(
-          this.createParticle(
-            worldEnd.x,
-            worldEnd.y,
-            Math.cos(angle) * sparkSpeed * 0.32,
-            Math.sin(angle) * sparkSpeed * 0.32,
-            colors.glow,
-            0.9 + this.randomFloat('explosions') * 0.7,
-            0.22 + this.randomFloat('explosions') * 0.16,
-            'spark'
-          )
+        emit(
+          crack.end.x,
+          crack.end.y,
+          crack.angle,
+          (22 + random() * 28) * 0.32,
+          colors.glow,
+          0.9 + random() * 0.7,
+          0.22 + random() * 0.16,
+          'spark'
         );
       }
     });
 
-    const shardCount = this.getScaledParticleCount(burst.shards ?? 0, {
+    const shardCount = this.getScaledParticleCount(burst.shards, {
       allowZero: true,
     });
-
-    if (shardCount > 0 && selectedSegments.length > 0) {
-      for (let i = 0; i < shardCount; i += 1) {
-        const segment = selectedSegments[i % selectedSegments.length];
-        const t = this.randomFloat('explosions');
-        const localPoint = {
-          x: segment.start.x + (segment.end.x - segment.start.x) * t,
-          y: segment.start.y + (segment.end.y - segment.start.y) * t,
-        };
-        const worldPoint = toWorldPoint(localPoint);
-        const direction = rotateVector({
-          x: segment.end.x - segment.start.x,
-          y: segment.end.y - segment.start.y,
-        });
-        const dirLength = Math.hypot(direction.x, direction.y) || 1;
-        const normalized = {
-          x: direction.x / dirLength,
-          y: direction.y / dirLength,
-        };
-        const speed = 22 + this.randomFloat('explosions') * 32;
-
-        this.particleEffects.particles.push(
-          this.createParticle(
-            worldPoint.x,
-            worldPoint.y,
-            normalized.x * speed,
-            normalized.y * speed,
-            colors.debris,
-            1.4 + this.randomFloat('explosions') * 1.6,
-            0.38 + this.randomFloat('explosions') * 0.22,
-            'debris'
-          )
-        );
-      }
+    for (let i = 0; i < shardCount; i += 1) {
+      const crack = selected[i % selected.length];
+      const point = pointOn(crack, random());
+      emit(
+        point.x,
+        point.y,
+        crack.angle,
+        22 + random() * 32,
+        colors.debris,
+        1.4 + random() * 1.6,
+        0.38 + random() * 0.22,
+        'debris'
+      );
     }
 
-    const sparkBase =
-      (burst.sparks ?? intensity * 2) +
-      Math.max(0, Number.isFinite(burst.cracks) ? burst.cracks * 0.3 : 0);
-    const sparkCount = this.getScaledParticleCount(sparkBase, {
-      allowZero: true,
-    });
-
+    const sparkCount = this.getScaledParticleCount(
+      burst.sparks + burst.cracks * 0.3,
+      { allowZero: true }
+    );
     for (let i = 0; i < sparkCount; i += 1) {
-      const segment =
-        selectedSegments.length > 0
-          ? selectedSegments[
-              Math.floor(
-                this.randomFloat('explosions') * selectedSegments.length
-              )
-            ]
-          : null;
-      const t = this.randomFloat('explosions');
-      const localOrigin = segment
-        ? {
-            x: segment.start.x + (segment.end.x - segment.start.x) * t,
-            y: segment.start.y + (segment.end.y - segment.start.y) * t,
-          }
-        : { x: 0, y: 0 };
-      const worldOrigin = toWorldPoint(localOrigin);
-
-      let dirX;
-      let dirY;
-
-      if (segment) {
-        const rotated = rotateVector({
-          x: segment.end.x - segment.start.x,
-          y: segment.end.y - segment.start.y,
-        });
-        const dirLength = Math.hypot(rotated.x, rotated.y) || 1;
-        dirX = rotated.x / dirLength;
-        dirY = rotated.y / dirLength;
-      } else {
-        const angle = this.randomFloat('explosions') * Math.PI * 2;
-        dirX = Math.cos(angle);
-        dirY = Math.sin(angle);
-      }
-
-      const speed = 35 + this.randomFloat('explosions') * 40;
-
-      this.particleEffects.particles.push(
-        this.createParticle(
-          worldOrigin.x,
-          worldOrigin.y,
-          dirX * speed,
-          dirY * speed,
-          colors.glow,
-          1.2 + this.randomFloat('explosions') * 0.8,
-          0.24 + this.randomFloat('explosions') * 0.14,
-          'spark'
-        )
+      const crack = selected[Math.floor(random() * selected.length)];
+      const point = pointOn(crack, random());
+      emit(
+        point.x,
+        point.y,
+        crack.angle,
+        35 + random() * 40,
+        colors.glow,
+        1.2 + random() * 0.8,
+        0.24 + random() * 0.14,
+        'spark'
       );
     }
   }
