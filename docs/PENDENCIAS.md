@@ -18,7 +18,8 @@ com veredito provado (item 67). Ele liberou duas coisas, _"Sim, libero os dois"_
 jogo, e o jeito de publicar (com a cópia pronta do jogo clássico guardada no GitHub). Depois passou uma linha nova,
 _"segue uma linha q acho q vale a pena:"_, o menu principal em funil; viu três maquetes navegáveis e aprovou a
 recomendação da coordenadora: _"Ok aprovado sua recomendação."_ (item 68). Ele não jogou nem viu nada do que foi
-construído, só as maquetes. Não disse "publica": a versão nova e a limpeza esperam essa palavra. Ninguém conferiu num
+construído, só as maquetes. Com tudo pronto e mostrado numa página, à pergunta "publico como versão 0.8.3, com a
+lista que está na página?" ele respondeu, em 29/11: _"Ainda não"_. A versão nova e a limpeza esperam a palavra dele. Ninguém conferiu num
 aparelho de verdade: celular, controle, o navegador do carro, o som no iPhone, o Safari.
 
 **28/11, fim da tarde — depois da 0.8.2, ainda NÃO publicado (ramo `auditoria-9/proposta`):** ele colou uma auditoria
