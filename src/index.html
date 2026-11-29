@@ -1746,8 +1746,10 @@
       </div>
     </div>
 
-    <!-- Módulos Core (carregados primeiro para estarem disponíveis globalmente) -->
-    <script type="module" src="./core/EventBus.js"></script>
+    <!-- Says so on the loading screen when a game file does not download
+         (public/loadFailure.js); before the game's module, which would
+         otherwise fail in silence. -->
+    <script src="/loadFailure.js"></script>
 
     <script type="module" src="app.js"></script>
   </body>

@@ -4,9 +4,22 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 67.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 69.**
 
 ## O BASTÃO — onde as sessões pararam (28/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
+
+**28/11, noite (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado (ramo
+`auditoria-10/conjunto`, que contém o `auditoria-9/proposta`):** à pergunta de publicar a 0.8.3 ele respondeu _"Ainda
+não"_ e colou a volta do Codex sobre o trabalho da auditoria 9 e uma auditoria nova do Gemini sobre a 0.8.2:
+_"coordene os trabalhos por favor"_. Quando a coordenadora cortou pontos por conta própria: _"quem pediu isso para vc?
+nao é para cortar nada..."_; das arrumações internas: _"isso nao melhora o desenvolvimento futuro a arquitetura?
+melhora a eficiencia e entendeimento do projeto para novas AIs?"_. Todos os pontos dos dois relatórios estão feitos ou
+com veredito provado (item 67). Ele liberou duas coisas, _"Sim, libero os dois"_: as letras do jogo guardadas dentro do
+jogo, e o jeito de publicar (com a cópia pronta do jogo clássico guardada no GitHub). Depois passou uma linha nova,
+_"segue uma linha q acho q vale a pena:"_, o menu principal em funil; viu três maquetes navegáveis e aprovou a
+recomendação da coordenadora: _"Ok aprovado sua recomendação."_ (item 68). Ele não jogou nem viu nada do que foi
+construído, só as maquetes. Não disse "publica": a versão nova e a limpeza esperam essa palavra. Ninguém conferiu num
+aparelho de verdade: celular, controle, o navegador do carro, o som no iPhone, o Safari.
 
 **28/11, fim da tarde — depois da 0.8.2, ainda NÃO publicado (ramo `auditoria-9/proposta`):** ele colou uma auditoria
 de fora (Gemini) sobre a 0.8.2 — _"recebi uma auditoria do gemini:"_. Os oito pontos foram conferidos no jogo rodando
@@ -459,6 +472,31 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   dele). Fica para a próxima frente, sem pergunta: a cena parar de verdade sob as Settings e uma tecla que abra
   Settings durante as cenas (hoje toda tecla é do pular). Sem novidade: a abertura que paga pelo jogo inteiro (é a
   frente da abertura). Fecha quando ele jogar e disser.
+- **(67)** A volta do Codex e a auditoria 10, do Gemini, sobre a 0.8.2 (28/11): _"coordene os trabalhos por favor"_;
+  _"nao é para cortar nada..."_. Cada ponto conferido com prova antes de construir. Para quem joga: a cena de história
+  para de verdade sob as Settings (imagem, falas e vozes) e o F10 abre Settings nas cenas; a aba que não grava mais
+  avisa na hora e pausa; a abertura chega ao "Press any key" uns 0,5 s antes e o carregamento não trava mais por um
+  segundo (em máquina lenta, de 3,6 s para uns 0,55 s); se a abertura falha, ou um arquivo do jogo não baixa, o jogo
+  diz para recarregar; a mesma semente dá a mesma partida, não importa quantas partidas vieram antes; uma peça solta
+  por um inimigo morto por outra peça não some mais; Save replay (morte, vitória, pausa) e Open replay (menu); as
+  letras vêm de dentro do jogo, sem servidor do Google; o primeiro acesso baixa uns 540 kB a menos. Por dentro (o que
+  ele perguntou se melhora a arquitetura): um lugar só para o que pausa o jogo e para o que cada tela é; o estado da
+  partida num lugar só; chefe achado pelo nome do arquivo; cada opção das Settings descrita numa entrada só; o estilo
+  cortado em um arquivo por tela; um canal de eventos por jogo; a política de segurança da página; as ações do GitHub
+  presas por número e o jogo clássico vindo de uma cópia pronta. Os replays gravados antes desta versão deixam de
+  tocar. Medido e não feito, com a prova no livro da auditoria (`quadro/auditoria-10-livro.md`): unir os dois
+  desenhistas 3D, o alvo de 8 bits, carregar cenas e sons mais tarde, a partição dos efeitos sonoros, o índice da
+  explosão em cadeia, os Heralds numa classe só. Fecha quando ele jogar e disser.
+- **(68)** O menu principal em funil (28/11): _"segue uma linha q acho q vale a pena:"_; das três maquetes, _"Ok aprovado
+  sua recomendação."_ (o jeito C). Três telas: a primeira com o Quick Launch (voa a última escolha de novo num toque),
+  depois o destino (os quatro modos, o Anel e os setores), depois a nave, a dificuldade, o Seal e a carta da Flight
+  School, com um Launch só. Saíram do menu, por já estarem ditos em outro lugar: a leitura da qualidade gráfica, o
+  manual das teclas de voo e o segundo seletor de dificuldade; o Wake Log é lido em Codex & Log. Decidido pela
+  coordenadora, sem o olho dele: depois de um setor vencido o Quick Launch oferece o próximo aberto; o casco e a
+  dificuldade escolhidos valem para todos os pilotos do aparelho, como já era; com controle em tela baixa a faixa de
+  botões some e cada botão mostra a própria letra. Diferente da maquete: o fundo é o 3D vivo, não uma foto; sem a
+  sombra escura à esquerda (regra dele de 18/11). Conferido por teclado, mouse, toque imitado e controle imitado;
+  ninguém conferiu num celular nem num controle de verdade. Fecha quando ele jogar e disser.
 
 ## Som (palavras dele, 19/11)
 
