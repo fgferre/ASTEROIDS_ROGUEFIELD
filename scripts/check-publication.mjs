@@ -28,7 +28,7 @@ export function publicationProblems({ version, previousVersion, next }) {
   if (waiting.length > 0) {
     problems.push(
       `A lista da próxima versão (NEXT, em src/data/changelog.js) ainda tem ${waiting.length} linha(s). ` +
-        'Passe-as para uma versão nova no topo de RELEASES, com o número e a data (as de unseen vão junto, em unseen), e deixe NEXT vazio.'
+        'Passe-as para uma versão nova no topo de RELEASES, com o número e a data (as de unseen vão para src/data/changelogUnseen.js, sob o número novo), e deixe NEXT vazio.'
     );
   }
   return problems;
