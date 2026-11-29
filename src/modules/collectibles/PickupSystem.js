@@ -196,12 +196,14 @@ export class PickupSystem extends BaseSystem {
     const margin = PICKUP_TOKEN.fieldMargin;
 
     // The survivors go to the spare list while `pickups` stays as it was
-    // until the step ends, as a filter() left it: a pickup spawned by a
-    // collect in this loop lands on the old list and is dropped with it.
+    // until the step ends. A pickup spawned by a collect in this loop (a
+    // Pulse kills an Elite) lands past `count`: it joins the field after the
+    // survivors and first moves, ages or is taken next step.
     const list = this.pickups;
     const kept = this.nextPickups;
+    const count = list.length;
     let keptCount = 0;
-    for (let i = 0, count = list.length; i < count; i += 1) {
+    for (let i = 0; i < count; i += 1) {
       const pickup = list[i];
       pickup.age += deltaTime;
       if (pickup.age >= pickup.lifetime) continue;
@@ -227,6 +229,7 @@ export class PickupSystem extends BaseSystem {
       }
       kept[keptCount++] = pickup;
     }
+    for (let i = count; i < list.length; i += 1) kept[keptCount++] = list[i];
     // Shortened, not emptied: its slots stay allocated for the next step.
     kept.length = keptCount;
     this.nextPickups = list;

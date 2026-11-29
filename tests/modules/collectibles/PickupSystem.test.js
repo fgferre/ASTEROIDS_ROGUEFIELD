@@ -315,21 +315,52 @@ describe('PickupSystem', () => {
       expect(system.pickups).toEqual([at[0], at[3], at[4]]);
     });
 
-    it('a pickup spawned during a collect is lost, as with filter()', () => {
-      const { system, xpOrbs } = bareSystem();
+    it('a pickup spawned during a collect stays on the field', () => {
+      const { system, events, xpOrbs } = bareSystem();
       const first = system.spawnPickup('magnet', 400, 300);
       const second = system.spawnPickup('pulse', 100, 100);
       let seen = null;
+      let dropped = null;
       xpOrbs.startGlobalPull = () => {
         seen = [...system.pickups];
-        system.spawnPickup('repair', 120, 120);
+        dropped = system.spawnPickup('repair', 120, 120);
       };
+      events.length = 0;
 
       system.update(1 / 60);
 
       // During the collect the list is the one the step began with.
       expect(seen).toEqual([first, second]);
-      expect(system.pickups).toEqual([second]);
+      expect(system.pickups).toEqual([second, dropped]);
+      expect(dropped.age).toBe(0); // first moves next step
+      expect(events).toEqual([
+        ['pickup-spawned', 'repair'],
+        ['pickup-collected', 'magnet'],
+      ]);
+    });
+
+    it('a drop whose collect drops another keeps the chain on the field', () => {
+      const { system, events, xpOrbs } = bareSystem();
+      system.spawnPickup('magnet', 400, 300);
+      let pulls = 0;
+      // Each collect drops a fresh magnet on the ship, twice.
+      xpOrbs.startGlobalPull = () => {
+        pulls += 1;
+        if (pulls <= 2) system.spawnPickup('magnet', 400, 300);
+      };
+
+      system.update(1 / 60);
+      expect(pulls).toBe(1);
+      expect(system.pickups).toHaveLength(1);
+      system.update(1 / 60);
+      expect(pulls).toBe(2);
+      expect(system.pickups).toHaveLength(1);
+      system.update(1 / 60);
+      expect(pulls).toBe(3);
+      expect(system.pickups).toHaveLength(0);
+      expect(events.filter(([name]) => name === 'pickup-spawned')).toHaveLength(
+        3
+      );
     });
 
     it('hands out reused plain views, then the chests', () => {
