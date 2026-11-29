@@ -82,6 +82,7 @@ export function fakeElement() {
 export const fakeDocument = () => ({
   createElement: fakeElement,
   createElementNS: (_ns, _name) => fakeElement(),
+  querySelectorAll: () => [], // no <i data-lucide> to turn into icons
 });
 
 /**

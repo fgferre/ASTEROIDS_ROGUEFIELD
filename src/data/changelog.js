@@ -34,6 +34,7 @@ export const NEXT = {
     'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
   ],
   unseen: [
+    'The game now ships only the 26 icons it draws instead of the whole Lucide icon library, about 375,000 bytes less to download, and they look exactly as before.', // not confirmed
     'The full check on the work machine no longer accepts a built game left over from other content: the build records what it was made from, and a check that already passed rebuilds it when the two do not match. The site never took that path (the publication builds on its own).', // not confirmed
     'A game listener that stops listening in the middle of an event no longer makes the next listener on that event miss it. No listener in the game did that, so nothing changed in play; the developer scene tools now leave when the run ends instead of staying on for good.', // not confirmed
     'An unused collision search that dropped every pair after the first is gone.', // not confirmed
