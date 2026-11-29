@@ -63,6 +63,7 @@ export const NEXT = {
     "Start in the HUD editor no longer resumes the run and pauses it again in the same instant: it still asks to close the editor and lands on Resume, but the pause's close and open sounds no longer play there.", // not confirmed
     'What each screen is for the pad and for a screen change (its button hints, what B and LB/RB do, what closes when another screen shows) is now said in one row per screen, next to what it pauses; adding a screen no longer means editing three hand-kept lists. Every screen shows the same hints and does the same on B as before.', // not confirmed
     'Each game now gets its own message channel between its parts instead of one shared by the whole page, so two games built in one page or one test no longer hear each other; the game itself has one and behaves the same.', // not confirmed
+    "The menu's 3D picture now lets three.js make its graphics context with the same settings the menu asked for by hand, so three listens for a lost context before the context exists; a lost and restored context on the menu, the Hangar and during a run already came back the same before, so nobody sees a difference.", // not confirmed
   ],
 };
 
