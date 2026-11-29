@@ -24,59 +24,34 @@
 
 export const NEXT = {
   new: [],
-  improved: [
-    'The main menu is now three calm screens: the first has Quick Launch, which flies your last choice again in one press, remembers where each pilot last flew and, after a sector won, offers the next one; Play leads to the mode and the sector, then to the ship, the difficulty, the Seal and the Flight School card, chosen right there before Launch. The Wake Log is read in Codex & Log, and every screen of the menu fits a phone held sideways.', // not confirmed
-    'The 3D library the game downloads on a first visit is about a fifth smaller: the game now brings only the parts it uses.', // not confirmed
-    "Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else, and the pad's View button now does so during the ending's two scenes too, where the choice or the credits that follow wait under Settings until you close it.", // not confirmed
-    "The game no longer needs Google's servers to show its letters: it brings its own fonts, so they show even where Google is slow or blocked, and they look the same.", // not confirmed
-    'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now about a fifth as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
-  ],
-  fixed: [
-    'The same seed now gives the same run however many runs you played before in that visit: the enemies that first appear later in a run no longer depend on what an earlier run met, so a Daily Field is the same field for everyone.', // not confirmed
-    'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed
-    'If the game cannot build its opening or its 3D picture, or one of its files does not download, it now says "The game could not start. Reload the page to try again." instead of staying on the loading screen for good, starting a run on a black screen with only the HUD alive, or (when its preparation failed partway) starting runs with stray enemy models and the Ring drawn across the field.', // not confirmed
-    'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.', // not confirmed
-    'If the same pilot is changed in another tab during a run, the game now pauses at once and says "This pilot was changed in another tab. This run will not be saved here.", with "Keep playing, unsaved" or "Back to start"; the pause screen and the end screen keep saying "Not saved", the end screen claims no Salvage, new best or sector opened, the Salvage sound stays silent, and Retry, New mission and Next Sector are replaced by "Back to start", so no new run starts in that tab.', // not confirmed
-    'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
-    'A pickup dropped by an enemy that a pickup you just took destroyed (a Pulse that kills an Elite) no longer vanishes: it now stays on the field for you to take.', // not confirmed
-    'If the sound failed partway while starting, the next try now builds all of it again: before, part of it stayed tied to the failed try, and the sound could stay off until the page was reloaded.', // not confirmed
-  ],
-  unseen: [
-    "The 3D builds that must come out the same every time (Three names what it makes with Math.random) now lend it the seeded generator only for each piece of work done at once, never across a wait: before, the menu's loading held it for about a second and a half while the rest of the page ran. The values drawn are the same.", // not confirmed
-    "Each Settings option now keeps its greying rule, its preview line and its derived value in its own entry, so adding an option touches one place plus the panel's layout line; every option reads and behaves as before.", // not confirmed
-    'The game now ships only the 26 icons it draws instead of the whole Lucide icon library, about 375,000 bytes smaller before compression, and they look exactly as before.', // not confirmed
-    'The full check on the work machine no longer accepts a built game left over from other content: the build records what it was made from, and a check that already passed rebuilds it when the two do not match. The site never took that path (the publication builds on its own).', // not confirmed
-    'A game listener that stops listening in the middle of an event no longer makes the next listener on that event miss it. No listener in the game did that, so nothing changed in play; the developer scene tools now leave when the run ends instead of staying on for good.', // not confirmed
-    'An unused collision search that dropped every pair after the first is gone.', // not confirmed
-    "The published game no longer carries the developer's measuring scenes or the test helper they load; the ?content= scene still works there, fetched only when the address asks for it.", // not confirmed
-    "The HUD editor's file is downloaded when Settings or the pause opens instead of after a few seconds on the menu, so a player who never opens either never downloads it.", // not confirmed
-    "A sector's Warden music is now unpacked only two layers before the Warden instead of at the sector's start, so for the first layers the game holds about 53 to 66 MB less sound in memory; it joins the sector's music on the same beat and its entrance is unchanged. The most it holds, during the Warden, stays the same.", // not confirmed
-    "Rocks no longer build the old 2D game's outline and crack drawings when they appear: the 3D rock never used them, and the small burst of cracks and sparks a rock throws as it cracks further is now drawn up only at that moment, with the same counts, colours, speeds and life.", // not confirmed
-    'The search for rocks near each shot no longer builds text keys and a lookup table on every check: about half the time and a third of the memory, and it finds the same rocks in the same order, so every hit is the same.', // not confirmed
-    'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
-    "A boss's behaviour and 3D model are now found by the boss's name, like its data, so adding a boss no longer means editing hand-kept lists; every boss plays and looks the same.", // not confirmed
-    "The published page now carries a security policy that lets it load scripts, styles, pictures, sounds and fonts only from the game's own site, and no inline script; the game uses nothing else, so nobody sees a change.", // not confirmed
-    "The published versions' unseen sentences now live in a file only the tools read (src/data/changelogUnseen.js), so the game no longer downloads about 10,600 bytes of notes no player ever saw; What's new shows the same lines in the same order.", // not confirmed
-    "What pauses the game (the pause key, Settings, the HUD editor, the not-saved notice, the run's opening scenes) is now said in one table instead of each screen pausing and resuming the run for the others; a new screen that pauses adds one line there. Every screen pauses and resumes the run as before.", // not confirmed
-    "The run's state (its screen, its pause, its seed, the death snapshot) now lives in one place instead of three kept in step by hand; nothing changes in play.", // not confirmed
-    "Clearing the game for a new run or for the menu no longer starts the first layer as a side effect: the run's start starts it, at the same moment as before; leaving for the menu clears the field's pickups with everything else.", // not confirmed
-    'The wait before the menu after quitting from the pause (the ship explodes for 3.5 s) is now kept in one place, and a new run started meanwhile cancels it.', // not confirmed
-    "Start in the HUD editor no longer resumes the run and pauses it again in the same instant: it still asks to close the editor and lands on Resume, but the pause's close and open sounds no longer play there.", // not confirmed
-    'What each screen is for the pad and for a screen change (its button hints, what B and LB/RB do, what closes when another screen shows) is now said in one row per screen, next to what it pauses; adding a screen no longer means editing three hand-kept lists. Every screen shows the same hints and does the same on B as before.', // not confirmed
-    'Each game now gets its own message channel between its parts instead of one shared by the whole page, so two games built in one page or one test no longer hear each other; the game itself has one and behaves the same.', // not confirmed
-    "Reduce Motion now names each style that moves instead of testing every element of the page on every change, the HUD's in flight included; every animation and transition still takes no time, and the few it keeps still play.", // not confirmed
-    'The one big stylesheet is cut into a file per screen (menu, Hangar, Settings, pause, loading and so on), in the same order: the cut alone left the published styles byte for byte the same, and every screen looks the same.', // not confirmed
-    "The menu's 3D picture now lets three.js make its graphics context with the same settings the menu asked for by hand, so three listens for a lost context before the context exists; a lost and restored context on the menu, the Hangar and during a run already came back the same before, so nobody sees a difference.", // not confirmed
-    'A spoken line whose recording was still downloading when you opened Settings over a scene no longer goes silent when you close it: the time in Settings no longer counts against it, so it is spoken if it still fits in the time its caption has left, as without the pause.', // not confirmed
-    "A replay watched to its end now leads only back to the menu, at one press: its end screens no longer offer Retry or Continue into the Deep Field, which went on with someone else's run in your hands, nor Next Sector or New mission, which started a saved run of your own, Next Sector with the replay's cards and even in a sector you have not opened; and the final card no longer shows your own Endings found.", // not confirmed
-    'A recording of a sector run entered by Next Sector with a card still to choose (a level gained as the sector was won) no longer waits forever on that card when opened in a fresh page: the card now comes at the same moment as in the run it recorded. Recordings carrying a build are new in this version, so no player has met it.', // not confirmed
-    "A run's recording now holds the whole run: its Retry, the build carried into the next sector and the Deep Field after a victory, so a later run of a visit plays back the same. The two doors built in this version for players, Save replay on the end and pause screens and Open replay on the menu, were taken out before publishing at Felipe's word (29/11: the replay is an internal tool, not a player's feature): a recording is saved with F9 in dev and played from a `?replay=` link, as in 0.8.2.", // not confirmed
-    'The finish-line tool (npm run done), when the tests were already stamped for this content and only the build ran again, now checks that the content did not change while it built before marking the built game as this content; the full path already did.', // not confirmed
-    'A last sweep before publishing took out what this version had left behind: comments still naming the one stylesheet that was split, settings for the folder that held the hand-copied 3D library, a timing mark nobody read, a plating bake with no caller, and two rules written twice (which difficulty the menu shows and the run flies; how long a spoken line waited under a pause), each now decided in one place. It also took out what was already dead in 0.8.2 (nine names nothing read, eight functions nothing called, five ids and a style nothing used), and "this run is a recording being watched", kept in four places that fell out of step, now has one owner the others ask.', // not confirmed
-  ],
+  improved: [],
+  fixed: [],
+  unseen: [],
 };
 
 export const RELEASES = [
+  {
+    version: '0.8.3',
+    date: '2026-11-29',
+    new: [],
+    improved: [
+      'The main menu is now three calm screens: the first has Quick Launch, which flies your last choice again in one press, remembers where each pilot last flew and, after a sector won, offers the next one; Play leads to the mode and the sector, then to the ship, the difficulty, the Seal and the Flight School card, chosen right there before Launch. The Wake Log is read in Codex & Log, and every screen of the menu fits a phone held sideways.',
+      'The 3D library the game downloads on a first visit is about a fifth smaller: the game now brings only the parts it uses.',
+      "Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else, and the pad's View button now does so during the ending's two scenes too, where the choice or the credits that follow wait under Settings until you close it.",
+      "The game no longer needs Google's servers to show its letters: it brings its own fonts, so they show even where Google is slow or blocked, and they look the same.",
+      'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now about a fifth as long. The same smoothness the first time each enemy shows up and when you change Quality.',
+    ],
+    fixed: [
+      'The same seed now gives the same run however many runs you played before in that visit: the enemies that first appear later in a run no longer depend on what an earlier run met, so a Daily Field is the same field for everyone.',
+      'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.',
+      'If the game cannot build its opening or its 3D picture, or one of its files does not download, it now says "The game could not start. Reload the page to try again." instead of staying on the loading screen for good, starting a run on a black screen with only the HUD alive, or (when its preparation failed partway) starting runs with stray enemy models and the Ring drawn across the field.',
+      'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.',
+      'If the same pilot is changed in another tab during a run, the game now pauses at once and says "This pilot was changed in another tab. This run will not be saved here.", with "Keep playing, unsaved" or "Back to start"; the pause screen and the end screen keep saying "Not saved", the end screen claims no Salvage, new best or sector opened, the Salvage sound stays silent, and Retry, New mission and Next Sector are replaced by "Back to start", so no new run starts in that tab.',
+      'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.',
+      'A pickup dropped by an enemy that a pickup you just took destroyed (a Pulse that kills an Elite) no longer vanishes: it now stays on the field for you to take.',
+      'If the sound failed partway while starting, the next try now builds all of it again: before, part of it stayed tied to the failed try, and the sound could stay off until the page was reloaded.',
+    ],
+  },
   {
     version: '0.8.2',
     date: '2026-11-28',

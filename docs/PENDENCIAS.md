@@ -6,7 +6,17 @@ história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `gr
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
 Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 70.**
 
-## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.2 (PR do `publicar/0.8.2`, 28/11)
+## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
+
+**29/11, publicação da 0.8.3 (vale sobre o que estiver mais abaixo e disser outra coisa):** terminada a revisão de
+sobras, ele disse _"me avisa quando terminar, aeh podemos publicar."_; à pergunta "Publico como versão 0.8.3, com esta
+lista e a limpeza das pastas e ramos?", _"Sim, publica"_. Entram os itens 66 a 69 (as auditorias 9 e 10, o menu em
+funil, as leituras do Codex e do Gemini) e a revisão de sobras; os botões Save replay e Open replay não entram (item
+62). A versão não tem novidade: cinco melhorias e oito consertos. Ficam de fora, como antes: as vozes das cinco falas
+novas do final, o passe de equilíbrio, a segunda parte da abertura que ele ainda não viu rodar no Tesla, um botão no
+celular para as Settings sobre as cartas e quatro sobras de tela pequena. Nenhum item fecha antes de ele jogar: ele não
+disse que jogou o jogo de teste, e ninguém conferiu um controle, um celular nem o Safari de verdade. O passo novo de
+publicar (a cópia pronta do jogo clássico) roda no GitHub pela primeira vez nesta publicação.
 
 **29/11, manhã (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado, e a pergunta de
 publicar não foi feita de novo (ele disse "Ainda não" duas vezes):** ele colou as leituras do Codex e do Gemini sobre o
