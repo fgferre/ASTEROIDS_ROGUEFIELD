@@ -9,6 +9,7 @@ import {
   RING,
   ringPoint,
 } from '../../../../src/modules/render3d/ring/ringShape.js';
+import { ShaderLib } from 'three';
 import THREE from '../../../../src/modules/render3d/three.js';
 
 // The gameplay camera (cameraRig.js): the follow shot on world (x, z), its
@@ -192,8 +193,8 @@ describe('BrokenRing', () => {
     expect(materials.size).toBe(1);
     const shader = {
       uniforms: {},
-      vertexShader: THREE.ShaderLib.standard.vertexShader,
-      fragmentShader: THREE.ShaderLib.standard.fragmentShader,
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
     };
     ring.material.onBeforeCompile(shader);
     expect(shader.vertexShader).toContain('vRingHaze =');
