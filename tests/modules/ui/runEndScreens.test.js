@@ -93,6 +93,68 @@ describe('Run end screens', () => {
     expect(gameOver.invite.innerHTML).toBe('');
   });
 
+  it('a death the pilot could not save offers no Retry nor New mission: Back to start, first', () => {
+    vi.useFakeTimers();
+    const focused = [];
+    const button = (textContent = '') => {
+      const classes = new Set();
+      const node = {
+        textContent,
+        disabled: false,
+        children: [],
+        prepend: (...nodes) => node.children.unshift(...nodes),
+        focus: () => focused.push(node),
+        classList: {
+          toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+          contains: (name) => classes.has(name),
+        },
+      };
+      return node;
+    };
+    const [retryBtn, restartBtn] = [button('Retry'), button('New mission')];
+    const quitBtn = button('Quit to menu');
+    let lastAward = { lost: true };
+    const screens = new RunEndScreens({
+      refs: {
+        gameOver: {
+          body: {},
+          invite: {},
+          seed: {},
+          copySeedBtn: {},
+          retryBtn,
+          restartBtn,
+          quitBtn,
+          hints: ['⏎', 'A'],
+        },
+        victory: {},
+      },
+      showScreen: () => {},
+      progression: () => null,
+      difficulty: () => ({ runLabel: () => '' }),
+      hangar: () => ({ lastAward }),
+      lastTransmission: () => null,
+    });
+    const die = () => screens.showGameOverScreen({ data: { wave: 3 } });
+
+    die();
+    vi.advanceTimersByTime(SCREEN_INPUT_LOCKOUT_MS);
+    expect(retryBtn.classList.contains('hidden')).toBe(true);
+    expect(restartBtn.classList.contains('hidden')).toBe(true);
+    expect(quitBtn.textContent).toBe('Back to start');
+    expect(quitBtn.classList.contains('end-btn--primary')).toBe(true);
+    expect(quitBtn.children).toEqual([]);
+    expect(focused).toEqual([quitBtn]);
+
+    // A saved death puts them back.
+    lastAward = { amount: 0, total: 0 };
+    die();
+    expect(retryBtn.classList.contains('hidden')).toBe(false);
+    expect(restartBtn.classList.contains('hidden')).toBe(false);
+    expect(quitBtn.textContent).toBe('Quit to menu');
+    expect(quitBtn.classList.contains('end-btn--quiet')).toBe(true);
+    vi.useRealTimers();
+  });
+
   it('the death screen wakes its buttons after the lockout, the retry left first, bright and with the ⏎ hint', () => {
     vi.useFakeTimers();
     const focused = [];
@@ -357,6 +419,11 @@ describe('Run end screens', () => {
     expect(victory.invite.innerHTML).toBe('');
     expect(victory.nextBtn.classList.contains('hidden')).toBe(true);
     expect(cinematics.prepareTravel).not.toHaveBeenCalled();
+    // No run starts from this tab: one way out, back to the start gate.
+    expect(victory.restartBtn.classList.contains('hidden')).toBe(true);
+    expect(victory.menuBtn.classList.contains('hidden')).toBe(true);
+    expect(victory.quitBtn.textContent).toBe('Back to start');
+    expect(victory.quitBtn.classList.contains('end-btn--primary')).toBe(true);
   });
 
   it("a Boss Rush won shows New best from its clear, not the screen's later time", () => {

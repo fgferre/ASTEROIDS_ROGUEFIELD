@@ -279,3 +279,10 @@
   outline: var(--focus-ring);
   outline-offset: 3px;
 }
+
+/* The not-saved notice over a run (ui/NotSavedNotice.js): the delete box's
+   look, above every screen and a scene's skip (.skip-hold), under the pad's
+   pointer and hints. */
+.pilot-screen.not-saved-notice {
+  z-index: 9600;
+}

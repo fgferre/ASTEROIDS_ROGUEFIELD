@@ -3529,6 +3529,14 @@ body.touch-play .menu-version {
   color: var(--text-dim);
 }
 
+/* A run another tab made unsaved (ui/NotSavedNotice.js). */
+.pause-not-saved {
+  margin-top: var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  color: #ffb0b0;
+}
+
 /* Codex */
 .codex-dialog {
   width: min(760px, 94vw);
