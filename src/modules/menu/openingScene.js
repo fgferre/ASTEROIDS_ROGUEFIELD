@@ -115,9 +115,11 @@ void main() {
  * The scene for the menu (its THREE, renderer, scene, camera), whose own
  * scene (the hull preview) draws over it; `random` a seeded () => [0, 1).
  * One of SHOTS, drawn each time the game opens (the owner, 17/11: "vamos
- * sempre sortear qq um dos 3"), or `shotName`.
+ * sempre sortear qq um dos 3"), or `shotName`. A generator: each `yield`
+ * a place the loading screen may repaint (MenuBackgroundSystem.preloadAssets
+ * steps it, seeded); returns the scene.
  */
-export function createOpeningScene(menu, random, shotName = null) {
+export function* createOpeningSceneSteps(menu, random, shotName = null) {
   const { THREE, renderer, scene: overlayScene, camera: overlayCamera } = menu;
   // Three draws its UUIDs from Math.random: new rocks and the Ring's levels
   // of detail are built from the menu's seeded stream.
@@ -158,6 +160,7 @@ export function createOpeningScene(menu, random, shotName = null) {
   ring.follow = 0;
   // The broken Ring only: the intact one belongs to the deepest place.
   backdrop.structures.group.visible = false;
+  yield;
   const space = new SpaceField(THREE, world);
   // A lost graphics context that comes back finds the nebula's maps empty.
   renderer.domElement.addEventListener('webglcontextrestored', () =>
@@ -223,8 +226,14 @@ export function createOpeningScene(menu, random, shotName = null) {
     quality: { surfaceMaps: true },
     seeded: (build) => build(),
   };
+  yield;
   const rockViews = createRockViews(kit);
   rockViews.refreshSurfaceMaps();
+  // A new rock names its mesh from Math.random: its making alone is seeded
+  // (the frames that make none enter no swap).
+  const makeRock = rockViews.createRock;
+  rockViews.createRock = () => seeded(makeRock);
+  yield;
 
   const aim = new THREE.Vector3();
   const axis = new THREE.Vector3();
@@ -269,6 +278,7 @@ export function createOpeningScene(menu, random, shotName = null) {
 
   let time = 0;
   let overlayHidden = false;
+  let drawn = false;
   return {
     name,
     // Its rocks, for captures (rocks.burstAt).
@@ -329,7 +339,7 @@ export function createOpeningScene(menu, random, shotName = null) {
       }
       const height = composer.renderTarget1.height;
       const pointScale = height / (2 * Math.tan((camera.fov * DEG) / 2));
-      seeded(() => rocks.update(dt, time, still, pointScale));
+      rocks.update(dt, time, still, pointScale);
       // A hard hit shakes the camera a little.
       const amount = rocks.shake.amount;
       if (amount > 0.01) {
@@ -345,7 +355,14 @@ export function createOpeningScene(menu, random, shotName = null) {
         pixel: height / 900,
       });
     },
+    // The first frame makes what three makes lazily (seeded, its names from
+    // Math.random); the next ones make nothing.
     render() {
+      if (drawn) {
+        composer.render();
+        return;
+      }
+      drawn = true;
       seeded(() => composer.render());
     },
   };

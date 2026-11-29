@@ -30,6 +30,7 @@ export const NEXT = {
     'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now less than half as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
     'The opening reaches "Press any key" about half a second sooner, with the same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
     "The game no longer needs Google's servers to show its letters: it brings its own fonts, so they show even where Google is slow or blocked, and they look the same.", // not confirmed
+    'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now about a fifth as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
   ],
   fixed: [
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed

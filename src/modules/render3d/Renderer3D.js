@@ -65,7 +65,7 @@ import { BLOOM, FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
-import { TravelScene } from './travelScene.js';
+import { buildTravelScene } from './travelScene.js';
 import { warmEnding, warmUp } from './warmUp.js';
 
 // proposta 18/10: Settings > Bloom Intensity scales the preset's strength
@@ -211,9 +211,10 @@ class Renderer3D extends BaseSystem {
     );
 
     // Three.js draws UUIDs from Math.random: object creation runs inside the
-    // menu's seeded swap, so the dev RandomGuard stays quiet.
-    const menu = resolveService('menu-background', this.dependencies);
-    this.seeded = (fn) => menu.withSeededMathRandom(fn);
+    // seeded swap of the stream the menu draws from too (three-stream), so
+    // the dev RandomGuard stays quiet.
+    const stream = resolveService('three-stream', this.dependencies);
+    this.seeded = (fn) => stream.seeded(fn);
 
     // 'settings-graphics-changed' comes at startup, on every graphics edit and
     // after Reset All; accessibility edits arrive as 'settings-changed'.
@@ -758,8 +759,7 @@ class Renderer3D extends BaseSystem {
   *setupSteps() {
     const t = yield* setupThreeSteps(this.seeded);
     yield;
-    // (its ring's close levels, ~0.4 s, in one piece: travelScene.js)
-    this.travel = new TravelScene(t, (event, payload) =>
+    this.travel = yield* buildTravelScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
     );
     yield;

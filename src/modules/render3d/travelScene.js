@@ -33,6 +33,7 @@ import { MomentClock, travelMoments } from './travel/moments.js';
 import { ShotPlan } from './travel/shots.js';
 import { PLACE_ANGLES, WORLD, WorldMap, placeFrame } from './travel/world.js';
 import { sceneClock } from '../../core/sceneClock.js';
+import { drain } from '../../core/seededMathRandom.js';
 
 // proposta 12/11: from `rise` the camera climbs into the intro's pose (13/11:
 // over the last `riseSeconds` of a longer journey, so its shots get the
@@ -237,8 +238,8 @@ const SKIRT = 0.4;
 
 // The chunks of the Ring a hop skims and those round the places, built at
 // their close levels with the scene (the loading screen): no build
-// mid-flight.
-function prepareTravelRing(ring) {
+// mid-flight. A `yield` after each chunk (the loading screen's slices).
+function* prepareTravelRing(ring) {
   const spans = [];
   SECTORS.forEach((sector, i) => {
     const a = PLACE_ANGLES[sector.look?.backdrop];
@@ -250,21 +251,30 @@ function prepareTravelRing(ring) {
       spans.push([Math.min(a, b), Math.max(a, b)]);
     }
   });
-  ring.chunks.forEach((chunk) => {
+  for (const chunk of ring.chunks) {
     const lo = chunk.phi - chunk.half;
     const hi = chunk.phi + chunk.half;
-    if (!spans.some(([a, b]) => hi >= a && lo <= b)) return;
+    if (!spans.some(([a, b]) => hi >= a && lo <= b)) continue;
     ring.build(chunk, 1);
     ring.build(chunk, 2);
-  });
+    yield;
+  }
+}
+
+/** A TravelScene with its Ring's chunks built in slices (Renderer3D). */
+export function* buildTravelScene(t, emit) {
+  const travel = new TravelScene(t, emit, false);
+  yield* prepareTravelRing(t.backdrop.ring);
+  return travel;
 }
 
 export class TravelScene {
   /**
    * `emit(event, payload)`: a played journey's planned sound moments
    * ('travel-planned'), then each as it comes ('travel-moment', moments.js).
+   * `whole` false leaves the Ring's chunks to buildTravelScene.
    */
-  constructor(t, emit = () => {}) {
+  constructor(t, emit = () => {}, whole = true) {
     const { THREE } = t;
     this.t = t;
     this.active = false;
@@ -342,7 +352,7 @@ export class TravelScene {
     t.scene.add(this.streaks);
     this.veil = this.buildVeil(THREE);
     t.overlay.add(this.veil);
-    prepareTravelRing(ring);
+    if (whole) drain(prepareTravelRing(ring));
   }
 
   buildStreaks(THREE) {

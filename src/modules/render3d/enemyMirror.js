@@ -43,6 +43,7 @@ import { SHINE, shiny } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
 import { RimBatch, rimLoop } from './rimBatch.js';
 import { addRimLight } from './rimLight.js';
+import { drain } from '../../core/seededMathRandom.js';
 
 // proposta 18/10: chunks a death throws (machines by radius; final Warden).
 // proposta 17/11 (efeito/impacto): a hit knocks a machine's hull back along
@@ -586,9 +587,19 @@ function createKit(THREE, scene, seeded, dissolve) {
   return Object.freeze(kit);
 }
 
+/** An EnemyMirror built in slices (sceneSetup's setupThreeSteps). */
+export function* buildEnemyMirror(THREE, scene, seeded, bursts) {
+  const mirror = new EnemyMirror(THREE, scene, seeded, bursts, false);
+  yield* mirror.parts();
+  return mirror;
+}
+
 export class EnemyMirror {
-  /** `bursts`: DeathBursts (dissolve.js) for the chunks a death throws. */
-  constructor(THREE, scene, seeded, bursts) {
+  /**
+   * `bursts`: DeathBursts (dissolve.js) for the chunks a death throws;
+   * `whole` false leaves the views to parts() (buildEnemyMirror).
+   */
+  constructor(THREE, scene, seeded, bursts, whole = true) {
     this.THREE = THREE;
     this.scene = scene;
     this.seeded = seeded;
@@ -608,9 +619,16 @@ export class EnemyMirror {
     // and of the burns.
     this.keepFallen = false;
     this.husk = null;
+    if (whole) drain(this.parts());
+  }
 
+  // The kit and every kind's views, a `yield` between the big ones (in the
+  // same order, so the same seeded draws).
+  *parts() {
+    const { THREE, scene, seeded } = this;
     this.kit = createKit(THREE, scene, seeded, this.dissolve);
     this.rockViews = createRockViews(this.kit);
+    yield;
     // Outlines and eyes/lenses/nodes draw batched (rimBatch.js,
     // glowBatch.js, packBatches): a view holds their anchors and colours.
     this.rimBatch = new RimBatch(THREE, scene);
@@ -619,7 +637,9 @@ export class EnemyMirror {
     this.recipeViews = createRecipeViews(this.kit);
     this.machineViews = createMachineViews(this.kit, this.recipeViews);
     this.heraldViews = createHeraldViews(this.kit, this.recipeViews);
+    yield;
     this.wardenViews = createWardenViews(this.kit);
+    yield;
     this.sentinelViews = createSentinelViews(this.kit, this.recipeViews);
     this.affixViews = createAffixViews(this.kit);
 

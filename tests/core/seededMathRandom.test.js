@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createSeeded,
+  createSeededStream,
   drain,
   runSlice,
 } from '../../src/core/seededMathRandom.js';
@@ -61,5 +62,15 @@ describe('runSlice', () => {
     }
     expect(slices).toBe(4);
     expect(sliced).toEqual(whole);
+  });
+});
+
+describe('createSeededStream', () => {
+  it('gives its users one stream in turn: the menu feeds it, the renderer draws on', () => {
+    const stream = createSeededStream();
+    stream.use(counter());
+    const menu = stream.seeded(() => Math.random());
+    const renderer = stream.seeded(() => [Math.random(), Math.random()]);
+    expect([menu, ...renderer]).toEqual([0.1, 0.2, 0.3]);
   });
 });

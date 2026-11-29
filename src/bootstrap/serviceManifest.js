@@ -6,12 +6,13 @@ import AudioSystem from '../modules/AudioSystem.js';
 import Renderer3D from '../modules/render3d/Renderer3D.js';
 import MenuBackgroundSystem from '../modules/MenuBackgroundSystem.js';
 import { createServiceResolver } from '../core/serviceUtils.js';
+import { createSeededStream } from '../core/seededMathRandom.js';
 import { createSimulationManifest } from './simulationManifest.js';
 
 export { DEFAULT_POOL_CONFIG } from './simulationManifest.js';
 
 export function createServiceManifest(context = {}) {
-  return createSimulationManifest(context, {
+  const manifest = createSimulationManifest(context, {
     audio: {
       name: 'audio',
       singleton: true,
@@ -43,13 +44,14 @@ export function createServiceManifest(context = {}) {
       name: 'menu-background',
       singleton: true,
       lazy: false,
-      dependencies: ['event-bus', 'settings', 'random'],
+      dependencies: ['event-bus', 'settings', 'random', 'three-stream'],
       factory: ({ resolved, container }) => {
         const serviceResolver = createServiceResolver(container);
         return new MenuBackgroundSystem({
           eventBus: resolved['event-bus'],
           settings: resolved['settings'],
           random: resolved['random'],
+          'three-stream': resolved['three-stream'],
           serviceResolver,
         });
       },
@@ -69,7 +71,7 @@ export function createServiceManifest(context = {}) {
         'combat',
         'enemies',
         'random',
-        'menu-background',
+        'three-stream',
         'settings',
       ],
       factory: ({ resolved }) => {
@@ -84,10 +86,22 @@ export function createServiceManifest(context = {}) {
           combat: resolved['combat'],
           enemies: resolved['enemies'],
           random: resolved['random'],
-          'menu-background': resolved['menu-background'],
+          'three-stream': resolved['three-stream'],
           settings: resolved['settings'],
         });
       },
     },
   });
+  // The seeded stream Three's names and builds draw from: the menu feeds
+  // it, the renderer borrows it (core/seededMathRandom.js). Registered just
+  // before the menu, its first user.
+  const menu = manifest.findIndex(({ name }) => name === 'menu-background');
+  manifest.splice(menu, 0, {
+    name: 'three-stream',
+    singleton: true,
+    lazy: true,
+    dependencies: [],
+    factory: () => createSeededStream(),
+  });
+  return manifest;
 }

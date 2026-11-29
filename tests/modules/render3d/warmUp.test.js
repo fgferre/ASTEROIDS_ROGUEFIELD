@@ -34,7 +34,7 @@ function warmable() {
   });
   const renderer = new Renderer3D({
     player,
-    'menu-background': { withSeededMathRandom: seeded },
+    'three-stream': { seeded },
   });
   const scene = new THREE.Scene();
   const compiled = new Set();
@@ -268,7 +268,7 @@ describe('Renderer3D.warmUp', () => {
     const renderer = new Renderer3D({
       eventBus,
       enemies: { waveManager: { mode: { sector: { id: 'the-crucible' } } } },
-      'menu-background': { withSeededMathRandom: seeded },
+      'three-stream': { seeded },
     });
     renderer.three = { camera: {} };
     renderer.graphics = { postProcessing: true };
