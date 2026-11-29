@@ -27,6 +27,7 @@ export const NEXT = {
     'Save replay, on the death, victory and pause screens, keeps your run as a file; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
   ],
   improved: [
+    'The game downloads about 160 kB less of its 3D library on a first visit: it now brings only the parts it uses.', // not confirmed
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
     "The game no longer needs Google's servers to show its letters: it brings its own fonts, so they show even where Google is slow or blocked, and they look the same.", // not confirmed
