@@ -1,7 +1,7 @@
 // src/modules/ui/runCinematics.js
 //
-// Sequencing of the run's cinematics (PLAN.md R5.1), on wall-clock time like
-// the HUD banners. Journey: before a sector the victory screen's Next Sector
+// Sequencing of the run's cinematics (PLAN.md R5.1), on the scene clock
+// (core/sceneClock.js: it stops while Settings is up over a scene). Journey: before a sector the victory screen's Next Sector
 // starts, and before the first sector the first time the campaign launches
 // it, the renderer flies the ship there (render3d/travelScene.js) under the
 // letterbox while the journey's lines play; the simulation is held, and the
@@ -44,6 +44,7 @@ import {
   endingBeats,
 } from '../../core/cinematics.js';
 import { IS_DEV } from '../../core/env.js';
+import { sceneClock } from '../../core/sceneClock.js';
 import { runModeFor } from '../../core/runMode.js';
 import { SECTORS, sectorById } from '../../data/sectors.js';
 import { STORY } from '../../data/story.js';
@@ -286,7 +287,7 @@ export class RunCinematics {
     this.hud()?.cancelBanner();
     this.hud()?.showLetterbox(true, true);
     // The instruments fade back in under the bars over the last second.
-    this.handOff = setTimeout(
+    this.handOff = sceneClock.setTimeout(
       () => this.hud()?.showLetterbox(true),
       durationMs - TRAVEL.handOffMs
     );
@@ -322,18 +323,23 @@ export class RunCinematics {
    */
   tellFrom(first) {
     const from = STORY_SHOT_MS.slice(0, first).reduce((a, b) => a + b, 0);
-    this.storyStartedAt = performance.now() - from;
-    this.lineTimers.forEach(clearTimeout);
+    this.storyStartedAt = sceneClock.now() - from;
+    this.lineTimers.forEach(sceneClock.clearTimeout);
     this.lineTimers = [];
     let shotAt = STORY_LINE_LEAD_MS;
     prologueTransmissions(STORY_LINE_HOLD_MS).forEach((entry, i) => {
       if (i >= first) {
-        this.lineTimers.push(setTimeout(() => this.speak(entry), shotAt));
+        this.lineTimers.push(
+          sceneClock.setTimeout(() => this.speak(entry), shotAt)
+        );
         shotAt += STORY_SHOT_MS[i];
       }
     });
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.endStory(this.storyTo), STORY_MS - from);
+    sceneClock.clearTimeout(this.timer);
+    this.timer = sceneClock.setTimeout(
+      () => this.endStory(this.storyTo),
+      STORY_MS - from
+    );
   }
 
   // The story is told: the journey flies on from it.
@@ -391,13 +397,13 @@ export class RunCinematics {
       return;
     }
     if (this.kind === 'story') {
-      const elapsed = performance.now() - this.storyStartedAt;
+      const elapsed = sceneClock.now() - this.storyStartedAt;
       let end = 0;
       const shot = STORY_SHOT_MS.findIndex((ms) => (end += ms) > elapsed);
       if (shot >= 0 && shot < STORY_SHOT_MS.length - 1) {
         this.hush();
         this.tellFrom(shot + 1);
-        this.renderer()?.seekStory(performance.now() - this.storyStartedAt);
+        this.renderer()?.seekStory(sceneClock.now() - this.storyStartedAt);
         return;
       }
     } else if (this.kind === 'travel' && this.nextLine()) {
@@ -457,7 +463,7 @@ export class RunCinematics {
       return;
     }
     const { beats } = this.act;
-    clearTimeout(this.timer);
+    sceneClock.clearTimeout(this.timer);
     this.timer = null;
     this.unbindSkip?.();
     this.unbindSkip = null;
@@ -523,8 +529,8 @@ export class RunCinematics {
       this.eventBus.emit('ending-beat', { id: beats[i].id, ending });
     }
     if (entry) this.speak(entry);
-    clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.playBeat(i + 1), durationMs);
+    sceneClock.clearTimeout(this.timer);
+    this.timer = sceneClock.setTimeout(() => this.playBeat(i + 1), durationMs);
     return Boolean(drawn);
   }
 
@@ -591,7 +597,7 @@ export class RunCinematics {
   // `onEnd` after `durationMs`; an act of the ending times its own beats.
   begin(kind, durationMs, onEnd) {
     this.kind = kind;
-    if (onEnd) this.timer = setTimeout(onEnd, durationMs);
+    if (onEnd) this.timer = sceneClock.setTimeout(onEnd, durationMs);
     this.eventBus.emit('cinematic-started', {
       kind,
       holdsRun: this.introActive,
@@ -616,9 +622,9 @@ export class RunCinematics {
     if (['arrival', 'travel', 'story', 'revelation', 'ending'].includes(kind)) {
       this.hud()?.showLetterbox(false);
     }
-    clearTimeout(this.timer);
-    clearTimeout(this.handOff);
-    this.lineTimers.forEach(clearTimeout);
+    sceneClock.clearTimeout(this.timer);
+    sceneClock.clearTimeout(this.handOff);
+    this.lineTimers.forEach(sceneClock.clearTimeout);
     this.lineTimers = [];
     this.unbindSkip?.();
     this.timer = null;

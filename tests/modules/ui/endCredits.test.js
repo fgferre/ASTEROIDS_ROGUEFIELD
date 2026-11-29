@@ -14,7 +14,7 @@ describe('End credits', () => {
     const classes = () => ({ add: vi.fn(), remove: vi.fn() });
     const refs = {
       overlay: {},
-      roll: { classList: classes(), offsetWidth: 0 },
+      roll: { classList: classes(), offsetWidth: 0, style: {} },
       continueBtn: { addEventListener: vi.fn(), focus: vi.fn() },
     };
     const showScreen = vi.fn();

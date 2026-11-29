@@ -38,7 +38,7 @@ import { PadPointer } from '../../src/modules/ui/padPointer.js';
 import { HangarScreen } from '../../src/modules/ui/HangarScreen.js';
 import { CampaignMap } from '../../src/modules/ui/CampaignMap.js';
 import { CodexScreen } from '../../src/modules/ui/CodexScreen.js';
-import { HOLD_MS, setSkipPad } from '../../src/modules/ui/skipHold.js';
+import { HOLD_MS, setSkipInput } from '../../src/modules/ui/skipHold.js';
 import { MenuButtons } from '../../src/services/session/menuButtons.js';
 import { setupLoadingScreen } from '../../src/modules/menu/loadingScreen.js';
 import { getActiveSlot } from '../../src/core/storage.js';
@@ -332,7 +332,7 @@ export function mountScreens() {
     playEnding: vi.fn(() => false),
     deferUntilEpilogueEnds: () => false,
   };
-  setSkipPad(() => input.gamepad);
+  setSkipInput(() => input);
   ui.onboarding = {
     shown: false,
     current: null,

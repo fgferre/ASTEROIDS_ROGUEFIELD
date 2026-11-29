@@ -5,7 +5,8 @@
 // PlayStation pad), or the SKIP button itself held by mouse or touch. Held
 // HOLD_MS it fills the outline round its glyph and skips the scene ("uma
 // cena por segurar"); let go before and the outline empties. A quick tap
-// goes to the next line ("só apertar rápido pulo de fala em fala"). Any
+// goes to the next line ("só apertar rápido pulo de fala em fala"). The
+// key bound to Settings (F10) opens it over the scene, as anywhere. Any
 // other key, click, touch or pad button only shows the hint, which fades
 // once nothing is pressed for a while. A hold outlives the scene it began
 // in (or the remote link): the next scene's listener goes on filling the
@@ -17,6 +18,7 @@
 
 import { PAD_BUTTON } from '../../data/constants/gamepad.js';
 import { inputLayers } from '../input/inputLayers.js';
+import { collectKeyboardActions } from '../input/keyBindings.js';
 
 export const HOLD_MS = 1500; // Felipe, 23/11
 // Pressed and let go within this: a tap.
@@ -26,11 +28,20 @@ const HINT_IDLE_MS = 2500;
 const DRAIN_RATE = 3;
 const SKIP_CODE = 'Space';
 
-// The pad the game reads (InputSystem's; UISystem hands it over).
-let padSource = () => null;
-export function setSkipPad(source) {
-  padSource = source;
+// The input the game reads (InputSystem; UISystem hands it over): its pad,
+// and its keys' bindings, as the player set them.
+let inputSource = () => null;
+export function setSkipInput(source) {
+  inputSource = source;
 }
+const padSource = () => inputSource()?.gamepad;
+const opensSettings = (event) => {
+  const input = inputSource();
+  return (
+    Boolean(input) &&
+    collectKeyboardActions(input, event.key, event.code).has('openSettings')
+  );
+};
 
 /** A PlayStation pad shows its Options button; any other, Xbox's Menu. */
 export const padFamily = (pad) =>
@@ -150,12 +161,13 @@ function settle() {
 
 /**
  * Listens while a cinematic plays: `onSkip()` when the hold fills, `onNext()`
- * on a tap. On the input layer stack meanwhile: it takes every key (no
- * screen under it and none of the game's actions hear one), and swallows
- * every click and touch (capture on window: before any other handler); with
- * a screen over it (Settings opened by the pad) it hears nothing, SKIP and
- * the pad's Start included. `noSettings`: Settings does not open over it
- * (input/inputLayers.js). Returns the unbind.
+ * on a tap. On the input layer stack meanwhile: it takes every key but
+ * Settings' (no screen under it and none of the game's actions hear one),
+ * and swallows every click and touch (capture on window: before any other
+ * handler); with a screen over it (Settings, by its key or the pad's View)
+ * it hears nothing, SKIP and the pad's Start included. `noSettings`:
+ * Settings does not open over it (input/inputLayers.js), and its key is
+ * taken like any other. Returns the unbind.
  */
 export function listenForHold(onSkip, onNext, { noSettings = false } = {}) {
   let live = true;
@@ -188,6 +200,11 @@ export function listenForHold(onSkip, onNext, { noSettings = false } = {}) {
     passes: ['pause'],
     noSettings,
     onKey: (event) => {
+      // Not taken: it reaches the game (InputSystem), which opens Settings.
+      // Space stays the skip key, whatever else it is bound to.
+      if (!noSettings && event.code !== SKIP_CODE && opensSettings(event)) {
+        return false;
+      }
       event.preventDefault();
       reveal();
       if (event.code === SKIP_CODE && !event.repeat && !hold.key) press('key');

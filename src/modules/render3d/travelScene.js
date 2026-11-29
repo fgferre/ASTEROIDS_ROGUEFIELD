@@ -32,6 +32,7 @@ import { MARKS, markPoint } from './travel/marks.js';
 import { MomentClock, travelMoments } from './travel/moments.js';
 import { ShotPlan } from './travel/shots.js';
 import { PLACE_ANGLES, WORLD, WorldMap, placeFrame } from './travel/world.js';
+import { sceneClock } from '../../core/sceneClock.js';
 
 // proposta 12/11: from `rise` the camera climbs into the intro's pose (13/11:
 // over the last `riseSeconds` of a longer journey, so its shots get the
@@ -451,7 +452,7 @@ export class TravelScene {
     this.look.from = this.places.from;
     this.look.to = this.places.to;
     this.look.mix = 0;
-    this.startedAt = performance.now();
+    this.startedAt = sceneClock.now();
     this.durationMs = durationMs;
     this.frozenAt = frozenAt;
     const at = player?.position ?? { x: HALF_W, y: HALF_H };
@@ -581,7 +582,7 @@ export class TravelScene {
 
   get progress() {
     if (this.frozenAt !== null) return Math.min(1, Math.max(0, this.frozenAt));
-    return Math.min(1, (performance.now() - this.startedAt) / this.durationMs);
+    return Math.min(1, (sceneClock.now() - this.startedAt) / this.durationMs);
   }
 
   // Distance the ship has flown by t (both legs of a jump), world units.

@@ -27,6 +27,7 @@ import {
 import { IS_DEV } from '../core/env.js';
 import RandomService from '../core/RandomService.js';
 import { resolveService } from '../core/serviceUtils.js';
+import { sceneClock } from '../core/sceneClock.js';
 import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
 import {
   AUDIO_BIG_MOMENT_DUCK,
@@ -519,6 +520,13 @@ class AudioSystem extends BaseSystem {
    */
   setupEventListeners() {
     registerAudioEventCues(this);
+    // A scene stopped under Settings (core/sceneClock.js): its voice and its
+    // story's or journey's score hold with it.
+    this.unhearScene = sceneClock.onChange((paused) => {
+      const act = paused ? 'pause' : 'resume';
+      this.voiceLines[act]();
+      this.journeyCue[act]();
+    });
   }
 
   updateWaveMusicIntensity(waveEvent = {}) {
@@ -706,9 +714,12 @@ class AudioSystem extends BaseSystem {
       return;
     }
 
-    // Settings from the menu keep its music, muffled like the in-run pause.
+    // Settings from the menu keep its music, muffled like the in-run pause;
+    // so do the endings' tracks under Settings over a scene (it stops there).
     if (overlay === 'settings') {
-      this.fileTrackManager?.setMuffled(isOpen && source === 'menu');
+      this.fileTrackManager?.setMuffled(
+        isOpen && (source === 'menu' || sceneClock.paused)
+      );
       return;
     }
 
@@ -1010,6 +1021,7 @@ class AudioSystem extends BaseSystem {
     if (this.sfxBus && typeof this.sfxBus.dispose === 'function') {
       this.sfxBus.dispose();
     }
+    this.unhearScene?.();
     this.journeyCue.stop();
     this.sectorScore.reset();
     this.voiceLines.clear();

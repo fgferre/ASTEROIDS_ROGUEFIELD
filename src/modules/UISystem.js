@@ -50,7 +50,7 @@ import {
 } from './ui/transmissions.js';
 import { GamepadMenuNav } from './ui/gamepadNav.js';
 import { PadPointer } from './ui/padPointer.js';
-import { setSkipPad } from './ui/skipHold.js';
+import { setSkipInput } from './ui/skipHold.js';
 import { inputLayers } from './input/inputLayers.js';
 
 class UISystem extends BaseSystem {
@@ -95,8 +95,9 @@ class UISystem extends BaseSystem {
       hush: () => this.transmissions?.clear(),
       nextLine: () => this.transmissions?.next() ?? false,
     });
-    // The skip key's Start is read on the pad the game reads.
-    setSkipPad(() => resolveService('input', this.dependencies)?.gamepad);
+    // The skip key's Start is read on the pad the game reads, and the key
+    // bound to Settings passes it.
+    setSkipInput(() => resolveService('input', this.dependencies));
     this.onboarding = new Onboarding(
       {
         showTip: (id) => showOnboardingTip(this, id),

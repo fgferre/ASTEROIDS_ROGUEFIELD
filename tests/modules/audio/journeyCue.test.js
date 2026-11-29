@@ -62,6 +62,19 @@ describe('journeyCue: the recording of the destination chapter', () => {
     expect(sources[0].stop).toHaveBeenCalledWith(context.currentTime + 0.15);
   });
 
+  it('paused with its scene, the cue stops and plays on from where it was', async () => {
+    const { cue, sources, context } = setup();
+    cue.play({ chapter: 1, moments: [], duration: 10 });
+    await Promise.resolve();
+    await Promise.resolve();
+    context.currentTime = 13;
+    cue.pause();
+    expect(sources[0].stop).toHaveBeenCalled();
+    context.currentTime = 50;
+    cue.resume();
+    expect(sources[1].start).toHaveBeenCalledWith(50, 3);
+  });
+
   it('plays any recording by its url, fetched once when prefetched', async () => {
     const { cue, load } = setup();
     const url = 'https://example.test/story.mp3';
