@@ -1,0 +1,16 @@
+/* The pause panel's run line and seed */
+.run-recap__location {
+  margin-top: var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: 0.04em;
+  color: var(--text-dim);
+}
+
+/* A run another tab made unsaved (ui/NotSavedNotice.js). */
+.pause-not-saved {
+  margin-top: var(--space-1);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  color: #ffb0b0;
+}

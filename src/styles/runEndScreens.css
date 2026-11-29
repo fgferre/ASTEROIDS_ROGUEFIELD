@@ -752,7 +752,7 @@ body:has(.end-screen:not(.hidden)) :is(.next-wave-box, .onboarding-tip) {
    the Ring goes out where no picture is drawn; a new run lifts both. */
 .game-field.is-ending #hud-layer > :not(.transmission):not(.letterbox) {
   opacity: 0;
-  transition: opacity 0.6s ease-out;
+  transition: opacity var(--ending-hud-fade, 0.6s) ease-out;
 }
 
 .game-field__dim {

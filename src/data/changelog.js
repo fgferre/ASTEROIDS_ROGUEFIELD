@@ -52,6 +52,8 @@ export const NEXT = {
     'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
     "A boss's behaviour and 3D model are now found by the boss's name, like its data, so adding a boss no longer means editing hand-kept lists; every boss plays and looks the same.", // not confirmed
     "The published page now carries a security policy that lets it load scripts, styles, pictures, sounds and fonts only from the game's own site, and no inline script; the game uses nothing else, so nobody sees a change.", // not confirmed
+    "Reduce Motion now names each style that moves instead of testing every element of the page on every change, the HUD's in flight included; every animation and transition still takes no time, and the few it keeps still play.", // not confirmed
+    'The one big stylesheet is cut into a file per screen (menu, Hangar, Settings, pause, loading and so on), in the same order: the cut alone left the published styles byte for byte the same, and every screen looks the same.', // not confirmed
   ],
 };
 
