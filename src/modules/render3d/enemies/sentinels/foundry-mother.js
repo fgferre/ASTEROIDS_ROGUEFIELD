@@ -19,7 +19,7 @@ import {
 const WELD = [1.5, 4];
 const WELD_LIGHT = '#ffe9c8';
 
-export function createFoundryMother(sk) {
+export default function createFoundryMother(sk) {
   const {
     THREE,
     kit,

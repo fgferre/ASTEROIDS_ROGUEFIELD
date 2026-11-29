@@ -145,6 +145,11 @@ export function bossTier(kind) {
   return BOSS_KINDS[kind]?.tier ?? 'warden';
 }
 
+/** The enemy type a boss kind is built as: Prime is 'boss', any other 'boss-<kind>'. */
+export function bossFactoryKey(kind) {
+  return kind === 'prime' ? 'boss' : `boss-${kind}`;
+}
+
 /** Components for a boss kind: the shared set with its own movement. */
 export function wardenComponents(kind) {
   const warden = BOSS_KINDS[kind];

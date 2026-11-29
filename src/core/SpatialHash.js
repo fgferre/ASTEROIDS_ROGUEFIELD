@@ -1,4 +1,15 @@
 import { IS_DEV } from './env.js';
+
+// Cell keys are numbers: (column, row) packed into one small integer, so a
+// query builds no strings. Columns and rows are clamped to ±CELL_SPAN, about
+// ±1.5 million px at the game's 96 px cell (the arena is 800 x 600 px), so
+// keys stay below 2^30; anything past the edge shares the edge cell, which
+// keeps every result (the bounds check is exact) and only reorders them there.
+const CELL_SPAN = 16384;
+const cellIndex = (value) =>
+  Math.min(CELL_SPAN - 1, Math.max(-CELL_SPAN, value));
+const cellKey = (column, row) =>
+  (column + CELL_SPAN) * (CELL_SPAN * 2) + (row + CELL_SPAN);
 /**
  * Spatial Hash for efficient collision detection in 2D space.
  *
@@ -41,14 +52,17 @@ export class SpatialHash {
     this.maxDepth = options.maxDepth || 4;
     this.dynamicResize = options.dynamicResize !== false;
 
-    /** @private @type {Map<string, Set<Object>>} Grid cells containing object sets */
+    /** @private @type {Map<number, Set<Object>>} Grid cells containing object sets */
     this.grid = new Map();
 
     /** @private @type {Map<Object, Object>} Object metadata (position, size, cells) */
     this.objects = new Map();
 
-    /** @private @type {Set<string>} Cells that need cleanup */
+    /** @private @type {Set<number>} Cells that need cleanup */
     this.dirtyCells = new Set();
+
+    /** @private @type {number} Stamp of the last query, marks its results */
+    this.queryStamp = 0;
 
     /** @private @type {number} Total objects in the hash */
     this.objectCount = 0;
@@ -181,16 +195,16 @@ export class SpatialHash {
     const maxX = x + radius;
     const maxY = y + radius;
     const cellSize = this.cellSize;
-    const startX = Math.floor(minX / cellSize);
-    const endX = Math.floor(maxX / cellSize);
-    const startY = Math.floor(minY / cellSize);
-    const endY = Math.floor(maxY / cellSize);
+    const startX = cellIndex(Math.floor(minX / cellSize));
+    const endX = cellIndex(Math.floor(maxX / cellSize));
+    const startY = cellIndex(Math.floor(minY / cellSize));
+    const endY = cellIndex(Math.floor(maxY / cellSize));
     const oldBounds = objectData.bounds;
     const cellsChanged =
-      Math.floor(oldBounds.minX / cellSize) !== startX ||
-      Math.floor(oldBounds.maxX / cellSize) !== endX ||
-      Math.floor(oldBounds.minY / cellSize) !== startY ||
-      Math.floor(oldBounds.maxY / cellSize) !== endY;
+      cellIndex(Math.floor(oldBounds.minX / cellSize)) !== startX ||
+      cellIndex(Math.floor(oldBounds.maxX / cellSize)) !== endX ||
+      cellIndex(Math.floor(oldBounds.minY / cellSize)) !== startY ||
+      cellIndex(Math.floor(oldBounds.maxY / cellSize)) !== endY;
     let newBounds = oldBounds;
     let newCellSet = oldCells;
 
@@ -247,46 +261,71 @@ export class SpatialHash {
    */
   query(x, y, radius, options = {}) {
     const { filter, maxResults, sorted = true } = options;
-    const bounds = this.calculateBounds(x, y, radius);
-    const cells = this.getCellsForBounds(bounds);
-    const results = new Map();
+    const minX = x - radius;
+    const minY = y - radius;
+    const maxX = x + radius;
+    const maxY = y + radius;
+    const cellSize = this.cellSize;
+    const startX = cellIndex(Math.floor(minX / cellSize));
+    const endX = cellIndex(Math.floor(maxX / cellSize));
+    const startY = cellIndex(Math.floor(minY / cellSize));
+    const endY = cellIndex(Math.floor(maxY / cellSize));
+    // An object is taken once, at its first cell that accepts it: the stamp
+    // on its entry marks it as already in this query's results.
+    const stamp = ++this.queryStamp;
+    const results = [];
 
     this.stats.queries++;
 
-    for (const cellKey of cells) {
-      const cell = this.grid.get(cellKey);
-      if (!cell) continue;
+    for (let column = startX; column <= endX; column++) {
+      for (let row = startY; row <= endY; row++) {
+        const cell = this.grid.get(cellKey(column, row));
+        if (!cell) continue;
 
-      this.stats.cellHits++;
+        this.stats.cellHits++;
 
-      for (const object of cell) {
-        if (results.has(object)) continue;
+        for (const object of cell) {
+          const objectData = this.objects.get(object);
+          if (objectData?.queryStamp === stamp) continue;
 
-        this.stats.objectChecks++;
+          this.stats.objectChecks++;
 
-        // Apply filter if provided
-        if (filter && !filter(object)) {
-          continue;
-        }
+          // Apply filter if provided
+          if (filter && !filter(object)) {
+            continue;
+          }
 
-        // Check if object is actually within query bounds
-        const objectData = this.objects.get(object);
-        if (objectData && this.boundsIntersect(bounds, objectData.bounds)) {
-          const dx = objectData.x - x;
-          const dy = objectData.y - y;
-          const distanceSq = dx * dx + dy * dy;
-          results.set(object, distanceSq);
+          // Check if object is actually within query bounds
+          if (objectData) {
+            const bounds = objectData.bounds;
+            if (
+              !(
+                maxX < bounds.minX ||
+                bounds.maxX < minX ||
+                maxY < bounds.minY ||
+                bounds.maxY < minY
+              )
+            ) {
+              objectData.queryStamp = stamp;
+              results.push(object);
+            }
+          }
         }
       }
     }
 
     if (!sorted && !maxResults) {
-      return Array.from(results.keys());
+      return results;
     }
 
-    const sortedEntries = Array.from(results.entries()).sort(
-      (a, b) => a[1] - b[1]
-    );
+    const sortedEntries = results
+      .map((object) => {
+        const objectData = this.objects.get(object);
+        const dx = objectData.x - x;
+        const dy = objectData.y - y;
+        return [object, dx * dx + dy * dy];
+      })
+      .sort((a, b) => a[1] - b[1]);
 
     const objects = sortedEntries.map(([object]) => object);
 
@@ -360,40 +399,23 @@ export class SpatialHash {
    *
    * @private
    * @param {Object} bounds - Bounding box
-   * @returns {Array<string>} Array of cell keys
+   * @returns {Array<number>} Array of cell keys
    */
   getCellsForBounds(bounds) {
     const cells = [];
 
-    const startX = Math.floor(bounds.minX / this.cellSize);
-    const endX = Math.floor(bounds.maxX / this.cellSize);
-    const startY = Math.floor(bounds.minY / this.cellSize);
-    const endY = Math.floor(bounds.maxY / this.cellSize);
+    const startX = cellIndex(Math.floor(bounds.minX / this.cellSize));
+    const endX = cellIndex(Math.floor(bounds.maxX / this.cellSize));
+    const startY = cellIndex(Math.floor(bounds.minY / this.cellSize));
+    const endY = cellIndex(Math.floor(bounds.maxY / this.cellSize));
 
     for (let x = startX; x <= endX; x++) {
       for (let y = startY; y <= endY; y++) {
-        cells.push(`${x},${y}`);
+        cells.push(cellKey(x, y));
       }
     }
 
     return cells;
-  }
-
-  /**
-   * Checks if two bounding boxes intersect.
-   *
-   * @private
-   * @param {Object} boundsA - First bounding box
-   * @param {Object} boundsB - Second bounding box
-   * @returns {boolean} True if bounds intersect
-   */
-  boundsIntersect(boundsA, boundsB) {
-    return !(
-      boundsA.maxX < boundsB.minX ||
-      boundsB.maxX < boundsA.minX ||
-      boundsA.maxY < boundsB.minY ||
-      boundsB.maxY < boundsA.minY
-    );
   }
 
   /**

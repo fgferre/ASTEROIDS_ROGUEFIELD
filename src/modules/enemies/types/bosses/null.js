@@ -1,5 +1,8 @@
-import { WARDEN_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { BossEnemy } from './BossEnemy.js';
+import {
+  WARDEN_KINDS,
+  wardenComponents,
+} from '../../../../data/enemies/boss.js';
+import { BossEnemy } from '../BossEnemy.js';
 
 const NULL = WARDEN_KINDS.null;
 const TAU = Math.PI * 2;

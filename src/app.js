@@ -6,12 +6,10 @@ import {
 } from './core/debugLogging.js';
 import {
   PerformanceMonitor,
-  downloadJSON,
   statsRequestedByUrl,
 } from './utils/PerformanceMonitor.js';
 import { createFixedStepper } from './core/fixedStep.js';
 import { IS_DEV } from './core/env.js';
-import { serialize } from './core/replay.js';
 import { bootstrapServices } from './bootstrap/bootstrapServices.js';
 import { mobileGuard } from './bootstrap/mobileGuard.js';
 import { watchGameBox } from './core/viewport.js';
@@ -27,10 +25,17 @@ import {
   createReplayController,
   fetchRecording,
   getReplayUrl,
+  openedReplayText,
+  parseRecording,
   showReplayNotice,
   startRun,
 } from './bootstrap/replaySession.js';
+import {
+  bindReplayActions,
+  saveRunReplay,
+} from './modules/ui/replayActions.js';
 import { DEFAULT_POOL_CONFIG } from './bootstrap/serviceManifest.js';
+import { resolveService } from './core/serviceUtils.js';
 import { installMathRandomGuard } from './utils/dev/mathRandomGuard.js';
 import GameSessionService from './services/GameSessionService.js';
 import { GameDebugLogger } from './utils/dev/GameDebugLogger.js';
@@ -147,18 +152,14 @@ function installStatsShortcut() {
   });
 }
 
+// F9 (dev): the players' Save replay, from any screen.
 function installReplayDownloadShortcut() {
   window.addEventListener('keydown', (event) => {
-    const recorder = gameSessionService?.replayRecorder;
-    if (event.key !== 'F9' || !recorder) {
+    if (event.key !== 'F9' || !gameSessionService?.replayRecorder) {
       return;
     }
     event.preventDefault();
-    const recording = recorder.toJSON();
-    downloadJSON(
-      `roguefield-replay-${recording.seed}.json`,
-      serialize(recording)
-    );
+    saveRunReplay(gameSessionService);
   });
 }
 
@@ -337,6 +338,11 @@ function init(recording = null, touch = false) {
       progression: services['progression'],
       ui,
       getStep: () => simulationStep,
+    });
+    bindReplayActions({
+      eventBus: diContainer.resolve('event-bus'),
+      session: gameSessionService,
+      difficulty: resolveService('difficulty', gameSessionService.services),
     });
     if (recording) {
       replayController.arm(recording);
@@ -613,12 +619,16 @@ document.addEventListener('DOMContentLoaded', () => {
       void openFinalDoor({ getServices: () => gameSystemServices });
     }
 
-    // ?replay=<url>: the recording's seed must be known before init().
+    // ?replay=<url>, or a file the menu opened (`?replay=` with no link):
+    // the recording's seed must be known before init().
     const replayUrl = getReplayUrl();
+    const openedText = openedReplayText();
     let recording = null;
-    if (replayUrl) {
+    if (replayUrl || openedText !== null) {
       try {
-        recording = await fetchRecording(replayUrl);
+        recording = replayUrl
+          ? await fetchRecording(replayUrl)
+          : parseRecording(openedText);
       } catch (error) {
         console.error('[replay] Could not load recording:', error);
         showReplayNotice(error);

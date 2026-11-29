@@ -15,7 +15,7 @@ import {
   progressOf,
 } from './kit.js';
 
-export function createGatekeeper(sk) {
+export default function createGatekeeper(sk) {
   const {
     THREE,
     kit,

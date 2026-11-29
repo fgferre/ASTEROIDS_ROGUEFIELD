@@ -11,7 +11,7 @@
 // throws and the trench go on in CardEffects.updateWeaponEffects
 // (burnScars, updateBeamForms).
 
-import { distanceToSegment } from '../enemies/types/SentinelPrismCrown.js';
+import { distanceToSegment } from '../enemies/types/bosses/prism-crown.js';
 import { isBossEnemy } from '../physics/bossTuning.js';
 
 // 0 at 3 cards, 1 at the Apex, -1 off: the beam's form of `family`.

@@ -21,7 +21,9 @@
 // its number and date (its `unseen` kept there), and NEXT is left empty.
 
 export const NEXT = {
-  new: [],
+  new: [
+    'Save replay, on the death, victory and pause screens, keeps your run as a file; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
+  ],
   improved: [
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
@@ -33,6 +35,7 @@ export const NEXT = {
     'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.', // not confirmed
     'If the same pilot is changed in another tab during a run, the game now pauses at once and says "This pilot was changed in another tab. This run will not be saved here.", with "Keep playing, unsaved" or "Back to start"; the pause screen and the end screen keep saying "Not saved", the end screen claims no Salvage, new best or sector opened, the Salvage sound stays silent, and Retry, New mission and Next Sector are replaced by "Back to start", so no new run starts in that tab.', // not confirmed
     'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
+    'A pickup dropped by an enemy that a pickup you just took destroyed (a Pulse that kills an Elite) no longer vanishes: it now stays on the field for you to take.', // not confirmed
   ],
   unseen: [
     "The 3D builds that must come out the same every time (Three names what it makes with Math.random) now lend it the seeded generator only for each piece of work done at once, never across a wait: before, the menu's loading held it for about a second and a half while the rest of the page ran. The values drawn are the same.", // not confirmed
@@ -42,6 +45,11 @@ export const NEXT = {
     'An unused collision search that dropped every pair after the first is gone.', // not confirmed
     "The published game no longer carries the developer's measuring scenes or the test helper they load; the ?content= scene still works there, fetched only when the address asks for it.", // not confirmed
     "The HUD editor's file is downloaded when Settings or the pause opens instead of after a few seconds on the menu, so a player who never opens either never downloads it.", // not confirmed
+    "A sector's Warden music is now unpacked only two layers before the Warden instead of at the sector's start, so for the first layers the game holds about 53 to 66 MB less sound in memory; it joins the sector's music on the same beat and its entrance is unchanged. The most it holds, during the Warden, stays the same.", // not confirmed
+    "Rocks no longer build the old 2D game's outline and crack drawings when they appear: the 3D rock never used them, and the small burst of cracks and sparks a rock throws as it cracks further is now drawn up only at that moment, with the same counts, colours, speeds and life.", // not confirmed
+    'The search for rocks near each shot no longer builds text keys and a lookup table on every check: about half the time and a third of the memory, and it finds the same rocks in the same order, so every hit is the same.', // not confirmed
+    'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
+    "A boss's behaviour and 3D model are now found by the boss's name, like its data, so adding a boss no longer means editing hand-kept lists; every boss plays and looks the same.", // not confirmed
   ],
 };
 

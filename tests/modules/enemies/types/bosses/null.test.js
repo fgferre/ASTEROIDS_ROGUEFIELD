@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import WardenNull from '../../../src/modules/enemies/types/WardenNull.js';
+import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import WardenNull from '../../../../../src/modules/enemies/types/bosses/null.js';
 
 const NULL = WARDEN_KINDS.null;
 const STEP = 1 / 60;

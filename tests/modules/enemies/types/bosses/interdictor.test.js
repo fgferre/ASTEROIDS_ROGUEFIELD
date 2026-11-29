@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../src/core/GameConstants.js';
-import { BOSS_KINDS, WARDEN_KINDS } from '../../../src/data/enemies/boss.js';
-import { wardenTransmission } from '../../../src/modules/ui/transmissions.js';
-import SentinelInterdictor from '../../../src/modules/enemies/types/SentinelInterdictor.js';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../../../../src/core/GameConstants.js';
+import { BOSS_KINDS, WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import SentinelInterdictor from '../../../../../src/modules/enemies/types/bosses/interdictor.js';
 
 const INTERDICTOR = BOSS_KINDS.interdictor;
 const STEP = 1 / 60;

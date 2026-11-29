@@ -1,7 +1,7 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
-import { BOSS_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { pullRocks } from '../boss/rockPull.js';
-import { BossEnemy } from './BossEnemy.js';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { pullRocks } from '../../boss/rockPull.js';
+import { BossEnemy } from '../BossEnemy.js';
 
 const MAW = BOSS_KINDS['quarry-maw'];
 const TAU = Math.PI * 2;

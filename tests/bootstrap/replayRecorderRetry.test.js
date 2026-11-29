@@ -13,9 +13,10 @@ describe('the run recording and a Retry', () => {
         getRunSeed: () => 7,
         getDifficulty: () => 'veteran',
         dateKey: null,
+        useReplay() {},
       },
       player: { stickSensitivity: 'medium' },
-      hangar: { getRunSetup: () => null },
+      hangar: { getRunSetup: () => null, useReplaySetup() {} },
     };
     const session = {
       replayRecorder: null,
@@ -23,7 +24,7 @@ describe('the run recording and a Retry', () => {
       services,
       getConfiguredHullId: () => 'interceptor',
     };
-    createReplayController({
+    const controller = createReplayController({
       eventBus,
       input: { setInputSource() {} },
       session,
@@ -31,7 +32,7 @@ describe('the run recording and a Retry', () => {
       ui: {},
       getStep: () => 0,
     });
-    return { eventBus, session };
+    return { eventBus, session, controller };
   };
 
   it('keeps the recording to the death on the death screen', () => {
@@ -46,6 +47,26 @@ describe('the run recording and a Retry', () => {
     eventBus.emit('game-started', {});
     eventBus.emit('player-died', {});
     eventBus.emit('session-retry-countdown', { remaining: 3 });
+    expect(session.replayRecorder).toBeNull();
+  });
+
+  // Nor a won run that went on into the Deep Field: the victory screen
+  // opens on the clock, and a replay never presses Continue.
+  it('drops it once a won run goes on', () => {
+    const { eventBus, session } = setup();
+    eventBus.emit('game-started', {});
+    eventBus.emit('run-continued', { fromLayer: 10 });
+    expect(session.replayRecorder).toBeNull();
+  });
+
+  // A replay watched after the viewer's own run: its end screen has nothing
+  // of the viewer's to save.
+  it('drops the run before when a replay starts', () => {
+    const { eventBus, session, controller } = setup();
+    eventBus.emit('game-started', {});
+    eventBus.emit('player-died', {});
+    controller.arm({ mode: 'normal', hull: null, hangar: null, stick: [] });
+    eventBus.emit('game-started', {});
     expect(session.replayRecorder).toBeNull();
   });
 });

@@ -112,7 +112,8 @@ describe('SectorScore', () => {
     expect(loaded).toContain(SECTOR_SCORES['debris-wake'].stage);
   });
 
-  it('debris-wake: two looping sources start together, loop as long as the track', async () => {
+  it('debris-wake two layers before its Warden: both tracks decode, start together, loop as long as the track', async () => {
+    score.followLayer(3);
     await score.start('debris-wake');
     const [stage, boss] = rec.sources;
     expect(rec.sources).toHaveLength(2);
@@ -140,7 +141,7 @@ describe('SectorScore', () => {
       stage,
       expect.any(ArrayBuffer)
     );
-    expect(rec.sources).toHaveLength(2);
+    expect(rec.sources).toHaveLength(1);
   });
 
   it("two quick picks on the map keep the second sector's music, even when the first pick's journey cue arrives last", async () => {
@@ -179,10 +180,11 @@ describe('SectorScore', () => {
       dense.stage,
       expect.any(ArrayBuffer)
     );
-    expect(rec.sources).toHaveLength(2);
+    expect(rec.sources).toHaveLength(1);
   });
 
   it('boss-warning plays the stinger and crossfades the boss in, the stage out', async () => {
+    score.followLayer(4);
     await score.start('debris-wake');
     const { bossFade, stageFade } = score._nodes;
     const before = rec.sources.length;
@@ -251,6 +253,7 @@ describe('SectorScore', () => {
   });
 
   it('a boss that spawns with no warning before it brings the boss layer in, without the stinger', async () => {
+    score.followLayer(5);
     await score.start('debris-wake');
     const before = rec.sources.length;
     score.onBossEvent('boss-spawned');
@@ -272,7 +275,7 @@ describe('SectorScore', () => {
     score.init(rec.context, target);
     await score.start('prime-gate');
     expect(score.active).toBe(true);
-    expect(rec.sources).toHaveLength(2);
+    expect(rec.sources).toHaveLength(1);
   });
 
   it('a slow stinger does not hold the music back; asked for before it arrived, it is skipped', async () => {
@@ -286,6 +289,7 @@ describe('SectorScore', () => {
       },
     });
     score.init(rec.context, target);
+    score.followLayer(4);
     await score.start('prime-gate');
     expect(score.active).toBe(true);
     expect(rec.sources).toHaveLength(2);
@@ -295,5 +299,108 @@ describe('SectorScore', () => {
     await vi.advanceTimersByTimeAsync(0);
     score.onBossEvent('boss-warning');
     expect(rec.sources).toHaveLength(3);
+  });
+
+  describe('the boss track decodes late', () => {
+    const LOOP = SECTOR_SCORES['debris-wake'].loopSeconds;
+    let load;
+    let release;
+    beforeEach(() => {
+      load = vi.fn(async (_context, url) => {
+        if (/-boss\.mp3/.test(url)) await release;
+        return { ...buffer(), url };
+      });
+      release = Promise.resolve();
+      score = new SectorScore({
+        mixer,
+        load,
+        fetchBytes: async () => new ArrayBuffer(8),
+      });
+      score.init(rec.context, target);
+    });
+    const bossLoads = () =>
+      load.mock.calls.filter(([, url]) => /-boss\.mp3/.test(url)).length;
+
+    it('only from two layers before the Warden, then joins the stage', async () => {
+      score.followLayer(1);
+      await score.start('debris-wake');
+      score.followLayer(2);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(bossLoads()).toBe(0);
+      expect(rec.sources).toHaveLength(1);
+      score.followLayer(3);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(bossLoads()).toBe(1);
+      expect(rec.sources).toHaveLength(2);
+    });
+
+    it('joins in phase with the stage, past its first loop', async () => {
+      await score.start('debris-wake');
+      const [stage] = rec.sources;
+      const [stageAt, stageOffset] = stage.start.mock.calls[0];
+      rec.context.currentTime = 5 + LOOP + 40.123;
+      score.followLayer(3);
+      await vi.advanceTimersByTimeAsync(0);
+      const [joinAt, offset] = rec.sources[1].start.mock.calls[0];
+      expect(joinAt).toBeCloseTo(rec.context.currentTime + 0.1, 9);
+      const stageAtJoin = (joinAt - stageAt) % LOOP;
+      expect(offset - stageOffset).toBeCloseTo(stageAtJoin, 9);
+      expect(rec.sources[1].loopEnd - rec.sources[1].loopStart).toBeCloseTo(
+        LOOP,
+        9
+      );
+    });
+
+    it('a warning before the boss is decoded leaves the stage playing, then crossfades once it joins', async () => {
+      let done;
+      release = new Promise((resolve) => (done = resolve));
+      await score.start('debris-wake');
+      const { bossFade, stageFade } = score._nodes;
+      score.onBossEvent('boss-warning');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(bossLoads()).toBe(1);
+      expect(stageFade.gain.setValueCurveAtTime).not.toHaveBeenCalled();
+      expect(bossFade.gain.setValueCurveAtTime).not.toHaveBeenCalled();
+      rec.context.currentTime = 9;
+      done();
+      await vi.advanceTimersByTimeAsync(0);
+      const [joinAt] = rec.sources.at(-1).start.mock.calls[0];
+      expect(joinAt).toBeCloseTo(9.1, 9);
+      const [values, at] = stageFade.gain.setValueCurveAtTime.mock.calls[0];
+      expect(values.at(-1)).toBeCloseTo(0);
+      expect(at).toBe(joinAt);
+      expect(bossFade.gain.setValueCurveAtTime.mock.calls[0][1]).toBe(joinAt);
+    });
+
+    it('a sector change or a stop lets go of both tracks; a boss decoded after it never plays', async () => {
+      let done;
+      release = new Promise((resolve) => (done = resolve));
+      score.followLayer(3);
+      const playing = score.start('debris-wake');
+      await vi.advanceTimersByTimeAsync(0);
+      score.stop();
+      done();
+      await playing;
+      await score.start('dense-core');
+      expect(
+        rec.sources.filter((source) => /debris-wake/.test(source.buffer.url))
+      ).toHaveLength(0);
+      score.stop();
+      expect(score._sources).toEqual([]);
+      expect(score._bossBuffer).toBeNull();
+      expect(score._bossFile).toBeNull();
+    });
+
+    it('a retry on the last layers decodes the boss with the stage again', async () => {
+      score.followLayer(4);
+      await score.start('debris-wake');
+      score.stop();
+      load.mockClear();
+      await score.start('debris-wake');
+      expect(bossLoads()).toBe(1);
+      expect(rec.sources.at(-1).start.mock.calls[0][0]).toBe(
+        rec.sources.at(-2).start.mock.calls[0][0]
+      );
+    });
   });
 });

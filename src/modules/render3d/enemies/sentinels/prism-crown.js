@@ -18,7 +18,7 @@ import {
 const GEM_CHARGE = [1.4, 2.2];
 const PANE_LIT = 0.85;
 
-export function createPrismCrown(sk) {
+export default function createPrismCrown(sk) {
   const {
     THREE,
     kit,

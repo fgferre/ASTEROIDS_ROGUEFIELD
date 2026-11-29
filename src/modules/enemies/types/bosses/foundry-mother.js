@@ -1,7 +1,7 @@
-import { BOSS_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { driftToCentre } from '../boss/drift.js';
-import { SHIP_REACH } from '../boss/playerTarget.js';
-import { BossEnemy } from './BossEnemy.js';
+import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { driftToCentre } from '../../boss/drift.js';
+import { SHIP_REACH } from '../../boss/playerTarget.js';
+import { BossEnemy } from '../BossEnemy.js';
 
 const MOTHER = BOSS_KINDS['foundry-mother'];
 const TAU = Math.PI * 2;

@@ -1,8 +1,8 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
-import { BOSS_KINDS, wardenComponents } from '../../../data/enemies/boss.js';
-import { angleBetween } from '../base/frontalShield.js';
-import { fieldSpan, pressBarrier, tickBarrier } from '../boss/barrier.js';
-import { BossEnemy } from './BossEnemy.js';
+import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { angleBetween } from '../../base/frontalShield.js';
+import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
+import { BossEnemy } from '../BossEnemy.js';
 
 const GATE = BOSS_KINDS.gatekeeper;
 const TAU = Math.PI * 2;
