@@ -209,7 +209,10 @@ describe('done: the content key', () => {
 
 // main() with fake steps: run() records the step and returns its status.
 const ALL = ['lint', 'format', 'changelog', 'test', 'build'];
-function runDone(repo, { argv = [], env = {}, failAt, during } = {}) {
+function runDone(
+  repo,
+  { argv = [], env = {}, failAt, during, duringBuild } = {}
+) {
   const steps = [];
   const printed = [];
   const result = main({
@@ -221,6 +224,7 @@ function runDone(repo, { argv = [], env = {}, failAt, during } = {}) {
       if (step === 'build') {
         mkdirSync(join(repo, 'dist'), { recursive: true });
         writeFileSync(join(repo, 'dist', 'index.html'), '');
+        duringBuild?.();
       }
       if (step === 'test') during?.();
       return step === failAt ? 2 : 0;
@@ -335,6 +339,23 @@ describe('done: the run', () => {
     });
     expect(changed.printed).toMatch(/não carimbado/);
     expect(existsSync(stampDir(repo))).toBe(false);
+  });
+
+  it('leaves dist unmarked when the content changes during a rebuild on a stamp', () => {
+    const repo = committedRepo();
+    const keyFile = join(repo, 'dist', '.done-key');
+    runDone(repo);
+    rmSync(keyFile);
+    const changed = runDone(repo, {
+      duringBuild: () => writeFileSync(join(repo, 'src', 'b.js'), 'mid-build'),
+    });
+    expect(changed).toMatchObject({
+      outcome: 'hit+rebuilt-not-marked (changed)',
+      code: 0,
+      steps: ['lint', 'format', 'changelog', 'build'],
+    });
+    expect(changed.printed).toMatch(/fica sem marca/);
+    expect(existsSync(keyFile)).toBe(false);
   });
 
   it('returns a failing step’s status and stamps nothing', () => {

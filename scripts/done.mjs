@@ -178,6 +178,17 @@ function writeBuiltKey(root, key) {
   writeFileSync(builtKeyFile(root), `${key}\n`);
 }
 
+// Whether the tree still is the one the key was taken from: an edit made
+// while a step ran must not leave that step's result marked with the old key.
+function unchanged(root, key) {
+  try {
+    return contentKey(root) === key;
+  } catch {
+    // a file vanished under another edit: the content changed
+    return false;
+  }
+}
+
 function runCommand(step, command, root) {
   process.stdout.write(`\n> ${command}\n`);
   return (
@@ -240,6 +251,13 @@ export function main({
       );
       const status = run('build', 'npm run build', root);
       if (status !== 0) return finish('fail at build', status);
+      if (!unchanged(root, key)) {
+        rmSync(builtKeyFile(root), { force: true });
+        print(
+          '\nbuild refeito, mas o conteúdo mudou durante ele: o dist/ fica sem marca\n'
+        );
+        return finish('hit+rebuilt-not-marked (changed)', 0);
+      }
       writeBuiltKey(root, key);
       return finish('hit+rebuilt', 0);
     }
@@ -266,13 +284,7 @@ export function main({
     );
     return finish('pass-not-stamped (GOLDEN_UPDATE)', 0);
   }
-  let after = null;
-  try {
-    after = contentKey(root);
-  } catch {
-    // a file vanished under another edit: the content changed
-  }
-  if (after !== key) {
+  if (!unchanged(root, key)) {
     rmSync(builtKeyFile(root), { force: true });
     print('\npassou, não carimbado: o conteúdo mudou durante a verificação\n');
     return finish('pass-not-stamped (changed)', 0);
