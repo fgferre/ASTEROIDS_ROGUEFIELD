@@ -10,9 +10,44 @@ const { version } = JSON.parse(
   readFileSync(new URL('./package.json', import.meta.url), 'utf8')
 );
 
+// What the published page may load (GitHub Pages sends no headers, so it is a
+// meta tag, first in the head). Only in the build: the dev server needs its
+// own inline styles and websocket. No inline script anywhere (index.html's
+// one is public/openingFit.js); inline styles are the HUD's <style> blocks and
+// the style attributes in markup the scripts build; data: images are the
+// smoothing pass's two textures (three's SMAAPass) and the remote link's noise
+// (ui/remoteLink.js). No workers, and blob: URLs are only file downloads.
+const CONTENT_SECURITY_POLICY = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "media-src 'self'",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+].join('; ');
+
+const contentSecurityPolicy = {
+  name: 'content-security-policy',
+  apply: 'build',
+  transformIndexHtml: () => [
+    {
+      tag: 'meta',
+      attrs: {
+        'http-equiv': 'Content-Security-Policy',
+        content: CONTENT_SECURITY_POLICY,
+      },
+      injectTo: 'head-prepend',
+    },
+  ],
+};
+
 export default defineConfig(({ mode }) => ({
   root: 'src', // Define a pasta raiz do projeto
   base: '/ASTEROIDS_ROGUEFIELD/', // Caminho base para GitHub Pages
+  plugins: [contentSecurityPolicy],
   // INFRA-03: defense-in-depth strip of dev debug globals. `__AUDIO_DEBUG_BUILD__`
   // is false in production builds so Vite dead-code-eliminates the body of
   // AudioSystem._exposeRandomDebugControls (assignment STRING removed, not just
