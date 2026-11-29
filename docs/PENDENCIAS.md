@@ -497,7 +497,12 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   dificuldade escolhidos valem para todos os pilotos do aparelho, como já era; com controle em tela baixa a faixa de
   botões some e cada botão mostra a própria letra. Diferente da maquete: o fundo é o 3D vivo, não uma foto; sem a
   sombra escura à esquerda (regra dele de 18/11). Conferido por teclado, mouse, toque imitado e controle imitado;
-  ninguém conferiu num celular nem num controle de verdade. Fecha quando ele jogar e disser.
+  ninguém conferiu num celular nem num controle de verdade. Em 29/11, depois do "Ainda não", ele passou a leitura do
+  Gemini sobre o menu construído: _"veja o que o gemini falou para vc:"_. Os quatro pontos conferidos e feitos: quem
+  nunca voou lê "Start Campaign" no lugar de Quick Launch, com a dica de boas-vindas contando as três telas; clicar ou
+  tocar de novo no setor escolhido avança; a linha do casco mostra só o casco escolhido e nenhum texto das três telas
+  é cortado; e as três sobras (o "Back to start" que pedia para apertar de novo, as linhas do piloto de quem assiste
+  na tela final de um replay, o replay que tocava de novo ao recarregar). Fecha quando ele jogar e disser.
 
 ## Som (palavras dele, 19/11)
 
