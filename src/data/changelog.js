@@ -65,6 +65,8 @@ export const NEXT = {
     "Start in the HUD editor no longer resumes the run and pauses it again in the same instant: it still asks to close the editor and lands on Resume, but the pause's close and open sounds no longer play there.", // not confirmed
     'What each screen is for the pad and for a screen change (its button hints, what B and LB/RB do, what closes when another screen shows) is now said in one row per screen, next to what it pauses; adding a screen no longer means editing three hand-kept lists. Every screen shows the same hints and does the same on B as before.', // not confirmed
     'Each game now gets its own message channel between its parts instead of one shared by the whole page, so two games built in one page or one test no longer hear each other; the game itself has one and behaves the same.', // not confirmed
+    "Reduce Motion now names each style that moves instead of testing every element of the page on every change, the HUD's in flight included; every animation and transition still takes no time, and the few it keeps still play.", // not confirmed
+    'The one big stylesheet is cut into a file per screen (menu, Hangar, Settings, pause, loading and so on), in the same order: the cut alone left the published styles byte for byte the same, and every screen looks the same.', // not confirmed
   ],
 };
 

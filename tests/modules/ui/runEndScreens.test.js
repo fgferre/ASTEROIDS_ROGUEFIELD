@@ -468,7 +468,7 @@ describe('Run end screens', () => {
 
   it('no flying tip is drawn behind an end screen, across its title', () => {
     const css = readFileSync(
-      new URL('../../../src/runEndScreens.css', import.meta.url),
+      new URL('../../../src/styles/runEndScreens.css', import.meta.url),
       'utf8'
     );
     const rule = css

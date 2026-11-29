@@ -1,0 +1,417 @@
+/* Hangar */
+.hangar-dialog {
+  width: min(860px, 94vw);
+  max-height: min(760px, 92vh);
+}
+
+/* The hull bay stays in view above the list; only the list scrolls. */
+.hangar-dialog .credits-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.hangar-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-2) 0 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-3);
+}
+
+.hangar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-inset);
+}
+
+.hangar-item.is-owned {
+  border-color: var(--accent-line);
+}
+
+.hangar-item__text {
+  flex: 1;
+}
+
+.hangar-item__name {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.hangar-item__effect {
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.hangar-item__action {
+  flex: 0 0 auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.hangar-item__owned {
+  color: var(--accent);
+  letter-spacing: 0.08em;
+}
+
+/* Hangar tabs: only the chosen panel shows */
+.hangar-dialog .credits-body[hidden] {
+  display: none;
+}
+
+/* Control: three columns, so each ladder (rerolls, banishes, seals) is a row;
+   the whole tab scrolls, rungs and the pickers under them together */
+.hangar-dialog .credits-body[data-hangar-panel='control'] {
+  overflow-y: auto;
+}
+
+.hangar-list--ladders {
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  flex: none;
+  overflow: visible;
+}
+
+.hangar-list--ladders .hangar-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.hangar-list--ladders .hangar-item__action {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+/* Under the control rungs: cards sealed and the Flight School's card */
+.hangar-launch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hangar-launch:empty {
+  display: none;
+}
+
+.hangar-launch__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.hangar-chip {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.hangar-chip.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hangar-chip:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A control rung or licence waiting for the one before it, or a medal */
+.hangar-item__locked {
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.hangar-license__kind {
+  text-transform: capitalize;
+  color: var(--text);
+}
+
+.hangar-license__switch {
+  min-width: 64px;
+}
+
+.hangar-license__switch.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* The medal wall: earned in gold, the rest dashed, the key medal in accent */
+.medal-wall {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-2) 0 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-2);
+}
+
+.medal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--xp) 45%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--xp) 6%, var(--panel-inset));
+}
+
+.medal .medal__glyph {
+  flex: 0 0 38px;
+  height: 38px;
+  font-size: 20px;
+}
+
+.medal__text {
+  min-width: 0;
+}
+
+.medal__title {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+.medal__desc {
+  margin-top: 2px;
+  font-size: var(--text-xs);
+  line-height: 1.25;
+  color: var(--text-dim);
+}
+
+.medal__reward {
+  margin-top: 3px;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--xp);
+}
+
+.medal.is-locked {
+  border-style: dashed;
+  border-color: var(--line);
+  background: transparent;
+}
+
+.medal.is-locked .medal__glyph {
+  color: var(--neutral);
+  text-shadow: none;
+  opacity: 0.55;
+}
+
+.medal.is-locked .medal__reward {
+  color: var(--text-dim);
+}
+
+.medal.is-key {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.medal.is-key .medal__reward {
+  color: var(--accent);
+}
+
+/* The Pressure ladder: one button per rung */
+.pressure-note {
+  font-size: var(--text-sm);
+  color: var(--text-dim);
+}
+
+.pressure-ladder {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--space-2) 0 0;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pressure-rung__pick {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--panel-inset);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pressure-rung__pick:hover:not(:disabled),
+.pressure-rung__pick:focus-visible {
+  border-color: var(--accent-line);
+}
+
+.pressure-rung.is-selected .pressure-rung__pick {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.pressure-rung__pick:disabled {
+  cursor: default;
+}
+
+.pressure-rung.is-locked .pressure-rung__pick {
+  border-style: dashed;
+  opacity: 0.55;
+}
+
+.pressure-rung__numeral {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  text-align: center;
+}
+
+.pressure-rung.is-selected .pressure-rung__numeral {
+  color: var(--accent);
+}
+
+.pressure-rung__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pressure-rung__name {
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pressure-rung__stats {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-dim);
+}
+
+.pressure-rung__pay {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--xp);
+}
+
+/* The hull view beside the hull buttons */
+.hangar-hull-bay {
+  order: -1;
+  flex: 0 0 auto;
+  display: flex;
+  gap: var(--space-3);
+}
+
+/* The stage with what the hull does under it (ui/hangar.js hullTraits): the
+   line comes out of the stage's height, so the list keeps its room. */
+.hangar-hull-view {
+  flex: 2;
+  min-width: 0;
+  height: clamp(150px, 28vh, 240px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.hangar-hull-info {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* Too long for one line, it breaks between the parts, never inside one. */
+.hangar-hull-info > span {
+  white-space: nowrap;
+}
+
+/* The menu's 3D hull, copied in from the menu canvas (MenuBackgroundSystem) */
+.hangar-hull-stage-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.hangar-hull-stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+
+/* A hovered locked hull: its silhouette in the stage, the price over it */
+.hangar-hull-lock {
+  position: absolute;
+  inset: auto 0 var(--space-2);
+  margin: 0;
+  color: var(--text-dim);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.hangar-hulls {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.hangar-hull {
+  flex: 1;
+  appearance: none;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.hangar-hull.is-active {
+  border-color: var(--accent);
+  box-shadow: var(--glow-accent);
+}
+
+.hangar-hull:disabled,
+.menu-ship-selector__option.is-locked {
+  color: var(--text-dim);
+  border-style: dashed;
+  cursor: not-allowed;
+}

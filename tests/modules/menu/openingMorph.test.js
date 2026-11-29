@@ -63,7 +63,7 @@ describe('opening morph geometry', () => {
     const html = readFileSync('src/index.html', 'utf8');
     const start = html.indexOf('class="pipo-brand opening__brand"');
     const scene = html.slice(start, html.indexOf('<span>presents', start));
-    const css = readFileSync('src/style.css', 'utf8');
+    const css = readFileSync('src/styles/loadingMarkScene.css', 'utf8');
     const moving = [
       ...css.matchAll(
         /\.opening__brand \.(om-[\w-]+) \{\n[^}]*animation-name/g

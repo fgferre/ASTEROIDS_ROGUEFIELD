@@ -167,7 +167,7 @@ describe('chest ceremony', () => {
 
   it('with Reduce Flashing a card fades in, without the flash', () => {
     const css = readFileSync(
-      new URL('../../../src/cardScreens.css', import.meta.url),
+      new URL('../../../src/styles/cardScreens.css', import.meta.url),
       'utf8'
     );
     const name = css.match(

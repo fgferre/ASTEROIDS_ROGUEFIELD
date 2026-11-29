@@ -1,0 +1,220 @@
+/* Reduce Motion (Settings → Accessibility; SettingsPanel sets html's
+   data-motion and body.motion-reduced together): every animation and
+   transition takes no time and runs once. The rule names each selector that
+   sets an animation or transition (in the stylesheets and in the HUD's style
+   strings, one group per file) instead of `*`, which the browser tried against
+   every element on every style change, the HUD's in flight included. One
+   :where() per selector keeps each line in its class's bucket (a key that is
+   an :is() list gets a line per member, for the same reason) and weighs what
+   `html[data-motion='reduced'] *` weighed, (0,1,1): the few !important rules
+   that keep a motion under Reduce Motion (the Press Start blink, the refused
+   buttons' glow) still win. A `*` selector that only sets `animation: none`
+   needs no line: none already is what this forces.
+   tests/process/reducedMotion.test.js keeps the list whole. */
+/* base.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.screen),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.screen.hidden),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen.hidden),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.btn),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-screen__button),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.settings-close-btn),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.credits-close-btn),
+/* loadingOpening.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__stars),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__stars--far),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__stars--near),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__rock),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__rock polygon),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__rock:nth-child(1)),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__rock:nth-child(2)),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__rock:nth-child(3)),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__rock:nth-child(4)),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__studio),
+/* loadingMarkScene.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-rx),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-ry),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-rs),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-squash),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-tilt),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-shell),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-hole),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-antpos),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-ant),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-face),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-eyes),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-smile),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-o),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-oring),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-p1),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-i),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-p2),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__brand .om-idot),
+/* loadingRoute.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__trail),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__track),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__ship),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__ship .opening__jet),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__line),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening__continue),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--ready .opening__continue),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--leaving),
+/* startGate.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.opening-morph),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--asleep .loading-screen__press-start),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--starting),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--starting.hidden),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--starting .loading-screen__press-start),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.loading-screen--starting .loading-screen__gate),
+/* cinematics.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.skip-hold),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.skip-hold.is-showing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.skip-hold.is-covered),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.motion-reduced .skip-hold),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link)::before,
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link__lines),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link__line),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link--clearing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link--clearing)::before,
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body:not(.motion-reduced) .loading-screen__press-start),
+/* menu.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-ship-selector__option),
+/* settings.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.settings-segment),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.settings-binding-btn),
+/* credits.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.end-credits__roll.is-rolling),
+/* menuCampaign.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.campaign-node.is-next .campaign-node__dot),
+/* menuMission.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-tip:not([hidden])),
+/* gameUi.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.touch-btn.is-refused),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html[data-motion='reduced'] .touch-btn.is-refused),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.motion-reduced .touch-btn.is-refused),
+/* cardScreens.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.card),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.touch-play #levelup-screen .card__more i),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.card.is-entering),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.card.is-picked),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.card.is-dismissed),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(#levelup-screen.is-leaving),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(#levelup-screen.is-leaving .lu-head),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(#levelup-screen.is-leaving .levelup-actions),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.card.is-revealing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.flashing-reduced .card.is-revealing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.chest-continue),
+/* runEndScreens.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.end-btn),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.ending-option),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.game-field.is-severed .game-field__dim),
+/* hud/editor/editorStyles.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hed-frame),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html:not([data-motion='reduced']) .hed-frame.is-grabbed),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hed-panel),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hed-btn),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hed-insp),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hed-toast),
+/* hud/hudStyles.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hud-panel),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.ins-glance),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.ins-demand),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html:not([data-motion='reduced']) body:not(.motion-reduced) .ins-pulse),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.next-wave-box),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.next-wave-box.visible .next-wave-timer),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hud-frame),
+:is(html[data-motion='reduced'], body.motion-reduced) :where([data-slot='hull-ring']),
+:is(html[data-motion='reduced'], body.motion-reduced) :where([data-slot='recharges']),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hud-direction),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.flashing-reduced .transmission.is-showing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html:not([data-motion='reduced']) .damage-arc.is-on),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.layer-banner.is-showing .layer-banner__title),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.layer-banner.is-showing .layer-banner__line),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.layer-banner.is-leaving),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-intro.is-leaving),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.letterbox)::before,
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.letterbox)::after,
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.letterbox.is-showing)::before,
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.letterbox.is-showing)::after,
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-intro.is-showing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-intro.is-showing .boss-intro__line),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.transmission.is-showing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.transmission.is-leaving),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.onboarding-tip.is-showing),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.onboarding-tip.is-leaving),
+/* hud/instruments/build/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.dash-chip.is-ready),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.weapon-chip.is-beam),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.weapon-chip.is-beam .beam-pip),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.evo-chip),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.buff-chip),
+/* hud/instruments/feed/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.feed-row),
+/* hud/instruments/feed/instrument.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.ins-feed .feed-row),
+/* hud/instruments/hull-ring/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.lowhp-vignette),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.lowhp-vignette.is-low),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.lowhp-vignette.is-critical),
+/* hud/instruments/hull-ring/instrument.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hr-dark),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hr-ring),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hr.is-glitching .hr-glitch i),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.hr-glitch i:nth-child(2)),
+/* hud/instruments/radar/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.radar-sweep),
+/* hud/instruments/radar/tactical.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.rt-frame),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.rt[data-mode='threat'] .rt-frame),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html:not([data-motion='reduced']) body:not(.motion-reduced) .rt .rt-sweep),
+/* hud/instruments/recharges/instrument.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.rc-dash),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.rc-shield),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html:not([data-motion='reduced']) body:not(.motion-reduced) .rc .is-ready),
+/* hud/instruments/run-info/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.combo-val),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.combo-box.pulse),
+/* hud/instruments/vitals/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.bar-segment),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.numeric-text),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.glitch-text),
+/* hud/instruments/vitals/instrument.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.vt.is-installing .vt-install),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html[data-motion='reduced'] .vt.is-installing .vt-install),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.motion-reduced .vt.is-installing .vt-install),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.vt.is-refused .vt-shield-readout),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.vt.is-refused .vt-locked),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html[data-motion='reduced'] .vt.is-refused .vt-shield-readout),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(html[data-motion='reduced'] .vt.is-refused .vt-locked),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.motion-reduced .vt.is-refused .vt-shield-readout),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(body.motion-reduced .vt.is-refused .vt-locked),
+/* hud/instruments/warden/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-area),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-fill),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-area.is-hit .boss-fill),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-area.is-critical .boss-fill),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.boss-seg.is-current),
+/* hud/instruments/warden/instrument.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.wd),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.wd-seg i),
+/* hud/instruments/xp/classic.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.wave-indicator),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.wave-content),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.xp-fill),
+/* hud/instruments/xp/instrument.js */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.xpl-bar i) {
+  animation-duration: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0ms !important;
+  transition-delay: 0ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* The ending's HUD fade (runEndScreens.css) reaches every child of #hud-layer,
+   which has no class to bucket by: its time is a token, zeroed here on the
+   layer and inherited by the children. */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(#hud-layer) {
+  --ending-hud-fade: 0ms;
+}
