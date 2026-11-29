@@ -128,8 +128,7 @@
   color: var(--text-dim);
 }
 
-.door-notice [hidden],
-.prep-links [hidden] {
+.door-notice [hidden] {
   display: none;
 }
 

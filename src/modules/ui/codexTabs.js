@@ -1,9 +1,13 @@
 // src/modules/ui/codexTabs.js
 
-// The Codex screen's two tabs, ENEMIES and ACHIEVEMENTS: markup and count
-// line for each. CodexScreen wires the tab buttons and the keys.
+// The Codex screen's three tabs, ENEMIES, ACHIEVEMENTS and the WAKE LOG
+// (the story so far, moved here from the menu: Felipe's pick C, 28/11):
+// markup and count line for each. CodexScreen wires the tab buttons and the
+// keys.
 
-export const CODEX_TABS = ['enemies', 'achievements'];
+import { wakeLogEntries, wakeTranscript } from './CampaignMap.js';
+
+export const CODEX_TABS = ['enemies', 'achievements', 'log'];
 
 const MONTHS = [
   'Jan',
@@ -80,8 +84,55 @@ export function achievementCardMarkup(entry) {
     </div></li>`;
 }
 
-/** List markup, count line and list label for a Codex tab. */
-export function codexTabView(tab, { enemies, achievements }) {
+/**
+ * The Wake Log: its entries, the next sector not flown yet and the line that
+ * opens every transmission heard so far; `reading`, those transmissions by
+ * sector, with the line back to the log.
+ */
+function wakeLogMarkup(records, reading) {
+  const transcript = wakeTranscript(records);
+  const count = transcript.reduce((n, { lines }) => n + lines.length, 0);
+  const toggle = (text) =>
+    `<li class="codex-log__more"><button type="button" class="codex-log__toggle" data-codex-log-toggle>${text}</button></li>`;
+  if (reading) {
+    const groups = transcript.map(
+      ({ sector, lines }) => `<li class="codex-log__entry">
+        <h3 class="codex-log__title">${sector}</h3>${lines
+          .map(
+            ({ speaker, text }) =>
+              `<p class="codex-log__line"><span class="codex-log__speaker">${speaker}</span> — ${text}</p>`
+          )
+          .join('')}</li>`
+    );
+    return [...groups, toggle('Back to log')].join('');
+  }
+  const { entries, next } = wakeLogEntries(records);
+  return [
+    ...entries.map(
+      ({ title, text }) => `<li class="codex-log__entry">
+        <h3 class="codex-log__title">${title}</h3>
+        <p class="codex-log__text">${text}</p></li>`
+    ),
+    ...(next
+      ? [`<li class="codex-log__next">${next.title} — not flown yet</li>`]
+      : []),
+    ...(count ? [toggle(`Transmissions logged: ${count} · Read again`)] : []),
+  ].join('');
+}
+
+/** List markup, count line and list label for a Codex tab; the Wake Log
+ * reads `records`, `reading` its transmissions. */
+export function codexTabView(
+  tab,
+  { enemies, achievements, records, reading = false }
+) {
+  if (tab === 'log') {
+    return {
+      markup: wakeLogMarkup(records, reading),
+      count: 'What we know so far',
+      label: 'Wake Log',
+    };
+  }
   if (tab === 'achievements') {
     const unlocked = achievements.filter((entry) => entry.unlockedAt).length;
     return {

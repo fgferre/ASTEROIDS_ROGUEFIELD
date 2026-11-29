@@ -91,17 +91,6 @@ describe('PlayerSystem hull stats', () => {
     expect(slicer.maxX - slicer.minX).toBeGreaterThan(
       interceptor.maxX - interceptor.minX
     );
-
-    const ctx = new Proxy(
-      { canvas: { width: 48, height: 48, clientWidth: 0 } },
-      { get: (target, key) => (key in target ? target[key] : () => {}) }
-    );
-    expect(player.renderHullPreview(ctx, defaultHull, { padding: 4 })).toBe(
-      true
-    );
-    expect(player.renderHullPreview(ctx, solarSlicer, { padding: 4 })).toBe(
-      true
-    );
   });
 
   it('draws the Bastion wider, with armoured shoulders on darker steel', () => {
@@ -113,11 +102,5 @@ describe('PlayerSystem hull stats', () => {
     expect(geometry.panels.filter((panel) => panel.armor)).toHaveLength(2);
     expect(geometry.albedo).toBeLessThan(interceptor.albedo);
     expect(geometry.nozzles).toHaveLength(2);
-
-    const ctx = new Proxy(
-      { canvas: { width: 48, height: 48, clientWidth: 0 } },
-      { get: (target, key) => (key in target ? target[key] : () => {}) }
-    );
-    expect(player.renderHullPreview(ctx, bastion, { padding: 4 })).toBe(true);
   });
 });

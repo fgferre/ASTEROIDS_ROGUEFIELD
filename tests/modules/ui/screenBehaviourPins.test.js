@@ -4,7 +4,9 @@
 // values were written from the code before the screens' declaration
 // (services/session/runHolds.js) replaced its hand-kept lists, and must not
 // change with it. The screens are the input layers' names in src/ and the
-// menu under none; nothing here is read from the declaration.
+// menu under none; nothing here is read from the declaration. The menu has
+// three steps since Felipe's pick C (28/11): 'menu' here is its Destination,
+// the step with the mode tabs; its first step's B is pinned on its own.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDomStubs } from '../../__helpers__/domStubs.js';
@@ -91,7 +93,7 @@ const STICKS = [
 // Each screen's own rows between A and the sticks (before the change).
 const OWN = {
   menu: [
-    ['B', 'Title'],
+    ['B', 'Back'],
     ['LB RB', 'Mode'],
   ],
   hangar: [
@@ -118,7 +120,7 @@ const plainHints = (id) =>
 
 // What B and LB / RB do on each screen (before the change).
 const BACK = {
-  menu: ['ui.eventBus.emit("gamepad-menu-back")'],
+  menu: ['ui.mainMenu.back()'],
   hangar: ['ui.hangarScreen.closeHangar()'],
   codex: ['ui.codexScreen.closeCodex()'],
   settings: ['ui.settingsPanel.closeSettingsPanel()'],
@@ -156,8 +158,14 @@ describe('every screen keeps its pad hints, B and LB/RB', () => {
   });
   afterEach(() => restoreDom());
 
-  // The pad's nav on `id` (a layer pushed, or the menu under none).
-  function navOn(id, settingsPanel = { capturing: false }) {
+  // The pad's nav on `id` (a layer pushed, or the menu under none, on its
+  // step `menuStep`).
+  function navOn(
+    id,
+    settingsPanel = { capturing: false },
+    menuStep = 'dest',
+    short = false
+  ) {
     if (id !== 'menu') {
       inputLayers.push({ name: id, passes: [], element: node([], id) });
     }
@@ -168,11 +176,38 @@ describe('every screen keeps its pad hints, B and LB/RB', () => {
             ? new Proxy(settingsPanel, {
                 get: (t, p) => (p in t ? t[p] : target.settingsPanel[p]),
               })
-            : target[prop],
+            : prop === 'mainMenu'
+              ? new Proxy(target.mainMenu, {
+                  get: (t, p) =>
+                    p === 'step'
+                      ? menuStep
+                      : p === 'shortWindow'
+                        ? () => short
+                        : t[p],
+                })
+              : target[prop],
       })
     );
     return nav;
   }
+
+  it("menu's first step: B goes to the title, no LB / RB", () => {
+    const nav = navOn('menu', { capturing: false }, 'home');
+    nav.refreshHints();
+    expect(strip.innerHTML).toBe(
+      markup([['A', 'Select'], ['B', 'Title'], ...STICKS])
+    );
+    nav.handle('back');
+    nav.handle('tabNext');
+    expect(log).toEqual(['ui.eventBus.emit("gamepad-menu-back")']);
+  });
+
+  // A window under 501 px tall has no band for it: the menu's controls
+  // carry their own pad glyphs (MainMenu.shortWindow).
+  it('menu on a short window: no strip', () => {
+    navOn('menu', { capturing: false }, 'dest', true).refreshHints();
+    expect(strip.hidden).toBe(true);
+  });
 
   it.each(SCREENS)('%s: the strip with nothing focused', (id) => {
     navOn(id).refreshHints();
@@ -311,13 +346,7 @@ describe('every screen change does what it did', () => {
     'ui.hangarScreen.closeHangar()',
     'ui.runEndScreens.markClosed()',
   ];
-  const MENU_SHOWN = [
-    'ui.mainMenu.requestMenuShipSelectorRefresh()',
-    'ui.mainMenu.refreshMenuStatus()',
-    'ui.mainMenu.refreshBossRushLock()',
-    'ui.campaignMap.menuShown()',
-    'ui.refreshMenuTips()',
-  ];
+  const MENU_SHOWN = ['ui.mainMenu.menuShown()', 'ui.refreshMenuTips()'];
   const hideAll = (keep) =>
     PAGE.filter((id) => `${id}-screen` !== keep).map(
       (id) => `#${id}-screen+hidden`

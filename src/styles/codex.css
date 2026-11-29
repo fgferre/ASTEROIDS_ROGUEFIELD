@@ -213,3 +213,64 @@
 .achievement-card.is-locked .achievement-card__status {
   color: var(--text-dim);
 }
+
+/* The Wake Log tab (ui/codexTabs.js): the story so far, one entry a sector
+   won, read in one column; or every transmission heard, by sector. */
+#codex-list[aria-label='Wake Log'] {
+  grid-template-columns: minmax(0, 46rem);
+  justify-content: center;
+}
+
+.codex-log__entry {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.codex-log__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+
+.codex-log__text,
+.codex-log__line {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+
+.codex-log__speaker {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.codex-log__next {
+  font-size: var(--text-md);
+  font-style: italic;
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
+.codex-log__toggle {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.codex-log__toggle:hover {
+  color: var(--text);
+}
+
+.codex-log__toggle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}

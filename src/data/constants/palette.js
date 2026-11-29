@@ -34,9 +34,6 @@ export const KEY_LIGHT_DIR = Object.freeze({
   y: Math.sin(KEY_LIGHT_ANGLE),
 });
 
-// Fill light from the field (cool blue) as an rgba string at low alpha.
-export const FILL_LIGHT = 'rgba(80, 120, 200, 0.18)';
-
 /** `#rrggbb` → `rgba(r, g, b, a)` */
 export function withAlpha(hex, alpha) {
   const h = hex.replace('#', '');

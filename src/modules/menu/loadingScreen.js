@@ -137,8 +137,10 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
 
   // Escape with nothing open, the game's name or the idle time takes the menu
   // back to the gate. A menu key (input/inputLayers.js): with a screen open
-  // its Escape closes that screen, and only that. Not while the remote link
-  // covers the menu (inert): the run is starting.
+  // its Escape closes that screen, and only that; on the menu's second or
+  // third step it goes back one step (ui/MainMenu.js, which takes the key
+  // first). Not while the remote link covers the menu (inert): the run is
+  // starting.
   let watching = false;
   let lastInput = 0;
   const input = () => (lastInput = performance.now());
@@ -153,7 +155,13 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
     inputLayers.addBase((event) => {
       input();
       // A held Escape's repeats: its first press closed a panel, only that.
-      if (event.key === 'Escape' && !event.repeat && onMenu() && !panelOpen())
+      if (
+        event.key === 'Escape' &&
+        !event.repeat &&
+        !event.defaultPrevented &&
+        onMenu() &&
+        !panelOpen()
+      )
         backToGate();
     });
     for (const type of ['pointerdown', 'pointermove', 'wheel']) {
@@ -433,11 +441,9 @@ function loadingLayer(name, onKey) {
 }
 
 // Something over the menu that Escape closes first: a screen on the input
-// layer stack (Settings, Credits, Codex, Hangar, the pilots), a dialog or
-// the phone's Wake log.
+// layer stack (Settings, Credits, Codex, Hangar, the pilots) or a dialog.
 function panelOpen() {
   if (inputLayers.top()) return true;
-  if (document.querySelector('.is-log-open')) return true;
   return Array.from(
     document.querySelectorAll('.screen--overlay, [aria-modal="true"]')
   ).some((el) => !el.closest('.hidden'));

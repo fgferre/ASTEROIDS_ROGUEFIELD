@@ -1,106 +1,5 @@
-/* Campaign tab (ui/CampaignMap.js): the chapter's sectors in the mode panel,
-   the Ring's chapters in a row under it, the Wake log beside the hull */
-.campaign-log {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 7.5rem;
-  max-height: 220px;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--panel-inset);
-}
-
-.campaign-log__heading {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--text);
-}
-
-.campaign-log__sub {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-dim);
-}
-
-.campaign-log__body {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding-right: var(--space-2);
-  /* It opens scrolled to the newest entry: the older text fades out above. */
-  mask-image: linear-gradient(transparent, #000 var(--space-6));
-}
-
-.campaign-log__entry {
-  display: grid;
-  gap: var(--space-1);
-}
-
-.campaign-log__title {
-  font-family: var(--font-display);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--accent);
-}
-
-.campaign-log__text {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  color: var(--text-dim);
-}
-
-.campaign-log__next {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-style: italic;
-  color: var(--text-dim);
-  opacity: 0.7;
-}
-
-.campaign-log__toggle {
-  align-self: start;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--text-dim);
-  cursor: pointer;
-}
-
-.campaign-log__toggle:hover {
-  color: var(--text);
-}
-
-.campaign-log__toggle:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-
-.campaign-log__line {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.4;
-  color: var(--text-dim);
-}
-
-.campaign-log__speaker {
-  font-weight: 700;
-  color: var(--text);
-}
-
+/* The Destination's Campaign tab (ui/CampaignMap.js): the Ring's chapters
+   in a row, the selected chapter's sectors under it */
 .campaign-map {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -220,9 +119,15 @@ button.campaign-node {
 }
 
 .campaign-detail__line {
+  min-height: 20px;
   margin: 0;
   font-size: var(--text-md);
   color: var(--text-dim);
+}
+
+/* A locked sector: what unlocks it. */
+.campaign-detail__line.is-lock {
+  color: var(--amber);
 }
 
 /* The selected chapter's sectors, one row each */
@@ -233,16 +138,17 @@ button.campaign-node {
 
 .campaign-sector {
   display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 1.2fr) 4.5rem minmax(
+  grid-template-columns: 1.4rem minmax(0, 1.3fr) minmax(0, 1.2fr) 4.2rem minmax(
       0,
-      1.1fr
+      1.2fr
     );
   align-items: baseline;
   gap: var(--space-3);
+  min-height: 44px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: rgb(6 10 18 / 0.55);
   color: var(--text);
   font-family: var(--font-ui);
   font-size: var(--text-sm);
@@ -267,6 +173,7 @@ button.campaign-node {
 
 .campaign-sector__name {
   font-weight: 700;
+  text-transform: uppercase;
 }
 
 .campaign-sector__boss,
@@ -343,7 +250,7 @@ button.campaign-node {
 
 .campaign-sector.is-selected {
   border-color: var(--accent-line);
-  background: var(--accent-soft);
+  background: color-mix(in srgb, var(--accent) 12%, rgb(6 10 18 / 0.7));
 }
 
 .campaign-sector:focus-visible {

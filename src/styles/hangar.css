@@ -409,8 +409,7 @@
   box-shadow: var(--glow-accent);
 }
 
-.hangar-hull:disabled,
-.menu-ship-selector__option.is-locked {
+.hangar-hull:disabled {
   color: var(--text-dim);
   border-style: dashed;
   cursor: not-allowed;

@@ -1,10 +1,12 @@
 // src/modules/ui/CodexScreen.js
 //
-// The Codex overlay over the main menu: the ENEMIES and ACHIEVEMENTS tabs,
-// switched by click, the arrow keys or the pad's shoulder buttons; closes on
-// its buttons, a backdrop click or Escape and gives the focus back.
+// The Codex overlay over the main menu ("Codex & Log"): the ENEMIES,
+// ACHIEVEMENTS and WAKE LOG tabs, switched by click, the arrow keys or the
+// pad's shoulder buttons; closes on its buttons, a backdrop click or Escape
+// and gives the focus back.
 
 import { adjacentCodexTab, codexTabView } from './codexTabs.js';
+import { loadRecords } from '../../services/runRecords.js';
 import { inputLayers } from '../input/inputLayers.js';
 
 export class CodexScreen {
@@ -22,6 +24,8 @@ export class CodexScreen {
     this.codex = codex;
     this.achievements = achievements;
     this.codexState = { isOpen: false, trigger: null, tab: 'enemies' };
+    // The Wake Log shows every transmission heard instead of its entries.
+    this.reading = false;
     // Open, on the input layer stack: Escape closes it, the arrows switch
     // tabs. The pause key still goes to the game, which ignores it on the menu.
     this.inputLayer = {
@@ -59,6 +63,11 @@ export class CodexScreen {
     );
     refs.overlay.addEventListener('click', (event) => {
       if (event.target === refs.overlay) this.closeCodex();
+      if (event.target.closest?.('[data-codex-log-toggle]')) {
+        this.reading = !this.reading;
+        this.showCodexTab('log');
+        refs.list.querySelector('[data-codex-log-toggle]')?.focus();
+      }
     });
     refs.tabs.forEach((button) =>
       button.addEventListener('click', () =>
@@ -72,10 +81,14 @@ export class CodexScreen {
     const view = codexTabView(tab, {
       enemies: this.codex().getEntries(),
       achievements: this.achievements().getEntries(),
+      records: loadRecords(),
+      reading: this.reading,
     });
     refs.list.innerHTML = view.markup;
     refs.list.setAttribute('aria-label', view.label);
-    refs.list.scrollTop = 0;
+    // The log opens on its newest entry; the rest from their top.
+    refs.list.scrollTop =
+      tab === 'log' && !this.reading ? refs.list.scrollHeight : 0;
     refs.count.textContent = view.count;
     refs.tabs.forEach((button) => {
       const active = button.dataset.codexTab === tab;
@@ -93,6 +106,7 @@ export class CodexScreen {
       trigger: document.activeElement,
       tab: 'enemies',
     };
+    this.reading = false;
     inputLayers.push(this.inputLayer);
     this.showCodexTab('enemies');
     this.showScreen('codex', { overlay: true, show: true });

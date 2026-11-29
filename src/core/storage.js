@@ -26,6 +26,7 @@ export const SLOT_KEYS = Object.freeze([
   'roguefield:codex:v1',
   'roguefield:daily:v1',
   'roguefield:onboarding:v1',
+  'roguefield:launch:v1', // the menu's Quick Launch (ui/quickLaunch.js)
 ]);
 
 function browserStorage() {

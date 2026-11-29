@@ -27,6 +27,7 @@ export const NEXT = {
     'Save replay, on the death, victory and pause screens, keeps your run as a file, its Retry, the build carried into the next sector and the Deep Field included; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
   ],
   improved: [
+    'The main menu is now three calm screens: the first has Quick Launch, which flies your last choice again in one press, remembers where each pilot last flew and, after a sector won, offers the next one; Play leads to the mode and the sector, then to the ship, the difficulty, the Seal and the Flight School card, chosen right there before Launch. The Wake Log is read in Codex & Log, and every screen of the menu fits a phone held sideways.', // not confirmed
     'The game downloads about 160 kB less of its 3D library on a first visit: it now brings only the parts it uses.', // not confirmed
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
