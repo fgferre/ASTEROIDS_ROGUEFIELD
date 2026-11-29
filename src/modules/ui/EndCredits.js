@@ -3,8 +3,10 @@
 // The end credits after the campaign's last ending: the names roll up slowly
 // over the field, the support line and Continue stay at the bottom; Continue,
 // Enter or Escape ends them and hands over to the final card. Announced as the
-// 'end-credits' overlay, so a track can be tied to it.
+// 'end-credits' overlay, so a track can be tied to it. The roll stops while
+// Settings is up over it (core/sceneClock.js) and goes on when it closes.
 
+import { sceneClock } from '../../core/sceneClock.js';
 import { inputLayers } from '../input/inputLayers.js';
 
 export class EndCredits {
@@ -18,6 +20,7 @@ export class EndCredits {
     this.showScreen = showScreen;
     this.announceVisibility = announceVisibility;
     this.onDone = null;
+    this.unhearScene = null;
     // Rolling, on the input layer stack: Enter or Escape ends them. The pause
     // key still goes to the game, which ignores it after a win.
     this.inputLayer = {
@@ -47,22 +50,32 @@ export class EndCredits {
       return;
     }
     this.onDone = onDone;
-    inputLayers.push(this.inputLayer);
+    this.unhearScene = sceneClock.onChange((paused) => this.holdRoll(paused));
     roll?.classList.remove('is-rolling');
     void roll?.offsetWidth; // restart the roll's animation
     roll?.classList.add('is-rolling');
+    inputLayers.push(this.inputLayer);
+    this.holdRoll(sceneClock.paused);
     this.showScreen('end-credits', { overlay: true, show: true });
     this.announceVisibility(true, { source: 'ending' });
-    // Rolled on under Settings (act 2 ended there): the focus stays in it.
+    // Rolled on under Settings: the focus stays in it.
     if (!inputLayers.covered(this.inputLayer)) {
       continueBtn?.focus({ preventScroll: true });
     }
+  }
+
+  // The roll stands still (Settings over it) or rolls on.
+  holdRoll(paused) {
+    const { roll } = this.refs;
+    if (roll) roll.style.animationPlayState = paused ? 'paused' : '';
   }
 
   finish() {
     const onDone = this.onDone;
     if (!onDone) return;
     this.onDone = null;
+    this.unhearScene();
+    this.holdRoll(false);
     inputLayers.remove(this.inputLayer);
     this.showScreen('end-credits', { overlay: true, show: false });
     this.announceVisibility(false, { source: 'ending' });

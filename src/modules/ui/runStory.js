@@ -13,6 +13,7 @@ import { localLayer, sectorTitle } from '../../data/sectors.js';
 import { STORY } from '../../data/story.js';
 import { resolveService } from '../../core/serviceUtils.js';
 import { FIRST_RUN_MODE } from '../../core/runMode.js';
+import { sceneClock } from '../../core/sceneClock.js';
 import {
   bossRushTransmission,
   chapterTransmission,
@@ -81,14 +82,14 @@ export function queueTransmission(ui, entry, { interrupt = false } = {}) {
   if (ui.transmissionRaf) {
     return;
   }
-  // Wall-clock UI timing like the HUD banners: it keeps playing while the
-  // run is paused, dead or won.
+  // On the scene clock (core/sceneClock.js): it keeps playing while the
+  // run is paused, dead or won, and holds only under Settings over a scene.
   const tick = () => {
     if (ui.transmissions !== queue) {
       ui.transmissionRaf = null;
       return;
     }
-    queue.update(performance.now(), ui.prefersReducedMotion());
+    queue.update(sceneClock.now(), ui.prefersReducedMotion());
     ui.transmissionRaf = queue.active
       ? window.requestAnimationFrame(tick)
       : null;

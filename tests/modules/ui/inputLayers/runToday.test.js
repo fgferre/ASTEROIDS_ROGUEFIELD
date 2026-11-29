@@ -268,13 +268,22 @@ pinTable(
   ]
 );
 
-// Every key stops at the skip hold (window capture); Space and Start are its
-// own. The pad's View still opens Settings over the scene (not over the
-// ending's acts).
+// Every key stops at the skip hold (window capture) but Settings' own (F10),
+// which opens it over the scene as the pad's View does; Space and Start are
+// the skip hold's own.
 pinTable("a cinematic's skip hold over the flight", startCinematic, [
   ['Escape', { sent: {}, prevented: true }],
   ['Enter', { sent: {}, prevented: true }],
-  ['F10', { sent: {}, prevented: true }],
+  [
+    'F10',
+    {
+      top: 'settings',
+      focus: 'settings:game',
+      settings: true,
+      sent: { 'settings-menu-requested': 1 },
+      prevented: false,
+    },
+  ],
   ['KeyP', { sent: {}, prevented: true }],
   ['Digit1', { sent: {}, prevented: true }],
   ['Space', { nextLine: 1, sent: {}, prevented: true }],

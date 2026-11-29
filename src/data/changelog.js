@@ -23,7 +23,8 @@
 export const NEXT = {
   new: [],
   improved: [
-    "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene: the scene plays on under it, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
+    "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
+    'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
   ],
   fixed: [
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed

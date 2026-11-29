@@ -13,9 +13,10 @@ import {
 } from '../../../src/modules/ui/transmissions.js';
 
 // Settings over the ending's acts, opened by the pad as over every scene:
-// the act plays on under it, the run is not paused, the skip does nothing,
-// and the screen the act's end opens goes under Settings, hearing nothing
-// until it closes. The real cinematics and skip hold on the screens' rig.
+// the act stops under it (core/sceneClock.js) and goes on when it closes,
+// the run is not paused, the skip does nothing, and a screen opened under
+// it (the choice of an act already over) hears nothing until it closes.
+// The real cinematics and skip hold on the screens' rig.
 
 const actMs = (beats, lines) =>
   beats.reduce((sum, beat) => sum + beatTiming(beat, lines).durationMs, 0);
@@ -82,15 +83,34 @@ describe("Settings over the ending's acts", () => {
     expect(cinematics.act.at).toBe(0);
   });
 
-  it('act 1 ending under Settings opens the choice under it: no key, pad or confirm picks until Settings closes', async () => {
+  it('act 1 stops under Settings for as long as it is up, and goes on from the same point when it closes', () => {
     cinematics.startRevelation();
+    const beatMs = beatTiming(
+      REVELATION_BEATS[0],
+      revelationTransmissions()
+    ).durationMs;
+    rig.wait(beatMs - 500);
     rig.send('pad:VIEW');
-    // The session opens its screen after the spoils; the act ends later.
+    rig.wait(actMs(REVELATION_BEATS, revelationTransmissions()) + 1000);
+    expect(cinematics).toMatchObject({ kind: 'revelation', act: { at: 0 } });
+    rig.tap('Escape');
+    rig.wait(499);
+    expect(cinematics.act.at).toBe(0);
+    rig.wait(1);
+    expect(cinematics.act.at).toBe(1);
+  });
+
+  it('act 1 played out before the choice is due, then Settings: the choice opens under it and no key, pad or confirm picks until Settings closes', async () => {
+    cinematics.startRevelation();
+    rig.wait(actMs(REVELATION_BEATS, revelationTransmissions()) + 450);
+    expect(cinematics).toMatchObject({ kind: 'revelation', act: null });
+    rig.send('pad:VIEW');
+    // The session opens its screen after the spoils.
     rig.state.screen = 'victory';
     cinematics.deferUntilEpilogueEnds(() =>
       rig.ui.runEndScreens.showEndingChoice({ data: {} })
     );
-    rig.wait(actMs(REVELATION_BEATS, revelationTransmissions()) + 450);
+    rig.wait(); // the choice's lockout
     expect(cinematics.kind).toBe(null);
     expect(rig.snapshot()).toMatchObject({
       choice: true,
@@ -142,26 +162,39 @@ describe("Settings over the ending's acts", () => {
     expect(rig.snapshot()).toMatchObject({ choice: true, ending: '' });
   });
 
-  it('act 2 ending under Settings rolls the credits under it, the focus left in Settings', async () => {
+  it('act 2 stops under Settings: the credits roll only once it has closed and the act played on', () => {
     rig.state.screen = 'victory';
     const done = vi.fn();
     cinematics.playEnding('severance', () =>
       rig.ui.runEndScreens.endCredits.play(done)
     );
+    const act = actMs(
+      endingBeats('severance'),
+      endingTransmissions('severance')
+    );
     rig.send('pad:VIEW');
-    rig.wait(actMs(endingBeats('severance'), endingTransmissions('severance')));
+    rig.wait(act + 1000);
+    expect(rig.snapshot()).toMatchObject({ endCredits: false, settings: true });
+    rig.tap('Escape');
+    rig.wait(act);
     expect(rig.snapshot()).toMatchObject({
       endCredits: true,
-      settings: true,
-      top: 'settings',
+      settings: false,
+      top: 'end-credits',
     });
-    expect(rig.snapshot().focus).toMatch(/^settings:/);
-    await rig.effects(() => rig.send('Enter+click'));
-    await rig.effects(() => rig.send('pad:A'));
-    expect(rig.snapshot().endCredits).toBe(true);
+  });
 
+  it('the end credits stop rolling under Settings and roll on when it closes', () => {
+    rig.state.screen = 'victory';
+    const done = vi.fn();
+    rig.ui.runEndScreens.endCredits.play(done);
+    const roll = rig.ui.runEndScreens.endCredits.refs.roll;
+    expect(roll.style.animationPlayState).toBe('');
+    rig.send('pad:VIEW');
+    expect(rig.snapshot().settings).toBe(true);
+    expect(roll.style.animationPlayState).toBe('paused');
     rig.tap('Escape');
-    expect(rig.snapshot().settings).toBe(false);
+    expect(roll.style.animationPlayState).toBe('');
     rig.tap('Enter');
     expect(done).toHaveBeenCalledTimes(1);
   });

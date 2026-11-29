@@ -27,6 +27,7 @@ import { AutoQuality, qualityFromUrl } from '../../core/qualityPresets.js';
 import { getViewport } from '../../core/viewport.js';
 import { BiomeTransition } from '../../data/biomes.js';
 import { resolveService } from '../../core/serviceUtils.js';
+import { sceneClock } from '../../core/sceneClock.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ENDING_SECTOR } from '../../data/story.js';
 import { HALF_H, HALF_W } from './batches.js';
@@ -804,6 +805,10 @@ class Renderer3D extends BaseSystem {
         ? 0
         : Math.min(0.1, Math.max(0, (now - this.lastRenderTime) / 1000));
     const time = now / 1000;
+    // The scenes' own time (core/sceneClock.js): under Settings their
+    // picture holds still, drawn every frame all the same, and the camera
+    // takes no step (a Warden's entrance flies on its springs).
+    const sceneTime = sceneClock.now() / 1000;
     this.syncSize();
 
     const player = this.cachedPlayer;
@@ -818,7 +823,7 @@ class Renderer3D extends BaseSystem {
       effects,
       this.cachedCombat,
       this.cachedXPOrbs,
-      dt,
+      sceneClock.paused ? 0 : dt,
       this.lastRenderTime === null,
       this.reducedMotion
     );
@@ -826,7 +831,7 @@ class Renderer3D extends BaseSystem {
 
     const t = this.three;
     travel?.frame(t.camera, t.height);
-    story?.frame(t.camera, time);
+    story?.frame(t.camera, sceneTime);
     this.ending?.frame(t.camera);
     // The ambient field spawns around the view and muzzle flashes are queued
     // until a draw: both are fed here, once per frame.
@@ -873,10 +878,18 @@ class Renderer3D extends BaseSystem {
       this.reducedMotion
     );
     if (story) {
-      story.poseShip(t.player, player?.getHullVisualLevels().thruster, time);
+      story.poseShip(
+        t.player,
+        player?.getHullVisualLevels().thruster,
+        sceneTime
+      );
       this.shipOnScreen = null;
     } else if (travel) {
-      travel.poseShip(t.player, player?.getHullVisualLevels().thruster, time);
+      travel.poseShip(
+        t.player,
+        player?.getHullVisualLevels().thruster,
+        sceneTime
+      );
       this.shipOnScreen = null;
     } else {
       this.trackShip(this.ending?.active ? null : player);
@@ -968,7 +981,7 @@ class Renderer3D extends BaseSystem {
     // The story draws its own scene in the field's place (the ending's
     // black, an empty one).
     const drawn = story ? story.scene : this.ending?.scene ?? t.scene;
-    this.ending?.pose(time);
+    this.ending?.pose(sceneTime);
     this.present(drawn, dt);
     this.ending?.showField();
     t.renderer.autoClear = false;

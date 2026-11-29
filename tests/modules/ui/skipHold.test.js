@@ -4,7 +4,7 @@ import {
   HOLD_MS,
   listenForHold,
   padFamily,
-  setSkipPad,
+  setSkipInput,
 } from '../../../src/modules/ui/skipHold.js';
 import { inputLayers } from '../../../src/modules/input/inputLayers.js';
 
@@ -70,7 +70,7 @@ describe('holding the skip key', () => {
     });
     inputLayers.install(null);
     pad.buttons[PAD_BUTTON.START].pressed = false;
-    setSkipPad(() => pad);
+    setSkipInput(() => ({ gamepad: pad, keyboardBindingMap: new Map() }));
   });
   afterEach(() => {
     unbind?.();
@@ -94,6 +94,19 @@ describe('holding the skip key', () => {
     fire('keyup');
     expect(onSkip).toHaveBeenCalledTimes(1);
     expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it("the key bound to Settings, as the player set it, passes to the game; any other is the hold's", () => {
+    setSkipInput(() => ({
+      gamepad: pad,
+      keyboardBindingMap: new Map([['f9', new Set(['openSettings'])]]),
+    }));
+    const { onNext } = bind();
+    expect(fire('keydown', 'F9')).toBe(false);
+    expect(fire('keydown', 'F10')).toBe(true);
+    fire('keydown');
+    fire('keyup');
+    expect(onNext).toHaveBeenCalledTimes(1);
   });
 
   it('let go early, nothing skips and the next hold counts from zero', () => {

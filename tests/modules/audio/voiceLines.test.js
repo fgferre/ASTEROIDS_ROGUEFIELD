@@ -296,6 +296,30 @@ describe('createVoicePlayer', () => {
     expect(duck).toHaveBeenCalled();
   });
 
+  it('paused with its scene, a voice stops and plays on from where it was, the music ducked for the rest', async () => {
+    const { player, sources, duck, unduck, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.pause();
+    expect(sources[0].stop).toHaveBeenCalled();
+    expect(unduck).toHaveBeenCalled();
+    context.currentTime = 40;
+    player.resume();
+    expect(sources).toHaveLength(2);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+    expect(duck).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it('a line dropped while its scene is paused says nothing more on resume', async () => {
+    const { player, sources } = await readyPlayer();
+    player.play(line);
+    player.pause();
+    player.release(line);
+    player.resume();
+    expect(sources).toHaveLength(1);
+  });
+
   it('a cleared line stops its voice and lets the music back up', async () => {
     const { player, sources, unduck } = await readyPlayer();
     player.play(line);

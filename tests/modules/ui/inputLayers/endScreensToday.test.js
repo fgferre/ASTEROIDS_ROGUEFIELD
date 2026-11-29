@@ -260,7 +260,16 @@ pinTable('the intro, a real cinematic', intro, [
   ['Enter', { sent: {}, prevented: true }],
   ['Escape', { sent: {}, prevented: true }],
   ['Digit1', { sent: {}, prevented: true }],
-  ['F10', { sent: {}, prevented: true }],
+  [
+    'F10',
+    {
+      top: 'settings',
+      focus: 'settings:game',
+      settings: true,
+      sent: { 'settings-menu-requested': 1 },
+      prevented: false,
+    },
+  ],
   ['pad:START', { scene: null, held: false, sent: {} }],
   ['pad:A', { sent: { 'input-confirmed': 1 } }],
   [
