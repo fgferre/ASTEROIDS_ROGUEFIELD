@@ -10,6 +10,8 @@ import { runModeFor } from '../../../src/core/runMode.js';
 import HangarService, {
   HANGAR_STORAGE_KEY,
 } from '../../../src/services/HangarService.js';
+import DifficultyService from '../../../src/services/DifficultyService.js';
+import { FlightDeck } from '../../../src/modules/ui/flightDeck.js';
 import { RECORDS_STORAGE_KEY } from '../../../src/services/runRecords.js';
 import { loadRecords } from '../../../src/services/runRecords.js';
 import { SECTORS } from '../../../src/data/sectors.js';
@@ -197,6 +199,49 @@ describe('Quick Launch', () => {
       'pressure-1',
       'pressure-2',
     ]);
+  });
+
+  it('the difficulty the menu shows is the one the run flies, whatever was picked', () => {
+    const stored = {};
+    const settings = {
+      getSetting: (category, key) => stored[key],
+      setSetting: (category, key, value) => (stored[key] = value),
+    };
+    const difficulty = new DifficultyService({
+      settings,
+      bootSeed: 1,
+      bootSeedSource: 'crypto',
+    });
+    localStorage.setItem(
+      HANGAR_STORAGE_KEY,
+      JSON.stringify({ pressure: { open: 2, selected: 0, best: 1 } })
+    );
+    const hangar = new HangarService({
+      eventBus: new EventBus(),
+      difficulty,
+      achievements: { getEntries: () => [] },
+    });
+    const deck = new FlightDeck({
+      refs: {},
+      settings,
+      hangar: () => hangar,
+      emit() {},
+      mode: () => 'campaign',
+    });
+    const records = recordsWith();
+    const picks = difficultyChoices(2);
+    // Every pick after every other, a rung after a preset and back.
+    for (const pick of [...picks, ...[...picks].reverse(), 'veteran']) {
+      deck.chooseDifficulty(pick);
+      const quick = resolveQuickLaunch(null, {
+        ...now(hangar, records),
+        preset: deck.preset(),
+      });
+      difficulty.beginRun();
+      expect(difficulty.getDifficulty()).toBe(pick);
+      expect(deck.chosen()).toBe(pick);
+      expect(quick.difficulty).toBe(pick);
+    }
   });
 
   it("names the Seal and the Flight School card from the pilot's Hangar, once owned", () => {
