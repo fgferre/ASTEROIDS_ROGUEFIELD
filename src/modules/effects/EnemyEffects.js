@@ -87,8 +87,6 @@ export class EnemyEffects {
     this.crackEffects = new CrackEffects({
       particleEffects,
       createParticle,
-      randomFloat,
-      getRandomFork,
       getScaledParticleCount,
       motionReduced,
     });
