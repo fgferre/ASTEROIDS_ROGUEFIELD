@@ -3,10 +3,12 @@
 // Which screen shows (UISystem.showScreen): one screen at a time, or an
 // overlay over the run's HUD (the pause, the cards, a chest, the flight
 // briefing, the run's end); the session's screen changes followed; and back
-// to play once the cards, a chest and a briefing waiting have shown.
+// to play once the cards, a chest and a briefing waiting have shown. What
+// each screen does on a change is its row in the one table of screens
+// (services/session/runHolds.js: overHud, fromSession, hide, close, shown).
 
 import { resolveService } from '../../core/serviceUtils.js';
-import { holdersWith } from '../../services/session/runHolds.js';
+import { SCREENS, holdersWith } from '../../services/session/runHolds.js';
 import { fetchHudEditorOnIntent } from './hudEditorDoor.js';
 
 // The overlays that hold a run over its HUD by being its screen (cards,
@@ -20,30 +22,18 @@ export function handleScreenChanged(ui, payload = {}) {
     return;
   }
 
-  if (screenName === 'pause') {
-    ui.showScreen('pause', { overlay: true, show: true, emitEvent: false });
+  const row = SCREENS[screenName];
+  if (row?.fromSession) {
+    row.fromSession(ui, payload);
     return;
   }
 
-  if (CARD_OVERLAYS.includes(screenName)) {
+  if (row?.overHud) {
     ui.showScreen(screenName, {
       overlay: true,
       show: true,
       emitEvent: false,
     });
-    return;
-  }
-
-  if (screenName === 'gameover') {
-    ui.runEndScreens.showGameOverScreen(payload);
-    return;
-  }
-
-  if (screenName === 'victory') {
-    const show = () => ui.runEndScreens.showVictoryScreen(payload);
-    if (!ui.cinematics.deferUntilEpilogueEnds(show)) {
-      show();
-    }
     return;
   }
 
@@ -60,10 +50,7 @@ export function showScreen(ui, screenName, options = {}) {
       }
 
       // Keep game-ui visible for pause, card and run end overlays
-      if (
-        show &&
-        ['pause', ...CARD_OVERLAYS, 'gameover', 'victory'].includes(screenName)
-      ) {
+      if (show && SCREENS[screenName]?.overHud) {
         const gameUI = document.getElementById('game-ui');
         if (gameUI) gameUI.classList.remove('hidden');
       }
@@ -97,33 +84,23 @@ export function showScreen(ui, screenName, options = {}) {
       if (screen) screen.classList.remove('hidden');
     }
 
-    const pauseOverlay = document.getElementById('pause-screen');
-    if (pauseOverlay) pauseOverlay.classList.add('hidden');
-
-    ['credits', 'changelog'].forEach((name) => {
-      const overlay = document.getElementById(`${name}-screen`);
-      if (overlay) {
-        overlay.classList.add('hidden');
-        overlay.setAttribute('aria-hidden', 'true');
+    const rows = Object.entries(SCREENS);
+    rows.forEach(([name, { hide }]) => {
+      const node = hide && document.getElementById(`${name}-screen`);
+      if (node) node.classList.add('hidden');
+      if (hide === 'overlay') {
+        node?.setAttribute('aria-hidden', 'true');
+        document.body?.classList.remove(`is-${name}-open`);
       }
-      document.body?.classList.remove(`is-${name}-open`);
     });
+    new Set(rows.map(([, row]) => row.close).filter(Boolean)).forEach((close) =>
+      close(ui)
+    );
 
-    ui.creditsOverlay.markClosed();
-    ui.changelogOverlay.markClosed();
-
-    ui.codexScreen.closeCodex();
-    ui.hangarScreen.closeHangar();
-    ui.runEndScreens.markClosed();
-
-    if (screenName === 'menu') {
-      ui.mainMenu.requestMenuShipSelectorRefresh();
-      ui.mainMenu.refreshMenuStatus();
-      ui.mainMenu.refreshBossRushLock();
-      ui.campaignMap.menuShown();
-      ui.refreshMenuTips();
-      fetchHudEditorOnIntent(ui);
-    }
+    const row = SCREENS[screenName];
+    row?.shown?.(ui);
+    // The HUD editor's code is fetched once the menu has shown.
+    if (row?.base) fetchHudEditorOnIntent(ui);
 
     if (emitEvent) {
       ui.eventBus?.emit?.('screen-changed', { screen: screenName });

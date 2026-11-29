@@ -219,7 +219,7 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
 
     const onClick = () => goOn(true);
 
-    const opening = loadingLayer('opening', (event) => {
+    const opening = loadingLayer('press-any-key', (event) => {
       if (
         event.repeat ||
         ['Control', 'Meta', 'Alt', 'Shift'].includes(event.key)
