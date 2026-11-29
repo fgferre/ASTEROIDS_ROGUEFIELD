@@ -232,7 +232,8 @@ describe('replay Hangar setup', () => {
     expect(atStart.magnetismRadius).toBeCloseTo(126.5);
     expect(stats()).toEqual(atStart);
 
-    // The viewer's next own run is back on the viewer's setup.
+    // The viewer's next own run, from the menu, is back on the viewer's setup.
+    viewer.session.exitToMenu({ source: 'gameover' });
     viewer.session.startNewRun({ source: 'test' });
     expect(stats()).toEqual({ dashCooldown: 1.6, magnetismRadius: 110 });
     expect(

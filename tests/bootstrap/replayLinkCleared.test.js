@@ -47,9 +47,8 @@ describe('the replay in the address', () => {
       eventBus.emit('game-started', {});
     };
     const menu = () => eventBus.emit('screen-changed', { screen: 'menu' });
-    const ownRun = () => eventBus.emit('game-started', {});
     const address = () => `${location.pathname}${location.search}`;
-    return { watch, menu, ownRun, address, replaceState };
+    return { watch, menu, address, replaceState };
   };
 
   it('keeps every other parameter', () => {
@@ -80,16 +79,5 @@ describe('the replay in the address', () => {
     watch();
     menu();
     expect(address()).toBe(`${PAGE}?desktop=force`);
-  });
-
-  it("drops it when the viewer's own run follows the replay (New mission)", () => {
-    const { watch, ownRun, menu, address, replaceState } =
-      setup('?replay=run.json');
-    watch();
-    ownRun();
-    expect(address()).toBe(PAGE);
-    // Left once: the menu after the viewer's run touches nothing.
-    menu();
-    expect(replaceState).toHaveBeenCalledTimes(1);
   });
 });

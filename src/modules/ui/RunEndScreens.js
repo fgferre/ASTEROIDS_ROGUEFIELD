@@ -310,18 +310,21 @@ export class RunEndScreens {
     // The run's retry, while it's left, comes first: the bright look, the
     // ⏎ / A hint, and the focus once the buttons wake after the lockout, so
     // a key held through the death neither spends it nor starts a new run.
-    // A retry spent stays off.
+    // A retry spent stays off. A replay's way on is the menu alone (the
+    // session starts nothing from it); a Retry it recorded presses itself.
     const { retryBtn, restartBtn, quitBtn } = refs;
     const lost = this.notSaved();
+    const menuOnly = lost || this.replay;
     [retryBtn, restartBtn].forEach((button) =>
-      button?.classList.toggle('hidden', lost)
+      button?.classList.toggle('hidden', menuOnly)
     );
     if (quitBtn) quitBtn.textContent = lost ? 'Back to start' : 'Quit to menu';
-    quitBtn?.classList.toggle('end-btn--quiet', !lost);
-    // Not saved, nothing is left to lose: Back to start goes at one press,
-    // as the victory screen's does (PauseScreen asks twice otherwise).
-    quitBtn?.toggleAttribute('data-quits-at-once', lost);
-    const primary = lost
+    quitBtn?.classList.toggle('end-btn--quiet', !menuOnly);
+    // Not saved, or a replay, nothing is left to lose: the way out goes at
+    // one press, as the victory screen's does (PauseScreen asks twice
+    // otherwise).
+    quitBtn?.toggleAttribute('data-quits-at-once', menuOnly);
+    const primary = menuOnly
       ? quitBtn
       : retryBtn && !retryBtn.disabled
         ? retryBtn
@@ -329,8 +332,8 @@ export class RunEndScreens {
     [restartBtn, retryBtn, quitBtn].forEach((button) =>
       button?.classList.toggle('end-btn--primary', button === primary)
     );
-    // Not on Back to start: its label, set at each death, replaces what it holds.
-    if (!lost) primary?.prepend(...refs.hints);
+    // Not on the way out: its label, set at each death, replaces what it holds.
+    if (!menuOnly) primary?.prepend(...refs.hints);
     const buttons = [restartBtn, retryBtn, quitBtn].filter(
       (button) => button && !button.disabled
     );
@@ -364,28 +367,34 @@ export class RunEndScreens {
     const refs = this.refs.victory;
     const { mode = FIRST_RUN_MODE } = data;
     const sector = sectorById(data.sector?.id);
-    // Not saved: the next sector did not open, so nothing offers it.
-    const next = this.notSaved() ? null : sectorById(data.sector?.next);
+    // Not saved: the next sector did not open, so nothing offers it; nor
+    // does a replay, whose way on is the menu alone (no Continue, no New
+    // Mission, no count of the viewer's endings).
+    const watched = this.replay;
+    const next =
+      this.notSaved() || watched ? null : sectorById(data.sector?.next);
     refs.body.innerHTML = this.bodyMarkup(
       'victory',
       data,
       runNumbers(data, 'victory'),
       finale ? STORY.ending[ending] ?? { title: 'Sovereign down' } : null
     );
-    refs.invite.innerHTML = finale
-      ? `<span class="end-endings">Endings found <b>${loadRecords().endings.length} / ${ENDINGS.length}</b></span>`
-      : this.notSaved() || this.replay
-        ? ''
-        : inviteLine({
-            outcome: 'victory',
-            rush: data.rush ?? null,
-            sector,
-            next,
-          });
+    refs.invite.innerHTML =
+      finale && !watched
+        ? `<span class="end-endings">Endings found <b>${loadRecords().endings.length} / ${ENDINGS.length}</b></span>`
+        : this.notSaved() || watched
+          ? ''
+          : inviteLine({
+              outcome: 'victory',
+              rush: data.rush ?? null,
+              sector,
+              next,
+            });
     // A Boss Rush or a sector run ends here: no Deep Field after it; a
     // sector won opens the next one, and the map is where it goes back to
     // (ui/CampaignMap.js).
-    refs.continueBtn?.classList.toggle('hidden', !mode.goesOnAfterVictory);
+    const goesOn = mode.goesOnAfterVictory && !watched;
+    refs.continueBtn?.classList.toggle('hidden', !goesOn);
     if (refs.nextBtn) {
       refs.nextBtn.classList.toggle('hidden', !next);
       refs.nextBtn.dataset.sector = next?.id ?? '';
@@ -401,17 +410,19 @@ export class RunEndScreens {
     // The final card: back to the map (first) or the main menu, nothing else.
     // Not saved: back to the start gate, and the Deep Field's rest of the run.
     const lost = this.notSaved();
-    refs.restartBtn?.classList.toggle('hidden', finale || lost);
-    refs.menuBtn?.classList.toggle('hidden', !finale || lost);
+    refs.restartBtn?.classList.toggle('hidden', finale || lost || watched);
+    refs.menuBtn?.classList.toggle('hidden', !finale || lost || watched);
     if (refs.quitBtn) {
       refs.quitBtn.textContent = lost
         ? 'Back to start'
-        : finale
-          ? 'Campaign'
-          : sector
-            ? 'Campaign map'
-            : 'Quit to menu';
-      const first = finale || (lost && !mode.goesOnAfterVictory);
+        : watched
+          ? 'Quit to menu'
+          : finale
+            ? 'Campaign'
+            : sector
+              ? 'Campaign map'
+              : 'Quit to menu';
+      const first = finale || watched || (lost && !goesOn);
       refs.quitBtn.classList.toggle('end-btn--primary', first);
       refs.quitBtn.classList.toggle('end-btn--quiet', !first);
     }
@@ -431,15 +442,16 @@ export class RunEndScreens {
       buttons.forEach((button) => {
         if (button) button.disabled = false;
       });
-      const primary = finale
-        ? refs.quitBtn
-        : next
-          ? refs.nextBtn
-          : mode.goesOnAfterVictory
-            ? refs.continueBtn
-            : lost
-              ? refs.quitBtn
-              : refs.restartBtn;
+      const primary =
+        finale || watched
+          ? refs.quitBtn
+          : next
+            ? refs.nextBtn
+            : goesOn
+              ? refs.continueBtn
+              : lost
+                ? refs.quitBtn
+                : refs.restartBtn;
       this.focusAfterLockout(this.victoryLayer, primary);
     }, SCREEN_INPUT_LOCKOUT_MS);
   }

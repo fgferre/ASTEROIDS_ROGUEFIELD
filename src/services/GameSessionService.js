@@ -77,6 +77,11 @@ export default class GameSessionService {
     // `{ daily, bossRush, sector }` of the replay armed for the next run; set by the
     // replay controller, it wins over the mode the run is started with.
     this.replayStart = null;
+    // A watched replay's run, from its start until the menu: someone else's
+    // run, so nothing the viewer presses on it (a new run, a Retry, the Deep
+    // Field's Continue) carries it on; its only way on is the menu. What the
+    // recording itself does (its Retry, its Continue) goes on as recorded.
+    this.watchingReplay = false;
     this.quitExplosion = new QuitExplosion();
 
     this.globalEventUnsubscribes = [];
@@ -161,9 +166,11 @@ export default class GameSessionService {
     this.menuButtons = new MenuButtons({
       eventBus: this.eventBus,
       startNewRun: (options) => this.startNewRun(options),
-      requestRetry: (options) => this.retry.requestRetry(options),
+      requestRetry: (options) =>
+        !this.watchingReplay && this.retry.requestRetry(options),
       exitToMenu: (payload) => this.exitToMenu(payload),
-      continueBeyondVictory: () => this.runEnd.continueBeyondVictory(),
+      continueBeyondVictory: () =>
+        !this.watchingReplay && this.runEnd.continueBeyondVictory(),
       linkIn:
         playLink &&
         ((options, start, button) =>
@@ -359,6 +366,7 @@ export default class GameSessionService {
       this.state.dropPause('screen-changed');
 
       if (nextScreen === 'menu') {
+        this.watchingReplay = false;
         this.setSessionState('menu', { reason: 'screen-changed' });
       }
       return;
@@ -421,10 +429,12 @@ export default class GameSessionService {
    * any other run drops it) and with the build it carried in, if any,
    * whatever started the run, and announces itself
    * with `replay: true` on 'game-started': a replayed run has no side effects
-   * on the viewer's save (Salvage) or pad (rumble).
+   * on the viewer's save (Salvage) or pad (rumble). After a watched replay
+   * no run starts until the menu (`watchingReplay`): false then.
    */
   startNewRun({ source = 'unknown', carry, ...picked } = {}) {
     const replay = Boolean(this.replayStart);
+    if (this.watchingReplay && !replay) return false;
     let hullId;
     // The build a replayed sector run was carried in with (its recording's).
     let replayBuild = null;
@@ -532,6 +542,9 @@ export default class GameSessionService {
       }
     }
 
+    // Set only once the run is up: a start that threw on the way here must
+    // not leave the page refusing every run until a reload.
+    this.watchingReplay = replay;
     this.setScreen('playing');
     this.emitScreenChanged('playing', { source: 'session.start' });
 

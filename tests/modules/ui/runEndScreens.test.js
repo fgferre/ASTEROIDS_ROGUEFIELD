@@ -324,8 +324,85 @@ describe('Run end screens', () => {
     replay.win(CRUCIBLE);
     expect(replay.screens.choice).toBe(null);
     expect(replay.victory.body.innerHTML).toContain('The end');
-    expect(replay.victory.invite.innerHTML).toContain('0 / 2');
+    // The viewer's own count of the endings is not the replay's to show.
+    expect(replay.victory.invite.innerHTML).toBe('');
     expect(loadRecords().endings).toEqual([]);
+  });
+
+  it("a replay's end screens offer only the way out to the menu, first and at one press", () => {
+    vi.useFakeTimers();
+    const replay = victoryScreen();
+    replay.screens.noteRunStart({ replay: true });
+    const { victory } = replay;
+    const hidden = (button) => button.classList.contains('hidden');
+    // A sector won with one after it, a Descent won (the Deep Field), the
+    // campaign won (the final card).
+    const wins = [
+      () =>
+        replay.win({ ...CRUCIBLE, id: 'debris-wake', next: 'salvage-lanes' }),
+      () => replay.show({ wave: 15, stats: {}, mode: runModeFor({}) }),
+      () => replay.win(CRUCIBLE),
+    ];
+    for (const win of wins) {
+      win();
+      for (const name of ['continueBtn', 'nextBtn', 'restartBtn', 'menuBtn'])
+        expect(hidden(victory[name])).toBe(true);
+      expect(victory.invite.innerHTML).toBe('');
+      expect(victory.quitBtn.textContent).toBe('Quit to menu');
+      expect(victory.quitBtn.classList.contains('end-btn--primary')).toBe(true);
+    }
+    expect(replay.cinematics.prepareTravel).not.toHaveBeenCalled();
+
+    const button = (textContent) => {
+      const classes = new Set();
+      const attributes = new Set();
+      const node = {
+        textContent,
+        disabled: false,
+        children: [],
+        attributes,
+        prepend: (...nodes) => node.children.unshift(...nodes),
+        focus: () => (focused = node),
+        toggleAttribute: (name, on) =>
+          on ? attributes.add(name) : attributes.delete(name),
+        classList: {
+          toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+          contains: (name) => classes.has(name),
+        },
+      };
+      return node;
+    };
+    let focused = null;
+    const gameOver = {
+      body: {},
+      invite: {},
+      seed: {},
+      copySeedBtn: {},
+      retryBtn: button('Retry'),
+      restartBtn: button('New mission'),
+      quitBtn: button('Quit to menu'),
+      hints: ['⏎', 'A'],
+    };
+    const screens = new RunEndScreens({
+      refs: { gameOver, victory: {} },
+      showScreen: () => {},
+      progression: () => null,
+      difficulty: () => ({ runLabel: () => '' }),
+      hangar: () => ({ lastAward: { amount: 0, total: 0 } }),
+      lastTransmission: () => null,
+    });
+    screens.noteRunStart({ replay: true });
+    screens.showGameOverScreen({ data: { wave: 3 } });
+    vi.advanceTimersByTime(SCREEN_INPUT_LOCKOUT_MS);
+    const { retryBtn, restartBtn, quitBtn } = gameOver;
+    expect([hidden(retryBtn), hidden(restartBtn)]).toEqual([true, true]);
+    // Hidden, not switched off: a Retry the replay recorded presses itself.
+    expect(retryBtn.disabled).toBe(false);
+    expect(quitBtn.textContent).toBe('Quit to menu');
+    expect(quitBtn.classList.contains('end-btn--primary')).toBe(true);
+    expect(quitBtn.attributes.has('data-quits-at-once')).toBe(true);
+    expect(focused).toBe(quitBtn);
+    vi.useRealTimers();
   });
 
   it("a replay claims nothing for the viewer's pilot: no Salvage, best, badge nor invite", () => {

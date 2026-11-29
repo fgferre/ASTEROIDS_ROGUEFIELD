@@ -16,6 +16,7 @@ import { PAD_BUTTON } from '../../src/data/constants/gamepad.js';
 import { parseRecording } from '../../src/bootstrap/replaySession.js';
 import { serialize } from '../../src/core/replay.js';
 import { spawnViaFactory } from '../../src/bootstrap/contentScene.js';
+import { showGameUI } from '../../src/modules/ui/screenSwitch.js';
 
 // The browser's frame and a slower one: the field plays on under a death's
 // end screen for a different number of steps in each.
@@ -48,6 +49,45 @@ function newGame() {
   return game;
 }
 
+/**
+ * The page's own "back to play" (ui/screenSwitch.js showGameUI, the call the
+ * harness leaves empty) on a fresh page: it deals the card choices waiting,
+ * and a card choice dealt holds the run as the page's card screen does. The
+ * page's two flags follow the bus as UISystem's do.
+ */
+function withPageScreens(game) {
+  const { eventBus, session, ui, services } = game;
+  Object.assign(ui, {
+    dependencies: services,
+    runWon: false,
+    pilotDown: false,
+    levelUpScreen: { resetLevelUpState() {} },
+    chestCeremony: { ...ui.chestCeremony, queue: [], openNext: () => false },
+    flightBriefing: { ...ui.flightBriefing, openNext: () => false },
+    tacticalHud: { refreshHudFromServices() {} },
+    showScreen(name, { show = true, emitEvent = true } = {}) {
+      if (show && emitEvent) eventBus.emit('screen-changed', { screen: name });
+    },
+    showGameUI: (options) => showGameUI(ui, options),
+  });
+  eventBus.on('run-won', () => (ui.runWon = true));
+  eventBus.on('run-continued', () => (ui.runWon = false));
+  eventBus.on('player-died', () => (ui.pilotDown = !ui.runWon));
+  eventBus.on('session-retry-countdown', ({ phase } = {}) => {
+    if (phase === 'complete') ui.pilotDown = false;
+  });
+  eventBus.on('game-started', () => {
+    ui.runWon = false;
+    ui.pilotDown = false;
+  });
+  eventBus.on('upgrade-options-ready', ({ options = [] } = {}) => {
+    if (ui.runWon || ui.pilotDown) return;
+    if (options.length) ui.showScreen('levelup');
+    else ui.showGameUI();
+  });
+  return session;
+}
+
 const cheapLevels = (game) => {
   const { progression } = game.services;
   progression.levelCost = () => 10;
@@ -77,7 +117,9 @@ function play(game, { steps, frameMs = FRAME_MS, live = false, act, equip }) {
     }
     if (live && screen === 'victory') session.runEnd.continueBeyondVictory();
     game.controller.tick();
-    if (!session.isRunning()) continue;
+    // The page's card screen holds the run: the pick is what lets it go on.
+    const cardsUp = session.getScreen() === 'levelup';
+    if (!cardsUp && !session.isRunning()) continue;
     if (live && game.takeOfferedUpgrade()) {
       const { progression } = game.services;
       // `equip`: Equip for me, after that many of the head start's offers
@@ -89,7 +131,10 @@ function play(game, { steps, frameMs = FRAME_MS, live = false, act, equip }) {
         if (headStart.pending) handPicks += 1;
         progression.applyUpgrade(progression.pendingUpgradeOptions[0].id);
       }
+      // The card screen's own way back to play (LevelUpScreen).
+      if (cardsUp) game.ui.showGameUI();
     }
+    if (!session.isRunning()) continue;
     if (session.getSessionState() !== 'player-died') {
       act?.(step, game);
       step += 1;
@@ -171,8 +216,10 @@ function recordAndReplay({
   start = (game) => game.session.startNewRun({ source: 'test' }),
   setup = () => {},
   equip,
+  pages = false,
 }) {
   const live = newGame();
+  if (pages) withPageScreens(live);
   start(live);
   cheapLevels(live);
   setup(live);
@@ -189,6 +236,7 @@ function recordAndReplay({
   const recorded = digest(live);
 
   const replay = newGame();
+  if (pages) withPageScreens(replay);
   const recording = parseRecording(text);
   replay.controller.arm(recording);
   replay.session.startNewRun({ source: 'start-game-btn' });
@@ -318,6 +366,46 @@ describe('Save replay for every run', () => {
     expect(replayed).toEqual(recorded);
   });
 
+  // As a player gets there: the sector won (its last Warden down), a level
+  // gained with the card not yet chosen, then Next Sector.
+  const winAndGoOn = (next) => (game) => {
+    game.session.startNewRun({ source: 'test', sector: 'debris-wake' });
+    cheapLevels(game);
+    // Levels enough for the next sector's head start: none is dealt.
+    play(game, {
+      steps: 400,
+      live: true,
+      act: (step, played) => {
+        deathsAt()(step, played);
+        if (step % 100 === 50) played.services.progression.collectXP(10);
+      },
+    });
+    game.eventBus.emit('boss-defeated', { wave: game.session.mode.lastLayer });
+    // One level, its card owed: XP a little at a time, as the spoils' orbs.
+    const { progression } = game.services;
+    const level = progression.level;
+    while (progression.level === level) progression.collectXP(1);
+    game.session.startNewRun({
+      source: 'victory-next-btn',
+      sector: next,
+      carry: true,
+    });
+  };
+
+  it('a sector run that carried a card owed in plays back on a fresh page, its first layer on time', () => {
+    const { recorded, replayed, recording, replay } = recordAndReplay({
+      steps: 600,
+      act: deathsAt(),
+      start: winAndGoOn('salvage-lanes'),
+      pages: true,
+    });
+    expect(recording.build.progression.owed).toHaveLength(1);
+    expect(recording.upgrades.length).toBeGreaterThan(0);
+    expect(replay.session.headStart.pending).toBe(false);
+    expect(replay.services.enemies.waveManager.waveInProgress).toBe(true);
+    expect(replayed).toEqual(recorded);
+  });
+
   it("a carried build short of the next sector's head start plays back its picks", () => {
     const { recorded, replayed, recording } = recordAndReplay({
       steps: 600,
@@ -327,6 +415,18 @@ describe('Save replay for every run', () => {
     const levels = recording.build.progression.level - 1;
     expect(levels).toBeLessThan(9); // dense-core's head start
     expect(recorded.level).toBeGreaterThanOrEqual(10);
+    expect(replayed).toEqual(recorded);
+  });
+
+  it("the same on a fresh page, a card owed and the next sector's head start", () => {
+    const { recorded, replayed, recording } = recordAndReplay({
+      steps: 600,
+      act: deathsAt(),
+      start: winAndGoOn('dense-core'),
+      pages: true,
+    });
+    expect(recording.build.progression.owed).toHaveLength(1);
+    expect(recording.build.progression.level - 1).toBeLessThan(9);
     expect(replayed).toEqual(recorded);
   });
 
@@ -437,5 +537,133 @@ describe('Save replay for every run', () => {
       },
     };
     expect(() => parseRecording(JSON.stringify(carried))).toThrow(/build/);
+  });
+});
+
+// Audit 10 (29/11): the end of a watched replay leads only back to the menu.
+// The viewer's presses go through the page's one click listener
+// (session/menuButtons.js), the way a click, Enter and the pad's A press a
+// button; the win is the final Warden's fall, sent at the same step of the
+// run on both sides, as the Deep Field test above does.
+describe('Leaving a watched replay', () => {
+  const press = (game, id, dataset = {}) =>
+    game.session.menuButtons.handleDocumentClick({
+      target: { closest: () => ({ id, dataset }) },
+      preventDefault() {},
+    });
+  // The viewer's save, every key of it.
+  const save = () =>
+    JSON.stringify(
+      Array.from({ length: localStorage.length }, (_, i) => {
+        const key = localStorage.key(i);
+        return [key, localStorage.getItem(key)];
+      }).sort()
+    );
+  // Frames until the run's end screen is up (the field plays on under it).
+  const untilScreen = (game, screen) => {
+    for (let frame = 0; game.session.getScreen() !== screen; frame += 1) {
+      if (frame > 5000) throw new Error(`no ${screen} screen`);
+      vi.advanceTimersByTime(FRAME_MS);
+      game.controller.tick();
+      if (game.session.isRunning()) game.step();
+    }
+  };
+
+  // Records `steps` of a run with `act`, then the viewer, a fresh pilot
+  // (nothing won: Salvage Lanes locked), watches its file to `screen`.
+  function watchToEnd({ start, steps, act, screen }) {
+    const live = newGame();
+    start(live);
+    play(live, { steps, live: true, act });
+    const text = serialize(live.session.replayRecorder.toJSON());
+    while (localStorage.length) localStorage.removeItem(localStorage.key(0));
+    // The page's boot writes its seed's diagnostic: the save as it boots.
+    const viewer = newGame();
+    const before = save();
+    const starts = [];
+    viewer.eventBus.on('game-started', (payload) => starts.push(payload));
+    viewer.controller.arm(parseRecording(text));
+    viewer.session.startNewRun({ source: 'start-game-btn' });
+    play(viewer, { steps, frameMs: SLOW_FRAME_MS, act });
+    untilScreen(viewer, screen);
+    return { viewer, starts, before };
+  }
+
+  // The viewer's way out: one press to the menu, and from there a run of
+  // their own, recorded and saved again.
+  const leave = (viewer, starts, quitId) => {
+    press(viewer, quitId);
+    expect(viewer.session.getScreen()).toBe('menu');
+    press(viewer, 'start-game-btn');
+    expect(starts.map(({ replay }) => replay)).toEqual([true, false]);
+    expect(viewer.session.mode.sector).toBe(null);
+    expect(viewer.session.replayRecorder).not.toBe(null);
+  };
+
+  it('a won sector watched to its end starts nothing: no Next Sector, New Mission nor Continue', () => {
+    const { viewer, starts, before } = watchToEnd({
+      start: (game) =>
+        game.session.startNewRun({ source: 'test', sector: 'debris-wake' }),
+      steps: 300,
+      act: (step, game) => {
+        deathsAt()(step, game);
+        if (step === 100) {
+          game.eventBus.emit('boss-defeated', {
+            wave: game.session.mode.lastLayer,
+          });
+        }
+      },
+      screen: 'victory',
+    });
+    const cards = JSON.stringify([
+      ...viewer.services.progression.appliedUpgrades,
+    ]);
+    press(viewer, 'victory-next-btn', { sector: 'salvage-lanes' });
+    press(viewer, 'victory-restart-btn');
+    press(viewer, 'victory-continue-btn');
+    expect(save()).toBe(before);
+    expect(starts).toHaveLength(1);
+    expect(viewer.session.getSessionState()).toBe('victory');
+    expect(viewer.session.mode.sector.id).toBe('debris-wake');
+    expect(viewer.session.runEnd.endless).toBe(false);
+    expect(
+      JSON.stringify([...viewer.services.progression.appliedUpgrades])
+    ).toBe(cards);
+    expect(
+      viewer.session.startNewRun({
+        source: 'victory-next-btn',
+        sector: 'salvage-lanes',
+        carry: true,
+      })
+    ).toBe(false);
+    expect(starts).toHaveLength(1);
+    leave(viewer, starts, 'victory-quit-btn');
+  });
+
+  it('a death watched to its end starts nothing, its recorded Retry played first', () => {
+    const { viewer, starts, before } = watchToEnd({
+      start: (game) => game.session.startNewRun({ source: 'test' }),
+      // Two Retries for the run; the recording spends one, at its first death.
+      steps: 601,
+      act: (step, game) => {
+        if (step === 0) game.session.retry.setRetryCount(2);
+        deathsAt(300, 600)(step, game);
+      },
+      screen: 'gameover',
+    });
+    const { retry } = viewer.session;
+    expect(retry.getRetryCount()).toBe(1);
+    press(viewer, 'retry-game-btn');
+    press(viewer, 'restart-game-btn');
+    expect(save()).toBe(before);
+    expect(retry.isRetryCountdownActive).toBe(false);
+    expect(retry.getRetryCount()).toBe(1);
+    expect(starts).toHaveLength(1);
+    expect(viewer.session.getSessionState()).toBe('player-died');
+    expect(viewer.session.startNewRun({ source: 'restart-game-btn' })).toBe(
+      false
+    );
+    expect(starts).toHaveLength(1);
+    leave(viewer, starts, 'quit-game-btn');
   });
 });

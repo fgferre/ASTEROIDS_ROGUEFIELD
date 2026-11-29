@@ -356,7 +356,8 @@ describe('run replay', () => {
       expect(replay.snapshot()).toEqual(recorded);
       expect(replay.services.player.stickSensitivity).toBe('low');
 
-      // The viewer's next own run flies their sensitivity again.
+      // The viewer's next own run (from the menu) flies their sensitivity again.
+      replay.session.exitToMenu({ source: 'gameover' });
       replay.session.startNewRun({ source: 'test' });
       expect(replay.services.player.stickSensitivity).toBe('medium');
     } finally {
@@ -474,6 +475,9 @@ describe('run replay', () => {
       expect(hangar.salvage).toBe(salvage);
       expect(fake.effects).toEqual([]);
 
+      // The viewer's own run starts from the menu (a replay's end leads
+      // only there).
+      replay.session.exitToMenu({ source: 'gameover' });
       replay.session.startNewRun({ source: 'test' });
       replay.eventBus.emit('player-took-damage', { damage: 10 });
       replay.eventBus.emit('player-died', death);
