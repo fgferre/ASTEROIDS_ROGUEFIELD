@@ -29,18 +29,19 @@
 // over it without `element` (ui/padPointer.js). All but `name` and `passes`
 // may be left out. While any layer is up, nothing held moves the ship
 // (InputSystem.sampleInputFrame).
+// What a screen holds (the run, the scene clock) is said by its name in the
+// one table of holds (services/session/runHolds.js): its layer pushed holds,
+// removed lets go; the cinematics playing are a scene there.
 
-import { sceneClock } from '../../core/sceneClock.js';
+import { runHolds } from '../../services/session/runHolds.js';
 
 // Settings opens over every cinematic, the ending's acts included: the scene
-// stops under it where it is (core/sceneClock.js, `syncScene`) and goes on
-// when it closes; a screen opened under it (the choice an act skipped
-// before it asks for) hears nothing until it closes (`push`).
+// stops under it where it is (runHolds) and goes on when it closes; a screen
+// opened under it (the choice an act skipped before it asks for) hears
+// nothing until it closes (`push`).
 // A cinematic that holds the run takes Start as its skip key: the pause
 // passes only in the ones that play on, the epilogue and a Warden's arrival.
 const PAUSE_IN = ['epilogue', 'arrival'];
-// What a scene stops under: Settings, and the HUD editor, its own page.
-const stopsScene = (layer) => layer.staysOnTop || layer.name === 'hud-editor';
 
 class InputLayerStack {
   constructor() {
@@ -60,16 +61,17 @@ class InputLayerStack {
     this.onKeyUp = (event) => this.top()?.onKeyUp?.(event);
     this.onCinematicStarted = (event) => {
       this.cinematic = event?.kind;
-      this.syncScene();
+      runHolds.hold('cinematic');
     };
     this.onCinematicEnded = () => {
       this.cinematic = null;
-      this.syncScene();
+      runHolds.release('cinematic');
     };
   }
 
   /** At boot (InputSystem): the key listeners, and the cinematics heard on
-   * `bus`; the stack starts empty (a second install replaces the first). */
+   * `bus`; the stack starts empty, nothing held (a second install replaces
+   * the first). */
   install(bus) {
     this.window?.removeEventListener('keydown', this.onKeyDown, true);
     this.window?.removeEventListener('keyup', this.onKeyUp, true);
@@ -85,17 +87,17 @@ class InputLayerStack {
     window.addEventListener('keyup', this.onKeyUp, true);
     bus?.on('cinematic-started', this.onCinematicStarted);
     bus?.on('cinematic-ended', this.onCinematicEnded);
-    this.syncScene();
+    runHolds.reset();
   }
 
   /** A screen opened: its layer goes on top, or under Settings when that
    * is up (the cards after a scene, the victory after the epilogue): what
    * is shown under Settings hears nothing until it closes. */
   push(layer) {
-    this.remove(layer);
+    this.layers = this.layers.filter((entry) => entry !== layer);
     const under = this.top()?.staysOnTop ? 1 : 0;
     this.layers.splice(this.layers.length - under, 0, layer);
-    this.syncScene();
+    runHolds.hold(layer.name);
   }
 
   /** The menu's own keys (the campaign map, Escape back to the title):
@@ -104,20 +106,12 @@ class InputLayerStack {
     this.base.push(onKey);
   }
 
-  /** A screen closed: its layer leaves, wherever it is. */
-  remove(layer) {
+  /** A screen closed: its layer leaves, wherever it is, and lets go of what
+   * it held; `keepHold`: its hold stays until it comes back (Settings handing
+   * the run to the HUD editor, its own page, which gives it back). */
+  remove(layer, { keepHold = false } = {}) {
     this.layers = this.layers.filter((entry) => entry !== layer);
-    this.syncScene();
-  }
-
-  /** The one place a scene stops: while Settings (or the HUD editor) is up
-   * over a cinematic or the end credits rolling, the scene clock is paused;
-   * else it runs, so with no scene under it nothing reads it stopped. */
-  syncScene() {
-    const scene =
-      this.cinematic || this.layers.some((l) => l.name === 'end-credits');
-    if (scene && this.layers.some(stopsScene)) sceneClock.pause();
-    else sceneClock.resume();
+    if (!keepHold) runHolds.release(layer.name);
   }
 
   top() {

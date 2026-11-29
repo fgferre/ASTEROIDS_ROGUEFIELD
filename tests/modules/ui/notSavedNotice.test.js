@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isPilotStale } from '../../../src/core/storage.js';
 import { inputLayers } from '../../../src/modules/input/inputLayers.js';
+import { runHolds } from '../../../src/services/session/runHolds.js';
+import { sceneClock } from '../../../src/core/sceneClock.js';
 import { layOut, mountScreens } from '../../__helpers__/screenRig.js';
 
 // The moment another tab changes the pilot (core/storage.js tells it once).
@@ -16,6 +18,8 @@ const otherTabWrites = () => {
   isPilotStale.mockReturnValue(true);
   stale();
 };
+
+const sceneStopped = () => sceneClock.paused;
 
 describe('Not saved notice over a run', () => {
   let rig;
@@ -42,7 +46,10 @@ describe('Not saved notice over a run', () => {
     otherTabWrites();
 
     expect(notice()).not.toBeNull();
-    expect(sent('toggle-pause')).toBe(1);
+    // It holds the run: paused the player's way, no pause key asked.
+    expect(sent('toggle-pause')).toBe(0);
+    expect(sent('pause-state-changed')).toBe(1);
+    expect(rig.state.sessionState).toBe('paused');
     expect(rig.state.paused).toBe(true);
     expect(inputLayers.top().name).toBe('not-saved');
     expect(notice().textContent).toContain(
@@ -69,7 +76,7 @@ describe('Not saved notice over a run', () => {
     button('keep').click();
 
     expect(notice()).toBeNull();
-    expect(sent('toggle-pause')).toBe(1);
+    expect(sent('pause-state-changed')).toBe(1);
     expect(rig.state.paused).toBe(false);
     expect(inputLayers.top()).toBeNull();
   });
@@ -96,8 +103,8 @@ describe('Not saved notice over a run', () => {
   it('works by keys and pad: the arrows move, Enter presses, the cards under it hear nothing', async () => {
     rig.open.levelUp();
     otherTabWrites();
-    // A card screen holds the run already: no pause asked.
-    expect(rig.count('toggle-pause')).toBe(0);
+    // A card screen holds the run already: no pause shown.
+    expect(rig.count('pause-state-changed')).toBe(0);
     rig.wait();
 
     expect(await rig.effects(() => rig.send('Digit1'))).toEqual({
@@ -214,15 +221,40 @@ describe('Not saved notice over a run', () => {
     expect(rig.state.paused).toBe(false);
   });
 
-  it('a scene that lets the run go under it leaves it paused', () => {
+  it('over a story scene: the scene stops under it; the run, let go by the scene, stays paused', () => {
     rig.fly();
-    rig.state.paused = true; // a scene holds the run
+    runHolds.hold('opening'); // the story holds the run
+    rig.bus.emit('cinematic-started', { kind: 'story', holdsRun: true });
     otherTabWrites();
-    expect(rig.count('toggle-pause')).toBe(0);
+    expect(rig.count('pause-state-changed')).toBe(0);
+    expect(sceneStopped()).toBe(true);
 
-    rig.ui.holdSim(false);
+    rig.bus.emit('cinematic-ended', { kind: 'story' });
+    runHolds.release('opening');
     expect(rig.state.paused).toBe(true);
     expect(rig.ui.pauseScreen.currentPauseState).toBe(true);
+    rig.wait();
+    button('keep').click();
+    expect(rig.state.paused).toBe(false);
+  });
+
+  it('"Back to start" from flight keeps the run paused until the menu takes it', () => {
+    rig.fly();
+    otherTabWrites();
+    rig.wait();
+    const sent = rig.record();
+    button('back').click();
+    expect(rig.state.paused).toBe(true);
+    expect(sent('pause-state-changed')).toBe(0);
+    // The session's exit (performExitToMenu) shows the menu.
+    rig.bus.emit('screen-changed', { screen: 'menu' });
+    expect(rig.state.paused).toBe(false);
+    expect(
+      rig.sent.filter((e) => e.name === 'pause-state-changed').at(-1)
+    ).toEqual({
+      name: 'pause-state-changed',
+      payload: { isPaused: false, source: 'screen-changed' },
+    });
   });
 
   it("waits through a Retry's countdown and shows when the run is back", async () => {

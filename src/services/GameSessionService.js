@@ -15,12 +15,30 @@ import { RunEnd } from './session/runEnd.js';
 import { HeadStart } from './session/headStart.js';
 import { RetryCountdown } from './session/retryCountdown.js';
 import { MenuButtons } from './session/menuButtons.js';
+import { QuitExplosion } from './session/quitExplosion.js';
 import { resolveService } from '../core/serviceUtils.js';
+
+// The systems a reset clears, in this order (the recorded runs see it).
+const RESET_SYSTEMS = [
+  'player',
+  'combat',
+  'enemies',
+  'physics',
+  'progression',
+  'xp-orbs',
+  'healthHearts',
+  'effects',
+  'renderer',
+  'world',
+  'audio',
+];
+const RESET_LEAVING_RUN = [...RESET_SYSTEMS, 'pickups'];
 
 /**
  * GameSessionService orchestrates lifecycle state for a single game run.
  *
- * Beyond exposing pause/screen getters for legacy consumers, it centralizes
+ * It drives the run's session state, which lives in one place, the
+ * 'game-state' service (session/sessionState.js), and centralizes
  * deterministic RNG management, seed persistence and integration with
  * auxiliary systems (audio, UI, etc.).
  */
@@ -29,23 +47,15 @@ export default class GameSessionService {
    * @param {Object} options
    * @param {Object} options.eventBus - Global event bus instance
    * @param {Object} options.random - Seeded random service
-   * @param {Object} options.gameStateFacade - Legacy-facing game-state facade
+   * @param {Object} options.state - The 'game-state' service (SessionState)
    * @param {Object} options.services - Systems coordinated by the session
-   * @param {Object} [options.gameState] - Raw game state reference used during bootstrap
    */
   /**
    * `playLink({ options, hullName, button, onConnect, eventBus })`: plays the
    * way into a run started from the menu (app.js gives ui/remoteLink.js);
    * without it, as headless, the run starts at once.
    */
-  constructor({
-    eventBus,
-    random,
-    gameStateFacade,
-    services = {},
-    gameState,
-    playLink,
-  }) {
+  constructor({ eventBus, random, state, services = {}, playLink }) {
     if (!eventBus) {
       throw new Error('[GameSessionService] Missing event bus instance');
     }
@@ -57,8 +67,7 @@ export default class GameSessionService {
     this.eventBus = eventBus;
     this.random = random;
     this.services = services;
-    this.gameStateFacade = gameStateFacade || null;
-    this.gameState = gameState || {};
+    this.state = state;
 
     this.audioService = services?.audio || null;
     this.canvas = null;
@@ -68,16 +77,12 @@ export default class GameSessionService {
     // `{ daily, bossRush, sector }` of the replay armed for the next run; set by the
     // replay controller, it wins over the mode the run is started with.
     this.replayStart = null;
-    this.sessionState = 'menu';
-    this.quitExplosionTimeoutId = null;
-    this.quitExplosionPlayerRef = null;
+    this.quitExplosion = new QuitExplosion();
 
     this.globalEventUnsubscribes = [];
-    this._suppressWaveKickoff = false;
     this.globalEventHandlers = {
       screenChanged: (data) => this.handleScreenChangedEvent(data),
       playerDied: (data) => this.handlePlayerDiedEvent(data),
-      togglePause: (payload) => this.handleTogglePauseEvent(payload),
       // The window lost focus mid-run (InputSystem released the keys): pause.
       inputFocusLost: () => {
         if (this.isRunning() && !this.retry.isRetryCountdownActive) {
@@ -86,7 +91,6 @@ export default class GameSessionService {
       },
       exitToMenuRequested: (payload) => this.exitToMenu(payload || {}),
       activateShieldPressed: () => this.handleActivateShieldPressedEvent(),
-      progressionReset: (payload) => this.handleProgressionResetEvent(payload),
       bossDefeated: (payload) => this.runEnd.handleBossDefeatedEvent(payload),
       // A sector run is not a deep run: it raises no layer record.
       waveStarted: (payload) => {
@@ -105,18 +109,16 @@ export default class GameSessionService {
       },
     };
 
-    this.initializeSessionState();
-
     // The session's subjects (src/services/session/), each handed what it
     // needs by name.
     this.randomScopes = new RandomScopes({
       random: this.random,
-      gameState: this.gameState,
+      state: this.state,
       audio: () => this.audioService,
     });
     this.snapshots = new DeathSnapshot({
       random: this.random,
-      gameState: this.gameState,
+      state: this.state,
       seedInfo: this.randomScopes.seedInfo,
       currentRandomSnapshot: () => this.randomScopes.currentRandomSnapshot,
       prepareRandomForScope: (scope, options) =>
@@ -142,7 +144,6 @@ export default class GameSessionService {
     });
     this.retry = new RetryCountdown({
       eventBus: this.eventBus,
-      gameState: this.gameState,
       canvas: () => this.canvas,
       services: this.services,
       hasDeathSnapshot: () => this.snapshots.hasDeathSnapshot(),
@@ -174,53 +175,6 @@ export default class GameSessionService {
             eventBus: this.eventBus,
           })),
     });
-
-    if (
-      this.gameStateFacade &&
-      typeof this.gameStateFacade.__attachSessionService === 'function'
-    ) {
-      this.gameStateFacade.__attachSessionService(this);
-    }
-  }
-
-  initializeSessionState() {
-    if (!this.gameState || typeof this.gameState !== 'object') {
-      this.gameState = {};
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(this.gameState, 'randomSeed')) {
-      this.gameState.randomSeed = null;
-    }
-
-    if (
-      !Object.prototype.hasOwnProperty.call(this.gameState, 'randomSeedSource')
-    ) {
-      this.gameState.randomSeedSource = 'unknown';
-    }
-
-    if (
-      !Object.prototype.hasOwnProperty.call(this.gameState, 'randomSnapshot')
-    ) {
-      this.gameState.randomSnapshot = null;
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(this.gameState, 'randomScope')) {
-      this.gameState.randomScope = 'uninitialized';
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(this.gameState, 'screen')) {
-      this.gameState.screen = 'menu';
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(this.gameState, 'isPaused')) {
-      this.gameState.isPaused = false;
-    }
-
-    if (!Object.prototype.hasOwnProperty.call(this.gameState, 'sessionState')) {
-      this.gameState.sessionState = 'menu';
-    }
-
-    this.sessionState = this.gameState.sessionState;
   }
 
   /**
@@ -252,18 +206,14 @@ export default class GameSessionService {
     const bootSeed = this.randomScopes.seedInfo;
     if (Object.prototype.hasOwnProperty.call(normalizedSeedInfo, 'seed')) {
       bootSeed.seed = normalizedSeedInfo.seed;
-      if (this.gameState) {
-        this.gameState.randomSeed = normalizedSeedInfo.seed;
-      }
+      this.state.randomSeed = normalizedSeedInfo.seed;
     }
 
     if (typeof normalizedSeedInfo.source === 'string') {
       bootSeed.source = normalizedSeedInfo.source;
     }
 
-    if (this.gameState) {
-      this.gameState.randomSeedSource = bootSeed.source;
-    }
+    this.state.randomSeedSource = bootSeed.source;
 
     if (canvas) {
       this.canvas = canvas;
@@ -280,12 +230,12 @@ export default class GameSessionService {
     this.setupGlobalEventListeners();
   }
 
-  /**
-   * Indicates whether the session is currently paused.
-   * @returns {boolean}
-   */
+  // The session's state lives in SessionState (this.state); these read and
+  // set it for the session's own flows and its subjects.
+
+  /** The run is held (session/sessionState.js). */
   isPaused() {
-    return Boolean(this.gameState?.isPaused);
+    return this.state.isPaused();
   }
 
   /**
@@ -300,40 +250,12 @@ export default class GameSessionService {
     );
   }
 
-  /**
-   * Updates the paused state and synchronizes the raw reference.
-   * @param {boolean} value
-   * @returns {boolean}
-   */
-  setPaused(value) {
-    const paused = Boolean(value);
-    if (this.gameState) {
-      this.gameState.isPaused = paused;
-    }
-    return paused;
-  }
-
-  /**
-   * Retrieves the currently active screen identifier.
-   * @returns {string|null}
-   */
   getScreen() {
-    if (!this.gameState) {
-      return null;
-    }
-    return this.gameState.screen ?? null;
+    return this.state.getScreen();
   }
 
-  /**
-   * Sets the current screen and keeps the raw object in sync.
-   * @param {string} screen
-   * @returns {string}
-   */
   setScreen(screen) {
-    if (this.gameState) {
-      this.gameState.screen = screen;
-    }
-    return screen;
+    return this.state.setScreen(screen);
   }
 
   emitScreenChanged(screen, meta = {}) {
@@ -342,17 +264,6 @@ export default class GameSessionService {
     }
 
     this.eventBus.emit('screen-changed', { screen, ...meta });
-  }
-
-  emitPauseState(meta = {}) {
-    if (!this.eventBus || typeof this.eventBus.emit !== 'function') {
-      return;
-    }
-
-    this.eventBus.emit('pause-state-changed', {
-      isPaused: this.isPaused(),
-      ...meta,
-    });
   }
 
   emitGameStarted(meta = {}) {
@@ -364,34 +275,11 @@ export default class GameSessionService {
   }
 
   setSessionState(state, meta = {}) {
-    const nextState = state || 'unknown';
-    const previous = this.sessionState;
-
-    if (this.gameState) {
-      this.gameState.sessionState = nextState;
-    }
-
-    this.sessionState = nextState;
-
-    if (!this.eventBus || typeof this.eventBus.emit !== 'function') {
-      return nextState;
-    }
-
-    if (previous === nextState && !meta.forceEmit) {
-      return nextState;
-    }
-
-    this.eventBus.emit('session-state-changed', {
-      state: nextState,
-      previousState: previous,
-      ...meta,
-    });
-
-    return nextState;
+    return this.state.setSessionState(state, meta);
   }
 
   getSessionState() {
-    return this.sessionState;
+    return this.state.getSessionState();
   }
 
   setupGlobalEventListeners() {
@@ -416,7 +304,6 @@ export default class GameSessionService {
 
     register('screen-changed', this.globalEventHandlers.screenChanged);
     register('player-died', this.globalEventHandlers.playerDied);
-    register('toggle-pause', this.globalEventHandlers.togglePause);
     register('input-focus-lost', this.globalEventHandlers.inputFocusLost);
     register(
       'exit-to-menu-requested',
@@ -426,7 +313,6 @@ export default class GameSessionService {
       'activate-shield-pressed',
       this.globalEventHandlers.activateShieldPressed
     );
-    register('progression-reset', this.globalEventHandlers.progressionReset);
     register('boss-defeated', this.globalEventHandlers.bossDefeated);
     register('wave-started', this.globalEventHandlers.waveStarted);
     register('transmission-shown', this.globalEventHandlers.transmissionShown);
@@ -470,11 +356,7 @@ export default class GameSessionService {
     }
 
     if (nextScreen !== 'playing') {
-      const wasPaused = this.isPaused();
-      if (wasPaused) {
-        this.setPaused(false);
-        this.emitPauseState({ source: 'screen-changed' });
-      }
+      this.state.dropPause('screen-changed');
 
       if (nextScreen === 'menu') {
         this.setSessionState('menu', { reason: 'screen-changed' });
@@ -487,10 +369,6 @@ export default class GameSessionService {
 
   handlePlayerDiedEvent(data) {
     this.handlePlayerDeath(data);
-  }
-
-  handleTogglePauseEvent(payload = {}) {
-    this.togglePause({ source: payload?.source || 'toggle-pause' });
   }
 
   handleActivateShieldPressedEvent() {
@@ -508,28 +386,12 @@ export default class GameSessionService {
     }
   }
 
-  handleProgressionResetEvent(payload = {}) {
-    if (this._suppressWaveKickoff) {
-      return;
-    }
-    this.ensureWaveKickoff({ reason: 'progression-reset', payload });
-  }
-
-  ensureWaveKickoff({ reason = 'unknown' } = {}) {
-    if (this._suppressWaveKickoff) {
-      return false;
-    }
-
+  /** The run's first layer starts, unless one is already under way. A reset
+   * never starts one: only the run's start (or its head start's last pick). */
+  startFirstWave() {
     const enemies = resolveService('enemies', this.services);
     if (!enemies || typeof enemies.startNextWave !== 'function') {
       return false;
-    }
-
-    if (reason === 'progression-reset') {
-      const screen = this.getScreen();
-      if (screen !== 'playing') {
-        return false;
-      }
     }
 
     if (enemies.waveManager?.waveInProgress) {
@@ -575,9 +437,7 @@ export default class GameSessionService {
     this.runEnd.mode = runModeFor(picked, this.mode);
     const difficulty = resolveService('difficulty', this.services);
     const seed = difficulty.beginRun({ mode: this.mode });
-    if (this.gameState) {
-      this.gameState.randomSeed = seed;
-    }
+    this.state.randomSeed = seed;
 
     try {
       this.prepareRandomForScope('run.start', { mode: 'reset' });
@@ -588,6 +448,7 @@ export default class GameSessionService {
       );
     }
 
+    this.quitExplosion.cancel();
     this.retry.clearRetryCountdownTimers();
     this.runEnd.clearPendingGameOverTransition();
     this.runEnd.transmissionOnAir = false;
@@ -597,9 +458,6 @@ export default class GameSessionService {
     this.retry.setRetryCount(1);
     this.retry.setRetryButtonEnabled(true);
 
-    // The reset below must not start the first layer (a progression reset
-    // does, on the playing screen): this run starts it, or its head start.
-    this._suppressWaveKickoff = true;
     this.runEnd.endless = false;
     this.runEnd.bossRushWardens = 0;
     updateRecords({ newRun: true });
@@ -624,7 +482,6 @@ export default class GameSessionService {
     // A carried build already holds its starting card.
     if (build) this.snapshots.restoreBuild(build);
     else resolveService('progression', this.services).applyStartingCard();
-    this._suppressWaveKickoff = false;
 
     // A head start holds the first layer until its picks are made; a carried
     // build only takes the picks it is short of.
@@ -635,7 +492,7 @@ export default class GameSessionService {
     // The card choices the win left unmade, back in line with the build.
     const owed = build?.progression.owed.length ?? 0;
     if (!headStart && owed === 0) {
-      this.ensureWaveKickoff({ reason: 'session-start' });
+      this.startFirstWave();
     }
 
     const ui = resolveService('ui', this.services);
@@ -680,21 +537,20 @@ export default class GameSessionService {
       this.eventBus.emit('daily-started', { seed });
     }
 
-    const wasPaused = this.isPaused();
-    this.setPaused(false);
-    if (wasPaused) {
-      this.emitPauseState({ source: 'session.start' });
-    }
+    this.state.dropPause('session.start');
 
     this.setSessionState('running', { reason: 'start-new-run' });
     this.headStart.begin(headStart, owed);
 
-    if (this.gameState) {
-      this.gameState.lastTime =
-        typeof performance !== 'undefined' ? performance.now() : Date.now();
-    }
+    this.state.lastTime =
+      typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     debugLog('[GameSessionService] Run started successfully!', { source });
+    // Last: the opening holds the first step over the run as it now stands
+    // (a head start's cards already dealt).
+    if (ui && typeof ui.playRunOpening === 'function') {
+      ui.playRunOpening();
+    }
   }
 
   handlePlayerDeath(data = {}) {
@@ -702,10 +558,7 @@ export default class GameSessionService {
       return;
     }
 
-    if (this.isPaused()) {
-      this.setPaused(false);
-      this.emitPauseState({ source: 'player-died' });
-    }
+    this.state.dropPause('player-died');
 
     if (!this.snapshots.hasDeathSnapshot()) {
       this.snapshots.createDeathSnapshot();
@@ -734,49 +587,9 @@ export default class GameSessionService {
     });
   }
 
+  /** The pause key's way (session/sessionState.js). */
   togglePause({ source = 'toggle-pause' } = {}) {
-    const currentScreen = this.getScreen();
-
-    if (['victory', 'quitting'].includes(this.getSessionState())) {
-      return false;
-    }
-
-    if (currentScreen !== 'playing') {
-      const wasPaused = this.isPaused();
-      if (wasPaused) {
-        this.setPaused(false);
-        this.emitPauseState({ source });
-        this.setSessionState('running', { reason: source });
-      }
-      return this.isPaused();
-    }
-
-    const previous = this.isPaused();
-    const next = !previous;
-
-    if (next === previous) {
-      return next;
-    }
-
-    this.setPaused(next);
-    this.emitPauseState({ source });
-    this.setSessionState(next ? 'paused' : 'running', { reason: source });
-    return next;
-  }
-
-  cancelQuitExplosionTimer({ restorePlayer = true } = {}) {
-    if (!this.quitExplosionTimeoutId) {
-      return;
-    }
-
-    clearTimeout(this.quitExplosionTimeoutId);
-    this.quitExplosionTimeoutId = null;
-
-    if (restorePlayer && this.quitExplosionPlayerRef) {
-      this.quitExplosionPlayerRef._quitExplosionHidden = false;
-    }
-
-    this.quitExplosionPlayerRef = null;
+    return this.state.togglePause(source);
   }
 
   exitToMenu(payload = {}) {
@@ -784,7 +597,7 @@ export default class GameSessionService {
 
     try {
       if (source === 'pause-menu' && this.getScreen() === 'playing') {
-        if (this.quitExplosionTimeoutId) {
+        if (this.quitExplosion.active) {
           return;
         }
 
@@ -803,11 +616,7 @@ export default class GameSessionService {
           resolveService('world', this.services)?.buildRunSummary() ?? {}
         );
         this.runEnd.clearPendingGameOverTransition();
-        const wasPaused = this.isPaused();
-        this.setPaused(false);
-        if (wasPaused) {
-          this.emitPauseState({ source: 'exit-to-menu' });
-        }
+        this.state.dropPause('exit-to-menu');
 
         if (ui && typeof ui.showScreen === 'function') {
           try {
@@ -841,19 +650,7 @@ export default class GameSessionService {
           }
         }
 
-        if (player) {
-          player._quitExplosionHidden = true;
-          this.quitExplosionPlayerRef = player;
-        }
-
-        this.quitExplosionTimeoutId = setTimeout(() => {
-          if (this.quitExplosionPlayerRef) {
-            this.quitExplosionPlayerRef._quitExplosionHidden = false;
-          }
-          this.quitExplosionPlayerRef = null;
-          this.quitExplosionTimeoutId = null;
-          this.performExitToMenu(payload);
-        }, 3500);
+        this.quitExplosion.start(player, () => this.performExitToMenu(payload));
 
         return;
       }
@@ -866,7 +663,7 @@ export default class GameSessionService {
   }
 
   performExitToMenu(payload = {}) {
-    this.cancelQuitExplosionTimer({ restorePlayer: false });
+    this.quitExplosion.cancel({ restorePlayer: false });
 
     try {
       this.prepareRandomForScope('menu.exit', { mode: 'reset' });
@@ -877,23 +674,14 @@ export default class GameSessionService {
       );
     }
 
-    this._suppressWaveKickoff = true;
-
     try {
-      this.resetSystems({ manageRandom: false });
-      // The field's pickups, chests and Overcharge go with the run (outside
-      // audit 8, verdict A5); not in resetSystems, whose reset at every run
-      // start would add an event the recorded runs do not have ('game-started'
-      // resets them there).
-      resolveService('pickups', this.services).reset();
+      this.resetSystems({ manageRandom: false, leavingRun: true });
     } catch (error) {
       console.error(
         '[GameSessionService] Failed to reset systems during exit:',
         error
       );
     }
-
-    this._suppressWaveKickoff = false;
 
     this.resetForMenu();
 
@@ -926,11 +714,7 @@ export default class GameSessionService {
     this.setScreen('menu');
     this.emitScreenChanged('menu', { source: payload?.source || 'unknown' });
 
-    const wasPaused = this.isPaused();
-    this.setPaused(false);
-    if (wasPaused) {
-      this.emitPauseState({ source: 'exit-to-menu' });
-    }
+    this.state.dropPause('exit-to-menu');
 
     resolveService('difficulty', this.services).endRun();
     debugLog(`Retornando ao menu (origem: ${payload?.source ?? 'unknown'}).`);
@@ -986,14 +770,21 @@ export default class GameSessionService {
     }
   }
 
-  resetSystems({ manageRandom = true } = {}) {
+  /**
+   * Clears every system's run state, silently as to the run: it starts no
+   * layer (startFirstWave does). `leavingRun`: the field's pickups, chests
+   * and Overcharge go too (outside audit 8, verdict A5); at a run's start
+   * 'game-started' resets them, and a reset here would add an event the
+   * recorded runs do not have.
+   */
+  resetSystems({ manageRandom = true, leavingRun = false } = {}) {
     if (manageRandom) {
       this.prepareRandomForScope('systems.reset', { mode: 'reset' });
     } else {
       const snapshot =
         this.randomScopes.currentRandomSnapshot ||
         this.snapshots.randomSnapshot ||
-        this.gameState?.randomSnapshot ||
+        this.state.randomSnapshot ||
         null;
 
       if (snapshot) {
@@ -1003,19 +794,7 @@ export default class GameSessionService {
       }
     }
 
-    const servicesToReset = [
-      'player',
-      'combat',
-      'enemies',
-      'physics',
-      'progression',
-      'xp-orbs',
-      'healthHearts',
-      'effects',
-      'renderer',
-      'world',
-      'audio',
-    ];
+    const servicesToReset = leavingRun ? RESET_LEAVING_RUN : RESET_SYSTEMS;
 
     servicesToReset.forEach((serviceName) => {
       const instance = resolveService(serviceName, this.services);
@@ -1044,9 +823,7 @@ export default class GameSessionService {
     this.retry.setRetryButtonEnabled(false);
     this.snapshots.clearDeathSnapshot();
 
-    if (this.gameState) {
-      this.gameState.randomScope = 'menu';
-    }
+    this.state.randomScope = 'menu';
   }
 
   // What moved to src/services/session/ and is still called from outside the

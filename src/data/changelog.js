@@ -55,6 +55,11 @@ export const NEXT = {
     "A boss's behaviour and 3D model are now found by the boss's name, like its data, so adding a boss no longer means editing hand-kept lists; every boss plays and looks the same.", // not confirmed
     "The published page now carries a security policy that lets it load scripts, styles, pictures, sounds and fonts only from the game's own site, and no inline script; the game uses nothing else, so nobody sees a change.", // not confirmed
     "The published versions' unseen sentences now live in a file only the tools read (src/data/changelogUnseen.js), so the game no longer downloads about 10,600 bytes of notes no player ever saw; What's new shows the same lines in the same order.", // not confirmed
+    "What pauses the game (the pause key, Settings, the HUD editor, the not-saved notice, the run's opening scenes) is now said in one table instead of each screen pausing and resuming the run for the others; a new screen that pauses adds one line there. Every screen pauses and resumes the run as before.", // not confirmed
+    "The run's state (its screen, its pause, its seed, the death snapshot) now lives in one place instead of three kept in step by hand; nothing changes in play.", // not confirmed
+    "Clearing the game for a new run or for the menu no longer starts the first layer as a side effect: the run's start starts it, at the same moment as before; leaving for the menu clears the field's pickups with everything else.", // not confirmed
+    'The wait before the menu after quitting from the pause (the ship explodes for 3.5 s) is now kept in one place, and a new run started meanwhile cancels it.', // not confirmed
+    "Start in the HUD editor no longer resumes the run and pauses it again in the same instant: it still asks to close the editor and lands on Resume, but the pause's close and open sounds no longer play there.", // not confirmed
   ],
 };
 

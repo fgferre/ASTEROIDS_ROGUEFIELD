@@ -12,7 +12,7 @@ import { resolveService } from '../../core/serviceUtils.js';
 export class DeathSnapshot {
   /**
    * `random`: the seeded random service, serialized into the snapshot.
-   * `gameState`: the raw game state; mirrors the snapshot.
+   * `state`: the session's state (sessionState.js); mirrors the snapshot.
    * `seedInfo`: the boot seed `{ seed, source }` (the RNG scopes' own object).
    * `currentRandomSnapshot()`: the RNG snapshot of the current scope, or null.
    * `prepareRandomForScope(scope, options)`: resets or restores the RNG.
@@ -22,7 +22,7 @@ export class DeathSnapshot {
    */
   constructor({
     random,
-    gameState,
+    state,
     seedInfo,
     currentRandomSnapshot,
     prepareRandomForScope,
@@ -31,7 +31,7 @@ export class DeathSnapshot {
     applyConfiguredPlayerHull,
   }) {
     this.random = random;
-    this.gameState = gameState;
+    this.state = state;
     this.seedInfo = seedInfo;
     this.currentRandomSnapshot = currentRandomSnapshot;
     this.prepareRandomForScope = prepareRandomForScope;
@@ -46,18 +46,18 @@ export class DeathSnapshot {
     this.deathSnapshot = null;
     this.randomSnapshot = null;
 
-    if (this.gameState) {
-      this.gameState.deathSnapshot = null;
-      this.gameState.randomSnapshot = null;
+    if (this.state) {
+      this.state.deathSnapshot = null;
+      this.state.randomSnapshot = null;
     }
   }
 
   hasDeathSnapshot() {
-    return Boolean(this.deathSnapshot || this.gameState?.deathSnapshot);
+    return Boolean(this.deathSnapshot || this.state?.deathSnapshot);
   }
 
   getDeathSnapshot() {
-    return this.deathSnapshot || this.gameState?.deathSnapshot || null;
+    return this.deathSnapshot || this.state?.deathSnapshot || null;
   }
 
   /**
@@ -116,7 +116,7 @@ export class DeathSnapshot {
 
     if (!randomSnapshot) {
       randomSnapshot =
-        this.currentRandomSnapshot() || this.gameState?.randomSnapshot || null;
+        this.currentRandomSnapshot() || this.state?.randomSnapshot || null;
     }
 
     if (randomSnapshot) {
@@ -167,7 +167,7 @@ export class DeathSnapshot {
       physics: physicsSnapshot,
       combat: combatSnapshot,
       timestamp: Date.now(),
-      randomSeed: this.gameState?.randomSeed ?? this.seedInfo.seed,
+      randomSeed: this.state?.randomSeed ?? this.seedInfo.seed,
       random: randomSnapshot,
       rewards: this.captureRewards(),
     };
@@ -175,10 +175,10 @@ export class DeathSnapshot {
     this.deathSnapshot = snapshot;
     this.randomSnapshot = randomSnapshot;
 
-    if (this.gameState) {
-      this.gameState.deathSnapshot = snapshot;
+    if (this.state) {
+      this.state.deathSnapshot = snapshot;
       if (randomSnapshot) {
-        this.gameState.randomSnapshot = randomSnapshot;
+        this.state.randomSnapshot = randomSnapshot;
       }
     }
 
@@ -187,8 +187,7 @@ export class DeathSnapshot {
   }
 
   restoreFromSnapshot({ snapshot } = {}) {
-    const payload =
-      snapshot || this.deathSnapshot || this.gameState?.deathSnapshot;
+    const payload = snapshot || this.deathSnapshot || this.state?.deathSnapshot;
 
     if (!payload) {
       console.warn('[Retry] No snapshot available');
@@ -375,8 +374,8 @@ export class DeathSnapshot {
     this.deathSnapshot = payload;
     if (payload.random) {
       this.randomSnapshot = payload.random;
-      if (this.gameState) {
-        this.gameState.randomSnapshot = payload.random;
+      if (this.state) {
+        this.state.randomSnapshot = payload.random;
       }
     }
 

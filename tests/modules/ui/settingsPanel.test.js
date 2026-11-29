@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDomStubs } from '../../__helpers__/domStubs.js';
 import { SettingsPanel } from '../../../src/modules/ui/SettingsPanel.js';
+import { inputLayers } from '../../../src/modules/input/inputLayers.js';
+import { runHolds } from '../../../src/services/session/runHolds.js';
 import SETTINGS_SCHEMA from '../../../src/data/settingsSchema.js';
 import { settingPreview } from '../../../src/modules/ui/settingsPreview.js';
 import SettingsSystem from '../../../src/modules/SettingsSystem.js';
@@ -281,42 +283,42 @@ describe('Settings panel', () => {
     expect(escFor({ source: 'menu', capture: { device: 'keyboard' } })).toBe(0);
   });
 
-  it('resumes only a run that Settings paused itself when closing', () => {
+  it('lets go of the run when it closes; resumeRun false leaves its hold for the HUD editor', () => {
     vi.stubGlobal('HTMLElement', class {});
     const panel = Object.create(SettingsPanel.prototype);
-    const emit = vi.fn();
+    const inputLayer = { name: 'settings', passes: [], staysOnTop: true };
     Object.assign(panel, {
-      settingsState: { isOpen: true, source: 'playing', previousFocus: null },
+      settingsState: { isOpen: false, source: 'playing', previousFocus: null },
       refs: {
         overlay: {
           classList: { add: vi.fn() },
           setAttribute: vi.fn(),
         },
       },
-      emit,
+      inputLayer,
+      emit: vi.fn(),
       announceVisibility: vi.fn(),
       cancelBindingCapture: vi.fn(),
     });
-
-    panel.closeSettingsPanel();
-    expect(emit).toHaveBeenCalledWith('toggle-pause');
-
-    emit.mockClear();
-    panel.settingsState = {
-      isOpen: true,
-      source: 'pause',
-      previousFocus: null,
+    const open = () => {
+      panel.settingsState.isOpen = true;
+      inputLayers.push(inputLayer);
     };
-    panel.closeSettingsPanel();
-    expect(emit).not.toHaveBeenCalled();
 
-    panel.settingsState = {
-      isOpen: true,
-      source: 'playing',
-      previousFocus: null,
-    };
+    open();
+    expect(runHolds.has('settings')).toBe(true);
+    panel.closeSettingsPanel();
+    expect(runHolds.has('settings')).toBe(false);
+
+    open();
     panel.closeSettingsPanel({ resumeRun: false });
-    expect(emit).not.toHaveBeenCalled();
+    expect(inputLayers.top()).toBeNull();
+    expect(runHolds.has('settings')).toBe(true);
+    // Reopened (the HUD editor closed), then closed: the hold goes.
+    open();
+    panel.closeSettingsPanel();
+    expect(runHolds.has('settings')).toBe(false);
+    expect(panel.emit).not.toHaveBeenCalledWith('toggle-pause');
   });
 
   it('closes from the mouse button through the same state-aware path', () => {

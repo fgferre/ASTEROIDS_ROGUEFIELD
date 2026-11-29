@@ -579,7 +579,6 @@ describe('Level-up card choices', () => {
         levelUpScreen,
         chestCeremony: { openNext: () => false, clear: () => {} },
         flightBriefing: { openNext: () => false },
-        settingsPanel: { holdRun: () => {} },
         onboarding: { cardPicked: () => {} },
         tacticalHud: { refreshHudFromServices: () => {} },
         queueTransmission: () => {},
@@ -722,7 +721,7 @@ describe('UISystem overlay handoffs', () => {
     );
     ui.dependencies = {
       serviceResolver: () => ({
-        getRawState: () => ({ sessionState: 'quitting' }),
+        getSessionState: () => 'quitting',
       }),
     };
     ui.hudEditor = { isOpen: false };
@@ -737,7 +736,7 @@ describe('UISystem overlay handoffs', () => {
     expect(handleSettingsMenuRequest).not.toHaveBeenCalled();
   });
 
-  it('pauses a live run before opening Settings and tags its return state', () => {
+  it('opens Settings over a live run tagged to resume it, asking no pause (Settings holds the run)', () => {
     const handlers = new Map();
     const eventBus = { emit: vi.fn() };
     const session = {
@@ -760,7 +759,7 @@ describe('UISystem overlay handoffs', () => {
 
     handlers.get('settings-menu-requested')({ source: 'gamepad' });
 
-    expect(eventBus.emit).toHaveBeenCalledWith('toggle-pause');
+    expect(eventBus.emit).not.toHaveBeenCalledWith('toggle-pause');
     expect(handleSettingsMenuRequest).toHaveBeenCalledWith({
       source: 'playing',
     });

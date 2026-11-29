@@ -135,12 +135,12 @@ export function logRandomSnapshot(scope, snapshot, { mode = 'reset' } = {}) {
 export class RandomScopes {
   /**
    * `random`: the seeded random service.
-   * `gameState`: the raw game state; mirrors the snapshot and scope.
+   * `state`: the session's state (sessionState.js); mirrors the snapshot and scope.
    * `audio()`: the audio service, or none; its RNG forks follow every scope.
    */
-  constructor({ random, gameState, audio }) {
+  constructor({ random, state, audio }) {
     this.random = random;
-    this.gameState = gameState;
+    this.state = state;
     this.audio = audio;
     this.seedInfo = {
       seed: null,
@@ -206,7 +206,7 @@ export class RandomScopes {
       return null;
     }
 
-    const seed = this.gameState?.randomSeed ?? this.seedInfo.seed;
+    const seed = this.state?.randomSeed ?? this.seedInfo.seed;
     let effectiveMode = mode;
 
     if (effectiveMode === 'restore' && snapshot) {
@@ -236,9 +236,9 @@ export class RandomScopes {
     this.currentRandomSnapshot = currentSnapshot;
     this.currentRandomScope = scope;
 
-    if (this.gameState) {
-      this.gameState.randomSnapshot = currentSnapshot;
-      this.gameState.randomScope = scope;
+    if (this.state) {
+      this.state.randomSnapshot = currentSnapshot;
+      this.state.randomScope = scope;
     }
 
     logRandomSnapshot(scope, currentSnapshot, { mode: effectiveMode });
