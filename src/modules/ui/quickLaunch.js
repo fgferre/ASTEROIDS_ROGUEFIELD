@@ -15,13 +15,12 @@
 
 import { loadJSON, saveProgress } from '../../core/storage.js';
 import {
-  DEFAULT_DIFFICULTY,
   DIFFICULTY_LABELS,
   DIFFICULTY_PRESETS,
   pressureId,
-  difficultyId,
 } from '../../data/difficulty.js';
 import { DEFAULT_HULL_ID, getAllShipModels } from '../../data/shipModels.js';
+import { chosenDifficulty } from '../../services/DifficultyService.js';
 import { isBossRushUnlocked } from '../../services/runRecords.js';
 import { defaultSectorRow, sectorPlace, sectorRows } from './CampaignMap.js';
 import { cardName } from './hangar.js';
@@ -31,7 +30,7 @@ export const LAUNCH_STORAGE_KEY = 'roguefield:launch:v1';
 /** The menu's four modes, in tab order; `button`: the deck's Launch for it
  * (its id is the run's source: the story, the journey and the replays read
  * it, services/session/menuButtons.js). */
-export const MENU_MODES = Object.freeze([
+const MENU_MODES = Object.freeze([
   { id: 'campaign', name: 'Campaign', button: 'campaign-launch-btn' },
   { id: 'descent', name: 'Descent', button: 'start-game-btn' },
   { id: 'daily', name: 'Daily Field', button: 'daily-field-btn' },
@@ -47,14 +46,6 @@ export function menuModeOfRun(mode) {
   if (mode.usesTodaysSeed) return 'daily';
   if (mode.scoredByWardens) return 'bossrush';
   return 'descent';
-}
-
-/** The difficulty the next run flies as the pilot chose it: the Hangar's
- * Pressure rung, else the Settings preset. */
-export function chosenDifficulty(preset, pressure) {
-  return pressure.selected > 0
-    ? pressureId(pressure.selected)
-    : difficultyId(preset) ?? DEFAULT_DIFFICULTY;
 }
 
 /** The pilot's last launch as saved ({ mode, sector, won }), or null. */
@@ -84,7 +75,7 @@ const hullName = (id) =>
   getAllShipModels().find((hull) => hull.id === id)?.name ?? id;
 
 /** 'Daily Field · 28 Nov' for '2026-11-28'. */
-export function dailyName(dateKey) {
+function dailyName(dateKey) {
   const [year, month, day] = dateKey.split('-').map(Number);
   const name = new Date(Date.UTC(year, month - 1, day)).toLocaleString('en', {
     month: 'short',
@@ -135,7 +126,7 @@ export function resolveQuickLaunch(
     mode,
     sector,
     hull: hullId,
-    difficulty: chosenDifficulty(preset, hangar.pressure),
+    difficulty: chosenDifficulty(preset, hangar.pressure.selected),
     date: mode === 'daily' ? today : null,
     notes,
   };

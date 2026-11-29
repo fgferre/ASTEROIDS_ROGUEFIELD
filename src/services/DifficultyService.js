@@ -55,6 +55,15 @@ export function dailyLabel(dateKey) {
   return `DAILY FIELD · ${day} ${MONTHS[month - 1]}`;
 }
 
+/** The difficulty the pilot chose for the next runs: the Hangar's Pressure
+ * `rung` (0 for none), else the Settings `preset`. The menu shows it and a
+ * run flies it (getSelectedDifficulty), one rule for both. */
+export function chosenDifficulty(preset, rung) {
+  return rung > 0
+    ? pressureId(rung)
+    : difficultyId(preset) ?? DEFAULT_DIFFICULTY;
+}
+
 /** The shareable link that replays `seed` at `difficulty`. */
 export function seedLink(origin, base, seed, difficulty) {
   return `${origin}${base}?seed=${seed}&difficulty=${difficulty}`;
@@ -136,9 +145,10 @@ export default class DifficultyService {
     if (this.mode.forcedDifficulty) return this.mode.forcedDifficulty;
     return (
       this.urlDifficulty ??
-      (this.pressure > 0 ? pressureId(this.pressure) : null) ??
-      difficultyId(this.settings.getSetting('gameplay', 'difficulty')) ??
-      DEFAULT_DIFFICULTY
+      chosenDifficulty(
+        this.settings.getSetting('gameplay', 'difficulty'),
+        this.pressure
+      )
     );
   }
 

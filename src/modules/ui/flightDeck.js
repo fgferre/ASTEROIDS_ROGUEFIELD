@@ -18,20 +18,17 @@ import {
 } from '../../data/difficulty.js';
 import { getAllShipModels, getShipModelById } from '../../data/shipModels.js';
 import { runModeFor } from '../../core/runMode.js';
+import { chosenDifficulty } from '../../services/DifficultyService.js';
 import {
   cardName,
   hullTraitsMarkup,
   hullUnlockText,
   launchSetupMarkup,
 } from './hangar.js';
-import {
-  chosenDifficulty,
-  difficultyChoices,
-  schoolCard,
-} from './quickLaunch.js';
+import { difficultyChoices, schoolCard } from './quickLaunch.js';
 
 /** Why a control rung is not owned yet and how to get it (its Hangar item). */
-export function rungLockText(item) {
+function rungLockText(item) {
   if (item.lock?.medal) {
     return `🔒 ${item.lock.medal} medal, then ${item.cost} Salvage`;
   }
@@ -73,7 +70,7 @@ function pickMarkup(small, value, locked) {
 }
 
 /** The Seal picker: the cards sealed, or how to get a Seal. */
-export function sealPick(hangar) {
+function sealPick(hangar) {
   const slots = hangar.contractTotal('seals');
   if (slots <= 0) {
     const item = hangar
@@ -95,7 +92,7 @@ export function sealPick(hangar) {
 }
 
 /** The Flight School picker: its card, or how to get the Flight School. */
-export function schoolPick(hangar) {
+function schoolPick(hangar) {
   if (!hangar.owned['flight-school']) {
     const item = hangar
       .getControlItems()
@@ -155,7 +152,7 @@ export class FlightDeck {
 
   /** The difficulty the pilot has chosen (a rung, else the preset). */
   chosen() {
-    return chosenDifficulty(this.preset(), this.hangar().pressure);
+    return chosenDifficulty(this.preset(), this.hangar().pressure.selected);
   }
 
   /** Picks `id`, a preset or an open Pressure rung, as the Hangar and
