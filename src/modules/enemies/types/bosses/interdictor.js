@@ -15,7 +15,7 @@ const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
  * on the field (y down) from the top: 0 top, 1 right, 2 bottom, 3 left. Each
  * runs so that its left-hand normal (-uy, ux) points into the square.
  */
-export function cageSides(x, y, size) {
+function cageSides(x, y, size) {
   const h = size / 2;
   const corners = [
     { x: x - h, y: y - h },

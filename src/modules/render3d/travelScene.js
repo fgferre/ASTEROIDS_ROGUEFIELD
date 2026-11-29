@@ -268,7 +268,7 @@ export function* buildTravelScene(t, emit) {
   return travel;
 }
 
-export class TravelScene {
+class TravelScene {
   /**
    * `emit(event, payload)`: a played journey's planned sound moments
    * ('travel-planned'), then each as it comes ('travel-moment', moments.js).

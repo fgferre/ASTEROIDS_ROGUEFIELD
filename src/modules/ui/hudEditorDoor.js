@@ -128,7 +128,7 @@ function showHudEditor(ui) {
   });
 }
 
-// The editor's toast, over the screen that asked (style.css).
+// The editor's toast, over the screen that asked (styles/notices.css).
 function showLoadNotice() {
   document.querySelector('.hud-editor-notice')?.remove();
   const notice = document.createElement('p');

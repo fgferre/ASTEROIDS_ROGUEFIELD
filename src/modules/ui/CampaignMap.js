@@ -241,7 +241,7 @@ export function sectorRowsMarkup(rows) {
  * (`data-campaign-chapter`), the chapters to come are not selectable. The
  * first open chapter is the one that calls (`is-next`); a profile from
  * before the campaign can have several open at once. CSS: .campaign-* in
- * style.css.
+ * styles/menuCampaign.css.
  */
 export function campaignMarkup(chapters) {
   const next = chapters.findIndex((node) => node.state === 'open');

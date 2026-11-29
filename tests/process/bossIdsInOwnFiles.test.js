@@ -190,7 +190,6 @@ const ownFile = (f, id) =>
 const sources = files('src')
   .map((f) => f.replaceAll('\\', '/'))
   .filter((f) => !f.startsWith('src/exported-assets/'))
-  .filter((f) => !f.startsWith('src/public/libs/'))
   .map((f) => ({ f, lines: readFileSync(f, 'utf8').split('\n') }));
 
 const escape = (text) => text.replace(/[-]/g, '\\-');

@@ -155,7 +155,7 @@ function settle() {
   clearTimeout(hideTimer);
   drop();
   hint?.classList.remove('is-covered');
-  // The touch buttons step aside while a cinematic plays (style.css).
+  // The touch buttons step aside while a cinematic plays (styles/gameUi.css).
   document.body.classList.remove('is-cinematic');
 }
 
