@@ -16,8 +16,9 @@ import { SCREENS, screenRow } from '../../services/session/runHolds.js';
 export const GAMEPAD_FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
-// The menu's Launch of the mode shown: where the highlight starts.
-const MENU_HOME_SELECTOR = '.prep-launch__btn:not([disabled])';
+// The menu step's forward control (Quick Launch, Next, the mode's Launch):
+// where the highlight starts.
+const MENU_HOME_SELECTOR = '[data-menu-primary]:not([disabled])';
 // In a list, controls this close below the nearest one share its row (px).
 const ROW_BAND = 12;
 // Right stick: pixels scrolled per polled frame at full tilt.
@@ -114,12 +115,14 @@ export function pickFocusTarget(from, candidates, direction, rows = false) {
   return best;
 }
 
-// Laid out and shown: not in a closed <details> nor under visibility:hidden.
+// Laid out and shown: not in a closed <details> nor under visibility:hidden,
+// nor inert (the menu's Flight deck under its Seal sheet).
 const visible = (element) =>
   element.getClientRects().length > 0 &&
-  (element.checkVisibility?.({ visibilityProperty: true }) ?? true);
+  (element.checkVisibility?.({ visibilityProperty: true }) ?? true) &&
+  !element.closest?.('[inert]');
 
-/** The menu's Launch for the mode shown, when it can be pressed. */
+/** The menu step's forward control, when it can be pressed. */
 export function menuHome(menuScreen) {
   return (
     [...(menuScreen?.querySelectorAll(MENU_HOME_SELECTOR) ?? [])].find(
@@ -245,8 +248,8 @@ export class GamepadMenuNav {
     screenRow(id, this.ui)?.back?.[1](this.ui);
   }
 
-  /** LB/RB: the screen's previous or next tab; a Launch shown in it takes
-   * the focus, else the tab its row returns, if any. */
+  /** LB/RB: the screen's previous or next tab; the menu step's forward
+   * control takes the focus, else the tab its row returns, if any. */
   cycleTab(id, element, step) {
     const tabs = screenRow(id, this.ui)?.tabs;
     if (!tabs) return;
@@ -296,7 +299,8 @@ export class GamepadMenuNav {
   }
 
   /** Focus the nearest control `direction` of the focused one (null: the
-   * menu's Launch, else the screen's first). Sliders take left/right. */
+   * menu step's forward control, else the screen's first). Sliders take
+   * left/right. */
   move(root, direction) {
     const active = document.activeElement;
     const current = active && root.contains(active) ? active : null;
@@ -381,10 +385,11 @@ export class GamepadMenuNav {
     }
     const screen = this.screen();
     const row = screen && screenRow(screen.id, this.ui);
+    const hints = row?.hints;
     const shown =
       document.body.dataset.inputDevice === 'gamepad' &&
       Boolean(screen) &&
-      row?.hints !== false;
+      (typeof hints === 'function' ? hints(this.ui) : hints !== false);
     this.hints.hidden = !shown;
     if (!shown) return;
     const { settingsPanel } = this.ui;

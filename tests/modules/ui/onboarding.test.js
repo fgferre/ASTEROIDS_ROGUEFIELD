@@ -192,6 +192,7 @@ describe('Onboarding', () => {
       Object.setPrototypeOf(
         {
           onboarding,
+          mainMenu: { noteRunWon() {} },
           chestCeremony: { clear() {} },
           runEndScreens: { opensChoice: () => true },
           cinematics: { startRevelation() {} },
@@ -295,6 +296,7 @@ describe('Onboarding', () => {
       Object.setPrototypeOf(
         {
           onboarding,
+          mainMenu: { noteRunWon() {} },
           chestCeremony: { clear() {} },
           runEndScreens: { opensChoice: () => true },
           cinematics: { startRevelation() {} },

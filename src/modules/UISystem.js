@@ -228,14 +228,15 @@ class UISystem extends BaseSystem {
     });
     this.mainMenu = new MainMenu({
       refs: this.domRefs.menu,
+      deckRefs: this.domRefs.deck,
       settings: this.settings,
       emit: (name, payload) => this.eventBus?.emit?.(name, payload),
       hangar: () => resolveService('hangar', this.dependencies),
       codex: () => resolveService('codex', this.dependencies),
       achievements: () => resolveService('achievements', this.dependencies),
       difficulty: () => resolveService('difficulty', this.dependencies),
-      player: () => resolveService('player', this.dependencies),
-      livePreset: () => this.liveQualityPreset,
+      campaignMap: () => this.campaignMap,
+      moveFocus: (root, direction) => this.padNav.move(root, direction),
     });
     this.padNav = new GamepadMenuNav(this);
     this.padNav.watchScreens();
@@ -248,14 +249,14 @@ class UISystem extends BaseSystem {
       announceVisibility: (isOpen, payload) =>
         this.emitOverlayVisibilityChanged('hangar', isOpen, payload),
       hangar: () => resolveService('hangar', this.dependencies),
-      selectedHullId: () => this.mainMenu.getSelectedHullId(),
-      hullName: (hull) => this.mainMenu.getHullDisplayName(hull),
-      refreshShipSelector: () => this.mainMenu.requestMenuShipSelectorRefresh(),
+      selectedHullId: () => this.mainMenu.deck.selectedHull(),
+      hullName: (hull) => hull.name,
+      refreshShipSelector: () => this.mainMenu.requestRefresh(),
     });
     this.campaignMap = new CampaignMap({
       refs: this.domRefs.campaign,
-      showTab: () => this.mainMenu.setPrepTab('campaign'),
       prepareTravel: (start) => this.cinematics.prepareTravel(start),
+      onSelect: () => this.mainMenu.sectorSelected(),
     });
     this.codexScreen = new CodexScreen({
       refs: this.domRefs.codex,
@@ -304,9 +305,6 @@ class UISystem extends BaseSystem {
     this.hangarScreen.bindHangarControls();
     this.campaignMap.bindCampaignControls();
     this.mainMenu.bindMainMenuControls();
-    this.mainMenu.initializeMenuShipSelector();
-    this.mainMenu.refreshMenuStatus();
-    this.mainMenu.refreshBossRushLock();
     this.settingsPanel.bootstrapSettingsState();
     this.viewport.initializeViewportScaling();
   }
@@ -400,10 +398,10 @@ class UISystem extends BaseSystem {
       this.tacticalHud.onLayerModifierEnded(payload);
     });
 
-    this.registerEventListener('game-started', () => {
-      // A sector run returns to the campaign map when it ends.
+    this.registerEventListener('game-started', (payload) => {
       this.tacticalHud.onGameStarted();
-      this.campaignMap.noteRunStart(runModeOf(this).sector?.id);
+      // The pilot's last launch, for the menu's Quick Launch.
+      this.mainMenu.noteRunStart(payload);
     });
     this.registerEventListener('aim-stick-changed', (payload) => {
       this.tacticalHud.onAimStickChanged(payload);
@@ -464,15 +462,14 @@ class UISystem extends BaseSystem {
     });
 
     this.registerEventListener('hangar-purchased', ({ id } = {}) => {
-      this.mainMenu.refreshMenuStatus();
+      this.mainMenu.requestRefresh();
       this.hangarScreen.showPurchaseLine(hangarTransmission(id));
     });
 
-    // Renderer3D's Auto quality picked a preset: menu strip and the
-    // Graphics preview name it.
+    // Renderer3D's Auto quality picked a preset: the Graphics preview
+    // names it.
     this.registerEventListener('quality-changed', ({ preset } = {}) => {
       this.liveQualityPreset = preset;
-      this.mainMenu.refreshMenuStatus();
       this.settingsPanel.refreshCategory('graphics');
     });
 
@@ -513,6 +510,8 @@ class UISystem extends BaseSystem {
     // win's lines are about that sector.
     this.registerEventListener('run-won', ({ wave, sector } = {}) => {
       this.runWon = true;
+      // Quick Launch goes on to the next sector (ui/quickLaunch.js).
+      this.mainMenu.noteRunWon(sector);
       this.chestCeremony.clear();
       this.lastTransmission = null;
       // The ending's act 1 says Sovereign's last words itself. Its scenes play
@@ -660,23 +659,15 @@ class UISystem extends BaseSystem {
     this.padNav.refreshHints();
   }
 
-  // The menu strip, the ship selector and the onboarding tips follow a
-  // setting change.
+  // The menu (the hull, the difficulty, Quick Launch) and the onboarding
+  // tips follow a setting change.
   followSettingsChange(change) {
     if (!change) {
       return;
     }
 
     if (change.category === 'gameplay' || change.type === 'reset-all') {
-      this.mainMenu.requestMenuShipSelectorRefresh();
-    }
-
-    if (
-      change.category === 'graphics' ||
-      change.key === 'difficulty' ||
-      change.type === 'reset-all'
-    ) {
-      this.mainMenu.refreshMenuStatus();
+      this.mainMenu.requestRefresh();
     }
 
     if (change.category === 'gameplay' && change.key === 'onboardingTips') {

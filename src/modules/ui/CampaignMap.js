@@ -1,14 +1,15 @@
 // src/modules/ui/CampaignMap.js
 //
-// The campaign tab of the main menu ("THE RING"): a row of the Ring's chapters
-// and the chapters still to come, each cleared, open or locked from its
-// sectors (src/data/sectors.js) and the run records; the selected chapter's
-// sectors as rows, and Launch for the selected row (Enter, Space or the pad's
-// confirm on that row presses it too; GameSessionService's MenuButtons starts
-// the run from the button's data-sector). The panel is drawn each time the
-// menu is shown; a sector run that ends back in the menu returns to the tab.
-// The campaign's last sector carries a pip per ending (data/story.js), lit
-// once the profile has reached it.
+// The Campaign tab of the menu's Destination step ("THE RING"): a row of the
+// Ring's chapters and the chapters still to come, each cleared, open or
+// locked from its sectors (src/data/sectors.js) and the run records; the
+// selected chapter's sectors as rows, and Next for the selected row (Enter,
+// Space or the pad's confirm on that row presses it too), which goes on to
+// the Flight deck, whose Launch carries the sector (MainMenu). A locked
+// sector says what unlocks it and does not go on. The campaign's last sector
+// carries a pip per ending (data/story.js), lit once the profile has reached
+// it. The Wake's log, written from the same records, is read in the Codex
+// (ui/codexTabs.js).
 
 import { getContent } from '../../content/registry.js';
 import { bossKindForLayer } from '../../data/enemies/boss.js';
@@ -258,49 +259,43 @@ export function campaignMarkup(chapters) {
     .join('');
 }
 
+/** A sector row's place on the Ring: 'II-A Furnace Drift'. */
+export function sectorPlace(row) {
+  return `${NUMERALS[row.chapter - 1]}-${row.code} ${shownName(row)}`;
+}
+
 export class CampaignMap {
   /**
-   * `refs`: the menu's nodes { root, nodes, detailTitle, sectors, detailHeadStart, launchBtn, logBody, logToggle, openBtn, mainMenuBtn }.
-   * `showTab()`: shows the menu's Campaign tab.
+   * `refs`: the Destination step's nodes { root, nodes, detailTitle, sectors, detailHeadStart, nextBtn }.
    * `prepareTravel(start)`: readies the journey a Launch would fly.
+   * `onSelect(row)`: a sector row was selected (the menu's lines follow it).
    */
-  constructor({ refs, showTab, prepareTravel }) {
+  constructor({ refs, prepareTravel, onSelect = () => {} }) {
     this.refs = refs;
-    this.showTab = showTab;
     this.prepareTravel = prepareTravel;
+    this.onSelect = onSelect;
     this.chapters = [];
     this.chapter = null;
     this.selectedId = null;
     this.records = null;
-    this.reading = false;
-    // A sector run is on: the menu it ends in returns to the Campaign tab.
-    this.returnToMap = false;
   }
 
   bindCampaignControls() {
     const refs = this.refs;
     if (!refs.root) return;
-    refs.logToggle?.addEventListener('click', () => {
-      this.reading = !this.reading;
-      this.renderLog();
-    });
-    refs.openBtn?.addEventListener('click', () => this.render());
-    refs.mainMenuBtn?.addEventListener('click', () => {
-      this.returnToMap = false;
-    });
     refs.root.addEventListener('click', (event) => {
       // Enter, Space or the pad's confirm (no pointer: detail 0) on the row
-      // already selected launches it, as Launch would.
+      // already selected goes on to the Flight deck, as Next would.
       const row = event.target.closest?.('[data-campaign-row]');
       if (event.detail === 0 && row?.dataset.campaignRow === this.selectedId) {
-        if (!refs.launchBtn.disabled) refs.launchBtn.click();
+        if (!refs.nextBtn.disabled) refs.nextBtn.click();
         return;
       }
       this.selectFrom(event.target);
     });
     // The d-pad moves the focus: the focused chapter or row is the
     // selection. The pad's highlight passes over a locked one (it says
-    // Locked) without taking Launch away from the open one; A selects it.
+    // Locked) without taking Next away from the open one; A selects it.
     refs.root.addEventListener('focusin', (event) => {
       const node = event.target.closest?.(
         '[data-campaign-row], [data-campaign-chapter]'
@@ -380,6 +375,15 @@ export class CampaignMap {
     return this.chapters.find((node) => node.chapter === chapter) ?? null;
   }
 
+  /** The selected sector's row, or null. */
+  selectedRow() {
+    return (
+      this.chapters
+        .flatMap((node) => node.sectors)
+        .find((row) => row.id === this.selectedId) ?? null
+    );
+  }
+
   /**
    * A chapter selected: its title and its sectors as rows, the default one
    * selected (the current selection when it is in this chapter).
@@ -402,7 +406,8 @@ export class CampaignMap {
     );
   }
 
-  /** A sector row selected (its chapter too): its head start and Launch. */
+  /** A sector row selected (its chapter too): its head start, or its lock,
+   * and Next. */
   selectSector(id) {
     const row = this.chapters
       .flatMap((node) => node.sectors)
@@ -416,90 +421,29 @@ export class CampaignMap {
       button.classList.toggle('is-selected', active);
       button.setAttribute('aria-pressed', String(active));
     });
-    refs.detailHeadStart.textContent = row.headStart
-      ? `Starts with ${row.headStart} card picks`
-      : '';
-    refs.detailHeadStart.hidden = !row.headStart;
-    refs.launchBtn.dataset.sector = id;
-    refs.launchBtn.disabled = row.state === 'locked';
+    const locked = row.state === 'locked';
+    refs.detailHeadStart.textContent = locked
+      ? `Locked · ${row.lock}`
+      : row.headStart
+        ? `Starts with ${row.headStart} card picks`
+        : '';
+    refs.detailHeadStart.classList.toggle('is-lock', locked);
+    refs.nextBtn.disabled = locked;
     this.prepareTravel({ sector: id, source: 'campaign-launch-btn' });
+    this.onSelect(row);
   }
 
-  /** The log panel: the Wake's log, or (`reading`) every line said so far. */
-  renderLog() {
-    const { logBody, logToggle } = this.refs;
-    if (!logBody) return;
-    const add = (parent, tag, className, text) => {
-      const node = document.createElement(tag);
-      node.className = className;
-      node.textContent = text;
-      parent.append(node);
-      return node;
-    };
-    const transcript = wakeTranscript(this.records);
-    const count = transcript.reduce((n, { lines }) => n + lines.length, 0);
-    logBody.replaceChildren();
-    if (this.reading) {
-      transcript.forEach(({ sector, lines }) => {
-        const group = add(logBody, 'div', 'campaign-log__entry', '');
-        add(group, 'div', 'campaign-log__title', sector);
-        lines.forEach(({ speaker, text }) => {
-          const row = add(group, 'p', 'campaign-log__line', ` — ${text}`);
-          const who = document.createElement('span');
-          who.className = 'campaign-log__speaker';
-          who.textContent = speaker;
-          row.prepend(who);
-        });
-      });
-      logToggle.textContent = 'Back to log';
-      logToggle.hidden = false;
-      logBody.scrollTop = 0;
-      return;
-    }
-    const { entries, next } = wakeLogEntries(this.records);
-    entries.forEach(({ title, text }) => {
-      const entry = add(logBody, 'div', 'campaign-log__entry', '');
-      add(entry, 'div', 'campaign-log__title', title);
-      add(entry, 'p', 'campaign-log__text', text);
-    });
-    if (next) {
-      add(logBody, 'p', 'campaign-log__next', `${next.title} — not flown yet`);
-    }
-    logToggle.textContent = `Transmissions logged: ${count} · Read again`;
-    logToggle.hidden = count === 0;
-    logBody.scrollTop = logBody.scrollHeight;
-  }
-
-  /** The panel drawn from the records: the ring, the Wake log, the default sector. */
-  render() {
+  /** The panel drawn from the records, `sectorId` selected (when it is a
+   * sector), else the default one. */
+  render(sectorId = this.selectedId) {
     const refs = this.refs;
     this.records = loadRecords();
-    this.reading = false;
-    this.renderLog();
     this.chapters = campaignChapters(this.records);
     this.chapter = null;
     refs.nodes.innerHTML = campaignMarkup(this.chapters);
-    const row = defaultSectorRow(this.chapters.flatMap((node) => node.sectors));
+    const rows = this.chapters.flatMap((node) => node.sectors);
+    const row =
+      rows.find((entry) => entry.id === sectorId) ?? defaultSectorRow(rows);
     this.selectSector(row.id);
-  }
-
-  /** 'game-started': only a sector run comes back to the Campaign tab. */
-  noteRunStart(sectorId) {
-    this.returnToMap = Boolean(sectorId);
-  }
-
-  /** The main menu is shown: draw the panel; after a sector run, show it. */
-  menuShown() {
-    this.render();
-    if (!this.returnToMap) return;
-    // Once the menu has settled: leaving a run shows it twice (the session,
-    // then its 'screen-changed'), and each showing draws the panel anew.
-    queueMicrotask(() => {
-      if (!this.returnToMap) return;
-      this.returnToMap = false;
-      this.showTab();
-      this.render();
-      this.focusRow(this.selectedId);
-    });
   }
 }

@@ -100,13 +100,6 @@
   cursor: pointer;
 }
 
-/* By touch the bottom-right corner holds the finger-sized Credits and Support
-   (and Launch on a phone): the version takes the top-right corner. */
-body.touch-play .menu-version {
-  top: max(var(--space-1), env(safe-area-inset-top));
-  bottom: auto;
-}
-
 .menu-version:hover,
 .menu-version:focus-visible {
   color: var(--text);

@@ -366,376 +366,129 @@
           aria-hidden="true"
         ></canvas>
         <div class="menu-screen__overlay">
+          <!-- Three steps (Felipe's pick C, 28/11): the main menu with Quick
+               Launch, the Destination, the Flight deck (ui/MainMenu.js);
+               `data-step` says which shows, `data-active-tab` the mode. -->
           <div
             id="menu-prep"
             class="menu-screen__content"
             role="region"
             aria-labelledby="menu-screen-name"
             tabindex="-1"
+            data-step="home"
             data-active-tab="campaign"
           >
-            <!-- The name is the way back to the title, where the next press
-                 chooses the pilot (Felipe's pick B, 20/11; loadingScreen.js) -->
-            <h1 id="menu-screen-title" class="menu-screen__title">
-              <button type="button" class="menu-title-back">
-                <span class="menu-title-back__mark" aria-hidden="true">‹</span>
-                <span id="menu-screen-name">
-                  ASTEROID<br /><strong>ROGUEFIELD</strong>
-                </span>
-                <small class="menu-title-back__tip">Title · Switch pilot</small>
-              </button>
-            </h1>
-            <p id="menu-status" class="menu-status" aria-label="Records"></p>
-            <!-- First-visit lines (ui/onboarding.js MENU_TIPS), one at a time -->
-            <p
-              id="menu-tip"
-              class="menu-tip menu-tip--row"
-              role="status"
-              hidden
-            ></p>
-            <p
-              id="menu-hangar-tip"
-              class="menu-tip menu-tip--row"
-              role="status"
-              hidden
-            ></p>
-            <div
-              id="menu-prep-tabs"
-              class="prep-tabs"
-              role="tablist"
-              aria-label="Game mode"
+            <!-- 1 · Main menu -->
+            <section
+              class="menu-step menu-home"
+              data-menu-step="home"
+              aria-label="Main menu"
             >
-              <button
-                id="menu-campaign-btn"
-                class="prep-tab"
-                type="button"
-                role="tab"
-                data-prep-tab="campaign"
-                data-hint="Ten sectors, one at a time; each win is kept and opens the next."
-              >
-                Campaign
-              </button>
-              <button
-                class="prep-tab"
-                type="button"
-                role="tab"
-                data-prep-tab="descent"
-                data-hint="All three chapters in one run."
-              >
-                Descent
-              </button>
-              <button
-                class="prep-tab"
-                type="button"
-                role="tab"
-                data-prep-tab="daily"
-                data-hint="Today's field, the same for everyone. Always Veteran difficulty."
-              >
-                Daily Field
-              </button>
-              <button
-                class="prep-tab"
-                type="button"
-                role="tab"
-                data-prep-tab="bossrush"
-                data-hint="The three Wardens back to back."
-              >
-                Boss Rush<span class="prep-tab__lock" aria-hidden="true"
-                  >&#128274;&#xFE0E;</span
-                >
-              </button>
-            </div>
-            <nav class="prep-links" aria-label="Main Menu">
-              <!-- Phone only (style.css): opens the Wake log over the screen -->
-              <button
-                id="campaign-log-open"
-                class="menu-screen__button menu-screen__button--link campaign-log__open"
-                type="button"
-                data-prep-for="campaign"
-                data-log-sheet="open"
-              >
-                Wake Log
-              </button>
-              <button
-                id="menu-hangar-btn"
-                class="menu-screen__button menu-screen__button--link"
-                type="button"
-                data-hint="Spend Salvage on permanent upgrades and new hulls."
-              >
-                Hangar
-              </button>
-              <button
-                id="menu-codex-btn"
-                class="menu-screen__button menu-screen__button--link"
-                type="button"
-                data-hint="Every enemy you have logged, and your achievements."
-              >
-                Codex
-              </button>
-              <button
-                id="open-settings-btn"
-                class="menu-screen__button menu-screen__button--link"
-                type="button"
-                data-hint="Gameplay, controls, interface, graphics, audio and accessibility."
-              >
-                Settings
-              </button>
-              <!-- Only while the browser offers to install (installPrompt.js) -->
-              <button
-                id="menu-install-btn"
-                class="menu-screen__button menu-screen__button--link"
-                type="button"
-                data-hint="Install the game: full screen, from its own icon."
-                hidden
-              >
-                <svg
-                  class="menu-install__icon"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" />
-                </svg>
-                Install
-              </button>
-            </nav>
-            <div class="prep-main">
-              <section
-                class="prep-panel"
-                role="tabpanel"
-                data-prep-for="campaign"
-              >
-                <h2 id="campaign-detail-title" class="campaign-detail__title">
-                  —
-                </h2>
-                <p class="prep-panel__objective">
-                  Ten sectors, one at a time; each win is kept and opens the
-                  next.
-                </p>
-                <div
-                  id="campaign-sectors"
-                  class="campaign-sectors"
-                  role="group"
-                  aria-label="Sectors"
-                ></div>
-                <p
-                  id="campaign-detail-head-start"
-                  class="campaign-detail__line"
-                  hidden
-                ></p>
-              </section>
-              <section
-                class="prep-panel"
-                role="tabpanel"
-                data-prep-for="descent"
-              >
-                <h2 class="campaign-detail__title">THE DESCENT</h2>
-                <p class="prep-panel__objective">
-                  All three chapters in one run.
-                </p>
-              </section>
-              <section class="prep-panel" role="tabpanel" data-prep-for="daily">
-                <h2 class="campaign-detail__title">DAILY FIELD</h2>
-                <p class="prep-panel__objective">
-                  Today's field, the same for everyone. Always Veteran
-                  difficulty.
-                </p>
-              </section>
-              <section
-                class="prep-panel"
-                role="tabpanel"
-                data-prep-for="bossrush"
-              >
-                <h2 class="campaign-detail__title">BOSS RUSH</h2>
-                <p class="prep-panel__objective">
-                  The three Wardens back to back.
-                </p>
-              </section>
-              <div id="prep-before-launch"></div>
-              <div class="prep-launch">
-                <div id="prep-difficulty"></div>
+              <!-- The name is the way back to the title, where the next
+                   press chooses the pilot (Felipe's pick B, 20/11;
+                   loadingScreen.js) -->
+              <h1 id="menu-screen-title" class="menu-screen__title">
                 <button
-                  id="campaign-launch-btn"
-                  class="btn btn--primary prep-launch__btn"
                   type="button"
-                  data-prep-for="campaign"
+                  class="menu-title-back"
+                  data-hint="Back to the title, where the next press chooses the pilot."
                 >
-                  Launch
-                </button>
-                <button
-                  id="start-game-btn"
-                  class="btn btn--primary prep-launch__btn"
-                  type="button"
-                  data-prep-for="descent"
-                >
-                  Launch Descent
-                </button>
-                <button
-                  id="daily-field-btn"
-                  class="btn btn--primary prep-launch__btn"
-                  type="button"
-                  data-prep-for="daily"
-                >
-                  Launch Daily Field
-                </button>
-                <button
-                  id="boss-rush-btn"
-                  class="btn btn--primary prep-launch__btn"
-                  type="button"
-                  data-prep-for="bossrush"
-                >
-                  Launch Boss Rush
-                  <span id="boss-rush-lock" class="menu-screen__lock hidden"
-                    >Defeat Warden Prime to unlock</span
+                  <span class="menu-title-back__mark" aria-hidden="true"
+                    >‹</span
+                  >
+                  <span id="menu-screen-name">
+                    ASTEROID<br /><strong>ROGUEFIELD</strong>
+                  </span>
+                  <small class="menu-title-back__tip"
+                    ><span id="menu-pilot-name">Pilot 1</span> · Title · Switch
+                    pilot<span class="menu-glyph" data-device="gamepad"
+                      >B</span
+                    ></small
                   >
                 </button>
-              </div>
-              <p class="prep-difficulty-line">
-                Pilot is gentler. Warden hits harder and pays more Salvage.
-              </p>
-            </div>
-            <div class="prep-side">
-              <div
-                id="menu-hull-stage"
-                class="menu-hull-stage"
-                aria-hidden="true"
-              ></div>
-              <section
-                id="menu-ship-selector"
-                class="menu-ship-selector"
-                aria-label="Hull selection"
-              >
-                <p
-                  id="menu-ship-selector-label"
-                  class="menu-ship-selector__label hull-traits"
-                  aria-live="polite"
-                ></p>
-                <div
-                  id="menu-ship-selector-options"
-                  class="menu-ship-selector__options"
-                  role="group"
-                  aria-label="Ship hull selection"
-                ></div>
-              </section>
-              <aside
-                id="campaign-log"
-                class="campaign-log"
-                aria-label="Wake log"
-                data-prep-for="campaign"
-              >
-                <h3 class="campaign-log__heading">WAKE LOG</h3>
-                <p class="campaign-log__sub">What we know so far</p>
-                <div id="campaign-log-body" class="campaign-log__body"></div>
+              </h1>
+              <nav class="menu-home__list" aria-label="Main menu">
                 <button
-                  id="campaign-log-toggle"
-                  class="campaign-log__toggle"
+                  id="menu-quick-launch-btn"
+                  class="menu-quick"
                   type="button"
-                  hidden
-                ></button>
-                <button
-                  class="campaign-log__close"
-                  type="button"
-                  data-log-sheet="close"
-                  aria-label="Close Wake log"
+                  data-menu-primary
+                  data-hint="Fly your last choice again, in one press."
                 >
-                  ✕
+                  <span class="menu-quick__top">
+                    <span class="menu-quick__name">Quick Launch</span>
+                    <kbd data-device="keyboard">Enter</kbd>
+                    <span class="menu-glyph" data-device="gamepad">A</span>
+                  </span>
+                  <span id="menu-quick-dest" class="menu-quick__dest"></span>
+                  <small
+                    id="menu-quick-loadout"
+                    class="menu-quick__loadout"
+                  ></small>
+                  <small
+                    id="menu-quick-note"
+                    class="menu-quick__note"
+                    hidden
+                  ></small>
                 </button>
-              </aside>
-            </div>
-            <section
-              class="prep-ring"
-              aria-label="The Ring"
-              data-prep-for="campaign"
-            >
-              <h3 class="prep-ring__label">THE RING</h3>
-              <div
-                id="campaign-nodes"
-                class="campaign-map"
-                role="group"
-                aria-label="Chapters"
-              ></div>
-            </section>
-            <footer class="prep-footer">
-              <div class="prep-footer__hints">
-                <p id="menu-hint" class="menu-hint" aria-live="polite"></p>
-                <ul
-                  class="controls-hints"
-                  data-device="keyboard"
-                  aria-label="Controls"
+                <button
+                  id="menu-play-btn"
+                  class="menu-entry"
+                  type="button"
+                  data-hint="Choose a mode and a sector, then your ship."
                 >
-                  <li data-scheme="modern">
-                    <kbd data-binding="moveUp moveLeft moveDown moveRight"
-                      >WASD</kbd
-                    >
-                    move
-                  </li>
-                  <li data-scheme="classic">
-                    <kbd data-binding="moveUp">W</kbd
-                    ><kbd data-binding="moveUp" data-binding-slot="1">↑</kbd>
-                    thrust
-                  </li>
-                  <li data-scheme="classic">
-                    <kbd data-binding="moveDown">S</kbd
-                    ><kbd data-binding="moveDown" data-binding-slot="1">↓</kbd>
-                    brake
-                  </li>
-                  <li data-scheme="classic">
-                    <kbd data-binding="moveLeft">A</kbd
-                    ><kbd data-binding="moveRight">D</kbd> turn
-                  </li>
-                  <li>
-                    <kbd data-binding="strafeLeft">Z</kbd
-                    ><kbd data-binding="strafeRight">C</kbd> strafe
-                  </li>
-                  <li>
-                    <kbd data-binding="strafeHold">Space</kbd> +
-                    <kbd data-binding="moveLeft">A</kbd
-                    ><kbd data-binding="moveRight">D</kbd> strafe
-                  </li>
-                  <li><kbd data-binding="dash">Shift</kbd> dash</li>
-                  <li><kbd data-binding="activateShield">E</kbd> shield</li>
-                  <li data-scheme="classic">
-                    <kbd data-binding="toggleSpreadMode">G</kbd> spread mode
-                  </li>
-                  <li data-scheme="classic">
-                    <kbd data-binding="toggleAimMode">T</kbd> aim mode
-                  </li>
-                  <li><kbd>R</kbd> reroll</li>
-                  <li><kbd>B</kbd> banish</li>
-                  <li><kbd data-binding="pause">Esc</kbd> pause</li>
-                  <li class="controls-hints__note" data-scheme="modern">
-                    Shooting is automatic
-                  </li>
-                  <li class="controls-hints__note" data-scheme="classic">
-                    Shooting is automatic
-                  </li>
-                </ul>
-                <ul
-                  class="controls-hints"
-                  data-device="gamepad"
-                  aria-label="Gamepad controls"
-                >
-                  <li data-scheme="modern"><kbd>L-Stick</kbd> move</li>
-                  <li data-scheme="modern"><kbd>R-Stick</kbd> aim</li>
-                  <li data-scheme="classic">
-                    <kbd>L-Stick</kbd> ↑ thrust ↓ brake
-                  </li>
-                  <li data-scheme="classic"><kbd>R-Stick</kbd> ← → turn</li>
-                  <li data-scheme="classic"><kbd>L-Stick</kbd> ← → strafe</li>
-                  <li data-scheme="modern">
-                    <kbd data-binding="strafeHold">LB</kbd> +
-                    <kbd>L-Stick</kbd> strafe
-                  </li>
-                  <li><kbd data-binding="dash">RB</kbd> dash</li>
-                  <li><kbd data-binding="activateShield">LT</kbd> shield</li>
-                  <li>
-                    <kbd data-binding="toggleSpreadMode">X</kbd> spread mode
-                  </li>
-                  <li><kbd data-binding="toggleAimMode">Y</kbd> aim mode</li>
-                  <li><kbd data-binding="pause">Start</kbd> pause</li>
-                  <li class="controls-hints__note">Shooting is automatic</li>
-                </ul>
-              </div>
-              <div class="prep-footer__links">
+                  <span class="menu-entry__name">Play</span>
+                  <span class="menu-entry__aside">Change something ›</span>
+                  <small>Campaign · Descent · Daily Field · Boss Rush</small>
+                </button>
+                <div class="menu-home__row">
+                  <button
+                    id="menu-hangar-btn"
+                    class="menu-entry menu-entry--small"
+                    type="button"
+                    data-hint="Spend Salvage on permanent upgrades and new hulls."
+                  >
+                    <span class="menu-entry__name">Hangar</span>
+                    <small id="menu-salvage"></small>
+                  </button>
+                  <button
+                    id="menu-codex-btn"
+                    class="menu-entry menu-entry--small"
+                    type="button"
+                    data-hint="Every enemy you have logged, your achievements, and the Wake Log."
+                  >
+                    <span class="menu-entry__name">Codex &amp; Log</span>
+                    <small id="menu-codex-count"></small>
+                  </button>
+                  <button
+                    id="open-settings-btn"
+                    class="menu-entry menu-entry--small"
+                    type="button"
+                    data-hint="Gameplay, controls, interface, graphics, audio and accessibility."
+                  >
+                    <span class="menu-entry__name">Settings</span>
+                  </button>
+                </div>
+                <!-- First-visit lines (ui/onboarding.js MENU_TIPS), one at a time -->
+                <p
+                  id="menu-tip"
+                  class="menu-tip menu-tip--row"
+                  role="status"
+                  hidden
+                ></p>
+                <p
+                  id="menu-hangar-tip"
+                  class="menu-tip menu-tip--row"
+                  role="status"
+                  hidden
+                ></p>
+                <p
+                  class="menu-hint"
+                  aria-live="polite"
+                  data-default="Enter or Ⓐ flies the last choice again; Play to change it."
+                ></p>
+              </nav>
+              <div class="menu-home__corner">
                 <!-- Plays a saved replay file (ui/replayActions.js) -->
                 <button
                   id="menu-open-replay-btn"
@@ -744,6 +497,23 @@
                   data-hint="Watch a replay file saved from a run."
                 >
                   Open replay
+                </button>
+                <!-- Only while the browser offers to install (installPrompt.js) -->
+                <button
+                  id="menu-install-btn"
+                  class="menu-screen__button menu-screen__button--link"
+                  type="button"
+                  data-hint="Install the game: full screen, from its own icon."
+                  hidden
+                >
+                  <svg
+                    class="menu-install__icon"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" />
+                  </svg>
+                  Install
                 </button>
                 <button
                   id="menu-credits-btn"
@@ -762,15 +532,336 @@
                   ♥ Support
                 </button>
               </div>
-            </footer>
-            <!-- The game's version, small in the corner (Felipe's card versoes-1,
-                 21/11: "B, só no canto"); it opens What's new. -->
-            <button
-              id="menu-version-btn"
-              class="menu-version"
-              type="button"
-              data-hint="What changed in each version of the game."
-            ></button>
+              <!-- The game's version, small in the corner (Felipe's card
+                   versoes-1, 21/11: "B, só no canto"); it opens What's new. -->
+              <button
+                id="menu-version-btn"
+                class="menu-version"
+                type="button"
+                data-hint="What changed in each version of the game."
+              ></button>
+            </section>
+
+            <!-- 2 · Destination: the mode, the sector, only that mode's record -->
+            <section
+              class="menu-step menu-dest"
+              data-menu-step="dest"
+              aria-label="Destination"
+              hidden
+            >
+              <div class="menu-step__head">
+                <button class="menu-back" type="button" data-menu-back>
+                  <span class="menu-back__mark" aria-hidden="true">‹</span>Back
+                  <kbd data-device="keyboard">Esc</kbd>
+                  <span class="menu-glyph" data-device="gamepad">B</span>
+                </button>
+                <div
+                  id="menu-prep-tabs"
+                  class="prep-tabs"
+                  role="tablist"
+                  aria-label="Game mode"
+                >
+                  <span
+                    class="menu-glyph"
+                    data-device="gamepad"
+                    aria-hidden="true"
+                    >LB</span
+                  >
+                  <button
+                    id="menu-campaign-btn"
+                    class="prep-tab"
+                    type="button"
+                    role="tab"
+                    data-prep-tab="campaign"
+                    data-hint="Ten sectors, one at a time; each win is kept and opens the next."
+                  >
+                    Campaign
+                  </button>
+                  <button
+                    class="prep-tab"
+                    type="button"
+                    role="tab"
+                    data-prep-tab="descent"
+                    data-hint="All three chapters in one run."
+                  >
+                    Descent
+                  </button>
+                  <button
+                    class="prep-tab"
+                    type="button"
+                    role="tab"
+                    data-prep-tab="daily"
+                    data-hint="Today's field, the same for everyone. Always Veteran difficulty."
+                  >
+                    Daily Field
+                  </button>
+                  <button
+                    class="prep-tab"
+                    type="button"
+                    role="tab"
+                    data-prep-tab="bossrush"
+                    data-hint="The three Wardens back to back."
+                  >
+                    Boss Rush<span class="prep-tab__lock" aria-hidden="true"
+                      >&#128274;&#xFE0E;</span
+                    >
+                  </button>
+                  <span
+                    class="menu-glyph"
+                    data-device="gamepad"
+                    aria-hidden="true"
+                    >RB</span
+                  >
+                </div>
+                <ol class="menu-steps" aria-label="Steps">
+                  <li>Menu</li>
+                  <li aria-current="step">Destination</li>
+                  <li>Flight deck</li>
+                </ol>
+              </div>
+              <div class="menu-dest__body">
+                <section
+                  class="menu-dest__ring"
+                  aria-label="The Ring"
+                  data-prep-for="campaign"
+                >
+                  <h3 class="prep-ring__label">The Ring</h3>
+                  <div
+                    id="campaign-nodes"
+                    class="campaign-map"
+                    role="group"
+                    aria-label="Chapters"
+                  ></div>
+                </section>
+                <section
+                  class="prep-panel"
+                  role="tabpanel"
+                  data-prep-for="campaign"
+                >
+                  <h2 id="campaign-detail-title" class="campaign-detail__title">
+                    —
+                  </h2>
+                  <div
+                    id="campaign-sectors"
+                    class="campaign-sectors"
+                    role="group"
+                    aria-label="Sectors"
+                  ></div>
+                  <p
+                    id="campaign-detail-head-start"
+                    class="campaign-detail__line"
+                  ></p>
+                </section>
+                <section
+                  class="prep-panel prep-panel--mode"
+                  role="tabpanel"
+                  data-prep-for="descent"
+                >
+                  <h2 class="campaign-detail__title">The Descent</h2>
+                  <p class="prep-panel__objective">
+                    All three chapters in one run.
+                  </p>
+                  <div class="menu-record" data-record="descent"></div>
+                </section>
+                <section
+                  class="prep-panel prep-panel--mode"
+                  role="tabpanel"
+                  data-prep-for="daily"
+                >
+                  <h2 class="campaign-detail__title">Daily Field</h2>
+                  <p class="prep-panel__objective">
+                    Today's field, the same for everyone. Always Veteran
+                    difficulty.
+                  </p>
+                  <div class="menu-record" data-record="daily"></div>
+                </section>
+                <section
+                  class="prep-panel prep-panel--mode"
+                  role="tabpanel"
+                  data-prep-for="bossrush"
+                >
+                  <h2 class="campaign-detail__title">Boss Rush</h2>
+                  <p class="prep-panel__objective">
+                    The three Wardens back to back.
+                  </p>
+                  <div class="menu-record" data-record="bossrush"></div>
+                  <p id="boss-rush-lock" class="menu-lock hidden">
+                    Defeat Warden Prime to unlock
+                  </p>
+                </section>
+              </div>
+              <div class="menu-step__bar">
+                <p
+                  class="menu-hint"
+                  aria-live="polite"
+                  data-default="Pick a mode and a sector. Q / E or LB / RB change the mode."
+                ></p>
+                <button
+                  id="menu-next-btn"
+                  class="btn btn--primary menu-next"
+                  type="button"
+                  data-menu-primary
+                  data-hint="Choose your hull, difficulty and launch cards."
+                >
+                  <span class="menu-next__stack">
+                    <span>Next · Flight deck ›</span>
+                    <span id="menu-next-what" class="menu-next__what"></span>
+                  </span>
+                  <kbd data-device="keyboard">Enter</kbd>
+                  <span class="menu-glyph" data-device="gamepad">A</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- 3 · Flight deck: hull, difficulty, the launch cards, Launch -->
+            <section
+              class="menu-step menu-deck"
+              data-menu-step="deck"
+              aria-label="Flight deck"
+              hidden
+            >
+              <div class="menu-deck__panel">
+                <div class="menu-step__head">
+                  <button class="menu-back" type="button" data-menu-back>
+                    <span class="menu-back__mark" aria-hidden="true">‹</span
+                    >Back
+                    <kbd data-device="keyboard">Esc</kbd>
+                    <span class="menu-glyph" data-device="gamepad">B</span>
+                  </button>
+                  <button
+                    class="menu-deck__dest"
+                    type="button"
+                    data-menu-back
+                    data-hint="Change the destination."
+                  >
+                    <span id="menu-deck-dest"></span><small>Change</small>
+                  </button>
+                </div>
+                <div class="menu-deck__group">
+                  <span class="menu-label">Hull</span>
+                  <div
+                    id="menu-hulls"
+                    class="menu-hulls"
+                    role="group"
+                    aria-label="Hull"
+                  ></div>
+                  <p
+                    id="menu-hull-line"
+                    class="menu-deck__line hull-traits"
+                  ></p>
+                </div>
+                <div class="menu-deck__group">
+                  <span id="menu-difficulty-label" class="menu-label"
+                    >Difficulty</span
+                  >
+                  <div
+                    id="menu-difficulty"
+                    class="menu-seg"
+                    role="group"
+                    aria-labelledby="menu-difficulty-label"
+                  ></div>
+                  <p id="menu-difficulty-note" class="menu-deck__note"></p>
+                </div>
+                <div id="menu-before-launch" class="menu-deck__group">
+                  <span class="menu-label">Before launch</span>
+                  <div class="menu-deck__row">
+                    <button
+                      id="menu-seal-btn"
+                      class="menu-pick"
+                      type="button"
+                      data-hint="A card sealed out of the draw for the next runs."
+                    ></button>
+                    <button
+                      id="menu-school-btn"
+                      class="menu-pick"
+                      type="button"
+                      data-hint="Flight School: the piloting card you launch with."
+                    ></button>
+                  </div>
+                </div>
+                <!-- One Launch per mode, the shown mode's in view: each id is
+                     its run's source (services/session/menuButtons.js). -->
+                <div class="menu-deck__launch">
+                  <button
+                    id="campaign-launch-btn"
+                    class="btn btn--primary prep-launch__btn"
+                    type="button"
+                    data-prep-for="campaign"
+                    data-menu-primary
+                    data-hint="Start the run."
+                  >
+                    Launch <kbd data-device="keyboard">Enter</kbd
+                    ><span class="menu-glyph" data-device="gamepad">A</span>
+                  </button>
+                  <button
+                    id="start-game-btn"
+                    class="btn btn--primary prep-launch__btn"
+                    type="button"
+                    data-prep-for="descent"
+                    data-menu-primary
+                    data-hint="Start the run."
+                  >
+                    Launch Descent <kbd data-device="keyboard">Enter</kbd
+                    ><span class="menu-glyph" data-device="gamepad">A</span>
+                  </button>
+                  <button
+                    id="daily-field-btn"
+                    class="btn btn--primary prep-launch__btn"
+                    type="button"
+                    data-prep-for="daily"
+                    data-menu-primary
+                    data-hint="Start the run."
+                  >
+                    Launch Daily Field <kbd data-device="keyboard">Enter</kbd
+                    ><span class="menu-glyph" data-device="gamepad">A</span>
+                  </button>
+                  <button
+                    id="boss-rush-btn"
+                    class="btn btn--primary prep-launch__btn"
+                    type="button"
+                    data-prep-for="bossrush"
+                    data-menu-primary
+                    data-hint="Start the run."
+                  >
+                    Launch Boss Rush <kbd data-device="keyboard">Enter</kbd
+                    ><span class="menu-glyph" data-device="gamepad">A</span>
+                  </button>
+                </div>
+                <p
+                  class="menu-hint"
+                  aria-live="polite"
+                  data-default="Enter or Ⓐ launches. Esc or Ⓑ goes back to the destination."
+                ></p>
+              </div>
+              <!-- The Seal or the Flight School card, chosen over the deck
+                   with the Hangar's rules (ui/flightDeck.js) -->
+              <div id="menu-sheet" class="menu-sheet" hidden>
+                <div
+                  class="menu-sheet__box"
+                  role="dialog"
+                  aria-labelledby="menu-sheet-title"
+                >
+                  <div class="menu-sheet__head">
+                    <h2 id="menu-sheet-title" class="menu-sheet__title"></h2>
+                    <button class="menu-back" type="button" data-menu-back>
+                      <span class="menu-back__mark" aria-hidden="true">‹</span
+                      >Back
+                      <kbd data-device="keyboard">Esc</kbd>
+                      <span class="menu-glyph" data-device="gamepad">B</span>
+                    </button>
+                  </div>
+                  <p id="menu-sheet-note" class="menu-deck__note"></p>
+                  <div id="menu-sheet-body" class="menu-sheet__body"></div>
+                </div>
+              </div>
+            </section>
+            <!-- Empty box the 3D hull (MenuHullPreview) is framed into; each
+                 step places it (menuMission.css, menuTouch.css) -->
+            <div
+              id="menu-hull-stage"
+              class="menu-hull-stage"
+              aria-hidden="true"
+            ></div>
           </div>
         </div>
       </div>
@@ -1284,7 +1375,7 @@
       >
         <div class="credits-dialog codex-dialog">
           <header class="credits-header">
-            <h2 id="codex-title" class="credits-title">Codex</h2>
+            <h2 id="codex-title" class="credits-title">Codex &amp; Log</h2>
             <p id="codex-count" class="codex-count">—</p>
             <button
               id="codex-close-btn"
@@ -1315,6 +1406,16 @@
               aria-controls="codex-list"
             >
               Achievements
+            </button>
+            <button
+              class="codex-tab"
+              type="button"
+              role="tab"
+              data-codex-tab="log"
+              aria-selected="false"
+              aria-controls="codex-list"
+            >
+              Wake Log
             </button>
           </div>
           <ul

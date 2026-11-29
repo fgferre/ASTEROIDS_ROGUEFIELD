@@ -24,10 +24,39 @@ describe('Codex tabs', () => {
     }).getEntries(),
   });
 
-  it('switches between the two tabs with either arrow', () => {
+  it('steps through the three tabs with either arrow, wrapping', () => {
     expect(adjacentCodexTab('enemies', 1)).toBe('achievements');
-    expect(adjacentCodexTab('enemies', -1)).toBe('achievements');
-    expect(adjacentCodexTab('achievements', 1)).toBe('enemies');
+    expect(adjacentCodexTab('achievements', 1)).toBe('log');
+    expect(adjacentCodexTab('log', 1)).toBe('enemies');
+    expect(adjacentCodexTab('enemies', -1)).toBe('log');
+  });
+
+  // The Wake Log moved here from the menu (Felipe's pick C, 28/11).
+  it('reads the Wake Log: its entries, the next sector, then every line heard', () => {
+    const records = {
+      sectorsWon: ['debris-wake'],
+      sectorTimes: {},
+      bestLayer: 0,
+      endings: [],
+    };
+    const log = codexTabView('log', { ...entriesOf(), records });
+    expect(log.label).toBe('Wake Log');
+    expect(log.markup).toContain('Before launch');
+    expect(log.markup).toContain('1 · Debris Wake');
+    expect(log.markup).toContain('2 · Salvage Lanes — not flown yet');
+    expect(log.markup).toMatch(/Transmissions logged: \d+ · Read again/);
+    const reading = codexTabView('log', {
+      ...entriesOf(),
+      records,
+      reading: true,
+    });
+    expect(reading.markup).toContain('codex-log__speaker');
+    expect(reading.markup).toContain('Back to log');
+    const none = codexTabView('log', {
+      ...entriesOf(),
+      records: { ...records, sectorsWon: [] },
+    });
+    expect(none.markup).not.toContain('Read again');
   });
 
   it('renders the nineteen achievements, locked ones greyed, with progress or date', () => {

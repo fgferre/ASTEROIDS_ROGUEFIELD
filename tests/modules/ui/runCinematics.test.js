@@ -436,6 +436,7 @@ describe('RunCinematics', () => {
           runEndScreens,
           queueTransmission,
           onboarding,
+          mainMenu: { noteRunWon() {} },
           chestCeremony: { clear: () => {} },
           registerEventListener: (name, fn) => handlers.set(name, fn),
         },

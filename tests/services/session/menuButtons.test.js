@@ -73,6 +73,37 @@ describe('menu buttons', () => {
     });
   });
 
+  it('Quick Launch starts as the Launch it repeats, under the remote link from its own button', () => {
+    const startNewRun = vi.fn();
+    const linked = [];
+    const linkIn = (options, start, button) =>
+      linked.push([options, button.id, start]);
+    const buttons = new MenuButtons({ eventBus: null, startNewRun, linkIn });
+
+    click(buttons, 'menu-quick-launch-btn', {
+      source: 'campaign-launch-btn',
+      sector: 'dense-core',
+    });
+    click(buttons, 'menu-quick-launch-btn', { source: 'daily-field-btn' });
+
+    expect(linked.map(([options, id]) => [options, id])).toEqual([
+      [
+        { source: 'campaign-launch-btn', sector: 'dense-core', carry: false },
+        'menu-quick-launch-btn',
+      ],
+      [
+        { source: 'daily-field-btn', daily: true, bossRush: false },
+        'menu-quick-launch-btn',
+      ],
+    ]);
+    linked[1][2]();
+    expect(startNewRun).toHaveBeenCalledWith({
+      source: 'daily-field-btn',
+      daily: true,
+      bossRush: false,
+    });
+  });
+
   it('a tab whose pilot another tab changed starts no run: the end screens go back to start', () => {
     const startNewRun = vi.fn();
     const requestRetry = vi.fn();
@@ -99,6 +130,10 @@ describe('menu buttons', () => {
       // The menu's own: its gate check takes the tab back (loadingScreen.js).
       click(buttons, 'start-game-btn');
       click(buttons, 'campaign-launch-btn', { sector: 'debris-wake' });
+      click(buttons, 'menu-quick-launch-btn', {
+        source: 'campaign-launch-btn',
+        sector: 'debris-wake',
+      });
 
       expect(startNewRun).not.toHaveBeenCalled();
       expect(requestRetry).not.toHaveBeenCalled();

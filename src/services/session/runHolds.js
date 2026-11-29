@@ -25,7 +25,8 @@
 // it may return the control to focus (the menu's mode tab), unless a Launch
 // is shown in the screen, which takes the focus;
 // `press`: A's hint when not 'Select'; `sticks: false`: no stick hints;
-// `hints: false`: no strip at all (the cards name their own buttons);
+// `hints: false`: no strip at all (the cards name their own buttons), or
+// `hints(ui)`: whether the strip shows now;
 // `base`: the screen under no layer (the menu);
 // `steps` and `step(ui)`: a screen with pages (forward / back); `step(ui)`
 // names the page shown and `steps[page]` overrides the fields above for it,
@@ -88,15 +89,28 @@ export const SCREENS = {
   levelup: { overlay: true, overHud: true, hints: false },
   chest: { overlay: true, overHud: true },
   flight: { overlay: true, overHud: true },
+  // Three steps (ui/MainMenu.js); B from the first goes to the title. The
+  // strip sits at the foot of the screen, as on every screen (the approved
+  // mock-up); a window too short to spare that band shows none: each step's
+  // controls carry their own pad glyphs (A, B, LB and RB).
   menu: {
     base: true,
-    back: ['Title', (ui) => ui.eventBus?.emit?.('gamepad-menu-back')],
-    tabs: ['Mode', (ui, step) => ui.mainMenu.cyclePrepTab(step)],
+    hints: (ui) => !ui.mainMenu.shortWindow(),
+    step: (ui) => ui.mainMenu.step,
+    steps: {
+      home: {
+        back: ['Title', (ui) => ui.eventBus?.emit?.('gamepad-menu-back')],
+      },
+      dest: {
+        back: ['Back', (ui) => ui.mainMenu.back()],
+        tabs: ['Mode', (ui, step) => ui.mainMenu.cyclePrepTab(step)],
+      },
+      deck: { back: ['Back', (ui) => ui.mainMenu.back()] },
+      seal: { back: ['Back', (ui) => ui.mainMenu.back()] },
+      school: { back: ['Back', (ui) => ui.mainMenu.back()] },
+    },
     shown: (ui) => {
-      ui.mainMenu.requestMenuShipSelectorRefresh();
-      ui.mainMenu.refreshMenuStatus();
-      ui.mainMenu.refreshBossRushLock();
-      ui.campaignMap.menuShown();
+      ui.mainMenu.menuShown();
       ui.refreshMenuTips();
     },
   },

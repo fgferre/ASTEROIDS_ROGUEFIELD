@@ -79,8 +79,6 @@
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link--clearing),
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.remote-link--clearing)::before,
 :is(html[data-motion='reduced'], body.motion-reduced) :where(body:not(.motion-reduced) .loading-screen__press-start),
-/* menu.css */
-:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-ship-selector__option),
 /* settings.css */
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.settings-segment),
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.settings-binding-btn),
@@ -89,6 +87,9 @@
 /* menuCampaign.css */
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.campaign-node.is-next .campaign-node__dot),
 /* menuMission.css */
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-step:not([hidden])),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-quick),
+:is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-entry),
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.menu-tip:not([hidden])),
 /* gameUi.css */
 :is(html[data-motion='reduced'], body.motion-reduced) :where(.touch-btn.is-refused),

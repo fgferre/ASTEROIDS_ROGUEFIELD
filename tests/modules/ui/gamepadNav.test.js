@@ -77,6 +77,7 @@ describe('GamepadMenuNav', () => {
     const ui = new GamepadMenuNav({
       settingsPanel: { capturing: false },
       hudEditor: { isOpen: false },
+      mainMenu: { step: 'home', shortWindow: () => false },
     });
     return { ui, clicks };
   }
@@ -132,6 +133,7 @@ describe('GamepadMenuNav', () => {
     return new GamepadMenuNav({
       settingsPanel: { capturing: false },
       hudEditor: { isOpen: false },
+      mainMenu: { step: 'home', shortWindow: () => false },
       ...ui,
     });
   }
@@ -172,6 +174,19 @@ describe('GamepadMenuNav', () => {
     const ui = menuNav(null, { eventBus: { emit } });
     ui.handle('back');
     expect(emit).toHaveBeenCalledWith('gamepad-menu-back');
+  });
+
+  it("goes back one menu step with B from the menu's later steps", () => {
+    const emit = vi.fn();
+    for (const step of ['dest', 'deck', 'seal', 'school']) {
+      const back = vi.fn();
+      menuNav(null, {
+        eventBus: { emit },
+        mainMenu: { step, back, shortWindow: () => false },
+      }).handle('back');
+      expect(back).toHaveBeenCalledOnce();
+    }
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('leaves the menu alone while the remote link covers it', () => {

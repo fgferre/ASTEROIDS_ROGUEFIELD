@@ -20,12 +20,11 @@ pinTable(
     ['ArrowLeft', { map: 'stepChapter(-1)', sent: {}, prevented: true }],
     ['Escape', { sent: { 'toggle-pause': 1 }, prevented: false }],
     ['Enter', { sent: { 'input-confirmed': 1 }, prevented: false }],
-    ['pad:B', { pad: 'back:menu', sent: { 'gamepad-menu-back': 1 } }],
+    // The chapters are on the menu's Destination step: B goes back one
+    // step (MainMenu.back), RB changes the mode and lands on Next.
+    ['pad:B', { pad: 'back:menu', sent: {} }],
     ['pad:DOWN', { pad: 'press:menu', sent: {} }],
-    [
-      'pad:RB',
-      { focus: 'campaign-launch-btn', pad: 'cycleTab:menu', sent: {} },
-    ],
+    ['pad:RB', { focus: 'menu-next-btn', pad: 'cycleTab:menu', sent: {} }],
   ]
 );
 
@@ -96,11 +95,12 @@ pinTable('Codex over the menu', (rig) => rig.open.codex(), [
       prevented: true,
     },
   ],
+  // Left of the first tab, the last: the Wake Log.
   [
     'ArrowLeft',
     {
-      focus: 'codex-tab-achievements',
-      codex: 'achievements',
+      focus: 'codex-tab-log',
+      codex: 'log',
       sent: {},
       prevented: true,
     },
@@ -512,5 +512,24 @@ describe('menus, hidden rules today', () => {
       sent: {},
       prevented: true,
     });
+  });
+});
+
+// B on the menu's Destination goes back to its first step (the real
+// MainMenu.back), and B there goes on to the title.
+describe('the pad’s B through the menu’s steps', () => {
+  it('steps back from the Destination, then asks for the title', async () => {
+    const rig = mountScreens();
+    try {
+      focus(rig, 'chapter-1');
+      await rig.effects(() => rig.send('pad:B'));
+      expect(rig.ui.mainMenu.step).toBe('home');
+      const sent = rig.record();
+      await rig.effects(() => rig.send('pad:B'));
+      expect(sent('gamepad-menu-back')).toBe(1);
+      expect(rig.errors()).toEqual([]);
+    } finally {
+      rig.destroy();
+    }
   });
 });

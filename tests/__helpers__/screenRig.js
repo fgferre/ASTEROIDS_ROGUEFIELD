@@ -39,6 +39,7 @@ import { GamepadMenuNav } from '../../src/modules/ui/gamepadNav.js';
 import { PadPointer } from '../../src/modules/ui/padPointer.js';
 import { HangarScreen } from '../../src/modules/ui/HangarScreen.js';
 import { CampaignMap } from '../../src/modules/ui/CampaignMap.js';
+import { MainMenu } from '../../src/modules/ui/MainMenu.js';
 import { CodexScreen } from '../../src/modules/ui/CodexScreen.js';
 import { HOLD_MS, setSkipInput } from '../../src/modules/ui/skipHold.js';
 import { MenuButtons } from '../../src/services/session/menuButtons.js';
@@ -97,6 +98,9 @@ function buildPage(dom) {
   ['debris-wake', 'dense-core'].forEach((id) =>
     button(`row-${id}`, sectors, { dataset: { campaignRow: id } })
   );
+  // The Destination's Next (the step's forward control) and the deck's
+  // campaign Launch (a run's source).
+  button('menu-next-btn', prep, { dataset: { menuPrimary: '' } });
   button('campaign-launch-btn', prep, { className: 'prep-launch__btn' });
   button('menu-codex-btn', menu);
   button('open-settings-btn', menu);
@@ -149,7 +153,7 @@ function buildPage(dom) {
 
   const codex = screen('codex', 'screen screen--overlay hidden', modal);
   button('codex-back-btn', codex);
-  ['enemies', 'achievements'].forEach((tab) =>
+  ['enemies', 'achievements', 'log'].forEach((tab) =>
     button(`codex-tab-${tab}`, codex, { dataset: { codexTab: tab } })
   );
   el('div', { id: 'codex-list' }, codex);
@@ -471,11 +475,19 @@ export function mountScreens() {
     announceVisibility: (isOpen, payload) =>
       ui.emitOverlayVisibilityChanged('changelog', isOpen, payload),
   });
+  // On its Destination step, where the Ring's chapters and rows are; its
+  // way back is the real one (the steps are drawn by MainMenu.goTo).
   ui.mainMenu = {
+    step: 'dest',
+    back: MainMenu.prototype.back,
+    goTo(step) {
+      this.step = step;
+    },
     cyclePrepTab: vi.fn(() => null),
-    requestMenuShipSelectorRefresh: () => {},
-    refreshMenuStatus: () => {},
-    refreshBossRushLock: () => {},
+    menuShown: () => {},
+    requestRefresh: () => {},
+    noteRunWon: () => {},
+    shortWindow: () => false,
   };
   ui.padNav = new GamepadMenuNav(ui);
   ui.padNav.watchScreens();
@@ -512,7 +524,6 @@ export function mountScreens() {
   ui.hangarScreen.renderHangar = () => {};
   ui.campaignMap = new CampaignMap({
     refs: ui.domRefs.campaign,
-    showTab: () => {},
     prepareTravel: () => {},
   });
   // Its moves draw from the sector records: recorded here, not drawn.
@@ -806,6 +817,8 @@ export function mountScreens() {
             String(getActiveSlot())
           );
         }
+        // The gate takes the menu back to its first step (MainMenu).
+        ui.mainMenu.step = 'home';
         let loaded;
         const gate = setupLoadingScreen((_progress, done) => (loaded = done));
         bus.on('gamepad-menu-back', () => gate.leaveMenu());
