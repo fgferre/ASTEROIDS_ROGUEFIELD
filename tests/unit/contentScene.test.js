@@ -8,9 +8,11 @@ import {
   CONTENT_KINDS,
   enemyPositions,
   freezeSpawner,
+  openContentScene,
   parseContentParams,
   readContentScene,
   resolveContent,
+  undoWhenRunEnds,
 } from '../../src/bootstrap/contentScene.js';
 import { EventBus } from '../../src/core/EventBus.js';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../src/core/GameConstants.js';
@@ -420,7 +422,7 @@ describe('leaving the scene', () => {
   });
 });
 
-describe('activateProfileHarness with ?content=', () => {
+describe('openContentScene (?content=, the published site too)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -431,48 +433,82 @@ describe('activateProfileHarness with ?content=', () => {
     vi.restoreAllMocks();
   });
 
-  let performanceMonitor;
-  beforeEach(() => {
-    performanceMonitor = { enableAutoLog: vi.fn(), downloadLogs: vi.fn() };
-  });
-  const activate = (search, getServices) => {
-    vi.stubGlobal('window', { location: { search } });
-    return activateProfileHarness({
-      gameState: { randomSeed: null, randomSeedSource: 'unknown' },
-      performanceMonitor,
-      getServices,
-    });
-  };
+  const gameState = () => ({ randomSeed: null, randomSeedSource: 'unknown' });
 
-  it('activates the content scene for a known id', () => {
-    expect(activate('?content=bastion&desktop=force')).toEqual({
-      active: true,
-      scenario: 'content',
+  it('sets the scene seed for a known id', () => {
+    const state = gameState();
+    const opened = openContentScene({
+      gameState: state,
+      getServices: () => null,
+      search: '?content=bastion&desktop=force',
+    });
+    expect(opened).toBe(true);
+    expect(state).toEqual({
+      randomSeed: 0xb45e,
+      randomSeedSource: 'profile-harness',
     });
     expect(console.warn).not.toHaveBeenCalled();
   });
 
-  it('clicks start, then composes the scene; no auto-log, nothing saved', async () => {
+  it('clicks start, then composes the scene', async () => {
     const services = makeServices();
     const click = vi.fn();
     vi.stubGlobal('document', {
       getElementById: (id) => (id === 'start-game-btn' ? { click } : null),
     });
 
-    activate('?content=drone&count=2', () => services);
+    openContentScene({
+      gameState: gameState(),
+      getServices: () => services,
+      search: '?content=drone&count=2',
+    });
     await vi.advanceTimersByTimeAsync(2000);
 
     expect(click).toHaveBeenCalledTimes(1);
     expect(services.enemies.acquireEnemyViaFactory).toHaveBeenCalledTimes(2);
-    expect(performanceMonitor.enableAutoLog).not.toHaveBeenCalled();
-    expect(performanceMonitor.downloadLogs).not.toHaveBeenCalled();
   });
 
-  it('falls back to the hero scene, with one warning, for an unknown id', () => {
-    expect(activate('?content=nothing-here')).toEqual({
-      active: true,
-      scenario: 'hero',
-    });
+  it('opens nothing, with one warning, for an unknown id; the dev harness shows the hero scene', () => {
+    const state = gameState();
+    expect(
+      openContentScene({
+        gameState: state,
+        getServices: () => null,
+        search: '?content=nothing-here',
+      })
+    ).toBe(false);
+    expect(state.randomSeedSource).toBe('unknown');
     expect(console.warn).toHaveBeenCalledTimes(1);
+
+    vi.stubGlobal('window', { location: { search: '?content=nothing-here' } });
+    expect(
+      activateProfileHarness({
+        gameState: state,
+        performanceMonitor: { enableAutoLog: vi.fn(), downloadLogs: vi.fn() },
+        getServices: () => null,
+      })
+    ).toEqual({ active: true, scenario: 'hero' });
+  });
+});
+
+describe('undoWhenRunEnds', () => {
+  it('undoes once when the run ends, leaves the bus and skips no listener after it', () => {
+    const eventBus = new EventBus();
+    const undoA = vi.fn();
+    const undoB = vi.fn();
+    const after = vi.fn();
+    undoWhenRunEnds(eventBus, undoA);
+    undoWhenRunEnds(eventBus, undoB);
+    eventBus.on('session-state-changed', after);
+
+    eventBus.emit('session-state-changed', { state: 'playing' });
+    expect(undoA).not.toHaveBeenCalled();
+    eventBus.emit('session-state-changed', { state: 'player-died' });
+    eventBus.emit('session-state-changed', { state: 'menu' });
+
+    expect(undoA).toHaveBeenCalledTimes(1);
+    expect(undoB).toHaveBeenCalledTimes(1);
+    expect(after).toHaveBeenCalledTimes(3);
+    expect(eventBus.events.get('session-state-changed')).toHaveLength(1);
   });
 });

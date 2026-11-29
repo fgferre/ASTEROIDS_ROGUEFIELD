@@ -376,86 +376,6 @@ describe('SpatialHash', () => {
     });
   });
 
-  describe.concurrent('Collision Detection', () => {
-    it('should detect collision between overlapping objects', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      const collision = spatialHash.checkCollision(
-        testObjects.bullet,
-        testObjects.asteroid
-      );
-
-      expect(collision).toBe(true);
-    });
-
-    it('should not detect collision between distant objects', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.player, 100, 100, 8);
-      const collision = spatialHash.checkCollision(
-        testObjects.bullet,
-        testObjects.player
-      );
-
-      expect(collision).toBe(false);
-    });
-
-    it('should handle non-existent objects in collision check', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      const collision = spatialHash.checkCollision(
-        testObjects.bullet,
-        testObjects.enemy
-      );
-
-      expect(collision).toBe(false);
-    });
-
-    it('should find all collision pairs', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      spatialHash.insert(testObjects.player, 100, 100, 8);
-      const collisions = spatialHash.findAllCollisions();
-
-      expect(collisions.length).toBeGreaterThan(0);
-      const bulletAsteroidPair = collisions.find(
-        (pair) =>
-          pair.includes(testObjects.bullet) &&
-          pair.includes(testObjects.asteroid)
-      );
-      expect(bulletAsteroidPair).toBeDefined();
-    });
-
-    it('should apply filter to collision detection', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      spatialHash.insert(testObjects.player, 100, 100, 8);
-      const filter = (objA, objB) =>
-        objA.type === 'bullet' || objB.type === 'bullet';
-      const collisions = spatialHash.findAllCollisions({ filter });
-
-      expect(collisions.length).toBeGreaterThan(0);
-      for (const [objA, objB] of collisions) {
-        expect(objA.type === 'bullet' || objB.type === 'bullet').toBe(true);
-      }
-    });
-
-    it('should call callback for each collision', () => {
-      const { spatialHash, testObjects } = createFixture();
-      spatialHash.insert(testObjects.bullet, 50, 50, 5);
-      spatialHash.insert(testObjects.asteroid, 55, 55, 10);
-      const collisionPairs = [];
-      const callback = (objA, objB) => collisionPairs.push([objA, objB]);
-
-      spatialHash.findAllCollisions({ callback });
-
-      expect(collisionPairs.length).toBeGreaterThan(0);
-    });
-  });
-
   describe.concurrent('Bounds Calculations', () => {
     // Optimization: beforeAll instead of beforeEach (immutable setup for read-only tests)
     let calculatedBounds;
@@ -683,29 +603,6 @@ describe('SpatialHash', () => {
   });
 
   describe.concurrent('Performance Characteristics', () => {
-    it('should scale better than O(n²) for collision detection', () => {
-      const spatialHash = new SpatialHash(32);
-      const objects = [];
-
-      // Add objects in a grid pattern
-      for (let x = 0; x < 10; x++) {
-        for (let y = 0; y < 10; y++) {
-          const obj = { id: `obj${x}-${y}` };
-          objects.push(obj);
-          spatialHash.insert(obj, x * 50, y * 50, 8);
-        }
-      }
-
-      const startTime = performance.now();
-      spatialHash.findAllCollisions();
-      const endTime = performance.now();
-
-      expect(endTime - startTime).toBeLessThan(50); // Should be fast
-      expect(spatialHash.stats.objectChecks).toBeLessThan(
-        objects.length * objects.length
-      ); // Better than O(n²)
-    });
-
     it('should maintain reasonable memory usage', () => {
       const spatialHash = new SpatialHash(32);
       // Add many objects

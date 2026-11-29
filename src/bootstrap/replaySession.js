@@ -22,6 +22,7 @@ import { createPlayer, createRecorder, deserialize } from '../core/replay.js';
 import { CHEST_REVEAL_MS } from '../data/pickups.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { replayModeOptions } from '../core/runMode.js';
+import { debugLog } from '../core/debugLogging.js';
 
 /** `?replay=<url>` value, or null. */
 export function getReplayUrl() {
@@ -318,4 +319,25 @@ export function showReplayNotice(error) {
   const dismiss = () => notice.remove();
   window.addEventListener('keydown', dismiss, { once: true });
   window.addEventListener('pointerdown', dismiss, { once: true });
+}
+
+/**
+ * Clicks the menu start button and waits for the first wave to begin, so a
+ * replay (and the dev scenes) runs without manual input. Bounded wait;
+ * failures are debug-logged.
+ */
+export async function startRun(enemiesService) {
+  // Clicking before the menu loader finishes lets it re-show the menu over
+  // the running game.
+  const loadingScreen = document.getElementById('loading-screen');
+  for (let i = 0; i < 240 && loadingScreen; i++) {
+    if (loadingScreen.classList.contains('hidden')) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  document.getElementById('start-game-btn')?.click();
+  for (let i = 0; i < 80; i++) {
+    if (enemiesService?.waveManager?.waveInProgress) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  debugLog('[replay] Run did not start within 20s');
 }
