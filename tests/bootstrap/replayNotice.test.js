@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REPLAY_VERSION } from '../../src/core/replay.js';
 import { showReplayNotice } from '../../src/bootstrap/replaySession.js';
 
 describe('showReplayNotice', () => {
@@ -35,6 +36,15 @@ describe('showReplayNotice', () => {
     ]);
     press('keydown');
     expect(shown).toEqual([]);
+  });
+
+  it('says a recording from a newer game is newer', () => {
+    showReplayNotice(
+      new Error(`[replay] Unsupported recording version ${REPLAY_VERSION + 1}`)
+    );
+    expect(shown.map((el) => el.textContent)).toEqual([
+      'This replay is from a newer version of the game.',
+    ]);
   });
 
   it('says any other failure could not be loaded', () => {

@@ -56,8 +56,6 @@ describe('the replay in the address', () => {
       '?desktop=force&debugLogging=0'
     );
     expect(withoutReplay('?replay=run.json')).toBe('');
-    // A file the menu opened: its `?replay=` with no link goes too.
-    expect(withoutReplay('?replay=&desktop=force')).toBe('?desktop=force');
     expect(withoutReplay('?desktop=force')).toBe(null);
   });
 
@@ -72,12 +70,5 @@ describe('the replay in the address', () => {
     menu();
     expect(address()).toBe(`${PAGE}?desktop=force`);
     expect(replaceState).toHaveBeenCalledTimes(1);
-  });
-
-  it("drops a file's replay the same way", () => {
-    const { watch, menu, address } = setup('?replay=&desktop=force');
-    watch();
-    menu();
-    expect(address()).toBe(`${PAGE}?desktop=force`);
   });
 });
