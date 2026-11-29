@@ -12,6 +12,7 @@ import {
 import { FADE_OUT_MS, comboTier, replay } from './hud/hudCommon.js';
 import { getHudHtml } from './hud/hudMarkup.js';
 import { getHudCss } from './hud/hudStyles.js';
+import { createIcons } from './icons.js';
 import {
   mountInstruments,
   mountKey,
@@ -160,13 +161,7 @@ export class AAAHudLayout {
       this._items,
       this.els.direction
     );
-    if (
-      typeof globalThis !== 'undefined' &&
-      globalThis.lucide &&
-      typeof globalThis.lucide.createIcons === 'function'
-    ) {
-      globalThis.lucide.createIcons();
-    }
+    createIcons();
   }
 
   _destroyInstruments() {

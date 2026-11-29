@@ -36,6 +36,7 @@ import {
   stageMarkup,
 } from './editorView.js';
 import { getEditorCss } from './editorStyles.js';
+import { createIcons } from '../../icons.js';
 import { mountThumb, pushFeedSample, wardenSample } from './editorThumbs.js';
 import {
   canRedo,
@@ -1154,7 +1155,7 @@ export class HudEditor {
       if (shown !== s.inspectorShown) insp.scrollTop = 0;
       s.inspectorShown = shown;
       if (item) this.mountThumbs(item);
-      globalThis.lucide?.createIcons();
+      createIcons();
       if (focused) {
         const again = twin && insp.querySelector(`[data-${twin}="${value}"]`);
         (again ?? this.chrome).focus({ preventScroll: true });
