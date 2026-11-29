@@ -33,7 +33,9 @@ export function downloadJSON(filename, json) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Later, not at once: some browsers (Safari) still read the file after
+  // the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
 /** True when the URL asks for the frame-time panel (`?stats=1`). */

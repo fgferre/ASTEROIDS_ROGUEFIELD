@@ -1,4 +1,6 @@
-// Records every run and plays back `?replay=<url>` recordings.
+// Records every run and plays back `?replay=<url>` recordings, and a file
+// the menu's Open replay read (`?replay=` with no link: the text waits in
+// this tab's sessionStorage, and the page boots into it as a link's would).
 //
 // Recording starts when a run starts ('game-started') and stops at death; the
 // run's seed, difficulty and Daily Field day come from the difficulty service,
@@ -18,7 +20,12 @@
 // briefing as soon as it takes Continue; the run is paused under them, so the
 // moment they go does not change it.
 
-import { createPlayer, createRecorder, deserialize } from '../core/replay.js';
+import {
+  REPLAY_VERSION,
+  createPlayer,
+  createRecorder,
+  deserialize,
+} from '../core/replay.js';
 import { CHEST_REVEAL_MS } from '../data/pickups.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { replayModeOptions } from '../core/runMode.js';
@@ -76,6 +83,53 @@ async function readCapped(response) {
   }
 }
 
+/** Checks a recording's text, from a link or a file: too large or invalid throws. */
+export function parseRecording(text) {
+  if (text.length > REPLAY_MAX_BYTES) {
+    throw new Error('[replay] Recording is too large');
+  }
+  return deserialize(text);
+}
+
+/** A replay file the player picked or dropped, read here: nothing is sent. */
+export async function readRecordingFile(file) {
+  if (file.size > REPLAY_MAX_BYTES) {
+    throw new Error('[replay] Recording is too large');
+  }
+  const text = await file.text();
+  return { text, recording: parseRecording(text) };
+}
+
+const OPENED_REPLAY_KEY = 'roguefield:opened-replay';
+
+/**
+ * Keeps a checked replay file's text for this tab and boots the page into
+ * it, through the link's path (`?replay=` with no link: the gate stays down
+ * as for a link, and a reload plays it again). Throws when the tab may not
+ * keep it (storage blocked or full).
+ */
+export function playOpenedReplay(text) {
+  window.sessionStorage.setItem(OPENED_REPLAY_KEY, text);
+  const url = new URL(window.location.href);
+  url.searchParams.set('replay', '');
+  window.location.assign(url.href);
+}
+
+/**
+ * The text of the replay file this tab opened, when the page booted into it
+ * (`?replay=` with no link): '' if it is gone. Null on any other boot.
+ */
+export function openedReplayText() {
+  if (typeof window === 'undefined' || !window.location) return null;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('replay') !== '') return null;
+  try {
+    return window.sessionStorage.getItem(OPENED_REPLAY_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 export async function fetchRecording(url) {
   const href = resolveReplayUrl(url);
   const controller = new AbortController();
@@ -85,7 +139,7 @@ export async function fetchRecording(url) {
     if (!response.ok) {
       throw new Error(`[replay] ${href}: HTTP ${response.status}`);
     }
-    return deserialize(await readCapped(response));
+    return parseRecording(await readCapped(response));
   } finally {
     clearTimeout(timer);
   }
@@ -143,6 +197,8 @@ export function createReplayController({
       viewerStick ??= playerService.stickSensitivity;
       armedRecording = null;
       recorder = null;
+      // Someone else's run: nothing of it is the viewer's to save.
+      session.replayRecorder = null;
       input.setInputSource(replaySource);
       return;
     }
@@ -192,6 +248,12 @@ export function createReplayController({
   // A Retry plays on past the death the recording ends at: the recording no
   // longer tells this run, so it is not offered (the dev F9).
   eventBus.on('session-retry-countdown', () => {
+    session.replayRecorder = null;
+  });
+
+  // Nor does a won run that goes on into the Deep Field: the victory screen
+  // opens on the clock, not at a step, and a replay never presses Continue.
+  eventBus.on('run-continued', () => {
     session.replayRecorder = null;
   });
 
@@ -292,16 +354,27 @@ export function createReplayController({
   };
 }
 
+// Why a replay did not open, from the error deserialize() threw: its
+// version, older or newer than this game's; anything else (no version at
+// all included) could not be read.
+function replayNoticeText(message = '') {
+  const version = Number(/version (\d+)/.exec(message)?.[1]);
+  if (version < REPLAY_VERSION) {
+    return "This replay was made with an older version of the game and can't be played.";
+  }
+  return version > REPLAY_VERSION
+    ? 'This replay is from a newer version of the game.'
+    : "This replay couldn't be loaded.";
+}
+
 /**
- * Tells the player, on screen, why a `?replay=` did not open. It stays until
- * the first key or click: the loading screen outlasts any timer.
+ * Tells the player, on screen, why a replay did not open. It stays until
+ * the first key or click (the loading screen outlasts any timer); returns
+ * what takes it down sooner.
  */
 export function showReplayNotice(error) {
-  const refused = /version/.test(error?.message ?? '');
   const notice = document.createElement('div');
-  notice.textContent = refused
-    ? "This replay was made with an older version of the game and can't be played."
-    : "This replay couldn't be loaded.";
+  notice.textContent = replayNoticeText(error?.message);
   Object.assign(notice.style, {
     position: 'fixed',
     left: '50%',
@@ -319,6 +392,7 @@ export function showReplayNotice(error) {
   const dismiss = () => notice.remove();
   window.addEventListener('keydown', dismiss, { once: true });
   window.addEventListener('pointerdown', dismiss, { once: true });
+  return dismiss;
 }
 
 /**

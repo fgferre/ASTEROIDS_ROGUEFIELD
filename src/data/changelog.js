@@ -21,7 +21,9 @@
 // its number and date (its `unseen` kept there), and NEXT is left empty.
 
 export const NEXT = {
-  new: [],
+  new: [
+    'Save replay, on the death, victory and pause screens, keeps your run as a file; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
+  ],
   improved: [
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
