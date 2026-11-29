@@ -195,4 +195,37 @@ describe('a pilot another tab wrote', () => {
     expect(storage.isPilotStale()).toBe(false);
     restoreDom();
   });
+
+  it('is told the moment it goes stale, once, by a write or a deletion; never by shared keys', async () => {
+    const restoreDom = installDomStubs();
+    const events = new EventTarget();
+    window.addEventListener = events.addEventListener.bind(events);
+    vi.resetModules();
+    const storage = await import('../../src/core/storage.js');
+    const told = vi.fn();
+    storage.onPilotStale(told);
+    const otherTab = (key) => {
+      const write = new Event('storage');
+      write.key = key;
+      events.dispatchEvent(write);
+    };
+
+    otherTab('astro:settings:v1');
+    otherTab('roguefield:slot2:records:v1'); // another pilot
+    expect(told).not.toHaveBeenCalled();
+    otherTab('roguefield:records:v1');
+    otherTab('roguefield:codex:v1');
+    expect(told).toHaveBeenCalledTimes(1);
+
+    // A new page; another tab deletes its pilot (only the slots index moves
+    // when the pilot had nothing stored).
+    storage.resolveActiveSlot();
+    localStorage.setItem(
+      SLOTS_STORAGE_KEY,
+      JSON.stringify({ active: 1, deleted: { 1: 1 } })
+    );
+    otherTab(SLOTS_STORAGE_KEY);
+    expect(told).toHaveBeenCalledTimes(2);
+    restoreDom();
+  });
 });

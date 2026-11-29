@@ -128,9 +128,12 @@ export function showScreen(ui, screenName, options = {}) {
       ui.eventBus?.emit?.('screen-changed', { screen: screenName });
     }
 
-    // Back in play under Settings (the cards closed, a Retry's countdown
-    // ended, any way): the run waits paused for it.
-    if (screenName === 'playing') ui.settingsPanel.holdRun();
+    // Back in play under Settings or the not-saved notice (the cards
+    // closed, a Retry's countdown ended, any way): the run waits paused.
+    if (screenName === 'playing') {
+      ui.settingsPanel.holdRun();
+      ui.notSavedNotice.holdRun();
+    }
   } catch (error) {
     console.error('[UISystem] Failed to show screen:', error);
   }
@@ -162,9 +165,12 @@ export function showGameUI(ui, options = {}) {
 }
 
 /** A cinematic holds the run or lets it go: the session's pause flag alone
- * (no pause screen, no fixed steps); let go under Settings, the run waits
- * paused for it. */
+ * (no pause screen, no fixed steps); let go under Settings or the not-saved
+ * notice, the run waits paused for it. */
 export function holdSim(ui, held) {
   resolveService('game-state', ui.dependencies)?.setPaused(held);
-  if (!held) ui.settingsPanel.holdRun();
+  if (!held) {
+    ui.settingsPanel.holdRun();
+    ui.notSavedNotice.holdRun();
+  }
 }

@@ -81,6 +81,7 @@ export function cacheStaticNodes() {
       tools: document.getElementById('pause-build-tools') || null,
       seed: document.getElementById('pause-run-seed') || null,
       run: document.getElementById('pause-build-run') || null,
+      notSaved: document.getElementById('pause-not-saved') || null,
     },
     codex: {
       overlay: document.getElementById('codex-screen') || null,

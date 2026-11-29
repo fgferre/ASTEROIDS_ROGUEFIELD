@@ -9,10 +9,11 @@ import { collectBuild, endBuildMarkup, runLocationLine } from './runRecap.js';
 import { runTrayMarkup } from './upgradeCard.js';
 import { FIRST_RUN_MODE } from '../../core/runMode.js';
 import { inputLayers } from '../input/inputLayers.js';
+import { isPilotStale } from '../../core/storage.js';
 
 export class PauseScreen {
   /**
-   * `refs`: the overlay's nodes { container, resumeBtn, settingsBtn, editHudBtn, exitBtn, location, build, tools, seed, run }.
+   * `refs`: the overlay's nodes { container, resumeBtn, settingsBtn, editHudBtn, exitBtn, location, build, tools, seed, run, notSaved }.
    * `gameOverQuitBtn`: the death recap's Quit, which asks twice too.
    * `emit(name, payload)`: sends ui-hover, toggle-pause, settings-menu-requested, exit-to-menu-requested.
    * `showScreen(name, options)`: shows or hides the pause overlay.
@@ -196,6 +197,7 @@ export class PauseScreen {
     const resumeBtn = this.refs.resumeBtn;
     if (shouldPause) {
       this.renderPauseBuild();
+      this.showNotSaved();
       resumeBtn?.focus({ preventScroll: true });
     } else {
       this.cancelQuitConfirm();
@@ -207,6 +209,12 @@ export class PauseScreen {
     if (!shouldPause && this.settingsOpenHere()) {
       this.closeSettings();
     }
+  }
+
+  /** The line that says this run is not saved: another tab changed the
+   * pilot (core/storage.js). */
+  showNotSaved() {
+    this.refs.notSaved?.classList.toggle('hidden', !isPilotStale());
   }
 
   // The pause panel: the run end's build block (runRecap.endBuildMarkup),

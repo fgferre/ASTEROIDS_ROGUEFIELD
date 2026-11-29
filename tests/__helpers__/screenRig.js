@@ -31,6 +31,7 @@ import { LevelUpScreen } from '../../src/modules/ui/LevelUpScreen.js';
 import { ChestCeremony } from '../../src/modules/ui/ChestCeremony.js';
 import { FlightBriefing } from '../../src/modules/ui/FlightBriefing.js';
 import { PauseScreen } from '../../src/modules/ui/PauseScreen.js';
+import { NotSavedNotice } from '../../src/modules/ui/NotSavedNotice.js';
 import { RunEndScreens } from '../../src/modules/ui/RunEndScreens.js';
 import { CreditsOverlay } from '../../src/modules/ui/CreditsOverlay.js';
 import { GamepadMenuNav } from '../../src/modules/ui/gamepadNav.js';
@@ -129,6 +130,7 @@ function buildPage(dom) {
   ['resume', 'settings', 'edit-hud', 'exit'].forEach((name) =>
     button(`pause-${name}-btn`, pause)
   );
+  el('p', { id: 'pause-not-saved', className: 'hidden' }, pause);
 
   const modal = { role: 'dialog', 'aria-modal': 'true' };
   const settings = screen('settings', 'screen screen--overlay hidden', modal);
@@ -331,6 +333,7 @@ export function mountScreens() {
     prepareEnding: () => {},
     playEnding: vi.fn(() => false),
     deferUntilEpilogueEnds: () => false,
+    stop: vi.fn(),
   };
   setSkipInput(() => input);
   ui.onboarding = {
@@ -417,6 +420,7 @@ export function mountScreens() {
     closeSettings: () => ui.settingsPanel.closeSettingsPanel(),
     openHudEditor: () => ui.openHudEditor(),
   });
+  ui.notSavedNotice = new NotSavedNotice(ui);
   ui.runEndScreens = new RunEndScreens({
     refs: ui.domRefs,
     showScreen: (name, options) => ui.showScreen(name, options),

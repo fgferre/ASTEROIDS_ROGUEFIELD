@@ -273,7 +273,9 @@ export class RunEndScreens {
   }
 
   // Another tab changed the pilot: this run kept nothing (HangarService.award),
-  // so the screen claims no Salvage, no best and no sector opened.
+  // so the screen claims no Salvage, no best and no sector opened, and starts
+  // no run from this tab (menuButtons.js): its way out is back to the start
+  // gate, where Continue loads the pilot as it now is.
   notSaved() {
     return Boolean(this.hangar().lastAward?.lost);
   }
@@ -303,11 +305,22 @@ export class RunEndScreens {
     // a key held through the death neither spends it nor starts a new run.
     // A retry spent stays off.
     const { retryBtn, restartBtn, quitBtn } = refs;
-    const primary = retryBtn && !retryBtn.disabled ? retryBtn : restartBtn;
-    [restartBtn, retryBtn].forEach((button) =>
+    const lost = this.notSaved();
+    [retryBtn, restartBtn].forEach((button) =>
+      button?.classList.toggle('hidden', lost)
+    );
+    if (quitBtn) quitBtn.textContent = lost ? 'Back to start' : 'Quit to menu';
+    quitBtn?.classList.toggle('end-btn--quiet', !lost);
+    const primary = lost
+      ? quitBtn
+      : retryBtn && !retryBtn.disabled
+        ? retryBtn
+        : restartBtn;
+    [restartBtn, retryBtn, quitBtn].forEach((button) =>
       button?.classList.toggle('end-btn--primary', button === primary)
     );
-    primary?.prepend(...refs.hints);
+    // Not on Quit: its ask-twice label replaces what it holds.
+    if (!lost) primary?.prepend(...refs.hints);
     const buttons = [restartBtn, retryBtn, quitBtn].filter(
       (button) => button && !button.disabled
     );
@@ -376,16 +389,21 @@ export class RunEndScreens {
       }
     }
     // The final card: back to the map (first) or the main menu, nothing else.
-    refs.restartBtn?.classList.toggle('hidden', finale);
-    refs.menuBtn?.classList.toggle('hidden', !finale);
+    // Not saved: back to the start gate, and the Deep Field's rest of the run.
+    const lost = this.notSaved();
+    refs.restartBtn?.classList.toggle('hidden', finale || lost);
+    refs.menuBtn?.classList.toggle('hidden', !finale || lost);
     if (refs.quitBtn) {
-      refs.quitBtn.textContent = finale
-        ? 'Campaign'
-        : sector
-          ? 'Campaign map'
-          : 'Quit to menu';
-      refs.quitBtn.classList.toggle('end-btn--primary', finale);
-      refs.quitBtn.classList.toggle('end-btn--quiet', !finale);
+      refs.quitBtn.textContent = lost
+        ? 'Back to start'
+        : finale
+          ? 'Campaign'
+          : sector
+            ? 'Campaign map'
+            : 'Quit to menu';
+      const first = finale || (lost && !mode.goesOnAfterVictory);
+      refs.quitBtn.classList.toggle('end-btn--primary', first);
+      refs.quitBtn.classList.toggle('end-btn--quiet', !first);
     }
 
     const buttons = [
@@ -409,7 +427,9 @@ export class RunEndScreens {
           ? refs.nextBtn
           : mode.goesOnAfterVictory
             ? refs.continueBtn
-            : refs.restartBtn;
+            : lost
+              ? refs.quitBtn
+              : refs.restartBtn;
       this.focusAfterLockout(this.victoryLayer, primary);
     }, SCREEN_INPUT_LOCKOUT_MS);
   }

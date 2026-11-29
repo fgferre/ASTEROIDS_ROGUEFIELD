@@ -32,6 +32,7 @@ import { LevelUpScreen } from './ui/LevelUpScreen.js';
 import { ChestCeremony } from './ui/ChestCeremony.js';
 import { FlightBriefing } from './ui/FlightBriefing.js';
 import { PauseScreen } from './ui/PauseScreen.js';
+import { NotSavedNotice } from './ui/NotSavedNotice.js';
 import { RunEndScreens } from './ui/RunEndScreens.js';
 import { CreditsOverlay, fillChangelog } from './ui/CreditsOverlay.js';
 import { TacticalHud } from './ui/TacticalHud.js';
@@ -197,6 +198,7 @@ class UISystem extends BaseSystem {
       closeSettings: () => this.settingsPanel.closeSettingsPanel(),
       openHudEditor: () => this.openHudEditor(),
     });
+    this.notSavedNotice = new NotSavedNotice(this);
     this.runEndScreens = new RunEndScreens({
       refs: this.domRefs,
       showScreen: (name, options) => this.showScreen(name, options),

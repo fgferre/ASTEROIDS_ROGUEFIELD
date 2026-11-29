@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MenuButtons } from '../../../src/services/session/menuButtons.js';
+import { isPilotStale } from '../../../src/core/storage.js';
+
+vi.mock('../../../src/core/storage.js', async (importOriginal) => ({
+  ...(await importOriginal()),
+  isPilotStale: vi.fn(() => false),
+}));
 
 const click = (buttons, id, dataset = {}) =>
   buttons.handleDocumentClick({
@@ -65,5 +71,43 @@ describe('menu buttons', () => {
       sector: 'debris-wake',
       carry: false,
     });
+  });
+
+  it('a tab whose pilot another tab changed starts no run: the end screens go back to start', () => {
+    const startNewRun = vi.fn();
+    const requestRetry = vi.fn();
+    const exitToMenu = vi.fn();
+    const linked = [];
+    const linkIn = (options, start) => linked.push(start);
+    const buttons = new MenuButtons({
+      eventBus: null,
+      startNewRun,
+      requestRetry,
+      exitToMenu,
+      continueBeyondVictory: vi.fn(),
+      linkIn,
+    });
+    // Its way in started before the other tab wrote.
+    click(buttons, 'campaign-launch-btn', { sector: 'debris-wake' });
+    isPilotStale.mockReturnValue(true);
+    try {
+      linked[0]();
+      ['retry-game-btn', 'restart-game-btn', 'victory-restart-btn'].forEach(
+        (id) => click(buttons, id)
+      );
+      click(buttons, 'victory-next-btn', { sector: 'salvage-lanes' });
+      // The menu's own: its gate check takes the tab back (loadingScreen.js).
+      click(buttons, 'start-game-btn');
+      click(buttons, 'campaign-launch-btn', { sector: 'debris-wake' });
+
+      expect(startNewRun).not.toHaveBeenCalled();
+      expect(requestRetry).not.toHaveBeenCalled();
+      expect(linked).toHaveLength(1);
+      expect(exitToMenu.mock.calls).toEqual(
+        Array(4).fill([{ source: 'not-saved' }])
+      );
+    } finally {
+      isPilotStale.mockReturnValue(false);
+    }
   });
 });
