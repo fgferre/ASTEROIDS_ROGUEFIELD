@@ -25,7 +25,7 @@ export const NEXT = {
   improved: [
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed
     'Opening Settings during a story scene now pauses the scene, its picture, its lines and its voices, and it goes on from the same moment when you close Settings; the end credits stop rolling too. On the keyboard, F10 now opens Settings during a scene, as everywhere else.', // not confirmed
-    'The opening reaches "Press any key" about half a second sooner, with the same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
+    'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now less than half as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
   ],
   fixed: [
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed
@@ -35,6 +35,7 @@ export const NEXT = {
     'With Post-Processing switched off in Settings → Graphics, the game keeps the resolution of the quality you chose and the same colours as with the effects on, only without the glow, the smoothing and the impact pulse; before, it drew at the full resolution of the screen whatever the quality, with a near-black sky and stars almost gone.', // not confirmed
   ],
   unseen: [
+    "The 3D builds that must come out the same every time (Three names what it makes with Math.random) now lend it the seeded generator only for each piece of work done at once, never across a wait: before, the menu's loading held it for about a second and a half while the rest of the page ran. The values drawn are the same.", // not confirmed
     'The game now ships only the 26 icons it draws instead of the whole Lucide icon library, about 375,000 bytes less to download, and they look exactly as before.', // not confirmed
     'The full check on the work machine no longer accepts a built game left over from other content: the build records what it was made from, and a check that already passed rebuilds it when the two do not match. The site never took that path (the publication builds on its own).', // not confirmed
     'A game listener that stops listening in the middle of an event no longer makes the next listener on that event miss it. No listener in the game did that, so nothing changed in play; the developer scene tools now leave when the run ends instead of staying on for good.', // not confirmed

@@ -35,6 +35,7 @@ import { ScorchDecals } from './scorchDecals.js';
 import { ShieldMirror } from './shieldMirror.js';
 import { CAMERA_FAR, SpaceField } from './spaceField.js';
 import { WeaponBodies } from './weaponBodies.js';
+import { drain } from '../../core/seededMathRandom.js';
 
 // The play lens (vertical, degrees). Felipe's pick on 23/11/2026 (camera-1,
 // "lente fechada"): at 38° the ship looked tilted by where it sat on the
@@ -221,6 +222,13 @@ function displayTarget(THREE, composer, encoders, smaaPass) {
 // `seeded` runs object creation inside the menu's seeded Math.random swap
 // (Three.js draws UUIDs from it).
 export function setupThree(seeded) {
+  return drain(setupThreeSteps(seeded));
+}
+
+// The same, a generator: each `yield` is a place the loading screen may
+// repaint (Renderer3D.setupSlice); the order of everything built is the one
+// above, so the seeded draws are too.
+export function* setupThreeSteps(seeded) {
   skipDarkPointLights(THREE);
   const canvas = document.getElementById('game-canvas');
   const renderer = new THREE.WebGLRenderer({
@@ -318,11 +326,13 @@ export function setupThree(seeded) {
   smaaPass._edgesRT.texture.internalFormat = 'RG8';
   composer.addPass(smaaPass);
   displayTarget(THREE, composer, [impactPass, outputPass], smaaPass);
+  yield;
 
   // Drawn after the composer, never bloomed (the travel veil).
   const overlay = new THREE.Scene();
 
   const backdrop = new FieldBackdrop(THREE, scene);
+  yield;
   const space = new SpaceField(THREE, scene);
   // The arena's border, shown when the camera looks past it (fieldVeil.js).
   const veil = createFieldVeil(THREE, scene);
@@ -341,7 +351,9 @@ export function setupThree(seeded) {
   const debris = new DebrisChunks(THREE, scene);
   const bodies = new WeaponBodies(THREE, scene);
   const bursts = new DeathBursts(debris, flashes);
+  yield;
   const enemies = new EnemyMirror(THREE, scene, seeded, bursts);
+  yield;
   const player = new PlayerMirror(THREE, scene, seeded);
   // its own reflection sky (not the turret's: its dome mirrored the
   // softboxes vivid blue, 22/11)

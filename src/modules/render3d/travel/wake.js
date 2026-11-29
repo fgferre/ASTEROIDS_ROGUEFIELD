@@ -19,9 +19,10 @@ import { buildStern } from './wakeStern.js';
 import {
   bakeWakeCargo,
   bakeWakeGlow,
-  bakeWakeHull,
+  bakeWakeHullSteps,
   wakePaint,
 } from './wakeSurface.js';
+import { drain } from '../../../core/seededMathRandom.js';
 
 export const WAKE_LENGTH = 3200;
 const SEED = 0x3a4e;
@@ -44,9 +45,16 @@ export function setWakeLight(light, level) {
  * `hangar` mouth under the neck, the `bridge`, each of the `engines`.
  */
 export function buildWake(THREE) {
+  return drain(buildWakeSteps(THREE));
+}
+
+// The same, a generator: each `yield` a place the loading screen may repaint
+// (StoryScene.buildSlice), in the same order, so the same seeded draws.
+export function* buildWakeSteps(THREE) {
   const kit = createKit(THREE, SEED, TILE);
   buildBow(kit);
   const places = { ...buildCargoDeck(kit), ...buildStern(kit) };
+  yield;
 
   const group = new THREE.Group();
   group.name = 'wake';
@@ -58,10 +66,13 @@ export function buildWake(THREE) {
     mesh.receiveShadow = true;
     group.add(mesh);
   };
-  painted('hull', bakeWakeHull(THREE, SEED));
+  painted('hull', yield* bakeWakeHullSteps(THREE, SEED));
+  yield;
   // Two wearings of the container, so no two neighbours chip alike.
   painted('cargo', bakeWakeCargo(THREE, SEED + 1));
+  yield;
   painted('cargoB', bakeWakeCargo(THREE, SEED + 2));
+  yield;
 
   const glow = bakeWakeGlow(THREE);
   // A light kind: its hot parts and, where it has them, its pools.

@@ -7,20 +7,26 @@ import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
 import { VIEW_KINDS, markShadowCasters } from './enemyMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 
+// The longest stretch a sliced build (the setup, the story's freighter) runs
+// before the page gets a turn: the loading screen keeps moving (the owner's
+// freezes on weak machines, 28/11).
+const SLICE_MS = 50;
+
 /**
  * Loading screen (app.js): builds the scene (maps baked) and compiles every
  * program a run can draw with — each enemy view kind in all its looks and
  * burning, both hulls, the bosses' danger looks, then one frame of everything through the composer
  * (post passes, texture and buffer uploads). One chunk per task, so the
- * bar repaints; `onProgress(done)` after each, 0..1. A renderer whose setup
- * failed stops there: the loading screen shows the failure line.
+ * bar repaints (a step that returns false is not done: it runs again next
+ * task); `onProgress(done)` after each, 0..1. A renderer whose setup failed
+ * stops there: the loading screen shows the failure line.
  */
 export async function warmUp(r, onProgress) {
   // Each step compiles only what it added or changed (keyed below).
   const compiled = new WeakMap();
   const compile = () => compileScene(r, compiled);
   const steps = [
-    () => r.ready(),
+    () => r.setupSlice(SLICE_MS),
     () => r.three.player.warm(r.cachedPlayer, compile),
     ...VIEW_KINDS.map((kind) => () => r.three.enemies.warm(kind, compile)),
     () => r.three.enemies.kit.warmLooks(compile),
@@ -29,14 +35,19 @@ export async function warmUp(r, onProgress) {
       compileScene(r);
       drawEverything(r);
     },
-    // The story's freighter (seconds): every campaign launch tells it.
+    // The story's freighter (a second): every campaign launch tells it.
+    () => r.story.buildSlice(r.seeded, SLICE_MS),
     () => r.warmStory(),
   ];
-  for (let i = 0; i < steps.length; i += 1) {
-    if (r.failed) return;
-    steps[i]();
-    onProgress((i + 1) / steps.length);
+  // Each step in a task of its own, the first too: the opening's first
+  // frame has just been drawn in this one.
+  for (let i = 0; i < steps.length; ) {
     await new Promise((resolve) => setTimeout(resolve, 0));
+    if (r.failed) return;
+    if (steps[i]() !== false) {
+      i += 1;
+      onProgress(i / steps.length);
+    }
   }
 }
 
