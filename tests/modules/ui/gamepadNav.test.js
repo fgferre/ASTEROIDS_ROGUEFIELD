@@ -5,6 +5,7 @@ import {
   pickFocusTarget,
 } from '../../../src/modules/ui/gamepadNav.js';
 import { inputLayers } from '../../../src/modules/input/inputLayers.js';
+import { SCREENS } from '../../../src/services/session/runHolds.js';
 
 const rect = (left, top, width = 100, height = 40) => ({
   left,
@@ -192,5 +193,66 @@ describe('GamepadMenuNav', () => {
     });
     ui.handle('back');
     expect(cancelBindingCapture).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a screen with pages, from its row alone', () => {
+  let restoreDom;
+  beforeEach(() => {
+    restoreDom = installDomStubs();
+    inputLayers.install(null);
+    // A three-page screen, as the menu could be declared (runHolds.js).
+    SCREENS.pages = {
+      step: (ui) => ui.page,
+      steps: {
+        modes: {
+          back: ['Title', (ui) => ui.went.push('title')],
+          tabs: ['Mode', (ui, step) => void ui.went.push(`mode ${step}`)],
+        },
+        loadout: { back: ['Modes', (ui) => (ui.page = 'modes')] },
+        launch: {
+          back: ['Loadout', (ui) => (ui.page = 'loadout')],
+          press: 'Launch',
+        },
+      },
+    };
+  });
+  afterEach(() => {
+    delete SCREENS.pages;
+    restoreDom();
+  });
+
+  it("names the page's buttons and goes back page by page", () => {
+    const strip = { dataset: {}, hidden: false, innerHTML: '' };
+    document.createElement = () => strip;
+    document.body = { dataset: { inputDevice: 'gamepad' }, appendChild() {} };
+    inputLayers.push({
+      name: 'pages',
+      passes: [],
+      element: {
+        classList: { contains: () => false },
+        querySelectorAll: () => [],
+      },
+    });
+    const ui = {
+      page: 'launch',
+      went: [],
+      settingsPanel: { capturing: false },
+    };
+    const nav = new GamepadMenuNav(ui);
+    const labels = () =>
+      [...strip.innerHTML.matchAll(/<\/i>([^<]+)<\/span>/g)].map((m) => m[1]);
+
+    nav.refreshHints();
+    expect(labels()).toEqual(['Launch', 'Loadout', 'Point', 'Scroll']);
+    nav.handle('back');
+    expect(ui.page).toBe('loadout');
+    expect(labels()).toEqual(['Select', 'Modes', 'Point', 'Scroll']);
+    nav.handle('tabNext'); // no tabs on this page
+    nav.handle('back');
+    expect(labels()).toEqual(['Select', 'Title', 'Mode', 'Point', 'Scroll']);
+    nav.handle('tabNext');
+    nav.handle('back');
+    expect(ui.went).toEqual(['mode 1', 'title']);
   });
 });

@@ -18,7 +18,7 @@ import EffectsSystem from '../modules/EffectsSystem.js';
 import WorldSystem from '../modules/WorldSystem.js';
 import { GamePools } from '../core/GamePools.js';
 import RandomService from '../core/RandomService.js';
-import { gameEvents } from '../core/EventBus.js';
+import { EventBus } from '../core/EventBus.js';
 import { createServiceResolver } from '../core/serviceUtils.js';
 import GameSessionService from '../services/GameSessionService.js';
 import { SessionState } from '../services/session/sessionState.js';
@@ -137,11 +137,12 @@ export function createSimulationManifest(context = {}, presentation) {
 
   return [
     {
+      // One bus per game: two containers in one page or test share nothing.
       name: 'event-bus',
       singleton: true,
       lazy: false,
       dependencies: [],
-      factory: () => gameEvents,
+      factory: () => new EventBus(),
     },
     {
       name: 'random',
