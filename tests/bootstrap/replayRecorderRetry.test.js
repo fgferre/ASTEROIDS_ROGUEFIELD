@@ -3,8 +3,8 @@ import { EventBus } from '../../src/core/EventBus.js';
 import { createReplayController } from '../../src/bootstrap/replaySession.js';
 import { FIRST_RUN_MODE } from '../../src/core/runMode.js';
 
-// The recording ends at the death; a Retry plays on past it, so the dev F9
-// must not offer that recording as the run's (outside audit 8, verdict A6).
+// The recording stops at the death and goes on from the death's step after
+// a Retry, the Retry in it (audit 10: Save replay for every run).
 describe('the run recording and a Retry', () => {
   const setup = () => {
     const eventBus = new EventBus();
@@ -18,21 +18,35 @@ describe('the run recording and a Retry', () => {
       player: { stickSensitivity: 'medium' },
       hangar: { getRunSetup: () => null, useReplaySetup() {} },
     };
+    let step = 0;
+    // The per-step seam (InputSystem): the recorder's while a run records.
+    let source = null;
     const session = {
       replayRecorder: null,
+      getSessionState: () => 'running',
       mode: FIRST_RUN_MODE,
       services,
       getConfiguredHullId: () => 'interceptor',
     };
     const controller = createReplayController({
       eventBus,
-      input: { setInputSource() {} },
+      input: {
+        setInputSource(next) {
+          source = next;
+        },
+      },
       session,
       progression: { pendingUpgradeOptions: [] },
       ui: {},
-      getStep: () => 0,
+      getStep: () => step,
     });
-    return { eventBus, session, controller };
+    const advance = (steps) => {
+      for (let i = 0; i < steps; i += 1) {
+        source?.({ up: true });
+        step += 1;
+      }
+    };
+    return { eventBus, session, controller, advance, skip: (n) => (step += n) };
   };
 
   it('keeps the recording to the death on the death screen', () => {
@@ -42,19 +56,41 @@ describe('the run recording and a Retry', () => {
     expect(session.replayRecorder).not.toBeNull();
   });
 
-  it('drops it once a Retry starts', () => {
-    const { eventBus, session } = setup();
+  it('keeps it through a Retry, the steps under the end screen left out', () => {
+    const { eventBus, session, advance, skip } = setup();
     eventBus.emit('game-started', {});
+    advance(10);
     eventBus.emit('player-died', {});
-    eventBus.emit('session-retry-countdown', { remaining: 3 });
-    expect(session.replayRecorder).toBeNull();
+    const recorder = session.replayRecorder;
+    skip(180); // the field plays on under the end screen
+    eventBus.emit('session-retry-countdown', { phase: 'start' });
+    eventBus.emit('screen-changed', {
+      screen: 'playing',
+      source: 'retry-complete',
+    });
+    advance(5);
+    expect(session.replayRecorder).toBe(recorder);
+    expect(recorder.toJSON()).toMatchObject({
+      steps: 15,
+      events: [[10, 'retry']],
+    });
   });
 
-  // Nor a won run that went on into the Deep Field: the victory screen
-  // opens on the clock, and a replay never presses Continue.
-  it('drops it once a won run goes on', () => {
-    const { eventBus, session } = setup();
+  it('keeps it once a won run goes on, the Continue at its step', () => {
+    const { eventBus, session, advance } = setup();
     eventBus.emit('game-started', {});
+    advance(7);
+    eventBus.emit('run-continued', { fromLayer: 10 });
+    expect(session.replayRecorder.toJSON().events).toEqual([[7, 'continue']]);
+  });
+
+  // Won by shots still flying under the death's screen, then continued: the
+  // steps after the death were never the recording's.
+  it('drops it once a run won under its death screen goes on', () => {
+    const { eventBus, session, advance } = setup();
+    eventBus.emit('game-started', {});
+    advance(7);
+    eventBus.emit('player-died', {});
     eventBus.emit('run-continued', { fromLayer: 10 });
     expect(session.replayRecorder).toBeNull();
   });

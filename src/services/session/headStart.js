@@ -43,10 +43,13 @@ export function chooseHeadStartCard(options = [], familyCounts = {}) {
 
 export class HeadStart {
   /**
-   * `eventBus`: listens to 'upgrade-applied' (a pick).
+   * `eventBus`: listens to 'upgrade-applied' (a pick); 'head-start-equip'
+   * (phase 'start', then 'end') goes around "Equip for me", which a run's
+   * recording keeps as one hand-over (bootstrap/replaySession.js).
    * `services`: the session's services, found with resolveService.
    */
   constructor({ eventBus, services }) {
+    this.eventBus = eventBus;
     this.services = services;
     this.pending = false;
     this.total = 0;
@@ -89,6 +92,7 @@ export class HeadStart {
    */
   equipRest() {
     if (!this.pending) return [];
+    this.eventBus.emit('head-start-equip', { phase: 'start' });
     const progression = resolveService('progression', this.services);
     let options = progression.pendingUpgradeOptions;
     while (this.pending) {
@@ -102,6 +106,7 @@ export class HeadStart {
       }
       options = offer.options;
     }
+    this.eventBus.emit('head-start-equip', { phase: 'end' });
     return Object.entries(progression.getFamilyCounts())
       .filter(([, cards]) => cards > 0)
       .sort((a, b) => b[1] - a[1])

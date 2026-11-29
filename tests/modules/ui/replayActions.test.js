@@ -86,7 +86,7 @@ describe('Save replay and Open replay', () => {
     expect(shown('pause-save-replay-btn')).toBe(true);
   });
 
-  it('is hidden with no recording that plays (a Retry, a carried sector, the Deep Field), none yet, on a replay or a demo', () => {
+  it('is hidden with no recording, no step in it yet, on a replay or a demo', () => {
     session.replayRecorder = null;
     gameOver();
     expect(shown('gameover-save-replay-btn')).toBe(false);

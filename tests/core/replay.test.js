@@ -306,3 +306,155 @@ describe('deserialize rejects damaged recordings', () => {
     expect(read.upgrades).toEqual([]);
   });
 });
+
+describe('a carried build and the hand-overs', () => {
+  // What DeathSnapshot.captureBuild writes for a sector run's next sector.
+  const build = () => ({
+    progression: {
+      level: 4,
+      experience: 3.5,
+      experienceToNext: 40,
+      totalExperience: 120,
+      appliedUpgrades: [
+        ['shield', 2],
+        ['multishot', 1],
+      ],
+      rerollsLeft: 1,
+      banishesLeft: 0,
+      holdsLeft: 0,
+      heldCard: { id: 'shield', level: 4 },
+      banishedUpgrades: ['plasma'],
+      owed: [4],
+      comboState: {
+        comboCount: 0,
+        comboTimer: 0,
+        comboTimeout: 3,
+        comboMultiplier: 1,
+      },
+    },
+    maxHealth: 140,
+    upgrades: null,
+  });
+  const made = () => {
+    const recorder = createRecorder({
+      seed: 7,
+      sector: 'salvage-lanes',
+      build: build(),
+    });
+    recorder.record(0, createInputFrame({ up: true }));
+    recorder.record(40, createInputFrame());
+    recorder.recordEvent(20, 'retry');
+    recorder.recordEvent(30, 'continue');
+    return JSON.parse(serialize(recorder.toJSON()));
+  };
+  const ranks = new Map([
+    ['shield', 3],
+    ['multishot', 2],
+    ['plasma', 1],
+  ]);
+
+  it('reads back what the recorder writes, and plays its hand-overs in order', () => {
+    const json = made();
+    const read = deserialize(JSON.stringify(json), { cardRanks: ranks });
+    expect(read).toEqual(json);
+    const player = createPlayer(read);
+    expect(player.peekEvent()).toEqual({ step: 20, type: 'retry' });
+    expect(player.takeEvent()).toEqual({ step: 20, type: 'retry' });
+    expect(player.takeEvent()).toEqual({ step: 30, type: 'continue' });
+    expect(player.takeEvent()).toBeNull();
+  });
+
+  it('keeps the build as the run started with it', () => {
+    const carried = build();
+    const recorder = createRecorder({ seed: 7, build: carried });
+    carried.progression.level = 99;
+    expect(recorder.toJSON().build.progression.level).toBe(4);
+  });
+
+  it.each([
+    ['events not a list', { events: 'retry' }],
+    ['an unknown event', { events: [[5, 'rewind']] }],
+    ['an event past the end', { events: [[42, 'retry']] }],
+    ['an event at a negative step', { events: [[-1, 'retry']] }],
+    [
+      'events out of order',
+      {
+        events: [
+          [30, 'retry'],
+          [20, 'retry'],
+        ],
+      },
+    ],
+    [
+      'two Continues',
+      {
+        events: [
+          [10, 'continue'],
+          [20, 'continue'],
+        ],
+      },
+    ],
+    [
+      'two Equip for me',
+      {
+        events: [
+          [0, 'equip'],
+          [5, 'equip'],
+        ],
+      },
+    ],
+    ['a build outside a sector run', { sector: null }],
+    ['a build that is a list', { build: [] }],
+  ])('rejects %s', (_name, patch) => {
+    expect(() => deserialize({ ...made(), ...patch })).toThrow(/replay/);
+  });
+
+  it.each([
+    ['a hull of 100,000', (b) => (b.maxHealth = 100000)],
+    ['a level of a million', (b) => (b.progression.level = 1e6)],
+    ['XP that is not a number', (b) => (b.progression.experience = 'x')],
+    ['99,999 rerolls', (b) => (b.progression.rerollsLeft = 99999)],
+    ['a card at rank 0', (b) => (b.progression.appliedUpgrades[0][1] = 0)],
+    [
+      'a card held twice',
+      (b) => b.progression.appliedUpgrades.push(['shield', 1]),
+    ],
+    ['an owed level of half', (b) => (b.progression.owed = [1.5])],
+    [
+      'a combo multiplier of 1,000',
+      (b) => (b.progression.comboState.comboMultiplier = 1000),
+    ],
+    ['a held card with no id', (b) => (b.progression.heldCard = { level: 2 })],
+    ['a key no build writes', (b) => (b.progression.damage = 9)],
+    ['a key missing', (b) => delete b.progression.owed],
+    ['ship cards that are not names', (b) => (b.upgrades = [1])],
+  ])('rejects a build with %s', (_name, damage) => {
+    const json = made();
+    damage(json.build);
+    expect(() => deserialize(json)).toThrow(/replay/);
+  });
+
+  it.each([
+    [
+      'a card the game does not have',
+      (b) => (b.progression.appliedUpgrades[1][0] = 'laser-eyes'),
+    ],
+    [
+      'a card past its last rank',
+      (b) => (b.progression.appliedUpgrades[0][1] = 3 + 1),
+    ],
+    [
+      'a banished card the game does not have',
+      (b) => (b.progression.banishedUpgrades = ['nope']),
+    ],
+    [
+      'a held card the game does not have',
+      (b) => (b.progression.heldCard.id = 'nope'),
+    ],
+  ])('holds a build to the game’s cards: rejects %s', (_name, damage) => {
+    const json = made();
+    damage(json.build);
+    expect(() => deserialize(json)).not.toThrow();
+    expect(() => deserialize(json, { cardRanks: ranks })).toThrow(/replay/);
+  });
+});

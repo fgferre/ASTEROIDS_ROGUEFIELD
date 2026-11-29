@@ -51,11 +51,10 @@ export function saveRunReplay(session) {
 }
 
 /**
- * Whether Save replay is offered: the run has a recording that plays back
- * (none after a Retry, in a sector run that carried its build, past the
- * victory into the Deep Field, or before the first step), and it is the
- * player's own (not a replay being watched, nor a `?content=` scene's
- * demo run).
+ * Whether Save replay is offered: the run has a recording (its Retry, the
+ * build it carried in and its Continue into the Deep Field included) with a
+ * step in it, and it is the player's own (not a replay being watched, nor a
+ * `?content=` scene's demo run).
  */
 export function canSaveReplay(session, difficulty) {
   return (

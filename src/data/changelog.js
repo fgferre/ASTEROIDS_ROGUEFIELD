@@ -24,7 +24,7 @@
 
 export const NEXT = {
   new: [
-    'Save replay, on the death, victory and pause screens, keeps your run as a file; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
+    'Save replay, on the death, victory and pause screens, keeps your run as a file, its Retry, the build carried into the next sector and the Deep Field included; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
   ],
   improved: [
     "Settings now opens with the pad's View button during the ending's two scenes too, as in every other scene, and the choice or the credits that follow wait under Settings until you close it.", // not confirmed

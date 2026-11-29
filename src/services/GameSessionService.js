@@ -418,15 +418,22 @@ export default class GameSessionService {
    * run; undefined keeps the last one, unless `daily` or `bossRush` is given
    * (a mode picked without a sector). An armed replay (`replayStart`) starts
    * in its recorded mode and hull, on its Hangar setup (kept through a Retry;
-   * any other run drops it), whatever started the run, and announces itself
+   * any other run drops it) and with the build it carried in, if any,
+   * whatever started the run, and announces itself
    * with `replay: true` on 'game-started': a replayed run has no side effects
    * on the viewer's save (Salvage) or pad (rumble).
    */
   startNewRun({ source = 'unknown', carry, ...picked } = {}) {
     const replay = Boolean(this.replayStart);
     let hullId;
+    // The build a replayed sector run was carried in with (its recording's).
+    let replayBuild = null;
     if (replay) {
-      ({ hull: hullId, ...picked } = this.replayStart);
+      ({
+        hull: hullId,
+        build: replayBuild = null,
+        ...picked
+      } = this.replayStart);
       this.replayStart = null;
     } else resolveService('hangar', this.services).useReplaySetup(null);
     // The run's kind is settled here, once (src/core/runMode.js). How it was
@@ -461,8 +468,13 @@ export default class GameSessionService {
     this.runEnd.endless = false;
     this.runEnd.bossRushWardens = 0;
     updateRecords({ newRun: true });
-    // `carry` (the victory screen's next sector): the ship keeps its build.
-    const build = carry && !replay ? this.snapshots.captureBuild() : null;
+    // `carry` (the victory screen's next sector): the ship keeps its build;
+    // a replay of such a run starts from the build it recorded.
+    const build = replay
+      ? replayBuild
+      : carry
+        ? this.snapshots.captureBuild()
+        : null;
     // Before the reset: the first layer's rock count already follows it.
     const waveManager = resolveService('enemies', this.services)?.waveManager;
     if (waveManager) {
@@ -532,6 +544,8 @@ export default class GameSessionService {
       mode: this.mode,
       replay,
       carried: Boolean(build),
+      // What the run's recording keeps of it (bootstrap/replaySession.js).
+      build,
     });
     if (this.mode.usesTodaysSeed) {
       this.eventBus.emit('daily-started', { seed });
