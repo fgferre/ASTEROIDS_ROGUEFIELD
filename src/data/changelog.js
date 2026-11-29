@@ -34,6 +34,7 @@ export const NEXT = {
     'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now about a fifth as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
   ],
   fixed: [
+    'The same seed now gives the same run however many runs you played before in that visit: the enemies that first appear later in a run no longer depend on what an earlier run met, so a Daily Field is the same field for everyone and a saved replay of a later run plays back the same.', // not confirmed
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed
     'If the game cannot build its opening or its 3D picture, it now says "The game could not start. Reload the page to try again." instead of staying on the loading screen for good, starting a run on a black screen with only the HUD alive, or (when its preparation failed partway) starting runs with stray enemy models and the Ring drawn across the field.', // not confirmed
     'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.', // not confirmed

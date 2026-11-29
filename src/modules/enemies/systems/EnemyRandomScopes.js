@@ -155,6 +155,29 @@ export class EnemyRandomScopes {
     return this.randomScopes[scope];
   }
 
+  /** The scopes a game has before its first run (EnemySystem's constructor). */
+  markBootScopes() {
+    this.bootScopes = new Set(Object.keys(this.randomScopes ?? {}));
+  }
+
+  /**
+   * A run opens its scopes as a game's first run does: the ones an earlier
+   * run opened by name are closed. Each drew its seed from that run's stream,
+   * and kept open it would leave this run's stream short of that draw, so a
+   * scope opened later (and every enemy id after it) would depend on what
+   * the page played before.
+   */
+  closeRunScopes() {
+    if (!this.randomScopes || !this.bootScopes) return;
+    Object.keys(this.randomScopes).forEach((scope) => {
+      if (this.bootScopes.has(scope)) return;
+      delete this.randomScopes[scope];
+      delete this.randomScopeSeeds?.[scope];
+      delete this.randomScopeLabels?.[scope];
+      delete this.randomSequences?.[scope];
+    });
+  }
+
   nextRandomSequence(scope) {
     if (!this.randomSequences) {
       this.randomSequences = {};

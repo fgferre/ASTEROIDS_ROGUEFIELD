@@ -130,9 +130,9 @@ function pressKeys(step, game) {
   input.onKeyDown(keyEvent(KEYS[(step / 40) % KEYS.length]));
 }
 
-// What the two runs are compared on. `stream`: the page's own random stream
-// too (see the carried build's case).
-function digest(game, { stream = true } = {}) {
+// What the two runs are compared on (the page's own random stream at its
+// seed and position: its call counts are the page's bookkeeping).
+function digest(game) {
   const { player, progression, enemies, random, world } = game.services;
   return {
     ...game.snapshot(),
@@ -140,7 +140,7 @@ function digest(game, { stream = true } = {}) {
     maxHealth: player.maxHealth,
     clock: world.runClock(),
     layer: enemies.waveManager.currentWave,
-    ...(stream && { random: JSON.stringify(random.serialize()) }),
+    random: `${random.seed >>> 0}/${random._state >>> 0}`,
     cards: JSON.stringify([...progression.appliedUpgrades]),
     owed: progression.owedLevelUpOffers().length,
     retriesLeft: game.session.retry.getRetryCount(),
@@ -170,7 +170,6 @@ function recordAndReplay({
   keys = pressKeys,
   start = (game) => game.session.startNewRun({ source: 'test' }),
   setup = () => {},
-  stream = true,
   equip,
 }) {
   const live = newGame();
@@ -187,7 +186,7 @@ function recordAndReplay({
     },
   });
   const text = serialize(live.session.replayRecorder.toJSON());
-  const recorded = digest(live, { stream });
+  const recorded = digest(live);
 
   const replay = newGame();
   const recording = parseRecording(text);
@@ -198,7 +197,7 @@ function recordAndReplay({
   play(replay, { steps, frameMs: SLOW_FRAME_MS, act });
   return {
     recorded,
-    replayed: digest(replay, { stream }),
+    replayed: digest(replay),
     recording,
     text,
     replay,
@@ -302,10 +301,6 @@ describe('Save replay for every run', () => {
           spawnViaFactory(game.services.enemies, 'hunter', { x: 600, y: 120 });
         }
       },
-      // The page's own stream stands elsewhere: a scope the sector before
-      // opened is not opened again in the next run, and a fresh page opens
-      // it in the replay (true of any run after a page's first).
-      stream: false,
       start: (game) => {
         carryInto('salvage-lanes')(game);
         carried = JSON.stringify([
@@ -327,7 +322,6 @@ describe('Save replay for every run', () => {
     const { recorded, replayed, recording } = recordAndReplay({
       steps: 600,
       act: deathsAt(),
-      stream: false,
       start: carryInto('dense-core'),
     });
     const levels = recording.build.progression.level - 1;
