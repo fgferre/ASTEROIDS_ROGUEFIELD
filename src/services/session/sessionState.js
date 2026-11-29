@@ -4,7 +4,8 @@
 // before the systems that read it (the input) and handed to the session,
 // which drives it. The screen, the session's state, what holds the run
 // (runHolds.js) and the pause that shows, the seed and the random scope, the
-// death snapshot, and the loop's last frame time (a run's start resets it).
+// death snapshot, the loop's last frame time (a run's start resets it), and
+// whether the run is a watched replay.
 //
 // The pause that shows (`paused`: the pause screen, the music muffled,
 // 'pause-state-changed') is on while the screen is 'playing' and a holder
@@ -29,6 +30,10 @@ export class SessionState {
     this.randomScope = 'uninitialized';
     this.deathSnapshot = null;
     this.lastTime = 0;
+    // A watched replay's run, from its start until the menu: someone else's
+    // run. The session sets it as the run comes up and clears it at the
+    // menu; its end screens, the pad's rumble and Save replay ask it here.
+    this.watchingReplay = false;
     this.holds = runHolds;
     runHolds.reset(() => this.syncPause());
     // Heard before the screens hear it (built first): a screen that acts on

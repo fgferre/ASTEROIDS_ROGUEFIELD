@@ -93,6 +93,8 @@ export class RunEndScreens {
    * `lastTransmission()`: the line shown since the death or the win, or null.
    * `cinematics`: the run's cinematics (playEnding).
    * `cancelQuit()`: disarms the death screen's Quit (PauseScreen asks twice).
+   * `watchingReplay()`: the run is a watched replay (the 'game-state'
+   * service's `watchingReplay`): its screens never open the choice.
    */
   constructor({
     refs,
@@ -104,6 +106,7 @@ export class RunEndScreens {
     lastTransmission,
     cinematics,
     cancelQuit,
+    watchingReplay = () => false,
     announceOverlay = () => {},
   }) {
     this.refs = refs;
@@ -115,6 +118,7 @@ export class RunEndScreens {
     this.lastTransmission = lastTransmission;
     this.cinematics = cinematics;
     this.announceOverlay = announceOverlay;
+    this.watchingReplay = watchingReplay;
     this.endCredits = new EndCredits({
       refs: refs.endCredits ?? {},
       showScreen,
@@ -123,8 +127,6 @@ export class RunEndScreens {
     });
     this.lockoutTimer = null;
     this.bestAtStart = 0;
-    // A `?replay=` run ('game-started'): it never opens the choice.
-    this.replay = false;
     // The won run's victory payload while the choice is on screen.
     this.choice = null;
     // Each screen, up, on the input layer stack; Enter and Space press the
@@ -167,10 +169,9 @@ export class RunEndScreens {
     if (!inputLayers.covered(layer)) button?.focus({ preventScroll: true });
   }
 
-  /** A run starts ('game-started' payload): the best layer it plays against. */
-  noteRunStart({ replay = false } = {}) {
+  /** A run starts ('game-started'): the best layer it plays against. */
+  noteRunStart() {
     this.bestAtStart = loadRecords().bestLayer;
-    this.replay = Boolean(replay);
     this.choice = null;
     this.refs.victory.field?.classList.remove('is-ending', 'is-severed');
   }
@@ -209,7 +210,7 @@ export class RunEndScreens {
     // A replay is someone else's run: nothing on its screen compares with or
     // claims anything for the viewer's pilot (badge, best, Salvage, invite).
     const badge =
-      head.badge && !lost && !this.replay
+      head.badge && !lost && !this.watchingReplay()
         ? `<span class="end-badge">${head.badge}</span>`
         : '';
     const of = head.of ? `<small>${head.of}</small>` : '';
@@ -229,7 +230,7 @@ export class RunEndScreens {
       outcome,
       layer,
       // The best layer is a full run's record, and the viewer's.
-      bestAtStart: sector || this.replay ? 0 : this.bestAtStart,
+      bestAtStart: sector || this.watchingReplay() ? 0 : this.bestAtStart,
       sector,
     });
     const progression = this.progression();
@@ -256,7 +257,7 @@ export class RunEndScreens {
       )
       .join('');
     const award = salvageLine(this.hangar().lastAward);
-    const salvage = this.replay
+    const salvage = this.watchingReplay()
       ? ''
       : lost
         ? '<p class="end-salvage">Not saved: this pilot was changed in another tab.</p>'
@@ -296,7 +297,7 @@ export class RunEndScreens {
     const numbers = runNumbers(data, 'death');
     refs.body.innerHTML = this.bodyMarkup('death', data, numbers);
     refs.invite.innerHTML =
-      this.notSaved() || this.replay
+      this.notSaved() || this.watchingReplay()
         ? ''
         : inviteLine({
             outcome: 'death',
@@ -314,7 +315,7 @@ export class RunEndScreens {
     // session starts nothing from it); a Retry it recorded presses itself.
     const { retryBtn, restartBtn, quitBtn } = refs;
     const lost = this.notSaved();
-    const menuOnly = lost || this.replay;
+    const menuOnly = lost || this.watchingReplay();
     [retryBtn, restartBtn].forEach((button) =>
       button?.classList.toggle('hidden', menuOnly)
     );
@@ -370,7 +371,7 @@ export class RunEndScreens {
     // Not saved: the next sector did not open, so nothing offers it; nor
     // does a replay, whose way on is the menu alone (no Continue, no New
     // Mission, no count of the viewer's endings).
-    const watched = this.replay;
+    const watched = this.watchingReplay();
     const next =
       this.notSaved() || watched ? null : sectorById(data.sector?.next);
     refs.body.innerHTML = this.bodyMarkup(
@@ -462,7 +463,7 @@ export class RunEndScreens {
    * last sector, never on a replay.
    */
   opensChoice(sectorId) {
-    return sectorId === ENDING_SECTOR && !this.replay;
+    return sectorId === ENDING_SECTOR && !this.watchingReplay();
   }
 
   /**

@@ -48,8 +48,11 @@ describe('Save replay and Open replay', () => {
     ].forEach(([id, parent]) =>
       el('button', { id, type: 'button', className: 'end-copy' }, parent)
     );
-    session = { replayRecorder: recorder() };
-    difficulty = { replayRun: false };
+    session = {
+      replayRecorder: recorder(),
+      state: { watchingReplay: false },
+    };
+    difficulty = {};
     bindReplayActions({ eventBus: rig.bus, session, difficulty });
   });
 
@@ -94,11 +97,11 @@ describe('Save replay and Open replay', () => {
     rig.open.pause();
     expect(shown('pause-save-replay-btn')).toBe(false);
     session.replayRecorder = recorder();
-    difficulty.replayRun = true;
+    session.state.watchingReplay = true;
     rig.bus.emit('screen-changed', { screen: 'victory', data: {} });
     expect(shown('victory-replay-row')).toBe(false);
     // A `?content=` scene's run (a demo): a file of it would not play the scene.
-    difficulty.replayRun = false;
+    session.state.watchingReplay = false;
     difficulty.demo = true;
     rig.bus.emit('screen-changed', { screen: 'gameover', data: {} });
     expect(shown('gameover-save-replay-btn')).toBe(false);

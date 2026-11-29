@@ -228,7 +228,8 @@ describe('Run end screens', () => {
     vi.useRealTimers();
   });
 
-  function victoryScreen() {
+  // `watching`: the run is a watched replay ('game-state' watchingReplay).
+  function victoryScreen({ watching = false } = {}) {
     const button = () => {
       const classes = new Set(['hidden']);
       const label = { textContent: '' };
@@ -273,6 +274,7 @@ describe('Run end screens', () => {
       hangar: () => ({ lastAward: { amount: 80, total: 80 } }),
       lastTransmission: () => null,
       cinematics,
+      watchingReplay: () => watching,
     });
     const win = (sector) =>
       screens.showVictoryScreen({
@@ -318,8 +320,8 @@ describe('Run end screens', () => {
     expect(screens.opensChoice('the-crucible')).toBe(true);
     expect(screens.opensChoice('wardens-reach')).toBe(false);
 
-    const replay = victoryScreen();
-    replay.screens.noteRunStart({ replay: true });
+    const replay = victoryScreen({ watching: true });
+    replay.screens.noteRunStart();
     expect(replay.screens.opensChoice('the-crucible')).toBe(false);
     replay.win(CRUCIBLE);
     expect(replay.screens.choice).toBe(null);
@@ -331,8 +333,8 @@ describe('Run end screens', () => {
 
   it("a replay's end screens offer only the way out to the menu, first and at one press", () => {
     vi.useFakeTimers();
-    const replay = victoryScreen();
-    replay.screens.noteRunStart({ replay: true });
+    const replay = victoryScreen({ watching: true });
+    replay.screens.noteRunStart();
     const { victory } = replay;
     const hidden = (button) => button.classList.contains('hidden');
     // A sector won with one after it, a Descent won (the Deep Field), the
@@ -390,8 +392,9 @@ describe('Run end screens', () => {
       difficulty: () => ({ runLabel: () => '' }),
       hangar: () => ({ lastAward: { amount: 0, total: 0 } }),
       lastTransmission: () => null,
+      watchingReplay: () => true,
     });
-    screens.noteRunStart({ replay: true });
+    screens.noteRunStart();
     screens.showGameOverScreen({ data: { wave: 3 } });
     vi.advanceTimersByTime(SCREEN_INPUT_LOCKOUT_MS);
     const { retryBtn, restartBtn, quitBtn } = gameOver;
@@ -407,6 +410,7 @@ describe('Run end screens', () => {
 
   it("a replay claims nothing for the viewer's pilot: no Salvage, best, badge nor invite", () => {
     const gameOver = { body: {}, invite: {}, seed: {}, copySeedBtn: {} };
+    let watching = true;
     const screens = new RunEndScreens({
       refs: { gameOver, victory: {} },
       showScreen: () => {},
@@ -414,8 +418,9 @@ describe('Run end screens', () => {
       difficulty: () => ({ runLabel: () => '' }),
       hangar: () => ({ lastAward: { amount: 0, total: 340 } }),
       lastTransmission: () => null,
+      watchingReplay: () => watching,
     });
-    screens.noteRunStart({ replay: true });
+    screens.noteRunStart();
     // The viewer's own best, ahead of where the replay ended.
     screens.bestAtStart = 6;
     screens.showGameOverScreen({
@@ -426,15 +431,16 @@ describe('Run end screens', () => {
     expect(gameOver.body.innerHTML).not.toContain('Your best');
     expect(gameOver.invite.innerHTML).toBe('');
 
-    const replay = victoryScreen();
-    replay.screens.noteRunStart({ replay: true });
+    const replay = victoryScreen({ watching: true });
+    replay.screens.noteRunStart();
     replay.win({ ...CRUCIBLE, id: 'wardens-reach', next: 'the-crucible' });
     expect(replay.victory.body.innerHTML).toContain('end-stats');
     expect(replay.victory.body.innerHTML).not.toContain('end-salvage');
     expect(replay.victory.body.innerHTML).not.toContain('end-badge');
     expect(replay.victory.invite.innerHTML).toBe('');
     // The viewer's own next run shows them again.
-    screens.noteRunStart({});
+    watching = false;
+    screens.noteRunStart();
     screens.bestAtStart = 6;
     screens.showGameOverScreen({
       data: { wave: { current: 4 }, stats: { timeElapsed: 200 } },

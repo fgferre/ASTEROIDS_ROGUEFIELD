@@ -9,6 +9,7 @@ import {
   GAMEPAD_NAV_BUTTONS,
   GAMEPAD_STICK_DEADZONE,
 } from '../../data/constants/gamepad.js';
+import { resolveService } from '../../core/serviceUtils.js';
 import { CONTROLS_CATEGORY_ID } from './keyBindings.js';
 
 export const DEFAULT_GAMEPAD_AXIS_THRESHOLD = 0.45;
@@ -59,11 +60,15 @@ export function startMenuPadPolling(input) {
 
 /**
  * One dual-rumble effect on the active pad, unless the player turned it off
- * or a replay is playing.
+ * or a replay is being watched (the 'game-state' service's `watchingReplay`).
  */
 export function rumble(input, effect) {
   const actuator = input.gamepad?.vibrationActuator;
-  if (input.replaying || !actuator || !isVibrationEnabled(input)) {
+  if (
+    resolveService('game-state', input.dependencies)?.watchingReplay ||
+    !actuator ||
+    !isVibrationEnabled(input)
+  ) {
     return;
   }
   actuator
