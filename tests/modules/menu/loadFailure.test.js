@@ -18,7 +18,10 @@ function classList(...initial) {
 
 // The classic script, run against a page that has only what it touches.
 function page({ loadingHidden = false } = {}) {
-  const line = { textContent: 'Loading the game', classList: classList('is-real') };
+  const line = {
+    textContent: 'Loading the game',
+    classList: classList('is-real'),
+  };
   const screen = {
     classList: classList(...(loadingHidden ? ['hidden'] : [])),
     querySelector: () => line,

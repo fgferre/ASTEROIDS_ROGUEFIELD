@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BOSS_KINDS, WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import {
+  BOSS_KINDS,
+  WARDEN_KINDS,
+} from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import SentinelKilnEngine from '../../../../../src/modules/enemies/types/bosses/kiln-engine.js';
 
