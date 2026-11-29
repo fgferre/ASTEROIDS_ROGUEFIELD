@@ -422,8 +422,9 @@ describe('RunCinematics', () => {
       startRevelation: vi.fn(),
       startEpilogue: vi.fn(),
     };
+    let watching = false;
     const runEndScreens = Object.setPrototypeOf(
-      { replay: false },
+      { watchingReplay: () => watching },
       RunEndScreens.prototype
     );
     const queueTransmission = vi.fn();
@@ -455,7 +456,7 @@ describe('RunCinematics', () => {
     expect(cinematics.startEpilogue).toHaveBeenCalledTimes(1);
     expect(queueTransmission).toHaveBeenCalledTimes(1);
 
-    runEndScreens.replay = true;
+    watching = true;
     won({ wave: 20, sector: 'the-crucible' });
     expect(cinematics.startRevelation).toHaveBeenCalledTimes(1);
     expect(cinematics.startEpilogue).toHaveBeenCalledTimes(2);

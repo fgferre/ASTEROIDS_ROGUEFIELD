@@ -59,7 +59,7 @@ export function saveRunReplay(session) {
 function canSaveReplay(session, difficulty) {
   return (
     Boolean(session.replayRecorder?.steps) &&
-    !difficulty.replayRun &&
+    !session.state.watchingReplay &&
     !difficulty.demo
   );
 }

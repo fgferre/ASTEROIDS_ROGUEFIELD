@@ -209,6 +209,8 @@ class UISystem extends BaseSystem {
       lastTransmission: () => this.lastTransmission,
       cinematics: this.cinematics,
       cancelQuit: () => this.pauseScreen.cancelQuitConfirm(),
+      watchingReplay: () =>
+        resolveService('game-state', this.dependencies).watchingReplay,
       announceOverlay: (...args) => this.emitOverlayVisibilityChanged(...args),
     });
     this.creditsOverlay = new CreditsOverlay({
@@ -535,7 +537,7 @@ class UISystem extends BaseSystem {
       this.runWon = false;
       this.pilotDown = false;
       this.chestCeremony.clear();
-      this.runEndScreens.noteRunStart(payload);
+      this.runEndScreens.noteRunStart();
       this.transmissions?.clear();
       this.cinematics.stop();
       this.cinematics.armTravel(payload);
