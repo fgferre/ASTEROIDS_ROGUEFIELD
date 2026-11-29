@@ -39,6 +39,8 @@ export const NEXT = {
     'An unused collision search that dropped every pair after the first is gone.', // not confirmed
     "The published game no longer carries the developer's measuring scenes or the test helper they load; the ?content= scene still works there, fetched only when the address asks for it.", // not confirmed
     "The HUD editor's file is downloaded when Settings or the pause opens instead of after a few seconds on the menu, so a player who never opens either never downloads it.", // not confirmed
+    'The search for rocks near each shot no longer builds text keys and a lookup table on every check: about half the time and a third of the memory, and it finds the same rocks in the same order, so every hit is the same.', // not confirmed
+    'The field pickups no longer build new lists every step and every frame; they move, expire and are taken exactly as before.', // not confirmed
   ],
 };
 

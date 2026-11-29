@@ -10,6 +10,8 @@ import {
   createHeadlessGame,
 } from '../../__helpers__/headlessGame.js';
 import { installDomStubs } from '../../__helpers__/domStubs.js';
+import { PickupSystem } from '../../../src/modules/collectibles/PickupSystem.js';
+import RandomService from '../../../src/core/RandomService.js';
 
 const secondsToSteps = (seconds) => Math.ceil(seconds / STEP_SECONDS);
 
@@ -271,5 +273,95 @@ describe('PickupSystem', () => {
     });
     for (let s = 0; s < 3; s += 1) game.step();
     expect(pickups.layer).toBe(6);
+  });
+
+  // The step and the snapshot read reuse their lists; the outcome is the one
+  // the filter()/map() versions gave.
+  describe('without per-step lists', () => {
+    function bareSystem() {
+      const events = [];
+      const ship = { x: 400, y: 300 };
+      const xpOrbs = {};
+      const system = new PickupSystem({
+        eventBus: {
+          on() {},
+          off() {},
+          emit: (name, payload) => events.push([name, payload.kind]),
+        },
+        player: { isDead: false, getPosition: () => ship },
+        'xp-orbs': xpOrbs,
+        enemies: {},
+        effects: {},
+        progression: {},
+        random: new RandomService('pickup-lists'),
+      });
+      return { system, events, xpOrbs };
+    }
+
+    it('keeps the survivors in order, drops the expired and the collected', () => {
+      const { system, events, xpOrbs } = bareSystem();
+      xpOrbs.startGlobalPull = () => {};
+      const at = [100, 200, 400, 600, 700].map((x) =>
+        system.spawnPickup('magnet', x, x === 400 ? 300 : 100)
+      );
+      at[1].age = at[1].lifetime;
+      events.length = 0;
+
+      system.update(1 / 60);
+
+      expect(system.pickups).toEqual([at[0], at[3], at[4]]);
+      expect(events).toEqual([['pickup-collected', 'magnet']]);
+      system.update(1 / 60);
+      expect(system.pickups).toEqual([at[0], at[3], at[4]]);
+    });
+
+    it('a pickup spawned during a collect is lost, as with filter()', () => {
+      const { system, xpOrbs } = bareSystem();
+      const first = system.spawnPickup('magnet', 400, 300);
+      const second = system.spawnPickup('pulse', 100, 100);
+      let seen = null;
+      xpOrbs.startGlobalPull = () => {
+        seen = [...system.pickups];
+        system.spawnPickup('repair', 120, 120);
+      };
+
+      system.update(1 / 60);
+
+      // During the collect the list is the one the step began with.
+      expect(seen).toEqual([first, second]);
+      expect(system.pickups).toEqual([second]);
+    });
+
+    it('hands out reused plain views, then the chests', () => {
+      const { system } = bareSystem();
+      const pickup = system.spawnPickup('pulse', 100, 100);
+      const read = system.getActivePickups();
+      const token = read[0];
+      expect(read).toEqual([
+        {
+          kind: 'pulse',
+          x: 100,
+          y: 100,
+          radius: pickup.radius,
+          age: 0,
+          lifetime: pickup.lifetime,
+          color: pickup.color,
+        },
+      ]);
+      expect(token).not.toBe(pickup);
+
+      system.chests.spawn('warden', 300, 300);
+      pickup.x = 150;
+      const again = system.getActivePickups();
+      expect(again).toBe(read);
+      expect(again[0]).toBe(token);
+      expect(again.map(({ kind }) => kind)).toEqual(['pulse', 'chest']);
+      expect(again[0].x).toBe(150);
+
+      system.pickups.length = 0;
+      expect(system.getActivePickups().map(({ kind }) => kind)).toEqual([
+        'chest',
+      ]);
+    });
   });
 });
