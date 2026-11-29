@@ -4,7 +4,7 @@ import { createReplayController } from '../../src/bootstrap/replaySession.js';
 import { FIRST_RUN_MODE } from '../../src/core/runMode.js';
 
 // The recording stops at the death and goes on from the death's step after
-// a Retry, the Retry in it (audit 10: Save replay for every run).
+// a Retry, the Retry in it (audit 10: a whole recording for every run).
 describe('the run recording and a Retry', () => {
   const setup = () => {
     const eventBus = new EventBus();

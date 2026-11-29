@@ -1,5 +1,5 @@
 /**
- * Save replay for every run a player can finish (audit 10, 28/11): a run
+ * A whole recording for every run a player can finish (audit 10, 28/11): a run
  * with a Retry, a sector run that carried its build in, a won run that went
  * on into the Deep Field. Each is played through the real systems the way
  * app.js plays it (frames on a clock, the steps only while the run runs),
@@ -206,7 +206,7 @@ function fieldOf(game) {
 
 /**
  * Records a run (`start`, then `steps` of the run with `act` and `keys`),
- * saves it as Save replay does, and plays the file in a fresh game at a
+ * saves it as the dev F9 does, and plays the file in a fresh game at a
  * slower frame. Returns both ends, the file and the replayed game.
  */
 function recordAndReplay({
@@ -252,7 +252,7 @@ function recordAndReplay({
   };
 }
 
-describe('Save replay for every run', () => {
+describe('a whole recording for every run', () => {
   it('a run with a Retry plays back to the same end', () => {
     const { recorded, replayed, recording } = recordAndReplay({
       steps: 1500,

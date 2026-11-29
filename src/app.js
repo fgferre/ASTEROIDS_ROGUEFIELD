@@ -25,15 +25,10 @@ import {
   createReplayController,
   fetchRecording,
   getReplayUrl,
-  openedReplayText,
-  parseRecording,
+  saveRunReplay,
   showReplayNotice,
   startRun,
 } from './bootstrap/replaySession.js';
-import {
-  bindReplayActions,
-  saveRunReplay,
-} from './modules/ui/replayActions.js';
 import { DEFAULT_POOL_CONFIG } from './bootstrap/serviceManifest.js';
 import { resolveService } from './core/serviceUtils.js';
 import { installMathRandomGuard } from './utils/dev/mathRandomGuard.js';
@@ -149,7 +144,7 @@ function installStatsShortcut() {
   });
 }
 
-// F9 (dev): the players' Save replay, from any screen.
+// F9 (dev): the run's recording as a file, from any screen.
 function installReplayDownloadShortcut() {
   window.addEventListener('keydown', (event) => {
     if (event.key !== 'F9' || !gameSessionService?.replayRecorder) {
@@ -333,11 +328,6 @@ function init(recording = null, touch = false) {
       progression: services['progression'],
       ui,
       getStep: () => simulationStep,
-    });
-    bindReplayActions({
-      eventBus: diContainer.resolve('event-bus'),
-      session: gameSessionService,
-      difficulty: resolveService('difficulty', gameSessionService.services),
     });
     if (recording) {
       replayController.arm(recording);
@@ -616,16 +606,12 @@ document.addEventListener('DOMContentLoaded', () => {
       void openFinalDoor({ getServices: () => gameSystemServices });
     }
 
-    // ?replay=<url>, or a file the menu opened (`?replay=` with no link):
-    // the recording's seed must be known before init().
+    // ?replay=<url>: the recording's seed must be known before init().
     const replayUrl = getReplayUrl();
-    const openedText = openedReplayText();
     let recording = null;
-    if (replayUrl || openedText !== null) {
+    if (replayUrl) {
       try {
-        recording = replayUrl
-          ? await fetchRecording(replayUrl)
-          : parseRecording(openedText);
+        recording = await fetchRecording(replayUrl);
       } catch (error) {
         console.error('[replay] Could not load recording:', error);
         showReplayNotice(error);

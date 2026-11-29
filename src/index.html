@@ -489,15 +489,6 @@
                 ></p>
               </nav>
               <div class="menu-home__corner">
-                <!-- Plays a saved replay file (ui/replayActions.js) -->
-                <button
-                  id="menu-open-replay-btn"
-                  class="menu-screen__button menu-screen__button--link"
-                  type="button"
-                  data-hint="Watch a replay file saved from a run."
-                >
-                  Open replay
-                </button>
                 <!-- Only while the browser offers to install (installPrompt.js) -->
                 <button
                   id="menu-install-btn"
@@ -1067,14 +1058,6 @@
             <h2 id="pause-title" class="pause-title">Game Paused</h2>
             <p id="pause-build-location" class="run-recap__location">—</p>
             <p id="pause-run-seed" class="run-recap__location">—</p>
-            <!-- The run so far as a file (ui/replayActions.js) -->
-            <button
-              id="pause-save-replay-btn"
-              class="end-copy hidden"
-              type="button"
-            >
-              Save replay
-            </button>
             <p id="pause-not-saved" class="pause-not-saved hidden">
               Not saved: this pilot was changed in another tab.
             </p>
@@ -1609,14 +1592,6 @@
             <button id="gameover-copy-seed-btn" class="end-copy" type="button">
               Copy seed link
             </button>
-            <!-- The run's recording as a file (ui/replayActions.js) -->
-            <button
-              id="gameover-save-replay-btn"
-              class="end-copy hidden"
-              type="button"
-            >
-              Save replay
-            </button>
           </p>
         </div>
       </div>
@@ -1653,13 +1628,6 @@
               Main menu
             </button>
           </div>
-          <!-- The run's recording as a file (ui/replayActions.js); the row
-               goes with it -->
-          <p class="end-seed hidden" data-replay-row>
-            <button id="victory-save-replay-btn" class="end-copy" type="button">
-              Save replay
-            </button>
-          </p>
         </div>
       </div>
 

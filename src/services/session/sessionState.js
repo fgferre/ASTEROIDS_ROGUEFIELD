@@ -32,7 +32,8 @@ export class SessionState {
     this.lastTime = 0;
     // A watched replay's run, from its start until the menu: someone else's
     // run. The session sets it as the run comes up and clears it at the
-    // menu; its end screens, the pad's rumble and Save replay ask it here.
+    // menu; its end screens, the pad's rumble and the session's gates ask it
+    // here.
     this.watchingReplay = false;
     this.holds = runHolds;
     runHolds.reset(() => this.syncPause());

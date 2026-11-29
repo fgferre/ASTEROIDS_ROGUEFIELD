@@ -1,6 +1,5 @@
-// Records every run and plays back `?replay=<url>` recordings, and a file
-// the menu's Open replay read (`?replay=` with no link: the text waits in
-// this tab's sessionStorage, and the page boots into it as a link's would).
+// Records every run, saves it as a file (the dev F9) and plays back
+// `?replay=<url>` recordings.
 //
 // Recording starts when a run starts ('game-started') and stops at death,
 // going on from the death's step after a Retry (recorded as a hand-over, as
@@ -30,12 +29,14 @@ import {
   createPlayer,
   createRecorder,
   deserialize,
+  serialize,
 } from '../core/replay.js';
 import { CHEST_REVEAL_MS } from '../data/pickups.js';
 import UPGRADE_LIBRARY from '../data/upgrades/index.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { replayModeOptions } from '../core/runMode.js';
 import { debugLog } from '../core/debugLogging.js';
+import { downloadJSON } from '../utils/PerformanceMonitor.js';
 
 /** `?replay=<url>` value, or null. */
 export function getReplayUrl() {
@@ -46,8 +47,8 @@ export function getReplayUrl() {
 }
 
 /**
- * The address's `search` without its `replay` (a link's, or a file's with
- * no link), every other parameter kept; null when it has none.
+ * The address's `search` without its `replay` link, every other parameter
+ * kept; null when it has none.
  */
 export function withoutReplay(search) {
   const params = new URLSearchParams(search);
@@ -106,7 +107,7 @@ const CARD_RANKS = new Map(
   UPGRADE_LIBRARY.map((card) => [card.id, card.levels.length])
 );
 
-/** Checks a recording's text, from a link or a file: too large or invalid throws. */
+/** Checks a recording's text: too large or invalid throws. */
 export function parseRecording(text) {
   if (text.length > REPLAY_MAX_BYTES) {
     throw new Error('[replay] Recording is too large');
@@ -114,43 +115,26 @@ export function parseRecording(text) {
   return deserialize(text, { cardRanks: CARD_RANKS });
 }
 
-/** A replay file the player picked or dropped, read here: nothing is sent. */
-export async function readRecordingFile(file) {
-  if (file.size > REPLAY_MAX_BYTES) {
-    throw new Error('[replay] Recording is too large');
-  }
-  const text = await file.text();
-  return { text, recording: parseRecording(text) };
-}
+const pad = (value) => String(value).padStart(2, '0');
 
-const OPENED_REPLAY_KEY = 'roguefield:opened-replay';
-
-/**
- * Keeps a checked replay file's text for this tab and boots the page into
- * it, through the link's path (`?replay=` with no link: the gate stays down
- * as for a link, and a reload plays it again). Throws when the tab may not
- * keep it (storage blocked or full).
- */
-export function playOpenedReplay(text) {
-  window.sessionStorage.setItem(OPENED_REPLAY_KEY, text);
-  const url = new URL(window.location.href);
-  url.searchParams.set('replay', '');
-  window.location.assign(url.href);
+/** 'asteroid-roguefield-daily-2026-11-28-2314.json' (the local time `at`). */
+export function replayFileName(recording, at = new Date()) {
+  const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  const time = `${pad(at.getHours())}${pad(at.getMinutes())}`;
+  // The recording's mode (core/replay.js REPLAY_MODES), in kebab case.
+  const mode = recording.mode.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  return `asteroid-roguefield-${mode}-${day}-${time}.json`;
 }
 
 /**
- * The text of the replay file this tab opened, when the page booted into it
- * (`?replay=` with no link): '' if it is gone. Null on any other boot.
+ * Downloads the run's recording so far (the dev F9; the controller below
+ * keeps it on the session); false when the run has none.
  */
-export function openedReplayText() {
-  if (typeof window === 'undefined' || !window.location) return null;
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('replay') !== '') return null;
-  try {
-    return window.sessionStorage.getItem(OPENED_REPLAY_KEY) ?? '';
-  } catch {
-    return '';
-  }
+export function saveRunReplay(session) {
+  const recording = session.replayRecorder?.toJSON();
+  if (!recording) return false;
+  downloadJSON(replayFileName(recording), serialize(recording));
+  return true;
 }
 
 export async function fetchRecording(url) {
@@ -323,7 +307,7 @@ export function createReplayController({
   });
 
   // A run won by shots still flying under its death's screen goes on from
-  // steps its recording never took: nothing of it is offered.
+  // steps its recording never took: its recording is dropped.
   eventBus.on('run-continued', () => {
     if (recorder) recorder.recordEvent(runStep(), 'continue');
     else session.replayRecorder = null;
@@ -479,9 +463,8 @@ function replayNoticeText(message = '') {
 }
 
 /**
- * Tells the player, on screen, why a replay did not open. It stays until
- * the first key or click (the loading screen outlasts any timer); returns
- * what takes it down sooner.
+ * Tells the player, on screen, why a `?replay=` did not open. It stays until
+ * the first key or click: the loading screen outlasts any timer.
  */
 export function showReplayNotice(error) {
   const notice = document.createElement('div');
@@ -503,7 +486,6 @@ export function showReplayNotice(error) {
   const dismiss = () => notice.remove();
   window.addEventListener('keydown', dismiss, { once: true });
   window.addEventListener('pointerdown', dismiss, { once: true });
-  return dismiss;
 }
 
 /**
