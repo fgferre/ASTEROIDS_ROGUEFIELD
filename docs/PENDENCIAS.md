@@ -446,22 +446,24 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   apontados pelo gemini antes de fazer outras coisas? duvida honesta e aceito sua decisao"_. Recusados por ele, não se
   constroem: o Retry como recomeço da fase (_"nao vamos fazer isso."_), o botão de salvar replay (_"nao precisa tb"_) e o
   jogo instalado sem internet (_"nao quero..."_). Sobre o limite de 1.200 linhas: _"pode ser revisto sempre..."_; fica, e
-  arquivo no limite se reparte. Em curso no ramo `reformas/auditorias-7-e-8`, um item por vez.
+  arquivo no limite se reparte. Publicado na 0.8.2. Atenção: o botão de salvar
+  replay, recusado aqui, foi construído em 28/11 na auditoria 10 (item 67), quando o Gemini o pediu de novo e ele disse
+  _"nao é para cortar nada..."_; em 29/11 a coordenadora perguntou a ele se fica ou sai.
 - **(63)** As cartas fazem o que dizem (25/11): _"queria ter certeza que todos os upgrades e cartas estao funcionando e que
   fazem real diferença no jogo e que nao sao apresentados no sorteio se nao servem mais para nada... isso deve ter uma
   matriz de evolucao que demonstra em algum liugar no codigo para gente nao conseguir criar coisas defeituosas assim,
   certo? fizemso algo assim? depois dos consertos grandes que fizemos nessas rodadas algo pode ter parado de funionar?"_;
-  e _"vamos resolver tudo antes de publicar,,,"_. Em curso no ramo `cartas/consertos-e-matriz`: os consertos e um teste
+  e _"vamos resolver tudo antes de publicar,,,"_. Publicado na 0.8.2: os consertos e um teste
   que falha quando alguém cria uma carta defeituosa. Fecha quando ele aprovar jogando.
 - **(64)** O Retry no meio da luta com um chefe continua a luta de onde parou (26/11): à pergunta "As duas reformas
   grandes ficam para depois de publicar?", _"Não, antes"_; com _"vamos resolver tudo antes de publicar,,,"_ (25/11).
-  Recusado por ele, não se constrói: o Retry refeito como recomeço da fase (_"nao vamos fazer isso."_). Em curso no ramo
-  `reformas/retry-chefes`: o chefe e cada inimigo voltam como estavam na morte, o ataque em curso incluído, e um teste
+  Recusado por ele, não se constrói: o Retry refeito como recomeço da fase (_"nao vamos fazer isso."_). Publicado na 0.8.2: o
+  chefe e cada inimigo voltam como estavam na morte, o ataque em curso incluído, e um teste
   falha se um chefe ou inimigo novo voltar diferente. Fica mais duro que no jogo publicado. Fecha quando ele aprovar
   jogando.
 - **(65)** As cartas falam com o jogo por um caminho só (26/11, ponto B6 da auditoria de fora 8). À pergunta se as duas
   reformas grandes ficavam para depois de publicar: _"Não, antes"_; com o que ele já tinha dito em 25/11: _"vamos
-  resolver tudo antes de publicar,,,"_. Em curso no ramo `cartas/ligacao-unica`: cada carta diz a que parte do jogo o
+  resolver tudo antes de publicar,,,"_. Publicado na 0.8.2: cada carta diz a que parte do jogo o
   efeito vai, e um ponto só o entrega; nada muda no jogo.
 - **(66)** A auditoria do Gemini sobre a 0.8.2 (28/11): _"recebi uma auditoria do gemini:"_, com oito pontos colados.
   Conferidos um a um no jogo rodando. Às quatro perguntas que a coordenadora mandou depois: _"Existe só uma decisão. O
@@ -475,8 +477,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   (quem tinha a chave desligada vê a imagem mudar); a partida que termina numa aba que não grava mais diz "Not saved:
   this pilot was changed in another tab." e não anuncia Salvage, recorde nem setor aberto; o View do controle abre
   Settings também nas duas cenas do final, com a cena seguindo por baixo (a limitação era da coordenadora, não decisão
-  dele). Fica para a próxima frente, sem pergunta: a cena parar de verdade sob as Settings e uma tecla que abra
-  Settings durante as cenas (hoje toda tecla é do pular). Sem novidade: a abertura que paga pelo jogo inteiro (é a
+  dele). Feito depois, no item 67: a cena para de verdade sob as Settings e o F10 abre Settings
+  durante as cenas. Sem novidade: a abertura que paga pelo jogo inteiro (é a
   frente da abertura). Fecha quando ele jogar e disser.
 - **(67)** A volta do Codex e a auditoria 10, do Gemini, sobre a 0.8.2 (28/11): _"coordene os trabalhos por favor"_;
   _"nao é para cortar nada..."_. Cada ponto conferido com prova antes de construir. Para quem joga: a cena de história
@@ -485,7 +487,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   segundo (em máquina lenta, de 3,6 s para uns 0,55 s); se a abertura falha, ou um arquivo do jogo não baixa, o jogo
   diz para recarregar; a mesma semente dá a mesma partida, não importa quantas partidas vieram antes; uma peça solta
   por um inimigo morto por outra peça não some mais; Save replay (morte, vitória, pausa) e Open replay (menu); as
-  letras vêm de dentro do jogo, sem servidor do Google; o primeiro acesso baixa uns 540 kB a menos. Por dentro (o que
+  letras vêm de dentro do jogo, sem servidor do Google; o jogo ficou uns 540 kB menor antes da compressão (a
+  biblioteca 3D, medida comprimida: de 232 para 188 kB). Por dentro (o que
   ele perguntou se melhora a arquitetura): um lugar só para o que pausa o jogo e para o que cada tela é; o estado da
   partida num lugar só; chefe achado pelo nome do arquivo; cada opção das Settings descrita numa entrada só; o estilo
   cortado em um arquivo por tela; um canal de eventos por jogo; a política de segurança da página; as ações do GitHub
@@ -647,7 +650,7 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
 - **(61)** O motor 3D novo (25/11, a uma auditoria de fora que propôs trocar o three r128, de 2021, por uma versão
   atual): _"pode ser uma boa sim. vamos fazer, pode melhorar o app"_; e, sobre trazer antes e depois de cada cena,
   _"nao preicsa antes depois do three... nao deve ser tao complexo assim..."_; e, na conversa do motor,
-  _"nao precisa ser 100% igual, pode variar um pouco cores sem problema..."_. Construído no ramo `motor/three-novo`:
+  _"nao precisa ser 100% igual, pode variar um pouco cores sem problema..."_. Publicado na 0.8.2:
   o three vem do npm, fixado na r187 (a mais nova, de 30/10/2026), num arquivo próprio que quem volta não baixa de novo;
   subiu de dez em dez versões, cada degrau com o menu, a nave do Hangar, um setor em ultra e em low, um chefe de perto,
   a história, a viagem e o final comparados quadro a quadro com o jogo de hoje: a mesma cara (diferença só em bordas
