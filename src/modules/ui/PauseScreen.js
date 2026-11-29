@@ -134,8 +134,10 @@ export class PauseScreen {
 
     const quitBtn = this.gameOverQuitBtn;
     if (quitBtn) {
-      // Runs before GameSessionService's document-level click handler.
+      // Runs before GameSessionService's document-level click handler. A
+      // not-saved run's Back to start does not ask (RunEndScreens).
       quitBtn.addEventListener('click', (event) => {
+        if (quitBtn.hasAttribute('data-quits-at-once')) return;
         if (!this.confirmQuit(quitBtn)) {
           event.stopPropagation();
         }

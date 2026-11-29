@@ -365,6 +365,11 @@ export class FakeElement extends FakeEventTarget {
   hasAttribute(name) {
     return this.getAttribute(name) !== null;
   }
+  toggleAttribute(name, force = !this.hasAttribute(name)) {
+    if (force) this.setAttribute(name, '');
+    else this.removeAttribute(name);
+    return force;
+  }
 
   appendChild(child) {
     if (child.tagName === '#FRAGMENT') {

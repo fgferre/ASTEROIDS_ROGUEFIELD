@@ -206,8 +206,12 @@ export class RunEndScreens {
       head.line = final.epitaph ?? head.line;
     }
     const lost = this.notSaved();
+    // A replay is someone else's run: nothing on its screen compares with or
+    // claims anything for the viewer's pilot (badge, best, Salvage, invite).
     const badge =
-      head.badge && !lost ? `<span class="end-badge">${head.badge}</span>` : '';
+      head.badge && !lost && !this.replay
+        ? `<span class="end-badge">${head.badge}</span>`
+        : '';
     const of = head.of ? `<small>${head.of}</small>` : '';
     const killer =
       outcome === 'death'
@@ -224,8 +228,8 @@ export class RunEndScreens {
       timeline,
       outcome,
       layer,
-      // The best layer is a full run's record.
-      bestAtStart: sector ? 0 : this.bestAtStart,
+      // The best layer is a full run's record, and the viewer's.
+      bestAtStart: sector || this.replay ? 0 : this.bestAtStart,
       sector,
     });
     const progression = this.progression();
@@ -252,9 +256,11 @@ export class RunEndScreens {
       )
       .join('');
     const award = salvageLine(this.hangar().lastAward);
-    const salvage = lost
-      ? '<p class="end-salvage">Not saved: this pilot was changed in another tab.</p>'
-      : `<p class="end-salvage">${glyphMarkup('salvage')}<span class="end-salvage__v">${award.amount}</span><span>${award.text}</span></p>`;
+    const salvage = this.replay
+      ? ''
+      : lost
+        ? '<p class="end-salvage">Not saved: this pilot was changed in another tab.</p>'
+        : `<p class="end-salvage">${glyphMarkup('salvage')}<span class="end-salvage__v">${award.amount}</span><span>${award.text}</span></p>`;
     return `<header class="end-head">
         <p class="end-kicker">${head.kicker}</p>
         <h1 class="end-title">${head.title}${of}</h1>
@@ -289,15 +295,16 @@ export class RunEndScreens {
     const refs = this.refs.gameOver;
     const numbers = runNumbers(data, 'death');
     refs.body.innerHTML = this.bodyMarkup('death', data, numbers);
-    refs.invite.innerHTML = this.notSaved()
-      ? ''
-      : inviteLine({
-          outcome: 'death',
-          layer: numbers.layer,
-          bestAtStart: this.bestAtStart,
-          rush: data.rush ?? null,
-          sector: sectorById(data.sector?.id),
-        });
+    refs.invite.innerHTML =
+      this.notSaved() || this.replay
+        ? ''
+        : inviteLine({
+            outcome: 'death',
+            layer: numbers.layer,
+            bestAtStart: this.bestAtStart,
+            rush: data.rush ?? null,
+            sector: sectorById(data.sector?.id),
+          });
     refs.seed.textContent = this.difficulty().runLabel();
     refs.copySeedBtn.textContent = 'Copy seed link';
     // The run's retry, while it's left, comes first: the bright look, the
@@ -311,6 +318,9 @@ export class RunEndScreens {
     );
     if (quitBtn) quitBtn.textContent = lost ? 'Back to start' : 'Quit to menu';
     quitBtn?.classList.toggle('end-btn--quiet', !lost);
+    // Not saved, nothing is left to lose: Back to start goes at one press,
+    // as the victory screen's does (PauseScreen asks twice otherwise).
+    quitBtn?.toggleAttribute('data-quits-at-once', lost);
     const primary = lost
       ? quitBtn
       : retryBtn && !retryBtn.disabled
@@ -319,7 +329,7 @@ export class RunEndScreens {
     [restartBtn, retryBtn, quitBtn].forEach((button) =>
       button?.classList.toggle('end-btn--primary', button === primary)
     );
-    // Not on Quit: its ask-twice label replaces what it holds.
+    // Not on Back to start: its label, set at each death, replaces what it holds.
     if (!lost) primary?.prepend(...refs.hints);
     const buttons = [restartBtn, retryBtn, quitBtn].filter(
       (button) => button && !button.disabled
@@ -364,7 +374,7 @@ export class RunEndScreens {
     );
     refs.invite.innerHTML = finale
       ? `<span class="end-endings">Endings found <b>${loadRecords().endings.length} / ${ENDINGS.length}</b></span>`
-      : this.notSaved()
+      : this.notSaved() || this.replay
         ? ''
         : inviteLine({
             outcome: 'victory',
