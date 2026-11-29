@@ -16,13 +16,19 @@ import { SHIP_MIN_CASTER } from './playerMirror.js';
  * failed stops there: the loading screen shows the failure line.
  */
 export async function warmUp(r, onProgress) {
-  const compile = () => compileScene(r);
+  // Each step compiles only what it added or changed (keyed below).
+  const compiled = new WeakMap();
+  const compile = () => compileScene(r, compiled);
   const steps = [
     () => r.ready(),
     () => r.three.player.warm(r.cachedPlayer, compile),
     ...VIEW_KINDS.map((kind) => () => r.three.enemies.warm(kind, compile)),
     () => r.three.enemies.kit.warmLooks(compile),
-    () => drawEverything(r),
+    () => {
+      // the whole scene once more, in every variant: the net under the keys
+      compileScene(r);
+      drawEverything(r);
+    },
     // The story's freighter (seconds): every campaign launch tells it.
     () => r.warmStory(),
   ];
@@ -54,30 +60,69 @@ export function warmEnding(r) {
   r.seeded(() => r.ending.warmHome(r.three.camera));
 }
 
-export function compileScene(r) {
+// `compiled` (the warm-up's): only the drawables not compiled before in a
+// variant as they are now. Walking the whole scene each step rebuilt every
+// mesh's program key, 777 meshes 201 times: a second of the loading (28/11).
+export function compileScene(r, compiled = null) {
   const q = r.quality.settings;
   const variants = new Map();
   Object.values(QUALITY_PRESETS).forEach((p) =>
     variants.set(`${p.shadows > 0}/${p.surfaceMaps}`, p)
   );
   variants.delete(`${q.shadows > 0}/${q.surfaceMaps}`);
-  [...variants.values(), q].forEach((p) => {
-    compileVariant(r, p.shadows > 0, p.surfaceMaps);
-  });
+  // A throw halfway leaves the scene in the current preset all the same.
+  try {
+    [...variants.values(), q].forEach((p) => {
+      compileVariant(r, p.shadows > 0, p.surfaceMaps, compiled);
+    });
+  } finally {
+    setVariant(r, q.shadows > 0, q.surfaceMaps);
+    r.three.renderer.setRenderTarget(null);
+  }
 }
 
-function compileVariant(r, shadows, surfaceMaps) {
+function compileVariant(r, shadows, surfaceMaps, compiled) {
+  const t = r.three;
+  setVariant(r, shadows, surfaceMaps);
+  const scene = compiled
+    ? notCompiled(t.scene, `${shadows}/${surfaceMaps}`, compiled)
+    : t.scene;
+  // Every frame draws into the composer's target, Post-Processing on or off.
+  t.renderer.setRenderTarget(t.composer.readBuffer);
+  t.renderer.compile(scene, t.camera, t.scene);
+  t.renderer.setRenderTarget(null);
+  t.renderer.compile(t.overlay, t.camera);
+}
+
+// The scene's drawables whose program key may differ from every one they
+// were compiled with in this variant: by material (its version counts every
+// define or map change), geometry, shadow receiving and instance colours.
+// Handed to renderer.compile as a scene it walks (lights come from `scene`).
+function notCompiled(scene, variant, compiled) {
+  const list = [];
+  scene.traverse((object) => {
+    const { material } = object;
+    if (!material) return;
+    const key = `${variant} ${[material].flat().map((m) => `${m.id}.${m.version}`)} ${object.geometry?.id} ${object.receiveShadow} ${Boolean(object.instanceColor)}`;
+    let keys = compiled.get(object);
+    if (!keys) compiled.set(object, (keys = new Set()));
+    if (keys.has(key)) return;
+    keys.add(key);
+    list.push(object);
+  });
+  return {
+    traverse: (visit) => list.forEach(visit),
+    traverseVisible() {},
+  };
+}
+
+function setVariant(r, shadows, surfaceMaps) {
   const t = r.three;
   t.renderer.shadowMap.enabled = shadows;
   t.key.castShadow = shadows;
   t.enemies.setSurfaceMaps(surfaceMaps);
   t.player.setSurfaceMaps(surfaceMaps);
   markShadowCasters(t.player.group, SHIP_MIN_CASTER);
-  // Every frame draws into the composer's target, Post-Processing on or off.
-  t.renderer.setRenderTarget(t.composer.readBuffer);
-  t.renderer.compile(t.scene, t.camera);
-  t.renderer.setRenderTarget(null);
-  t.renderer.compile(t.overlay, t.camera);
 }
 
 // One frame with every object shown and unculled (lights as they are, so
@@ -91,17 +136,21 @@ function drawEverything(r) {
     object.visible = true;
     object.frustumCulled = false;
   });
-  t.bloomPass.enabled = true;
-  t.smaaPass.enabled = true;
-  t.impactPass.enabled = true;
-  // Seeded: the shadow pass names its depth material with a Math.random
-  // UUID the first time it draws.
-  r.seeded(() => t.composer.render(0));
-  t.renderer.render(t.overlay, t.camera);
-  for (let i = 0; i < saved.length; i += 3) {
-    saved[i].visible = saved[i + 1];
-    saved[i].frustumCulled = saved[i + 2];
+  // Given back even if the draw throws: a run would draw every pooled view.
+  try {
+    t.bloomPass.enabled = true;
+    t.smaaPass.enabled = true;
+    t.impactPass.enabled = true;
+    // Seeded: the shadow pass names its depth material with a Math.random
+    // UUID the first time it draws.
+    r.seeded(() => t.composer.render(0));
+    t.renderer.render(t.overlay, t.camera);
+  } finally {
+    for (let i = 0; i < saved.length; i += 3) {
+      saved[i].visible = saved[i + 1];
+      saved[i].frustumCulled = saved[i + 2];
+    }
+    t.impactPass.enabled = false;
+    r.syncPasses();
   }
-  t.impactPass.enabled = false;
-  r.syncPasses();
 }

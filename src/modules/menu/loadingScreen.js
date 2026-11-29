@@ -360,8 +360,10 @@ export function setupLoadingScreen(setLoadingCallbacks, onStart, onLeave) {
 /**
  * Holds the menu's loading (app.js) for the 3D renderer's warm-up. A renderer
  * whose setup failed would start an invisible match: the failure line
- * instead. A warm-up that only rejects is logged and the menu opens (the
- * first frame builds the scene).
+ * instead. So does a warm-up that rejects: it stopped halfway, and a run drew
+ * what it left (the probe of 28/11: pooled enemies over the field, and the
+ * Ring across it, its pose set by the story's warm-up that never ran). The
+ * console keeps the error.
  */
 export function holdLoadingForWarmUp(menu, renderer) {
   const { onProgress, onComplete } = menu.loadingState;
@@ -369,6 +371,7 @@ export function holdLoadingForWarmUp(menu, renderer) {
     (progress, message) => onProgress(progress * (1 - WARM_UP_SHARE), message),
     async () => {
       const start = performance.now();
+      let warmed = false;
       try {
         await renderer.warmUp((done) =>
           onProgress(
@@ -376,11 +379,12 @@ export function holdLoadingForWarmUp(menu, renderer) {
             'Compiling shaders'
           )
         );
+        warmed = true;
         performance.measure('renderer-warm-up', { start });
       } catch (error) {
         console.error('[App] Renderer warm-up failed:', error);
       }
-      if (renderer.failed) showStartFailure();
+      if (!warmed || renderer.failed) showStartFailure();
       else onComplete();
     }
   );

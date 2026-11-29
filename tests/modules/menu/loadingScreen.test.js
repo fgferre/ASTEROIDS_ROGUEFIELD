@@ -275,17 +275,30 @@ describe('loading screen after the renderer warm-up', () => {
     expect(console.error).not.toHaveBeenCalled();
   });
 
-  it('a warm-up that rejects on a working renderer is logged and goes on', async () => {
+  it('a warm-up that rejects on a working renderer is logged and stops on the failure line', async () => {
     const renderer = {
       failed: false,
       warmUp: () => Promise.reject(new Error('warm-up')),
     };
-    const { screen, system } = heldBy(renderer);
+    const { screen, line, menu, system } = heldBy(renderer);
     await system.loadingState.onComplete();
     expect(console.error).toHaveBeenCalledWith(
       '[App] Renderer warm-up failed:',
       expect.any(Error)
     );
+    expect(screen.classes.has('loading-screen--failed')).toBe(true);
+    expect(line.textContent).toBe(START_FAILED_LINE);
+    expect(screen.classes.has('loading-screen--ready')).toBe(false);
+    expect(menu.classes.has('hidden')).toBe(true);
+  });
+
+  it('a warm-up that finished opens the menu even if its timing mark throws', async () => {
+    vi.spyOn(performance, 'measure').mockImplementation(() => {
+      throw new TypeError('no options form');
+    });
+    const renderer = { failed: false, warmUp: async () => {} };
+    const { screen, system } = heldBy(renderer);
+    await system.loadingState.onComplete();
     expect(screen.classes.has('loading-screen--failed')).toBe(false);
     expect(screen.classes.has('loading-screen--ready')).toBe(true);
   });
