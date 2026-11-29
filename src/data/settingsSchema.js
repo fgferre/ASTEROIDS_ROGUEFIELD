@@ -1,3 +1,13 @@
+// The Settings options: each field is one option's whole descriptor.
+// To add an option: write its field in its category below (key, type, label,
+// description, default; options for a select, min/max/step for a range) and
+// one 'category.key' line where it shows in the panel's section table
+// (modules/ui/settings/settingsGroups.js), and raise the count of visible
+// options in tests/modules/ui/settingsPanel.test.js. Then, only if it needs:
+// `inactive(state)` returns why its row is greyed (or null), `preview(value,
+// context)` the live line under it, `derive` (and `derivedAs`) its entry in
+// the derived preferences, `percent` shows a range as a percentage. The game
+// code that uses the value reads it from its category's settings event.
 import { DEFAULT_HULL_ID, getAllShipModels } from './shipModels.js';
 // Plan 01.07 FIX-05 (fix-pass-2 C7a): import the keybind default constants
 // from gameplay.js so the toggle bindings live in a single source of truth.
@@ -30,6 +40,21 @@ const DEFAULT_BINDING_METADATA = {
 
 const HULL_OPTION_IDS = getAllShipModels().map((hull) => hull.id);
 
+// How a stored value becomes its derived preference (`derive`).
+const onUnlessOff = (value) => value !== false;
+const numberOrOne = (value) =>
+  Number.isFinite(Number(value)) ? Number(value) : 1;
+
+// The grey rules (`inactive`): `state` is { value(category, key),
+// pressureRung, aimByNose }, read afresh at every render.
+const needsPostProcessing = (state) =>
+  state.value('graphics', 'postProcessing') === false
+    ? 'Needs Post-Processing.'
+    : null;
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+const title = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+
 const SETTINGS_SCHEMA = [
   {
     id: 'gameplay',
@@ -56,6 +81,10 @@ const SETTINGS_SCHEMA = [
         options: [...DIFFICULTY_IDS],
         optionLabels: { ...DIFFICULTY_LABELS },
         default: DEFAULT_DIFFICULTY,
+        inactive: ({ pressureRung: rung }) =>
+          rung > 0
+            ? `Pressure ${ROMAN[rung] ?? rung} is on, set in the Hangar. Turn it off there to use this.`
+            : null,
       },
       {
         key: 'hitMarkers',
@@ -64,6 +93,7 @@ const SETTINGS_SCHEMA = [
         description:
           'Sparks and molten fragments where your shots strike metal.',
         default: true,
+        derive: onUnlessOff,
       },
       {
         key: 'screenShake',
@@ -75,6 +105,7 @@ const SETTINGS_SCHEMA = [
         min: 0,
         max: 1,
         step: 0.1,
+        derive: numberOrOne,
       },
       {
         key: 'onboardingTips',
@@ -102,6 +133,16 @@ const SETTINGS_SCHEMA = [
         options: ['aim', 'hull'],
         optionLabels: { aim: 'Aim', hull: 'Hull' },
         default: 'aim',
+        inactive: (state) =>
+          state.value('graphics', 'cameraMode') === 'classic'
+            ? 'Only with the Dynamic camera.'
+            : null,
+        preview: (value) => ({
+          text:
+            value === 'hull'
+              ? 'Hull: the camera looks ahead along the nose.'
+              : 'Aim: the camera looks ahead toward your target.',
+        }),
       },
       {
         key: 'moveUp',
@@ -312,6 +353,8 @@ const SETTINGS_SCHEMA = [
           keyboard: [COMBAT_DEFAULT_KEYBIND_TOGGLE_AIM],
           gamepad: GAMEPAD_BINDINGS.toggleAimMode,
         },
+        inactive: (state) =>
+          state.aimByNose ? 'Works after the Auto Turret card.' : null,
         metadata: {
           keyboard: { ...DEFAULT_BINDING_METADATA.keyboard },
           gamepad: { ...DEFAULT_BINDING_METADATA.gamepad },
@@ -327,6 +370,12 @@ const SETTINGS_SCHEMA = [
         options: ['auto', 'always'],
         optionLabels: { auto: 'Auto', always: 'Always' },
         default: 'auto',
+        preview: (value, { screenReport }) => {
+          const { pointer, touchPoints, lastPress } = screenReport();
+          return {
+            text: `This screen says: ${pointer} pointer · ${touchPoints} touch points · last press: ${lastPress}`,
+          };
+        },
       },
       {
         key: 'vibration',
@@ -335,6 +384,10 @@ const SETTINGS_SCHEMA = [
         description:
           'Rumble on hull hits, dashes and Warden arrivals. Off with Reduce Motion.',
         default: true,
+        inactive: (state) =>
+          state.value('accessibility', 'reducedMotion') === true
+            ? 'Off while Reduce Motion is on.'
+            : null,
       },
       {
         key: 'stickSensitivity',
@@ -370,6 +423,8 @@ const SETTINGS_SCHEMA = [
         min: 0.8,
         max: 1.3,
         step: 0.05,
+        percent: true,
+        derive: numberOrOne,
       },
       // The active layout: a built-in preset's id (data/ui/hudPresets.js)
       // or one of `hudPresets`' (modules/ui/hud/editor/layoutStore.js).
@@ -398,6 +453,7 @@ const SETTINGS_SCHEMA = [
         label: 'Damage Flash',
         description: 'Enable/disable white screen flash when taking damage.',
         default: true,
+        derive: onUnlessOff,
       },
     ],
   },
@@ -422,6 +478,18 @@ const SETTINGS_SCHEMA = [
           low: 'Low',
         },
         default: 'auto',
+        // `context.livePreset` is the preset Auto is running now (null before
+        // a run); settingsPreview.js adds the presets' summary and Auto's fps.
+        preview: (value, { livePreset, presetSummary, slowFps }) => {
+          if (value !== 'auto') {
+            return { text: `${title(value)}: ${presetSummary(value)}` };
+          }
+          const preset = livePreset || 'ultra';
+          const now = livePreset ? 'Running' : 'Starts at';
+          return {
+            text: `Auto: ${now} ${title(preset)}, one step down below ${slowFps} fps. ${presetSummary(preset)}`,
+          };
+        },
       },
       {
         key: 'postProcessing',
@@ -429,6 +497,7 @@ const SETTINGS_SCHEMA = [
         label: 'Post-Processing',
         description: 'Enable advanced visual effects pipeline.',
         default: true,
+        derive: onUnlessOff,
       },
       {
         key: 'bloom',
@@ -437,6 +506,17 @@ const SETTINGS_SCHEMA = [
         description:
           'Intense glow effect on lasers, thrusters, and explosions.',
         default: true,
+        inactive: needsPostProcessing,
+        preview: (value) => {
+          const on = value !== false;
+          return {
+            text: on
+              ? 'Glow on: shots, thrusters and blasts bloom.'
+              : 'Glow off: flat light on shots and thrusters.',
+            glow: on,
+          };
+        },
+        derive: onUnlessOff,
       },
       {
         key: 'bloomIntensity',
@@ -448,6 +528,11 @@ const SETTINGS_SCHEMA = [
         options: ['low', 'normal', 'high'],
         optionLabels: { low: 'Low', normal: 'Normal', high: 'High' },
         default: 'normal',
+        inactive: (state) =>
+          needsPostProcessing(state) ??
+          (state.value('graphics', 'bloom') === false
+            ? 'Turn Bloom on to adjust it.'
+            : null),
       },
       {
         key: 'chromaticAberration',
@@ -455,6 +540,8 @@ const SETTINGS_SCHEMA = [
         label: 'Chromatic Aberration',
         description: 'Simulates lens distortion at screen edges.',
         default: true,
+        inactive: needsPostProcessing,
+        derive: onUnlessOff,
       },
       {
         key: 'antialiasing',
@@ -463,6 +550,8 @@ const SETTINGS_SCHEMA = [
         description: 'Reduces jagged edges.',
         options: ['None', 'SMAA'],
         default: 'SMAA',
+        inactive: needsPostProcessing,
+        derive: (value) => value,
       },
       {
         key: 'cameraMode',
@@ -474,6 +563,12 @@ const SETTINGS_SCHEMA = [
         options: ['dynamic', 'classic'],
         optionLabels: { dynamic: 'Dynamic', classic: 'Classic' },
         default: 'dynamic',
+        preview: (value) => ({
+          text:
+            value === 'classic'
+              ? 'Classic: the plain follow, no look-ahead or zoom.'
+              : 'Dynamic: leads your aim, zooms out in crowds, frames bosses.',
+        }),
       },
     ],
   },
@@ -543,6 +638,7 @@ const SETTINGS_SCHEMA = [
         label: 'Reduce Motion',
         description: 'Attenuates effects like screen shake and rapid flashes.',
         default: false,
+        derive: Boolean,
       },
       {
         key: 'reduceFlashing',
@@ -569,6 +665,8 @@ const SETTINGS_SCHEMA = [
         label: 'High Contrast HUD',
         description: 'Opaque HUD panels, thicker outlines and brighter labels.',
         default: false,
+        derivedAs: 'contrast',
+        derive: (on) => (on ? 'high' : 'normal'),
       },
       {
         key: 'largeSubtitles',
@@ -584,10 +682,29 @@ const SETTINGS_SCHEMA = [
         description:
           'Card rarities, upgrade families and threats in colors that stay apart with color blindness.',
         default: false,
+        derivedAs: 'colorVision',
+        derive: (on) => (on ? 'assist' : 'standard'),
       },
     ],
   },
 ];
+
+/**
+ * The derived preferences 'settings-visual-changed' carries: each field with
+ * a `derive`, under `derivedAs` or its key, from `valuesByCategory`.
+ */
+export function deriveVisualPreferences(valuesByCategory = {}) {
+  return Object.fromEntries(
+    SETTINGS_SCHEMA.flatMap((category) =>
+      category.fields
+        .filter((field) => field.derive)
+        .map((field) => [
+          field.derivedAs ?? field.key,
+          field.derive(valuesByCategory[category.id]?.[field.key]),
+        ])
+    )
+  );
+}
 
 export function getSettingsSchema() {
   return SETTINGS_SCHEMA;

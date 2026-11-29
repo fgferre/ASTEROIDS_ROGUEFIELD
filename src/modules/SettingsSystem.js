@@ -1,6 +1,8 @@
 // src/modules/SettingsSystem.js
 
-import SETTINGS_SCHEMA from '../data/settingsSchema.js';
+import SETTINGS_SCHEMA, {
+  deriveVisualPreferences,
+} from '../data/settingsSchema.js';
 import { debugLog } from '../core/debugLogging.js';
 import { clamp } from '../utils/mathHelpers.js';
 import { loadJSON, saveJSON } from '../core/storage.js';
@@ -647,38 +649,13 @@ class SettingsSystem {
   }
 
   getVisualPreferences() {
-    const accessibility = this.getCategoryValues('accessibility') || {};
-    const video = this.getCategoryValues('video') || {};
-
-    const gameplay = this.getCategoryValues('gameplay') || {};
-    const graphics = this.getCategoryValues('graphics') || {};
-
-    const hudScale = Number.isFinite(Number(video.hudScale))
-      ? Number(video.hudScale)
-      : 1;
-    const screenShake = Number.isFinite(Number(gameplay.screenShake))
-      ? Number(gameplay.screenShake)
-      : 1;
-
-    return {
-      accessibility,
-      video,
-      graphics,
-      gameplay,
-      derived: {
-        contrast: accessibility.highContrastHud ? 'high' : 'normal',
-        colorVision: accessibility.colorBlindPalette ? 'assist' : 'standard',
-        reducedMotion: Boolean(accessibility.reducedMotion),
-        hudScale,
-        screenShake,
-        damageFlash: video.damageFlash !== false,
-        postProcessing: graphics.postProcessing !== false,
-        bloom: graphics.bloom !== false,
-        chromaticAberration: graphics.chromaticAberration !== false,
-        antialiasing: graphics.antialiasing,
-        hitMarkers: gameplay.hitMarkers !== false,
-      },
+    const values = {
+      accessibility: this.getCategoryValues('accessibility') || {},
+      video: this.getCategoryValues('video') || {},
+      graphics: this.getCategoryValues('graphics') || {},
+      gameplay: this.getCategoryValues('gameplay') || {},
     };
+    return { ...values, derived: deriveVisualPreferences(values) };
   }
 }
 

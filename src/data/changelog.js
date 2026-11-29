@@ -42,6 +42,7 @@ export const NEXT = {
   ],
   unseen: [
     "The 3D builds that must come out the same every time (Three names what it makes with Math.random) now lend it the seeded generator only for each piece of work done at once, never across a wait: before, the menu's loading held it for about a second and a half while the rest of the page ran. The values drawn are the same.", // not confirmed
+    "Each Settings option now keeps its greying rule, its preview line and its derived value in its own entry, so adding an option touches one place plus the panel's layout line; every option reads and behaves as before.", // not confirmed
     'The game now ships only the 26 icons it draws instead of the whole Lucide icon library, about 375,000 bytes less to download, and they look exactly as before.', // not confirmed
     'The full check on the work machine no longer accepts a built game left over from other content: the build records what it was made from, and a check that already passed rebuilds it when the two do not match. The site never took that path (the publication builds on its own).', // not confirmed
     'A game listener that stops listening in the middle of an event no longer makes the next listener on that event miss it. No listener in the game did that, so nothing changed in play; the developer scene tools now leave when the run ends instead of staying on for good.', // not confirmed
