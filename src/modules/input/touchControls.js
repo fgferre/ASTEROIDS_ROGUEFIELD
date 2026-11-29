@@ -325,7 +325,7 @@ export class TouchControls {
     this.stick = CENTRED;
     this.strafing = false;
     if (this.input.isGameRunning()) {
-      this.eventBus.emit('toggle-pause');
+      this.eventBus.emit('toggle-pause', { source: 'auto' });
     }
   }
 

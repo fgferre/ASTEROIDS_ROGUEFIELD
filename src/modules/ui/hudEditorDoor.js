@@ -3,8 +3,9 @@
 // The HUD editor's door (Settings → Edit HUD Layout, the pause screen's
 // Edit HUD). The editor (hud/editor/) is the largest screen and the least
 // opened, so its file stays out of the game's start: it comes in the
-// background once the menu has stood alone for a moment (never during the
-// loading or the opening), or with the first press if that comes sooner.
+// background when Settings or the pause opens, the two screens its door is
+// on, or with the first press if that comes sooner; a player who opens
+// neither never downloads it.
 // The editor shows once its file is here, its input layer pushed then;
 // nothing changes on screen while it travels, and a player who has moved on
 // by then gets it on the next press. The file is asked for once: a failure
@@ -13,14 +14,10 @@
 // Shut, the HUD wears the HUD Layout setting's layout.
 
 import { resolveService } from '../../core/serviceUtils.js';
-import { inputLayers } from '../input/inputLayers.js';
 import { activePreset, instrumentCatalog } from './hud/editor/layoutStore.js';
 
 // Long enough to read its two sentences.
 const NOTICE_MS = 5000;
-// The menu is looked at this often; two looks in a row with nothing over it
-// (the loading screen, the opening, the pilots, a scene) bring the file.
-const MENU_LOOK_MS = 1500;
 
 // The editor's file, asked for once.
 function editorFile(ui) {
@@ -28,24 +25,17 @@ function editorFile(ui) {
   return ui.hudEditorFile;
 }
 
-/** The menu shown (screenSwitch.js): the editor's file comes in the
- * background once the menu has stood alone, while it stays the screen. */
-export function loadHudEditorAtIdleMenu(ui) {
-  if (ui.hudEditor || ui.hudEditorFile || ui.hudEditorLook) return;
-  let aloneBefore = false;
-  const look = () => {
-    ui.hudEditorLook = null;
-    const state = resolveService('game-state', ui.dependencies);
-    if (ui.hudEditorFile || state.getScreen() !== 'menu') return;
-    const alone = !inputLayers.top() && !inputLayers.cinematic;
-    if (alone && aloneBefore) {
-      editorFile(ui).catch(() => {});
-      return;
-    }
-    aloneBefore = alone;
-    ui.hudEditorLook = setTimeout(look, MENU_LOOK_MS);
-  };
-  ui.hudEditorLook = setTimeout(look, MENU_LOOK_MS);
+/** The menu shown (screenSwitch.js): from then on, opening Settings or the
+ * pause brings the editor's file in the background; a pause the game makes on
+ * its own (a phone held upright or left: touchControls.js) does not. */
+export function fetchHudEditorOnIntent(ui) {
+  if (ui.hudEditorIntent) return;
+  ui.hudEditorIntent = true;
+  const prefetch = () => editorFile(ui).catch(() => {});
+  ui.registerEventListener('settings-menu-requested', prefetch);
+  ui.registerEventListener('pause-state-changed', (data) => {
+    if (data?.isPaused && data.source !== 'auto') prefetch();
+  });
 }
 
 /** The HUD Layout setting's layout on the HUD; the editor owns it while open. */

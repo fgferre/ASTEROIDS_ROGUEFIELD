@@ -24,14 +24,11 @@ import {
   showStartFailure,
 } from './modules/menu/loadingScreen.js';
 import {
-  activateProfileHarness,
-  startRun,
-} from './bootstrap/profileHarness.js';
-import {
   createReplayController,
   fetchRecording,
   getReplayUrl,
   showReplayNotice,
+  startRun,
 } from './bootstrap/replaySession.js';
 import { DEFAULT_POOL_CONFIG } from './bootstrap/serviceManifest.js';
 import { installMathRandomGuard } from './utils/dev/mathRandomGuard.js';
@@ -587,13 +584,28 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
 
-    // INFRA-01: ?profile=<scenario> activates the in-browser performance harness.
-    // No-op when the URL flag is absent. Mutates gameState.randomSeed when active.
-    activateProfileHarness({
-      gameState,
-      performanceMonitor,
-      getServices: () => gameSystemServices,
-    });
+    // ?content=<id>: an item of the content registry in front of the ship, on
+    // the published site too; its file comes only with such an address.
+    const contentOpened =
+      new URLSearchParams(window.location.search).has('content') &&
+      (await import('./bootstrap/contentScene.js')).openContentScene({
+        gameState,
+        getServices: () => gameSystemServices,
+      });
+
+    // INFRA-01 (dev): ?profile=<scenario> and ?scene=hero start the in-browser
+    // harness; it sets gameState.randomSeed before init(). The published build
+    // carries none of it, nor the test helper it loads.
+    if (IS_DEV && !contentOpened) {
+      const { activateProfileHarness } = await import(
+        './bootstrap/profileHarness.js'
+      );
+      activateProfileHarness({
+        gameState,
+        performanceMonitor,
+        getServices: () => gameSystemServices,
+      });
+    }
 
     // ?final=1 (dev): the last sector started at its boss, one hit from down.
     if (IS_DEV && new URLSearchParams(window.location.search).has('final')) {

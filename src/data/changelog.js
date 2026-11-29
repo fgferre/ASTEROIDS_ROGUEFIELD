@@ -35,6 +35,10 @@ export const NEXT = {
   ],
   unseen: [
     'The full check on the work machine no longer accepts a built game left over from other content: the build records what it was made from, and a check that already passed rebuilds it when the two do not match. The site never took that path (the publication builds on its own).', // not confirmed
+    'A game listener that stops listening in the middle of an event no longer makes the next listener on that event miss it. No listener in the game did that, so nothing changed in play; the developer scene tools now leave when the run ends instead of staying on for good.', // not confirmed
+    'An unused collision search that dropped every pair after the first is gone.', // not confirmed
+    "The published game no longer carries the developer's measuring scenes or the test helper they load; the ?content= scene still works there, fetched only when the address asks for it.", // not confirmed
+    "The HUD editor's file is downloaded when Settings or the pause opens instead of after a few seconds on the menu, so a player who never opens either never downloads it.", // not confirmed
   ],
 };
 
