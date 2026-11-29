@@ -176,6 +176,65 @@ describe('Renderer3D.warmUp', () => {
     );
   });
 
+  it('a draw that throws gives the views their visibility and the passes back', async () => {
+    vi.useFakeTimers();
+    const { renderer } = warmable();
+    const { enemies, composer, impactPass } = renderer.three;
+    renderer.story = { warm: vi.fn() };
+    composer.render.mockImplementation(() => {
+      throw new Error('draw');
+    });
+    const done = renderer.warmUp(() => {});
+    const settled = expect(done).rejects.toThrow('draw');
+    await vi.runAllTimersAsync();
+    await settled;
+    vi.useRealTimers();
+    enemies.pools.forEach((pool) =>
+      pool.forEach((view) => expect(view.object.visible).toBe(false))
+    );
+    expect(impactPass.enabled).toBe(false);
+  });
+
+  it('a warm-up step compiles only the drawables new or changed since the last', () => {
+    const { renderer, batches } = warmable();
+    const { renderer: gl } = renderer.three;
+    const seen = [];
+    gl.compile = (root) => {
+      const list = [];
+      root.traverse((object) => object.material && list.push(object));
+      seen.push(list);
+    };
+    const compiled = new WeakMap();
+    compileScene(renderer, compiled);
+    expect(seen[0]).toEqual(expect.arrayContaining(batches));
+    seen.length = 0;
+    // (the surface-mapped materials change with each variant: they come again)
+    compileScene(renderer, compiled);
+    batches.forEach((batch) => expect(seen.flat()).not.toContain(batch));
+    seen.length = 0;
+    batches[0].material.needsUpdate = true;
+    compileScene(renderer, compiled);
+    // once into the composer's target per variant
+    expect(seen.flat().filter((object) => batches.includes(object))).toEqual([
+      batches[0],
+      batches[0],
+      batches[0],
+    ]);
+  });
+
+  it('a compile that throws leaves the current preset on', () => {
+    const { renderer } = warmable();
+    const { renderer: gl, key, player } = renderer.three;
+    gl.compile = () => {
+      throw new Error('compile');
+    };
+    expect(() => compileScene(renderer)).toThrow('compile');
+    expect(gl.shadowMap.enabled).toBe(true);
+    expect(key.castShadow).toBe(true);
+    expect(player.surfaceMaps).toBe(true);
+    expect(gl.setRenderTarget).toHaveBeenLastCalledWith(null);
+  });
+
   it('warms the ending once, on the journey to the Crucible only', () => {
     const { renderer } = warmable();
     renderer.ready();
