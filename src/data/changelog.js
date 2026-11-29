@@ -41,6 +41,7 @@ export const NEXT = {
     'An unused collision search that dropped every pair after the first is gone.', // not confirmed
     "The published game no longer carries the developer's measuring scenes or the test helper they load; the ?content= scene still works there, fetched only when the address asks for it.", // not confirmed
     "The HUD editor's file is downloaded when Settings or the pause opens instead of after a few seconds on the menu, so a player who never opens either never downloads it.", // not confirmed
+    "A sector's Warden music is now unpacked only two layers before the Warden instead of at the sector's start, so for the first layers the game holds about 53 to 66 MB less sound in memory; it joins the sector's music on the same beat and its entrance is unchanged. The most it holds, during the Warden, stays the same.", // not confirmed
     "Rocks no longer build the old 2D game's outline and crack drawings when they appear: the 3D rock never used them, and the small burst of cracks and sparks a rock throws as it cracks further is now drawn up only at that moment, with the same counts, colours, speeds and life.", // not confirmed
   ],
 };

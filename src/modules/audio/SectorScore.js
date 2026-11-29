@@ -1,6 +1,9 @@
 // The recorded music of a campaign sector (data/audio/sectorScores.js): a
 // looping stage track and a boss track of the same length that play
-// sample-synced, the boss one silent until a Warden warns. The run's danger
+// sample-synced, the boss one silent until a Warden warns. Decoded, each
+// track holds about 60 MB: the boss one is only decoded from two layers
+// before its Warden's (or at a boss event), then joins the stage in phase,
+// silent until its crossfade. The run's danger
 // (the mixer's run intensity) opens and lifts the stage track. Three one-shot stingers mark the boss
 // warning, the sector cleared and the signal lost.
 //
@@ -8,6 +11,7 @@
 //   boss → bossFade ──────────────────────────────────┴→ output (fades)
 //     → pauseLowpass → pauseGain → target (the music duck node)
 //   stingers → target
+import { directorFor } from '../../data/layers.js';
 import {
   SECTOR_SCORES,
   SECTOR_SCORE_MIX as MIX,
@@ -70,6 +74,15 @@ class SectorScore {
     this._paused = false;
     this._bossOn = false;
     this._bossWanted = false; // a boss is on, whether or not loaded yet
+    this._layer = null; // the run's layer (wave-started), kept through a retry
+    // The playing score's boss track: its file (fetched, not decoded), its
+    // decode, the buffer waiting to join and the source once joined.
+    this._bossFile = null;
+    this._bossLoad = null;
+    this._bossBuffer = null;
+    this._bossSource = null;
+    this._stageStartAt = 0;
+    this._loopSeconds = 0;
     this.wantedChapter = null;
     this._nodes = null;
     this._sources = [];
@@ -138,7 +151,8 @@ class SectorScore {
     const token = ++this._token;
     const context = this.context;
     let stage;
-    let boss;
+    this._bossLoad = null;
+    this._bossBuffer = null;
     // The stingers load on their own: the music never waits for them.
     this._loadStingers((this._stingers = {}));
     try {
@@ -146,20 +160,30 @@ class SectorScore {
       // A campaign run's first wave asks for the layer's chapter score just
       // before its start names the sector (same instant): never fetched.
       if (token !== this._token) return;
-      [stage, boss] = await Promise.all([
-        this.load(context, score.stage, bytes?.[0]),
-        this.load(context, score.boss, bytes?.[1]),
-      ]);
+      // The boss file is fetched now (small); decoded only once it is due.
+      this._bossFile = {
+        token,
+        url: score.boss,
+        bytes: bytes?.[1] ?? this.fetchBytes(score.boss).catch(() => null),
+      };
+      if (this._bossDue()) this._loadBoss();
+      stage = await this.load(context, score.stage, bytes?.[0]);
+      // A boss decoding meanwhile starts with the stage, as both did before.
+      await this._bossLoad;
     } catch (error) {
       console.warn('[SectorScore] could not load the score:', error);
       return;
     }
     if (token !== this._token) return;
 
-    this._build(stage, boss, score.loopSeconds);
+    this._build(stage, score.loopSeconds);
     this.active = true;
     this._bossOn = false;
-    if (this._bossWanted) this._crossfade(true, MIX.bossCrossfadeSeconds);
+    if (this._bossBuffer) this._joinBoss(this._stageStartAt);
+    else if (this._bossDue()) this._loadBoss();
+    if (this._bossWanted && this._bossSource) {
+      this._crossfade(true, MIX.bossCrossfadeSeconds);
+    }
     this._fadeOutput(this._held ? 0 : 1, MIX.fadeInSeconds);
     this._pollHandle = setInterval(() => this._followDanger(), MIX.pollMs);
     this._followDanger(true);
@@ -178,7 +202,74 @@ class SectorScore {
     }
   }
 
-  _build(stageBuffer, bossBuffer, loopSeconds) {
+  /** The layer the run is on: from two layers before a Warden's, its music decodes. */
+  followLayer(layer) {
+    this._layer = layer;
+    if (this._bossDue()) this._loadBoss();
+  }
+
+  _bossDue() {
+    if (this._bossWanted) return true;
+    if (this._layer === null) return false;
+    return [0, 1, 2].some((ahead) => directorFor(this._layer + ahead).warden);
+  }
+
+  /** Decode the boss track once; it joins the stage when both are there. */
+  _loadBoss() {
+    const file = this._bossFile;
+    if (!file || file.token !== this._token || this._bossLoad) return;
+    this._bossLoad = Promise.resolve(file.bytes)
+      .then((bytes) => this.load(this.context, file.url, bytes ?? undefined))
+      .then(
+        (buffer) => {
+          if (file.token !== this._token) return;
+          this._bossBuffer = buffer;
+          // Late (the stage already plays): in a moment, in phase, and the
+          // crossfade a boss event asked for meanwhile starts with it.
+          if (!this._nodes) return;
+          const joinAt = this.context.currentTime + MIX.startAt;
+          this._joinBoss(joinAt);
+          if (this._bossWanted) {
+            this._crossfade(true, MIX.bossCrossfadeSeconds, joinAt);
+          }
+        },
+        (error) =>
+          console.warn('[SectorScore] could not load the boss track:', error)
+      );
+  }
+
+  /**
+   * The boss source starts at `joinAt` where the stage, looping since
+   * `_stageStartAt`, is then: both play the same bar.
+   */
+  _joinBoss(joinAt) {
+    const loop = this._loopSeconds;
+    const at = Math.max(joinAt, this._stageStartAt);
+    const phase = (((at - this._stageStartAt) % loop) + loop) % loop;
+    this._bossSource = this._loopSource(
+      this._bossBuffer,
+      this._nodes.bossFade,
+      at,
+      phase
+    );
+    this._bossBuffer = null;
+    this._sources.push(this._bossSource);
+  }
+
+  /** A source looping `buffer` from its first sound, `phase` s into the loop. */
+  _loopSource(buffer, destination, at, phase) {
+    const loopStart = firstAudibleSeconds(buffer);
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.loopStart = loopStart;
+    source.loopEnd = loopStart + this._loopSeconds;
+    source.connect(destination);
+    source.start(at, loopStart + phase);
+    return source;
+  }
+
+  _build(stageBuffer, loopSeconds) {
     const context = this.context;
     const now = context.currentTime;
     const gain = (value) => {
@@ -202,22 +293,10 @@ class SectorScore {
     nodes.pauseLowpass.type = 'lowpass';
     nodes.pauseLowpass.frequency.setValueAtTime(MIX.lowpassOpenHz + 2000, now);
 
-    const startAt = now + MIX.startAt;
-    const play = (buffer, destination) => {
-      const loopStart = firstAudibleSeconds(buffer);
-      const source = context.createBufferSource();
-      source.buffer = buffer;
-      source.loop = true;
-      source.loopStart = loopStart;
-      source.loopEnd = loopStart + loopSeconds;
-      source.connect(destination);
-      // Both at the same context time, each from its own first sound.
-      source.start(startAt, loopStart);
-      return source;
-    };
+    this._loopSeconds = loopSeconds;
+    this._stageStartAt = now + MIX.startAt;
     this._sources = [
-      play(stageBuffer, lowpass),
-      play(bossBuffer, nodes.bossFade),
+      this._loopSource(stageBuffer, lowpass, this._stageStartAt, 0),
     ];
 
     lowpass.connect(nodes.dangerGain);
@@ -253,10 +332,13 @@ class SectorScore {
   onBossEvent(eventName) {
     if (eventName === 'boss-warning' || eventName === 'boss-spawned') {
       this._bossWanted = true;
+      // Not decoded yet (a run that starts on a Warden, a retry): now; the
+      // stage plays on alone until it joins.
+      this._loadBoss();
       if (!this.active) return;
       // A boss that spawns without a warning brings the layer in, no stinger.
       if (eventName === 'boss-warning') this._playStinger('bossWarning');
-      this._crossfade(true, MIX.bossCrossfadeSeconds);
+      if (this._bossSource) this._crossfade(true, MIX.bossCrossfadeSeconds);
     } else if (eventName === 'boss-defeated') {
       this._bossWanted = false;
       if (!this.active) return;
@@ -266,8 +348,8 @@ class SectorScore {
   }
 
   // Equal-power: the two gains follow sin/cos of the same angle, so the
-  // summed power stays level through the crossfade.
-  _crossfade(toBoss, seconds) {
+  // summed power stays level through the crossfade, from `at` (now).
+  _crossfade(toBoss, seconds, at = this.context.currentTime) {
     const { stageFade, bossFade } = this._nodes;
     if (this._bossOn === toBoss) return;
     this._bossOn = toBoss;
@@ -283,7 +365,7 @@ class SectorScore {
             : from * Math.cos(angle);
       }
       param.cancelScheduledValues(now);
-      param.setValueCurveAtTime(values, now, seconds);
+      param.setValueCurveAtTime(values, at, seconds);
     };
     curve(bossFade.gain, toBoss ? 1 : 0);
     curve(stageFade.gain, toBoss ? 0 : 1);
@@ -375,6 +457,11 @@ class SectorScore {
     this._sources = [];
     this._nodes = null;
     this._stingers = null;
+    // No reference left: the decoded tracks go with the sources.
+    this._bossFile = null;
+    this._bossLoad = null;
+    this._bossBuffer = null;
+    this._bossSource = null;
     this.active = false;
   }
 
@@ -384,6 +471,7 @@ class SectorScore {
     this.sectorId = null;
     this._chapterId = null;
     this._held = false;
+    this._layer = null;
   }
 }
 

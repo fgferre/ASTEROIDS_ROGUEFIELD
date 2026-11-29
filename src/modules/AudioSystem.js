@@ -537,6 +537,7 @@ class AudioSystem extends BaseSystem {
     const total = Number(waveEvent?.totalEnemies);
     this.runEnemyCount = Number.isFinite(total) ? Math.max(0, total) : 0;
     this.musicMixer.setRunState({ wave, enemyCount: this.runEnemyCount });
+    this.sectorScore.followLayer(wave);
   }
 
   /** Short music duck on big moments (level-up, large explosions). */
