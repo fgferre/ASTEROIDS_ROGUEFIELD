@@ -37,7 +37,7 @@ import PlayerSystem from '../../src/modules/PlayerSystem.js';
  * (the FIX-05 discipline: real wiring, not mocks). A `createAudioContextStub`
  * is injected so any registration that touches the context runs in node. The
  * constructed instance is destroyed after derivation to remove its listeners
- * from the shared event-bus singleton (no cross-test leakage).
+ * from the bus its manifest factory made for it.
  *
  * @returns {string[]} Event names, one per registered listener.
  */
@@ -80,7 +80,7 @@ export function deriveRegisteredAudioEvents() {
     (listener) => listener.eventName
   );
 
-  // Clean up listeners on the shared event-bus singleton.
+  // Clean up the audio service's listeners on its bus.
   if (typeof audio.destroy === 'function') {
     audio.destroy();
   }

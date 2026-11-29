@@ -128,8 +128,3 @@ export class EventBus {
     }
   }
 }
-
-// Singleton global
-export const gameEvents = new EventBus();
-
-// No global exposure in browsers; use DI to access the singleton.

@@ -61,6 +61,8 @@ export const NEXT = {
     "Clearing the game for a new run or for the menu no longer starts the first layer as a side effect: the run's start starts it, at the same moment as before; leaving for the menu clears the field's pickups with everything else.", // not confirmed
     'The wait before the menu after quitting from the pause (the ship explodes for 3.5 s) is now kept in one place, and a new run started meanwhile cancels it.', // not confirmed
     "Start in the HUD editor no longer resumes the run and pauses it again in the same instant: it still asks to close the editor and lands on Resume, but the pause's close and open sounds no longer play there.", // not confirmed
+    'What each screen is for the pad and for a screen change (its button hints, what B and LB/RB do, what closes when another screen shows) is now said in one row per screen, next to what it pauses; adding a screen no longer means editing three hand-kept lists. Every screen shows the same hints and does the same on B as before.', // not confirmed
+    'Each game now gets its own message channel between its parts instead of one shared by the whole page, so two games built in one page or one test no longer hear each other; the game itself has one and behaves the same.', // not confirmed
   ],
 };
 
