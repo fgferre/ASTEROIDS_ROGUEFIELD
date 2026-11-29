@@ -2,9 +2,10 @@
 //
 // The run's notice that another tab changed its pilot (core/storage.js,
 // `onPilotStale`): from that moment nothing this tab does is saved, so the
-// player is told at once, not at the run's end. The run pauses (the pause
-// screen's own way, only if it was flying) and one box over every screen
-// offers the rest of the run unsaved, or the way back to the start gate,
+// player is told at once, not at the run's end. The run pauses under it (it
+// holds the run: services/session/runHolds.js, the pause screen under it)
+// and one box over every screen offers the rest of the run unsaved, or the
+// way back to the start gate,
 // where Continue loads the pilot as it now is (loadingScreen.js). Once a
 // run. A flip while no run is in play (a death, a Retry's countdown, the
 // HUD editor open) waits for the run to be back in play; an end screen
@@ -34,13 +35,11 @@ export class NotSavedNotice {
     this.ui = ui;
     this.shown = false;
     this.pending = false;
-    // The notice paused a flying run: "Keep playing" resumes it.
-    this.pausedHere = false;
     this.root = null;
     this.lockoutTimer = null;
     // Up, on top of the input layer stack and staying there (a scene's skip
     // or the cards a scene deals go under it): none of the game's actions
-    // pass, Settings does not open over it.
+    // pass, Settings does not open over it; it holds the run and the scenes.
     this.inputLayer = {
       name: 'not-saved',
       element: null,
@@ -81,7 +80,7 @@ export class NotSavedNotice {
   check() {
     if (this.shown || !isPilotStale() || isProgressHeld()) return;
     this.ui.pauseScreen.showNotSaved();
-    const session = this.state().getRawState().sessionState;
+    const session = this.state().getSessionState();
     if (!IN_RUN.includes(session) || this.ui.hudEditor?.isOpen) {
       this.pending = true;
       return;
@@ -92,11 +91,6 @@ export class NotSavedNotice {
   open() {
     this.shown = true;
     this.pending = false;
-    // Settings goes (its changes are already kept): the notice is on top.
-    const settings = this.ui.settingsPanel;
-    this.pausedHere = settings.isOpenFrom('playing');
-    settings.closeSettingsPanel({ resumeRun: false });
-    this.pauseFlight();
 
     const root = document.createElement('div');
     root.className = 'pilot-screen not-saved-notice';
@@ -114,10 +108,13 @@ export class NotSavedNotice {
       if (button.dataset.notSaved === 'keep') this.keepPlaying();
       else this.backToStart();
     });
-    document.body.appendChild(root);
     this.root = root;
     this.inputLayer.element = root;
+    // It holds the run before Settings lets go: no resume in between.
     inputLayers.push(this.inputLayer);
+    // Settings goes (its changes are already kept): the notice is on top.
+    this.ui.settingsPanel.closeSettingsPanel();
+    document.body.appendChild(root);
     // The focus leaves the screen under it (a key held in the fight would
     // press its button); the buttons wake after the screens' lockout.
     root.querySelector('[role="alertdialog"]').focus({ preventScroll: true });
@@ -134,21 +131,6 @@ export class NotSavedNotice {
     return this.root ? [...this.root.querySelectorAll('[data-not-saved]')] : [];
   }
 
-  /** The run back in play under the notice (a scene over, the cards
-   * closed): it waits paused, as under Settings. */
-  holdRun() {
-    if (this.isOpen) this.pauseFlight();
-  }
-
-  // A run flying pauses through the pause key's own way (the pause screen
-  // under the notice); one already held (paused, a scene) is left as it is.
-  pauseFlight() {
-    const state = this.state();
-    if (state.getScreen() !== 'playing' || state.isPaused()) return;
-    this.ui.eventBus.emit('toggle-pause');
-    this.pausedHere = true;
-  }
-
   close() {
     clearTimeout(this.lockoutTimer);
     inputLayers.remove(this.inputLayer);
@@ -160,17 +142,14 @@ export class NotSavedNotice {
   /** The rest of the run, unsaved: what was under the notice goes on. */
   keepPlaying() {
     this.close();
-    const state = this.state();
-    if (this.pausedHere && state.getScreen() === 'playing' && state.isPaused())
-      this.ui.eventBus.emit('toggle-pause');
-    this.pausedHere = false;
   }
 
   /** Leaves the run for the start gate: what plays over it goes first, so
-   * nothing is left on the menu (the gate waits for an empty one). */
+   * nothing is left on the menu (the gate waits for an empty one); the run
+   * stays paused until the menu takes it. */
   backToStart() {
+    this.state().handPauseOver();
     this.close();
-    this.pausedHere = false;
     this.ui.cinematics.stop();
     this.ui.chestCeremony.clear();
     this.ui.flightBriefing.clear();

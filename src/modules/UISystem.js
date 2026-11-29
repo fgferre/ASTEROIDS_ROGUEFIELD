@@ -23,7 +23,6 @@ import {
 } from './ui/runStory.js';
 import {
   handleScreenChanged,
-  holdSim,
   showGameUI,
   showScreen,
 } from './ui/screenSwitch.js';
@@ -53,6 +52,7 @@ import { GamepadMenuNav } from './ui/gamepadNav.js';
 import { PadPointer } from './ui/padPointer.js';
 import { setSkipInput } from './ui/skipHold.js';
 import { inputLayers } from './input/inputLayers.js';
+import { runHolds } from '../services/session/runHolds.js';
 
 class UISystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -86,7 +86,7 @@ class UISystem extends BaseSystem {
       eventBus: this.eventBus,
       renderer: () => resolveService('renderer', this.dependencies),
       hud: () => this.tacticalHud.layout,
-      holdSim: (held) => this.holdSim(held),
+      holdSim: (held) => runHolds.set('opening', held),
       // A head start holds the first layer: its title card waits for it.
       onIntroEnd: () =>
         resolveService('enemies', this.dependencies)?.waveManager
@@ -443,17 +443,18 @@ class UISystem extends BaseSystem {
     });
 
     this.registerEventListener('pause-state-changed', (data) => {
-      // The pad's Start resumes from anywhere: the editor keeps the run
-      // paused and asks before it closes.
+      // The run left play under the editor: it asks before it closes.
       if (this.hudEditor?.isOpen) {
-        if (!data?.isPaused) {
-          queueMicrotask(() => this.eventBus.emit('toggle-pause'));
-          this.hudEditor.requestClose();
-        }
+        if (!data?.isPaused) this.hudEditor.requestClose();
         return;
       }
-      if (!data?.isPaused && this.settingsPanel.isOpenFrom('playing')) {
-        this.settingsPanel.closeSettingsPanel({ resumeRun: false });
+      const settings = this.settingsPanel;
+      // Paused under Settings: closing it resumes the run.
+      if (data?.isPaused && settings.settingsState.isOpen) {
+        settings.settingsState.source = 'playing';
+      }
+      if (!data?.isPaused && settings.isOpenFrom('playing')) {
+        settings.closeSettingsPanel();
       }
       this.pauseScreen.updatePauseScreen(Boolean(data?.isPaused));
     });
@@ -477,16 +478,22 @@ class UISystem extends BaseSystem {
 
     this.registerEventListener('toggle-pause', () => {
       if (
-        resolveService('game-state', this.dependencies)?.getRawState?.()
-          ?.sessionState === 'quitting'
+        resolveService('game-state', this.dependencies).getSessionState() ===
+        'quitting'
       ) {
         return;
       }
-      // The HUD editor holds the pause screen (pause-state-changed below).
+      const appState = resolveService('game-state', this.dependencies);
+      // The pad's Start resumes from anywhere: the editor keeps the run
+      // paused (services/session/runHolds.js) and asks before it closes.
       if (this.hudEditor?.isOpen) {
+        if (appState.getScreen() === 'playing' && appState.isPaused()) {
+          this.hudEditor.requestClose();
+          // Closed at once (nothing unsaved): back on the pause's Resume.
+          if (!this.hudEditor.isOpen) this.pauseScreen.focusResume();
+        }
         return;
       }
-      const appState = resolveService('game-state', this.dependencies);
       if (appState && typeof appState.isPaused === 'function') {
         this.pauseScreen.updatePauseScreen(Boolean(appState.isPaused()));
       }
@@ -533,8 +540,6 @@ class UISystem extends BaseSystem {
       this.transmissions?.clear();
       this.cinematics.stop();
       this.cinematics.armTravel(payload);
-      // After startNewRun has unpaused: the intro holds the first step.
-      queueMicrotask(() => this.cinematics.startIntro());
       removeOnboardingCardsTip();
       this.onboarding.menuActed('menu');
       if (this.isOnboardingEnabled()) {
@@ -568,17 +573,13 @@ class UISystem extends BaseSystem {
 
     this.registerEventListener('settings-menu-requested', (payload = {}) => {
       const appState = resolveService('game-state', this.dependencies);
-      if (appState?.getRawState?.()?.sessionState === 'quitting') {
+      if (appState.getSessionState() === 'quitting') {
         return;
       }
+      // Over a run, Settings holds it (services/session/runHolds.js).
       let source = payload.source || 'menu';
-      if (appState?.getScreen?.() === 'playing') {
-        if (appState.isPaused?.()) {
-          source = 'pause';
-        } else {
-          this.eventBus?.emit?.('toggle-pause');
-          source = 'playing';
-        }
+      if (appState.getScreen() === 'playing') {
+        source = appState.isPaused() ? 'pause' : 'playing';
       }
       this.settingsPanel.handleSettingsMenuRequest({ ...payload, source });
     });
@@ -723,8 +724,10 @@ class UISystem extends BaseSystem {
     showGameUI(this, options);
   }
 
-  holdSim(held) {
-    holdSim(this, held);
+  /** The run has started (GameSessionService.startNewRun, its last act):
+   * its opening plays, the intro holding the first step. */
+  playRunOpening() {
+    this.cinematics.startIntro();
   }
 
   /** GameSessionService clears the cards when a run starts or ends. */

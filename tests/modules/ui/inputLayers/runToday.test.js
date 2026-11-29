@@ -4,6 +4,7 @@ import { HOLD_MS } from '../../../../src/modules/ui/skipHold.js';
 import { listenForHold } from '../../../../src/modules/ui/skipHold.js';
 import { inputLayers } from '../../../../src/modules/input/inputLayers.js';
 import { RunCinematics } from '../../../../src/modules/ui/runCinematics.js';
+import { runHolds } from '../../../../src/services/session/runHolds.js';
 
 // What the keyboard, the pad and a confirm on the bus do TODAY on the run's
 // other screens (pause, Settings over the run, end credits, HUD editor, a
@@ -135,8 +136,9 @@ pinTable(
   ]
 );
 
-// Opened in flight (F10): the session pauses and the pause screen shows
-// under Settings; closing Settings resumes the run.
+// Opened in flight (F10): Settings holds the run, paused, the pause screen
+// under it; closing Settings resumes the run (its hold goes: no
+// 'toggle-pause' asked).
 pinTable(
   'Settings opened in flight',
   (rig) => {
@@ -151,7 +153,7 @@ pinTable(
         focus: 'body',
         pause: false,
         settings: false,
-        sent: { 'toggle-pause': 1 },
+        sent: {},
         prevented: true,
       },
     ],
@@ -164,7 +166,7 @@ pinTable(
         pause: false,
         settings: false,
         pad: 'back:settings',
-        sent: { 'toggle-pause': 1 },
+        sent: {},
       },
     ],
   ]
@@ -240,7 +242,8 @@ pinTable(
 );
 
 // Every key stops at the editor (window capture); the pad's Start still
-// reaches the session, and the editor asks to close and keeps the pause.
+// reaches the session, which keeps the pause under the editor (no resume
+// and pause again), and the editor asks to close, the focus on Resume.
 pinTable(
   'HUD editor over the pause',
   (rig) => {
@@ -259,7 +262,7 @@ pinTable(
     ['KeyW', { sent: {}, prevented: false }],
     [
       'pad:START',
-      { top: 'pause', focus: 'pause-resume-btn', sent: { 'toggle-pause': 2 } },
+      { top: 'pause', focus: 'pause-resume-btn', sent: { 'toggle-pause': 1 } },
     ],
     ['pad:B', { top: 'pause', focus: 'pause-edit-hud-btn', sent: {} }],
     // Settings does not open over it: the editor is Settings' own page,
@@ -397,7 +400,7 @@ describe("the run's screens, hidden rules today", () => {
       eventBus: rig.bus,
       renderer: () => ({ playIntro: () => true, endCinematic: () => {} }),
       hud: () => ({ cancelBanner() {}, showLetterbox() {} }),
-      holdSim: (held) => rig.ui.holdSim(held),
+      holdSim: (held) => runHolds.set('opening', held),
       onIntroEnd: () => {},
     });
     rig.cleanups.push(() => cinematics.stop());

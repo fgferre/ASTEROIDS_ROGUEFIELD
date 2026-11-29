@@ -4,9 +4,10 @@
  * screens built and bound in UISystem.initialize's order, the bus wired by
  * the real UISystem.setupEventListeners, and the page's screen nodes read by
  * the real cacheStaticNodes, the real SettingsSystem, the input layer stack
- * (the InputSystem installs it, empty, at each mount). Stood in for: the
- * session (a game state that follows 'screen-changed' and answers
- * 'toggle-pause' as GameSessionService does), the HUD, the main menu's own
+ * (the InputSystem installs it, empty, at each mount), the real session
+ * state and its holds (services/session/). Stood in for: the session (it
+ * follows 'screen-changed' through the session state, as
+ * GameSessionService does), the HUD, the main menu's own
  * controls (no key listener), the cinematics (the skip hold is listened for
  * directly), the hangar's drawing and the campaign map's moves (recorded).
  * Reduce Motion is on (no card or chest animation). Timers are fake, Date
@@ -41,6 +42,8 @@ import { CampaignMap } from '../../src/modules/ui/CampaignMap.js';
 import { CodexScreen } from '../../src/modules/ui/CodexScreen.js';
 import { HOLD_MS, setSkipInput } from '../../src/modules/ui/skipHold.js';
 import { MenuButtons } from '../../src/services/session/menuButtons.js';
+import { SessionState } from '../../src/services/session/sessionState.js';
+import { runHolds } from '../../src/services/session/runHolds.js';
 import { setupLoadingScreen } from '../../src/modules/menu/loadingScreen.js';
 import { getActiveSlot } from '../../src/core/storage.js';
 
@@ -253,14 +256,34 @@ export function mountScreens() {
     emit(name, payload);
   };
 
-  // The game state the screens and the input read; a card overlay or a
-  // screen change sets its screen, as the session does.
-  const state = { screen: 'menu', paused: false, sessionState: 'menu' };
-  const gameState = {
-    getScreen: () => state.screen,
-    isPaused: () => state.paused,
-    setPaused: (paused) => (state.paused = paused),
-    getRawState: () => ({ sessionState: state.sessionState }),
+  // The session state the screens and the input read (the real one); a card
+  // overlay or a screen change sets its screen, as the session does.
+  const gameState = new SessionState({ eventBus: bus });
+  // Read and set by the tests: the screen and the session's state as they
+  // are; `paused` true is a scene holding the run (quiet), false nothing
+  // holding it, both without a word on the bus.
+  const state = {
+    get screen() {
+      return gameState.screen;
+    },
+    set screen(screen) {
+      gameState.screen = screen;
+    },
+    get sessionState() {
+      return gameState.sessionState;
+    },
+    set sessionState(value) {
+      gameState.sessionState = value;
+    },
+    get paused() {
+      return gameState.isPaused();
+    },
+    set paused(held) {
+      runHolds.set('opening', held, false);
+      if (held) return;
+      runHolds.set('player-pause', false, false);
+      gameState.paused = false;
+    },
   };
 
   const progression = {
@@ -519,23 +542,11 @@ export function mountScreens() {
   ui.hangarScreen.bindHangarControls();
   ui.campaignMap.bindCampaignControls();
   UISystem.prototype.setupEventListeners.call(ui);
-  // The session's side (GameSessionService's screen change and togglePause),
-  // heard after the UI's, as at boot.
-  const pauseChanged = () =>
-    bus.emit('pause-state-changed', { isPaused: state.paused });
+  // The session's side (GameSessionService's screen change), heard after
+  // the UI's, as at boot; the session state answers 'toggle-pause' itself.
   bus.on('screen-changed', ({ screen } = {}) => {
-    state.screen = screen;
-    if (screen !== 'playing' && state.paused) {
-      state.paused = false;
-      pauseChanged();
-    }
-  });
-  bus.on('toggle-pause', () => {
-    if (['victory', 'quitting'].includes(state.sessionState)) return;
-    if (state.screen !== 'playing' && !state.paused) return;
-    state.paused = state.screen === 'playing' && !state.paused;
-    state.sessionState = state.paused ? 'paused' : 'running';
-    pauseChanged();
+    gameState.setScreen(screen);
+    if (screen !== 'playing') gameState.dropPause('screen-changed');
   });
   // The session's run buttons (one document click listener), its flows
   // recorded.
@@ -755,12 +766,10 @@ export function mountScreens() {
         ui.runEndScreens.endCredits.play(onDone);
         return onDone;
       },
-      /** The run paused, as the session's pause-state-changed shows it. */
+      /** The run paused by the player, as the session pauses it. */
       pause() {
         rig.fly();
-        state.paused = true;
-        state.sessionState = 'paused';
-        bus.emit('pause-state-changed', { isPaused: true });
+        gameState.togglePause();
         return ui.pauseScreen;
       },
       /** Settings as F10 asks for it. */

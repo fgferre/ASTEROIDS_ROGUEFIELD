@@ -53,12 +53,6 @@ export function createRendererDouble(eventBus) {
 export function createHeadlessGame({ seedSource = 'test' } = {}) {
   GamePools.releaseAll();
 
-  const gameState = {
-    screen: 'menu',
-    isPaused: false,
-    randomSeed: SEED,
-    randomSeedSource: seedSource,
-  };
   const eventBus = new EventBus();
   const ui = {
     chestCeremony: { current: null },
@@ -83,7 +77,6 @@ export function createHeadlessGame({ seedSource = 'test' } = {}) {
   // (the doubles in their slots) and everything lazy so only the services
   // resolved below are built.
   const context = {
-    gameState,
     seed: SEED,
     randomSeed: SEED,
     randomSeedSource: seedSource,

@@ -198,7 +198,7 @@ export class PauseScreen {
     if (shouldPause) {
       this.renderPauseBuild();
       this.showNotSaved();
-      resumeBtn?.focus({ preventScroll: true });
+      this.focusResume();
     } else {
       this.cancelQuitConfirm();
       resumeBtn?.blur();
@@ -209,6 +209,10 @@ export class PauseScreen {
     if (!shouldPause && this.settingsOpenHere()) {
       this.closeSettings();
     }
+  }
+
+  focusResume() {
+    this.refs.resumeBtn?.focus({ preventScroll: true });
   }
 
   /** The line that says this run is not saved: another tab changed the

@@ -18,6 +18,8 @@ import { installDomStubs } from '../__helpers__/domStubs.js';
 import { createEventBusMock } from '../__helpers__/mocks.js';
 // Optimization: use centralized createRandomServiceStatefulStub()
 import { createRandomServiceStatefulStub } from '../__helpers__/stubs.js';
+import { SessionState } from '../../src/services/session/sessionState.js';
+import { runHolds } from '../../src/services/session/runHolds.js';
 
 const ASTEROID_POOL_ID = Symbol.for('ASTEROIDS_ROGUEFIELD:asteroidPoolId');
 
@@ -112,18 +114,12 @@ function createServiceHarness(options = {}) {
   const combat = { reset: vi.fn() };
   const renderer = { reset: vi.fn() };
 
-  const gameStateFacade = { __attachSessionService: vi.fn() };
-  const gameState = {
-    canvas: { width: 800, height: 600 },
-    screen: 'menu',
-    isPaused: false,
-    sessionState: 'menu',
-  };
+  const gameState = new SessionState({ eventBus });
 
   const service = new GameSessionService({
     eventBus,
     random,
-    gameStateFacade,
+    state: gameState,
     services: {
       audio,
       ui,
@@ -141,10 +137,12 @@ function createServiceHarness(options = {}) {
       difficulty: new DifficultyService({ settings, bootSeed: 1 }),
       hangar: { useReplaySetup: vi.fn(), hullFor: (hullId) => hullId },
     },
-    gameState,
   });
 
-  service.initialize({ seedInfo: { seed: 99, source: 'test' } });
+  service.initialize({
+    seedInfo: { seed: 99, source: 'test' },
+    canvas: { width: 800, height: 600 },
+  });
   service.retry.retryCountElement = { textContent: '0', isConnected: true };
   service.retry.retryButtonElement = {
     disabled: false,
@@ -190,7 +188,6 @@ describe('GameSessionService lifecycle flows', () => {
     const { service, eventBus, player, world, random } = createServiceHarness();
 
     service.setScreen('playing');
-    service.setPaused(false);
 
     eventBus.emit.mockClear();
     service.startNewRun({ source: 'spec' });
@@ -304,7 +301,6 @@ describe('GameSessionService lifecycle flows', () => {
     const { service, eventBus } = createServiceHarness();
 
     service.setScreen('playing');
-    service.setPaused(false);
 
     const paused = service.togglePause({ source: 'test' });
 
@@ -326,7 +322,6 @@ describe('GameSessionService lifecycle flows', () => {
     const { service, eventBus } = createServiceHarness();
 
     service.setScreen('playing');
-    service.setPaused(false);
 
     eventBus.emit('input-focus-lost');
     expect(service.isPaused()).toBe(true);
@@ -339,7 +334,7 @@ describe('GameSessionService lifecycle flows', () => {
     const { service, eventBus, player, effects, ui } = createServiceHarness();
 
     service.setScreen('playing');
-    service.setPaused(true);
+    service.togglePause();
 
     const exitSpy = vi.spyOn(service, 'performExitToMenu');
 
@@ -380,7 +375,7 @@ describe('GameSessionService lifecycle flows', () => {
   it('pays the run out once when quitting from the pause menu while playing', () => {
     const { service, eventBus } = createServiceHarness();
     service.setScreen('playing');
-    service.setPaused(true);
+    service.togglePause();
     vi.useFakeTimers();
 
     service.exitToMenu({ source: 'pause-menu' });
@@ -420,6 +415,34 @@ describe('GameSessionService lifecycle flows', () => {
     expect(screenChangedCalls[0][1]).toEqual(
       expect.objectContaining({ screen: 'playing', source: 'session.start' })
     );
+  });
+
+  it("goes straight into its opening as the run start's last act, the run already running", () => {
+    const { service, eventBus, ui } = createServiceHarness();
+    const seen = [];
+    ui.playRunOpening = vi.fn(() => {
+      seen.push({
+        events: eventBus.emit.mock.calls.map((call) => call[0]),
+        state: service.getSessionState(),
+        paused: service.isPaused(),
+      });
+      runHolds.hold('opening'); // the intro holds the first step
+    });
+    service.setScreen('playing');
+    service.togglePause();
+    eventBus.emit.mockClear();
+
+    service.startNewRun({ source: 'test' });
+
+    expect(ui.playRunOpening).toHaveBeenCalledTimes(1);
+    const [{ events, state, paused }] = seen;
+    expect(events).toContain('game-started');
+    expect({ state, paused }).toEqual({ state: 'running', paused: false });
+    // Held quietly: the run waits, with no pause shown.
+    expect(eventBus.emit.mock.calls.map((call) => call[0])).toEqual(events);
+    expect(service.isRunning()).toBe(false);
+    runHolds.release('opening');
+    expect(service.isRunning()).toBe(true);
   });
 
   it.each([SOLAR_SLICER_HULL_ID, BASTION_HULL_ID])(
@@ -654,5 +677,35 @@ describe('GameSessionService.resetSystems with the real service manifest', () =>
     game.session.startNewRun({ source: 'test' });
 
     expect(pickups.getActivePickups()).toHaveLength(0);
+  });
+
+  it('a reset on the playing screen starts no layer: only the run start does', () => {
+    const game = createHeadlessGame();
+    const { enemies } = game.services;
+    game.session.startNewRun({ source: 'test' });
+    enemies.waveManager.waveInProgress = false;
+    const started = vi.spyOn(enemies, 'startNextWave');
+
+    game.session.resetSystems({ manageRandom: false });
+
+    expect(game.session.getScreen()).toBe('playing');
+    expect(started).not.toHaveBeenCalled();
+    game.session.startNewRun({ source: 'test' });
+    expect(started).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaving the run clears the pickups through the common reset, last', () => {
+    const game = createHeadlessGame();
+    const { pickups, world } = game.services;
+    game.session.startNewRun({ source: 'test' });
+    pickups.spawnPickup('salvage', 100, 100);
+    const order = [];
+    vi.spyOn(world, 'reset').mockImplementation(() => order.push('world'));
+    vi.spyOn(pickups, 'reset').mockImplementation(() => order.push('pickups'));
+
+    game.session.resetSystems({ manageRandom: false });
+    expect(order).toEqual(['world']);
+    game.session.resetSystems({ manageRandom: false, leavingRun: true });
+    expect(order).toEqual(['world', 'world', 'pickups']);
   });
 });

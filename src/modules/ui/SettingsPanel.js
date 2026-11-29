@@ -654,19 +654,11 @@ export class SettingsPanel {
     return true;
   }
 
-  /** The run goes back to play under it (the cards closed, a scene over, a
-   * Retry's countdown ended): it waits paused, as when Settings opens in
-   * flight; closing resumes it. Only a run in play is paused, so a second
-   * call changes nothing. */
-  holdRun() {
-    if (!this.settingsState.isOpen) return;
-    this.settingsState.source = 'playing';
-    const state = resolveService('game-state', this.dependencies);
-    if (state.getScreen() === 'playing' && !state.isPaused()) {
-      this.emit('toggle-pause');
-    }
-  }
-
+  /** Open, it holds the run (services/session/runHolds.js): the run waits
+   * paused under it, in flight or back in play under it (the cards closed, a
+   * scene over, a Retry's countdown ended), and goes on when it closes.
+   * `resumeRun` false: its hold stays (the HUD editor, its own page, opens
+   * in its place and reopens it when it closes). */
   closeSettingsPanel({ resumeRun = true } = {}) {
     if (!this.settingsState.isOpen) {
       return;
@@ -700,9 +692,8 @@ export class SettingsPanel {
 
     this.cancelBindingCapture();
     this.settingsState.isOpen = false;
-    inputLayers.remove(this.inputLayer);
     this.announceVisibility(false, { source });
-    if (resumeRun && source === 'playing') this.emit('toggle-pause');
+    inputLayers.remove(this.inputLayer, { keepHold: !resumeRun });
   }
 
   renderSettingsNav() {

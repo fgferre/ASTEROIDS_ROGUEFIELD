@@ -3,7 +3,8 @@
 // The story scenes' clock (the owner asked for Settings over everything): the
 // cinematics' timers, their pictures and camera moves, the lines on air and
 // their voices, the end credits' roll. It runs with the page's clock and
-// stops only while Settings covers a scene (input/inputLayers.js decides);
+// stops only while Settings (or another holder of scenes) covers a scene
+// (services/session/runHolds.js decides);
 // stopped, its time does not advance and its timers keep what was left of
 // their wait. Never paused, it is the page's clock exactly: `now()` is
 // performance.now() and each timer is one setTimeout of the same wait.

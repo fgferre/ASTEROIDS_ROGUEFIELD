@@ -44,19 +44,16 @@ import { GameDebugLogger } from './utils/dev/GameDebugLogger.js';
 import { DIContainer } from './core/DIContainer.js';
 import { ServiceRegistry } from './core/ServiceRegistry.js';
 
-const gameState = {
-  screen: 'menu',
-  isPaused: false,
-  canvas: null,
-  gameUI: null,
-  initialized: false,
-  lastTime: 0,
-  deathSnapshot: null, // Snapshot of game state at death for retry
-  randomSeed: null,
-  randomSeedSource: 'unknown',
-  randomSnapshot: null,
-  randomScope: 'uninitialized',
-};
+// The boot's seed, before init(): a harness (?profile=, ?content=) sets it.
+// The run's session state lives in the 'game-state' service
+// (services/session/sessionState.js).
+const bootSeed = { randomSeed: null, randomSeedSource: 'unknown' };
+let gameCanvas = null;
+let gameUI = null;
+let initialized = false;
+// The 'game-state' service: the loop's last frame time is there, as a run's
+// start resets it.
+let sessionState = null;
 
 // Performance monitoring (Week 1: Balance & Feel)
 const performanceMonitor = new PerformanceMonitor();
@@ -178,27 +175,24 @@ function init(recording = null, touch = false) {
       mathRandomGuard = installMathRandomGuard({ logger: console });
     }
 
-    gameState.canvas = document.getElementById('game-canvas');
-    if (!gameState.canvas) {
+    gameCanvas = document.getElementById('game-canvas');
+    if (!gameCanvas) {
       throw new Error('Canvas not found');
     }
 
-    gameState.gameUI = document.getElementById('game-ui');
+    gameUI = document.getElementById('game-ui');
 
     const { seed: initialSeed, source: seedSource } = recording
       ? { seed: recording.seed, source: 'replay' }
-      : gameState.randomSeedSource === 'profile-harness'
-        ? { seed: gameState.randomSeed, source: gameState.randomSeedSource }
+      : bootSeed.randomSeedSource === 'profile-harness'
+        ? { seed: bootSeed.randomSeed, source: bootSeed.randomSeedSource }
         : GameSessionService.deriveInitialSeed();
     const seedInfo = { seed: initialSeed, source: seedSource };
-    gameState.randomSeed = initialSeed;
-    gameState.randomSeedSource = seedSource;
     if (DEV_MODE) {
       console.info(`[Seed] using ${initialSeed} (${seedSource})`);
     }
 
     const manifestContext = {
-      gameState,
       poolConfig: Object.fromEntries(
         Object.entries(DEFAULT_POOL_CONFIG).map(([key, value]) => [
           key,
@@ -236,6 +230,7 @@ function init(recording = null, touch = false) {
 
     // Store services for use in game loop
     gameSystemServices = services;
+    sessionState = resolveService('game-state', services);
 
     // Touch play: on a touch device for good, elsewhere once a finger
     // touches; the HUD takes the touch layout while it is on.
@@ -302,7 +297,7 @@ function init(recording = null, touch = false) {
       typeof gameSessionService.initialize === 'function'
     ) {
       gameSessionService.initialize({
-        canvas: gameState.canvas,
+        canvas: gameCanvas,
         seedInfo,
       });
     }
@@ -377,7 +372,7 @@ function init(recording = null, touch = false) {
       });
     }
 
-    gameState.initialized = true;
+    initialized = true;
 
     if (DEV_MODE) {
       mathRandomGuard?.activate?.({ reason: 'bootstrap-complete' });
@@ -426,14 +421,16 @@ function init(recording = null, touch = false) {
 }
 
 function gameLoop(currentTime) {
-  if (!gameState.initialized) return;
+  if (!initialized) return;
 
   // Start performance monitoring
   performanceMonitor.startFrame();
 
   const frameSeconds =
-    gameState.lastTime > 0 ? (currentTime - gameState.lastTime) / 1000 : 0;
-  gameState.lastTime = currentTime;
+    sessionState.lastTime > 0
+      ? (currentTime - sessionState.lastTime) / 1000
+      : 0;
+  sessionState.lastTime = currentTime;
 
   try {
     replayController.tick();
@@ -441,8 +438,8 @@ function gameLoop(currentTime) {
     const currentScreen = gameSessionService.getScreen();
     const shouldUpdateGame = gameSessionService.isRunning();
 
-    const shouldRenderGame = gameState.gameUI
-      ? !gameState.gameUI.classList.contains('hidden')
+    const shouldRenderGame = gameUI
+      ? !gameUI.classList.contains('hidden')
       : currentScreen === 'playing' || currentScreen === 'gameover';
 
     const effects = gameSystemServices?.['effects'];
@@ -595,19 +592,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const contentOpened =
       new URLSearchParams(window.location.search).has('content') &&
       (await import('./bootstrap/contentScene.js')).openContentScene({
-        gameState,
+        gameState: bootSeed,
         getServices: () => gameSystemServices,
       });
 
     // INFRA-01 (dev): ?profile=<scenario> and ?scene=hero start the in-browser
-    // harness; it sets gameState.randomSeed before init(). The published build
+    // harness; it sets the boot seed before init(). The published build
     // carries none of it, nor the test helper it loads.
     if (IS_DEV && !contentOpened) {
       const { activateProfileHarness } = await import(
         './bootstrap/profileHarness.js'
       );
       activateProfileHarness({
-        gameState,
+        gameState: bootSeed,
         performanceMonitor,
         getServices: () => gameSystemServices,
       });

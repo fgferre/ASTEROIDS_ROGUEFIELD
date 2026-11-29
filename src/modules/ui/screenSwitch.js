@@ -2,15 +2,16 @@
 //
 // Which screen shows (UISystem.showScreen): one screen at a time, or an
 // overlay over the run's HUD (the pause, the cards, a chest, the flight
-// briefing, the run's end); the session's screen changes followed; back to
-// play once the cards, a chest and a briefing waiting have shown; and a
-// cinematic's hold on the run.
+// briefing, the run's end); the session's screen changes followed; and back
+// to play once the cards, a chest and a briefing waiting have shown.
 
 import { resolveService } from '../../core/serviceUtils.js';
+import { holdersWith } from '../../services/session/runHolds.js';
 import { fetchHudEditorOnIntent } from './hudEditorDoor.js';
 
-// The overlays that pause a run over its HUD: cards, chest, flight briefing.
-const CARD_OVERLAYS = ['levelup', 'chest', 'flight'];
+// The overlays that hold a run over its HUD by being its screen (cards,
+// chest, flight briefing), from the table of holds.
+const CARD_OVERLAYS = holdersWith('overlay');
 
 /** The session's 'screen-changed': its screen shown, the run's end its way. */
 export function handleScreenChanged(ui, payload = {}) {
@@ -128,11 +129,10 @@ export function showScreen(ui, screenName, options = {}) {
       ui.eventBus?.emit?.('screen-changed', { screen: screenName });
     }
 
-    // Back in play under Settings or the not-saved notice (the cards
-    // closed, a Retry's countdown ended, any way): the run waits paused.
+    // Back in play (the cards closed, a Retry's countdown ended, any way):
+    // what holds the run (Settings, the not-saved notice) pauses it now.
     if (screenName === 'playing') {
-      ui.settingsPanel.holdRun();
-      ui.notSavedNotice.holdRun();
+      resolveService('game-state', ui.dependencies).syncPause();
     }
   } catch (error) {
     console.error('[UISystem] Failed to show screen:', error);
@@ -162,15 +162,4 @@ export function showGameUI(ui, options = {}) {
   }
   ui.showScreen('playing', options);
   ui.tacticalHud.refreshHudFromServices(true);
-}
-
-/** A cinematic holds the run or lets it go: the session's pause flag alone
- * (no pause screen, no fixed steps); let go under Settings or the not-saved
- * notice, the run waits paused for it. */
-export function holdSim(ui, held) {
-  resolveService('game-state', ui.dependencies)?.setPaused(held);
-  if (!held) {
-    ui.settingsPanel.holdRun();
-    ui.notSavedNotice.holdRun();
-  }
 }
