@@ -11,7 +11,11 @@ Número é identidade, não posição: item novo entra no fim da sua seção. **
 **29/11, manhã (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado, e a pergunta de
 publicar não foi feita de novo (ele disse "Ainda não" duas vezes):** ele colou as leituras do Codex e do Gemini sobre o
 ramo `auditoria-10/conjunto`: _"veja o que o codex e o Gemini falaram :"_. Cada ponto foi provado antes de mexer e
-todos estão consertados no mesmo ramo (item 69). Ele ainda não jogou nada disso.
+todos estão consertados no mesmo ramo (item 69). Depois pediu uma revisão de sobras (_"pode rever para ter certeza que
+nao estamos deixando lixo para trás?"_) e, quando a coordenadora quis adiar parte dela, _"porque deixar para depois?
+qual sua logica aqui?"_: código morto (o novo e o antigo), regras escritas em dobro e as quatro marcas de replay foram
+limpos no mesmo ramo, e os botões Save replay e Open replay saíram por decisão dele (item 62). Ele ainda não jogou nada
+disso.
 
 **28/11, noite (vale sobre o que estiver mais abaixo e disser outra coisa) — ainda NÃO publicado (ramo
 `auditoria-10/conjunto`, que contém o `auditoria-9/proposta`):** à pergunta de publicar a 0.8.3 ele respondeu _"Ainda
@@ -448,7 +452,9 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   jogo instalado sem internet (_"nao quero..."_). Sobre o limite de 1.200 linhas: _"pode ser revisto sempre..."_; fica, e
   arquivo no limite se reparte. Publicado na 0.8.2. Atenção: o botão de salvar
   replay, recusado aqui, foi construído em 28/11 na auditoria 10 (item 67), quando o Gemini o pediu de novo e ele disse
-  _"nao é para cortar nada..."_; em 29/11 a coordenadora perguntou a ele se fica ou sai.
+  _"nao é para cortar nada..."_; em 29/11, à pergunta se fica ou sai: _"eu acho que nao é um fearture para o usuário.. é algo mais interno
+  mesmo. porque gostariamos que um usuario repetisse a mesma partida?"_ e _"Sim, tira"_. Os botões Save replay e Open
+  replay saíram antes de publicar; a gravação segue como ferramenta interna (F9 em dev, link `?replay=`).
 - **(63)** As cartas fazem o que dizem (25/11): _"queria ter certeza que todos os upgrades e cartas estao funcionando e que
   fazem real diferença no jogo e que nao sao apresentados no sorteio se nao servem mais para nada... isso deve ter uma
   matriz de evolucao que demonstra em algum liugar no codigo para gente nao conseguir criar coisas defeituosas assim,
@@ -486,7 +492,7 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   avisa na hora e pausa; a abertura chega ao "Press any key" uns 0,5 s antes e o carregamento não trava mais por um
   segundo (em máquina lenta, de 3,6 s para uns 0,55 s); se a abertura falha, ou um arquivo do jogo não baixa, o jogo
   diz para recarregar; a mesma semente dá a mesma partida, não importa quantas partidas vieram antes; uma peça solta
-  por um inimigo morto por outra peça não some mais; Save replay (morte, vitória, pausa) e Open replay (menu); as
+  por um inimigo morto por outra peça não some mais; as
   letras vêm de dentro do jogo, sem servidor do Google; o jogo ficou uns 540 kB menor antes da compressão (a
   biblioteca 3D, medida comprimida: de 232 para 188 kB). Por dentro (o que
   ele perguntou se melhora a arquitetura): um lugar só para o que pausa o jogo e para o que cada tela é; o estado da

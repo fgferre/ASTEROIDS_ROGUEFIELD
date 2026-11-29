@@ -23,9 +23,7 @@
 // sentences), and NEXT is left empty.
 
 export const NEXT = {
-  new: [
-    'Save replay, on the death, victory and pause screens, keeps your run as a file, its Retry, the build carried into the next sector and the Deep Field included; Open replay, on the main menu, plays a saved file back, without uploading it anywhere.', // not confirmed
-  ],
+  new: [],
   improved: [
     'The main menu is now three calm screens: the first has Quick Launch, which flies your last choice again in one press, remembers where each pilot last flew and, after a sector won, offers the next one; Play leads to the mode and the sector, then to the ship, the difficulty, the Seal and the Flight School card, chosen right there before Launch. The Wake Log is read in Codex & Log, and every screen of the menu fits a phone held sideways.', // not confirmed
     'The 3D library the game downloads on a first visit is about a fifth smaller: the game now brings only the parts it uses.', // not confirmed
@@ -34,7 +32,7 @@ export const NEXT = {
     'The opening reaches "Press any key" about half a second sooner, and its loading no longer freezes for a second at a time: the longest pause is now about a fifth as long. The same smoothness the first time each enemy shows up and when you change Quality.', // not confirmed
   ],
   fixed: [
-    'The same seed now gives the same run however many runs you played before in that visit: the enemies that first appear later in a run no longer depend on what an earlier run met, so a Daily Field is the same field for everyone and a saved replay of a later run plays back the same.', // not confirmed
+    'The same seed now gives the same run however many runs you played before in that visit: the enemies that first appear later in a run no longer depend on what an earlier run met, so a Daily Field is the same field for everyone.', // not confirmed
     'A ship destroyed in the instant between gaining a level and its card screen no longer comes back from a Retry without that card: the choice is dealt as soon as the fight resumes, and two levels gained at once deal their two cards.', // not confirmed
     'If the game cannot build its opening or its 3D picture, or one of its files does not download, it now says "The game could not start. Reload the page to try again." instead of staying on the loading screen for good, starting a run on a black screen with only the HUD alive, or (when its preparation failed partway) starting runs with stray enemy models and the Ring drawn across the field.', // not confirmed
     'On a browser slow to wake the sound, the first tap could set the sound up twice, and from then on music and effects ignored the volume sliders and Mute All until the page was reloaded; the sound is now set up once, however the first touches arrive.', // not confirmed
@@ -71,7 +69,8 @@ export const NEXT = {
     "The menu's 3D picture now lets three.js make its graphics context with the same settings the menu asked for by hand, so three listens for a lost context before the context exists; a lost and restored context on the menu, the Hangar and during a run already came back the same before, so nobody sees a difference.", // not confirmed
     'A spoken line whose recording was still downloading when you opened Settings over a scene no longer goes silent when you close it: the time in Settings no longer counts against it, so it is spoken if it still fits in the time its caption has left, as without the pause.', // not confirmed
     "A replay watched to its end now leads only back to the menu, at one press: its end screens no longer offer Retry or Continue into the Deep Field, which went on with someone else's run in your hands, nor Next Sector or New mission, which started a saved run of your own, Next Sector with the replay's cards and even in a sector you have not opened; and the final card no longer shows your own Endings found.", // not confirmed
-    'A saved replay of a sector run entered by Next Sector with a card still to choose (a level gained as the sector was won) no longer waits forever on that card when opened in a fresh page: the card now comes at the same moment as in the run it recorded. Replays carrying a build are new in this version, so no player has met it.', // not confirmed
+    'A recording of a sector run entered by Next Sector with a card still to choose (a level gained as the sector was won) no longer waits forever on that card when opened in a fresh page: the card now comes at the same moment as in the run it recorded. Recordings carrying a build are new in this version, so no player has met it.', // not confirmed
+    "A run's recording now holds the whole run: its Retry, the build carried into the next sector and the Deep Field after a victory, so a later run of a visit plays back the same. The two doors built in this version for players, Save replay on the end and pause screens and Open replay on the menu, were taken out before publishing at Felipe's word (29/11: the replay is an internal tool, not a player's feature): a recording is saved with F9 in dev and played from a `?replay=` link, as in 0.8.2.", // not confirmed
     'The finish-line tool (npm run done), when the tests were already stamped for this content and only the build ran again, now checks that the content did not change while it built before marking the built game as this content; the full path already did.', // not confirmed
     'A last sweep before publishing took out what this version had left behind: comments still naming the one stylesheet that was split, settings for the folder that held the hand-copied 3D library, a timing mark nobody read, a plating bake with no caller, and two rules written twice (which difficulty the menu shows and the run flies; how long a spoken line waited under a pause), each now decided in one place.', // not confirmed
   ],
