@@ -435,7 +435,6 @@ export default class GameSessionService {
   startNewRun({ source = 'unknown', carry, ...picked } = {}) {
     const replay = Boolean(this.replayStart);
     if (this.watchingReplay && !replay) return false;
-    this.watchingReplay = replay;
     let hullId;
     // The build a replayed sector run was carried in with (its recording's).
     let replayBuild = null;
@@ -543,6 +542,9 @@ export default class GameSessionService {
       }
     }
 
+    // Set only once the run is up: a start that threw on the way here must
+    // not leave the page refusing every run until a reload.
+    this.watchingReplay = replay;
     this.setScreen('playing');
     this.emitScreenChanged('playing', { source: 'session.start' });
 

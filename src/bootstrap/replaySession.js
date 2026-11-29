@@ -186,9 +186,9 @@ export function createReplayController({
   let armedRecording = null;
   // A replay started and not yet left.
   let replayed = false;
-  // The replay is left (the menu, or the viewer's own run after it): the
-  // address stops pointing at it, so a reload opens the game, not the
-  // replay again; while it plays, a reload still replays it.
+  // The replay is left (the menu: the session starts no run of the viewer's
+  // before it): the address stops pointing at it, so a reload opens the
+  // game, not the replay again; while it plays, a reload still replays it.
   const leaveReplay = () => {
     if (!replayed) return;
     replayed = false;
@@ -258,7 +258,6 @@ export function createReplayController({
       return;
     }
 
-    leaveReplay();
     player = null;
     if (viewerStick) {
       playerService.stickSensitivity = viewerStick;
