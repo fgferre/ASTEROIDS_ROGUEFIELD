@@ -93,3 +93,41 @@ export class StepInterpolator {
     this.records.clear();
   }
 }
+
+// The frame being drawn: Renderer3D.render names its interpolator and the
+// frame's alpha once per draw (drawPoses), so a mirror at any depth reads a
+// body's drawn pose (poseOf) without it being passed down every call, and
+// the draw writes nothing into the simulation. Outside a draw, under
+// `?interp=0` or at alpha 1, every pose is the live one.
+let drawing = null;
+let drawAlpha = 1;
+const sampled = { x: 0, y: 0, angle: 0 };
+const pose = { x: 0, y: 0, rotation: 0 };
+
+/** The interpolator and alpha the next poses are read at; null: live. */
+export function drawPoses(interp, alpha = 1) {
+  drawing = interp;
+  drawAlpha = alpha;
+}
+
+/**
+ * Where `body` (x, y, rotation) is drawn this frame, written into `out`
+ * and returned; the body itself is only read. The default `out` is one
+ * shared scratch: pass your own to hold two poses at once. Live where
+ * sample() finds no pose of its own.
+ */
+export function poseOf(body, out = pose) {
+  const turns = Number.isFinite(body.rotation);
+  out.x = body.x;
+  out.y = body.y;
+  out.rotation = body.rotation;
+  // alpha 1 is the latest step: the live pose itself
+  if (!drawing || !(drawAlpha < 1)) return out;
+  const angle = turns ? body.rotation : 0;
+  const s = drawing.sample(body, body.x, body.y, angle, drawAlpha, sampled);
+  if (!s) return out;
+  out.x = s.x;
+  out.y = s.y;
+  if (turns) out.rotation = s.angle;
+  return out;
+}

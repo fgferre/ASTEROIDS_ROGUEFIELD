@@ -15,6 +15,7 @@ import {
 } from '../../core/cinematics.js';
 import { dampTo } from '../../core/dampTo.js';
 import { IS_DEV } from '../../core/env.js';
+import { poseOf } from '../../core/interpolation.js';
 import { getViewport } from '../../core/viewport.js';
 import { CAMERA_DIRECTOR } from '../../data/constants/camera.js';
 import { SHIP_MAX_SPEED } from '../../data/constants/physics.js';
@@ -150,7 +151,8 @@ export class CameraRig {
     snap,
     reducedMotion
   ) {
-    // Poses are interpolated by now (render → applyPoses), so is the scene.
+    // The ship is posed by now (render → applyPoses), the enemies are read
+    // as drawn (poseOf): so is the scene.
     const position = player?.position;
     this.lens.aspect = t.camera.aspect;
     this.lens.width = getViewport().cssWidth;
@@ -184,8 +186,9 @@ export class CameraRig {
       for (let i = 0; i < enemies.length && !near; i += 1) {
         const e = enemies[i];
         if (!e || e.destroyed) continue;
-        const dx = e.x - position.x;
-        const dy = e.y - position.y;
+        const at = poseOf(e);
+        const dx = at.x - position.x;
+        const dy = at.y - position.y;
         const reach = COMBAT_RANGE + (e.radius || 0);
         near = dx * dx + dy * dy < reach * reach;
       }

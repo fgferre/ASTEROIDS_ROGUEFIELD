@@ -21,6 +21,7 @@ import { HERALD_KINDS } from '../../data/enemies/herald.js';
 import { publishRendererInfo } from '../../utils/PerformanceMonitor.js';
 import {
   StepInterpolator,
+  drawPoses,
   interpolationDisabledByUrl,
 } from '../../core/interpolation.js';
 import { AutoQuality, qualityFromUrl } from '../../core/qualityPresets.js';
@@ -150,8 +151,9 @@ class Renderer3D extends BaseSystem {
         this.eventBus?.emit('quality-changed', change);
       },
     });
-    // Render interpolation (interpolation.js): poses captured per step,
-    // written into the entities only while a frame is drawn, then restored.
+    // Render interpolation (interpolation.js): poses captured per step.
+    // Enemies are read as drawn (poseOf); the other bodies still have their
+    // pose written into them only while a frame is drawn, then restored.
     this.interp = interpolationDisabledByUrl() ? null : new StepInterpolator();
     this.poseOut = { x: 0, y: 0, angle: 0 };
     this.poseAlpha = 1;
@@ -664,10 +666,10 @@ class Renderer3D extends BaseSystem {
   }
 
   // Every entity drawn at an interpolated pose: visit(pos, angleHolder,
-  // angleKey, id), pos holding x/y.
-  visitBodies(visit) {
-    const enemies = this.cachedEnemies?.getActiveEnemies() || [];
-    for (let i = 0; i < enemies.length; i += 1) {
+  // angleKey, id), pos holding x/y; the enemies only with `withEnemies`.
+  visitBodies(visit, withEnemies = true) {
+    const enemies = withEnemies ? this.cachedEnemies?.getActiveEnemies() : null;
+    for (let i = 0; i < (enemies?.length ?? 0); i += 1) {
       const e = enemies[i];
       if (e) visit(e, e, 'rotation', e.id);
     }
@@ -694,7 +696,8 @@ class Renderer3D extends BaseSystem {
     // alpha 1 is the latest step: the live pose itself
     if (!this.interp || !(alpha < 1)) return;
     this.poseAlpha = alpha;
-    this.visitBodies(this.poseBody);
+    // enemies are read as drawn (poseOf), never written
+    this.visitBodies(this.poseBody, false);
   }
 
   restorePoses() {
@@ -811,9 +814,11 @@ class Renderer3D extends BaseSystem {
   render(alpha = 1) {
     if (!this.ready()) return;
     this.applyPoses(alpha);
+    drawPoses(this.interp, alpha);
     try {
       this.drawFrame();
     } finally {
+      drawPoses(null);
       this.restorePoses();
     }
   }

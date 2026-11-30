@@ -7,6 +7,7 @@
 // tones (hull above, dark below and inside), the cores held in housings.
 
 import { PALETTE } from '../../../data/constants/palette.js';
+import { poseOf } from '../../../core/interpolation.js';
 import { WARDEN_KINDS, bossFactoryKey } from '../../../data/enemies/boss.js';
 import { bakePlateMaps } from '../bakedMaps.js';
 import { colorOf } from '../batches.js';
@@ -885,7 +886,7 @@ export function createWardenViews(kit) {
   function updatePrime(view, boss, time) {
     const radius = boss.radius || 60;
     view.object.scale.setScalar(radius);
-    view.object.rotation.y = -(boss.rotation || 0);
+    view.object.rotation.y = -(poseOf(boss).rotation || 0);
     view.ring.rotation.y = time * 0.35;
     const open = boss.arrival?.open ?? 0;
     view.ring.scale.setScalar(1 + PRIME_OPEN.spread * open);
@@ -917,6 +918,7 @@ export function createWardenViews(kit) {
         continue;
       }
       if (state.alive) {
+        // live minus live: the core keeps its place on the drawn body
         const angle = Math.atan2(state.y - boss.y, state.x - boss.x);
         c.pivot.rotation.y = -angle;
         // flung out past their arms on the entrance (coreSpread)
@@ -1004,6 +1006,7 @@ export function createWardenViews(kit) {
         mesh.visible = false;
         continue;
       }
+      // live minus live: the plate keeps its place on the drawn body
       const dx = state.x - boss.x;
       const dy = state.y - boss.y;
       const angle = Math.atan2(dy, dx);

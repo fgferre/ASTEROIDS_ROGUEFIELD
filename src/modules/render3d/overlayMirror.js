@@ -4,6 +4,7 @@
 
 import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 import { PALETTE, withAlpha } from '../../data/constants/palette.js';
+import { poseOf } from '../../core/interpolation.js';
 import { HALF_H, HALF_W } from './batches.js';
 
 const OVERLAY_H = 9;
@@ -128,8 +129,9 @@ function copyLink(from, i, to, j) {
 // A snap's end keeps up with its machine while that machine lives on.
 function follow(enemy, id, ends, o) {
   if (!enemy?.alive || enemy.id !== id) return;
-  ends[o] = enemy.x;
-  ends[o + 1] = enemy.y;
+  const at = poseOf(enemy);
+  ends[o] = at.x;
+  ends[o + 1] = at.y;
 }
 
 /**
@@ -154,6 +156,9 @@ export class WardLinks {
     this.sparkMax = new Float32Array(WARD_SPARK_POOL);
     this.nextSpark = 0;
     this.roll = 0;
+    // a link's two ends as drawn (poseOf)
+    this.from = { x: 0, y: 0, rotation: 0 };
+    this.to = { x: 0, y: 0, rotation: 0 };
   }
 
   rand() {
@@ -183,13 +188,15 @@ export class WardLinks {
       const links = enemy?.wardLinks;
       if (!links?.length || enemy.destroyed) continue;
       const gain = WARD_LINK_GAIN * (enemy.wardRatio || 0);
+      const a = poseOf(enemy, this.from);
       for (let j = 0; j < links.length; j += 1) {
         const other = links[j];
+        const b = poseOf(other, this.to);
         ribbons.segment(
-          enemy.x,
-          enemy.y,
-          other.x,
-          other.y,
+          a.x,
+          a.y,
+          b.x,
+          b.y,
           OVERLAY_H,
           statusRgb,
           WARD_LINK_WIDTH,
@@ -201,10 +208,10 @@ export class WardLinks {
         now.other[n] = other;
         now.ownerId[n] = enemy.id;
         now.otherId[n] = other.id;
-        now.ends[n * 4] = enemy.x;
-        now.ends[n * 4 + 1] = enemy.y;
-        now.ends[n * 4 + 2] = other.x;
-        now.ends[n * 4 + 3] = other.y;
+        now.ends[n * 4] = a.x;
+        now.ends[n * 4 + 1] = a.y;
+        now.ends[n * 4 + 2] = b.x;
+        now.ends[n * 4 + 3] = b.y;
         now.gain[n] = gain;
         now.count = n + 1;
       }
@@ -359,9 +366,10 @@ export function mirrorLocks(t, combat) {
       (lock?.duplicateIndex || 0) * 4 +
       pulse * (i === 0 ? 6 : 3.5);
     const dashes = Math.max(8, Math.round((Math.PI * 2 * radius) / 10));
+    const at = poseOf(target);
     ribbons.circle(
-      target.x,
-      target.y,
+      at.x,
+      at.y,
       radius,
       OVERLAY_H,
       accentRgb,
@@ -374,8 +382,8 @@ export function mirrorLocks(t, combat) {
     ribbons.segment(
       from.x + HALF_W,
       from.z + HALF_H,
-      target.x,
-      target.y,
+      at.x,
+      at.y,
       OVERLAY_H,
       accentRgb,
       1,

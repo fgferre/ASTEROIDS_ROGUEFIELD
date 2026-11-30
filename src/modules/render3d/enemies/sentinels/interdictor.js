@@ -1,4 +1,5 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
+import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
 import { HALF_H, HALF_W, colorOf } from '../../batches.js';
 import {
@@ -577,9 +578,10 @@ export default function createInterdictor(sk) {
       .multiplyScalar([0.8 + 1.4 * k, 2.4, 2.8][mode]);
     u.uMode.value = mode;
     u.uK.value = k;
+    const at = poseOf(boss);
     const from = {
-      x: boss.x + Math.cos(l.angle) * MUZZLE * radius,
-      y: boss.y + Math.sin(l.angle) * MUZZLE * radius,
+      x: at.x + Math.cos(l.angle) * MUZZLE * radius,
+      y: at.y + Math.sin(l.angle) * MUZZLE * radius,
     };
     const half = [3, 4, (l.width || 24) * 0.75][mode];
     placeStrip(

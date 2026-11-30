@@ -1,4 +1,5 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
+import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
 import { colorOf } from '../../batches.js';
 import {
@@ -276,7 +277,10 @@ export default function createGatekeeper(sk) {
   function updateGatekeeper(view, boss, time) {
     const radius = boss.radius || 70;
     view.object.scale.setScalar(radius);
-    view.object.rotation.y = -(boss.facing ?? boss.rotation ?? 0);
+    // the sim keeps its facing equal to its rotation: drawn interpolated
+    const facing = boss.facing ?? boss.rotation;
+    const drawn = facing === boss.rotation ? poseOf(boss).rotation : facing;
+    view.object.rotation.y = -(drawn ?? 0);
     const open = 1 - clamp01(boss.shieldUp ?? 1);
     const swing = GATE_SWING * open * open * (3 - 2 * open);
     for (const { pivot, side } of view.doors) pivot.rotation.y = -side * swing;

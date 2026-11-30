@@ -8,6 +8,7 @@
 // from any angle: trails, bolts, arcs and beams are camera-facing tubes,
 // rings are tori; blades and missile casings are matte (weaponBodies.js).
 
+import { poseOf } from '../../core/interpolation.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ION_TRAIL_GAP } from '../../data/constants/gameplay.js';
 import { WEAPON_APEX, WEAPON_EVOLUTIONS } from '../../data/weapons.js';
@@ -157,14 +158,15 @@ function pushStatic(ribbons, enemy, rgb, white, strength) {
   const h = STATIC_H + r * STATIC_RISE;
   const strike = Math.floor(staticFrame / STATIC_FRAMES);
   const id = (hashId(enemy.id) % 9973) * 0.37 + strike * 1.618;
+  const at = poseOf(enemy);
   for (let a = 0; a < STATIC_ARCS; a += 1) {
     const seed = id + a * 5.3;
     const angle = glint(seed, 1) * Math.PI * 2;
     const from = r * (0.15 + 0.55 * glint(seed, 2));
     const run = angle + Math.PI * (0.35 + 0.3 * glint(seed, 3));
     const step = (r * (0.5 + 0.4 * glint(seed, 4))) / (STATIC_KINKS - 1);
-    let x = enemy.x + Math.cos(angle) * from;
-    let y = enemy.y + Math.sin(angle) * from;
+    let x = at.x + Math.cos(angle) * from;
+    let y = at.y + Math.sin(angle) * from;
     for (let k = 0; k < STATIC_KINKS; k += 1) {
       const kink = (glint(seed, 5 + k) - 0.5) * r * 0.35;
       ribbons.px[k] = x - Math.sin(run) * kink;
@@ -735,11 +737,12 @@ function mirrorShards(THREE, combat, batches) {
     // the rock it came from
     const len = Math.min(14 + 26 * k, 0.6 * speed * flung.age);
     if (len < 2) return;
+    const at = poseOf(enemy);
     ribbons.streak(
-      enemy.x - ux * (r + len),
-      enemy.y - uy * (r + len),
-      enemy.x - ux * r,
-      enemy.y - uy * r,
+      at.x - ux * (r + len),
+      at.y - uy * (r + len),
+      at.x - ux * r,
+      at.y - uy * r,
       ARC_H,
       tail,
       4,
@@ -749,9 +752,9 @@ function mirrorShards(THREE, combat, batches) {
       const back = r + len * (0.2 + 0.25 * j);
       const side = (glint(flung.seed, j) - 0.5) * 8;
       glow.push(
-        enemy.x - ux * back - uy * side,
+        at.x - ux * back - uy * side,
         ARC_H,
-        enemy.y - uy * back + ux * side,
+        at.y - uy * back + ux * side,
         head,
         2.5,
         0.7 * k * glint(j, flung.seed + 1),

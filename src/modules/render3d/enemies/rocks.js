@@ -4,6 +4,7 @@
 // Dense Fog's fade and the baked surface maps' quality toggle.
 
 import { PALETTE } from '../../../data/constants/palette.js';
+import { poseOf } from '../../../core/interpolation.js';
 import { createAsteroidGeometry, createSeededRandom } from '../asteroidMesh.js';
 import { bakeRockMaps } from '../bakedMaps.js';
 import { colorOf } from '../batches.js';
@@ -414,7 +415,8 @@ export function createRockViews(kit) {
     if (look.nearRate) {
       const target = enemy.system?.getCachedPlayer?.()?.position;
       if (target) {
-        const distance = Math.hypot(target.x - enemy.x, target.y - enemy.y);
+        const at = poseOf(enemy);
+        const distance = Math.hypot(target.x - at.x, target.y - at.y);
         const near = clamp01(
           (PARASITE_FAR - distance) / (PARASITE_FAR - PARASITE_NEAR)
         );
@@ -431,7 +433,7 @@ export function createRockViews(kit) {
     }
     const { object, look } = view;
     object.scale.setScalar((enemy.radius || 12) * ROCK_SCALE);
-    object.rotation.y = -(enemy.rotation || 0);
+    object.rotation.y = -(poseOf(enemy).rotation || 0);
     object.rotation.x = view.spinPhase + time * view.spinRate;
     object.rotation.z = view.lean;
     const dt = view.lastTime === null ? 0 : Math.max(0, time - view.lastTime);

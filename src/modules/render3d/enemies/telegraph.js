@@ -15,6 +15,7 @@
 // flight.
 
 import { PALETTE } from '../../../data/constants/palette.js';
+import { poseOf } from '../../../core/interpolation.js';
 import { HALF_H, HALF_W, colorOf } from '../batches.js';
 import { ZONE, createTelegraphLook } from './telegraphLook.js';
 
@@ -192,8 +193,11 @@ export function createTelegraphs(kit) {
     const progress = Math.min(1, Math.max(0, 1 - t.timer / duration));
     const pulse = 0.5 + 0.5 * Math.sin(progress * Math.PI * 6);
     const r = Math.max(20, radius);
-    const ox = Number.isFinite(t.x) ? t.x : boss.x;
-    const oy = Number.isFinite(t.y) ? t.y : boss.y;
+    // a telegraph with no origin of its own starts at the drawn boss; one
+    // with its own is a field point, and its parts are field points too
+    const at = poseOf(boss);
+    const ox = Number.isFinite(t.x) ? t.x : at.x;
+    const oy = Number.isFinite(t.y) ? t.y : at.y;
     parts.group.position.set(ox - HALF_W, 1, oy - HALF_H);
     // beams are placed on the field, not turned with the telegraph
     const chorus = t.type === 'chorus' || t.type === 'eject';
@@ -317,8 +321,9 @@ export function createTelegraphs(kit) {
           : t.timer <= 0;
     let gain = live ? RING_GAIN[1] : RING_GAIN[0] * (0.6 + 0.4 * progress);
     if (t.type === 'lane' && live) {
+      const at = poseOf(boss);
       const ran =
-        (boss.x - t.x) * Math.cos(t.angle) + (boss.y - t.y) * Math.sin(t.angle);
+        (at.x - t.x) * Math.cos(t.angle) + (at.y - t.y) * Math.sin(t.angle);
       gain *= Math.max(0, 1 - ran / (2 * r));
     }
     const radius = r * (live ? 1.18 : 1.3 - 0.12 * progress);
@@ -349,8 +354,10 @@ export function createTelegraphs(kit) {
   // where it charges; while it winds up they light out from the boss, as it
   // runs the stretch behind it dims.
   function updateLane(parts, t, boss, length, progress) {
+    // the front runs with the boss as drawn
+    const at = poseOf(boss);
     const ran =
-      (boss.x - t.x) * Math.cos(t.angle) + (boss.y - t.y) * Math.sin(t.angle);
+      (at.x - t.x) * Math.cos(t.angle) + (at.y - t.y) * Math.sin(t.angle);
     danger.beam(parts.lane, {
       x: 0,
       y: 0,

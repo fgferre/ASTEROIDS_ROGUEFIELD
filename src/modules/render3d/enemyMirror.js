@@ -18,6 +18,7 @@
 // the toolkit.
 
 import { IS_DEV } from '../../core/env.js';
+import { poseOf } from '../../core/interpolation.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ELITE_AFFIXES } from '../../data/enemies/affixes.js';
 import { getContent, listContent } from '../../content/registry.js';
@@ -146,7 +147,7 @@ function turnBetween(from, to) {
  * view's velocity from the frame before, so call it before storing this one.
  */
 export function hullHeading(view, enemy, time) {
-  const want = enemy.rotation || 0;
+  const want = poseOf(enemy).rotation || 0;
   const vx = enemy.vx || 0;
   const vy = enemy.vy || 0;
   if (view.headingId !== view.id) {
@@ -873,7 +874,8 @@ export class EnemyMirror {
       view.stamp = this.frame;
       view.radius = enemy.radius || 12;
       const { object } = view;
-      object.position.set(enemy.x - HALF_W, 0, enemy.y - HALF_H);
+      const at = poseOf(enemy);
+      object.position.set(at.x - HALF_W, 0, at.y - HALF_H);
       const flash = enemy.getHitFlash();
       if (kind === 'asteroid') {
         this.rockViews.updateRock(view, enemy, time, flash);
