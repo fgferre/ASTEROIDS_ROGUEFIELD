@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { field, setField } from '../core/field.js';
 import { debugLog } from '../core/debugLogging.js';
 import { DEFAULT_HULL_ID, getShipModelById } from '../data/shipModels.js';
 import { bossRushStage } from '../data/layers.js';
@@ -452,6 +452,9 @@ export default class GameSessionService {
     // New Mission keeping the last mode (the undefined options, read against
     // the last mode), an armed replay winning over the mode picked (above).
     this.runEnd.mode = runModeFor(picked, this.mode);
+    // The arena (core/field.js) is set here, before anything reads it: today's
+    // for every run, until a stage declares its own through the run's mode.
+    setField();
     const difficulty = resolveService('difficulty', this.services);
     const seed = difficulty.beginRun({ mode: this.mode });
     this.state.randomSeed = seed;
@@ -662,8 +665,8 @@ export default class GameSessionService {
             : player && player.position
               ? { ...player.position }
               : {
-                  x: GAME_WIDTH / 2,
-                  y: GAME_HEIGHT / 2,
+                  x: field.halfWidth,
+                  y: field.halfHeight,
                 };
 
         if (effects && typeof effects.createEpicShipExplosion === 'function') {

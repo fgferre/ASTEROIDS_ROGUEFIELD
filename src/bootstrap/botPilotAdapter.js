@@ -12,7 +12,7 @@ import {
   GLIDE_SPEED_SCALE,
 } from '../data/constants/physics.js';
 import { RETRO_SHARE } from '../modules/player/flight.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import { FIXED_STEP_SECONDS, createFixedStepper } from '../core/fixedStep.js';
 import { createBotPilot, pickCard } from './botPilot.js';
 
@@ -242,8 +242,8 @@ export function readWorld(services, time, memory = new WeakMap()) {
   }
   return {
     time,
-    width: GAME_WIDTH,
-    height: GAME_HEIGHT,
+    width: field.width,
+    height: field.height,
     ship,
     movers,
     zones,

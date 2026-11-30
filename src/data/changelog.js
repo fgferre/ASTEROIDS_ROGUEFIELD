@@ -35,6 +35,7 @@ export const NEXT = {
     "The menu's own 3D picture stopped paying for three things nobody sees. It no longer asks the browser for a multisampled canvas (its last pass already smooths the edges, so the extra samples only held memory). While a run is on, it gives back the four baked nebula maps it kept (about 29 MB of graphics memory); they bake again when the menu returns. And it no longer builds the ten sectors' places, which the opening never shows. The menu's three shots, frozen and rendered before and after: not one pixel differs. The game does the same with the middle nebula's maps when Quality falls to Low after starting higher.",
     "The dust clouds' shape atlas is one byte a texel, not four: it only ever carried one value.",
     "The menu's rocks take their surface relief from the game's own bake: the menu used to bake a second set with a seed of its own, for no reason anyone wrote down. Same rocks, same shapes and places; only where the small craters and creases fall on them changed (shown to Felipe side by side, 30/11). One bake less at loading.",
+    "The simulation no longer assumes the arena is 800 by 600 and wraps around: outside the 3D drawing, every reader asks one description of the field (its size and its kind of edge), and the HUD's screen size and the camera's view have names of their own. Every value is today's, so nothing plays differently: the reference matches come out byte for byte the same. It is the first step toward stages of any size, with walls or wrapping.",
   ],
 };
 

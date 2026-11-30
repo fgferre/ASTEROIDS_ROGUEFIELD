@@ -15,7 +15,7 @@ import {
   EXPLOSION_SIZE_BY_ENEMY_TYPE,
 } from '../../data/audio/explosions.js';
 import { SAMPLE_CUES, SAMPLE_PLAYBACK } from '../../data/audio/samples.js';
-import { GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { getContent } from '../../content/registry.js';
 import { createBatchedCues } from './sfx/batched.js';
 import { createExplosionCues } from './sfx/explosions.js';
@@ -81,10 +81,10 @@ export function resolveExplosionSize(payload = {}) {
  * half a screen away reaches the ±AUDIO_STEREO_PAN_MAX edge. Centred when the
  * source position is unknown.
  */
-export function resolveStereoPan(sourceX, listenerX = GAME_WIDTH / 2) {
+export function resolveStereoPan(sourceX, listenerX = field.halfWidth) {
   if (!Number.isFinite(sourceX)) return 0;
-  const reference = Number.isFinite(listenerX) ? listenerX : GAME_WIDTH / 2;
-  const offset = (sourceX - reference) / (GAME_WIDTH / 2);
+  const reference = Number.isFinite(listenerX) ? listenerX : field.halfWidth;
+  const offset = (sourceX - reference) / field.halfWidth;
   return Math.max(-1, Math.min(1, offset)) * AUDIO_STEREO_PAN_MAX;
 }
 

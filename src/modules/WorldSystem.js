@@ -1,5 +1,5 @@
 import { BaseSystem } from '../core/BaseSystem.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import { familyForm } from '../data/weapons.js';
 
 const WORLD_SERVICE_MAP = {
@@ -98,7 +98,7 @@ class WorldSystem extends BaseSystem {
   }
 
   getBounds() {
-    return { width: GAME_WIDTH, height: GAME_HEIGHT };
+    return { width: field.width, height: field.height };
   }
 
   update() {

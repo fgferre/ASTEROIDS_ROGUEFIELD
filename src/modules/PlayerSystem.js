@@ -1,6 +1,7 @@
 // src/modules/PlayerSystem.js
 import { BaseSystem } from '../core/BaseSystem.js';
-import { GAME_HEIGHT, GAME_WIDTH, SHIP_SIZE } from '../core/GameConstants.js';
+import { SHIP_SIZE } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import shipModels from '../data/shipModels.js';
 import { HullArt } from './player/hullArt.js';
 import { computeHullMetrics, getHullThrusterPort } from './player/hullShape.js';
@@ -59,8 +60,8 @@ class PlayerSystem extends BaseSystem {
     this.aimPoint = null;
     // Right-stick direction (unit) while it is held past GAMEPAD_AIM_ENGAGE.
     this.aimStick = null;
-    const startX = Number.isFinite(position?.x) ? position.x : GAME_WIDTH / 2;
-    const startY = Number.isFinite(position?.y) ? position.y : GAME_HEIGHT / 2;
+    const startX = Number.isFinite(position?.x) ? position.x : field.halfWidth;
+    const startY = Number.isFinite(position?.y) ? position.y : field.halfHeight;
 
     // === APENAS MOVIMENTO E POSIÇÃO ===
     this.position = { x: startX, y: startY };
@@ -532,11 +533,12 @@ class PlayerSystem extends BaseSystem {
     this.position.x += this.velocity.vx * deltaTime;
     this.position.y += this.velocity.vy * deltaTime;
 
-    // Screen wrapping
-    if (this.position.x < 0) this.position.x = GAME_WIDTH;
-    if (this.position.x > GAME_WIDTH) this.position.x = 0;
-    if (this.position.y < 0) this.position.y = GAME_HEIGHT;
-    if (this.position.y > GAME_HEIGHT) this.position.y = 0;
+    // Screen wrapping (a walled field is not built yet: only 'wrap' exists)
+    if (field.edges !== 'wrap') return;
+    if (this.position.x < 0) this.position.x = field.width;
+    if (this.position.x > field.width) this.position.x = 0;
+    if (this.position.y < 0) this.position.y = field.height;
+    if (this.position.y > field.height) this.position.y = 0;
   }
 
   // === UTILITÁRIOS ===
@@ -873,8 +875,8 @@ class PlayerSystem extends BaseSystem {
 
     this.resetStats();
     this.position = {
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT / 2,
+      x: field.halfWidth,
+      y: field.halfHeight,
     };
     this.velocity = { vx: 0, vy: 0 };
     this.angle = 0;

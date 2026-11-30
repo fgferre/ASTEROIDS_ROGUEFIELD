@@ -5,11 +5,8 @@
 // enemy shots hit the player, and returns spent ones to the pool. CombatSystem
 // owns it, ticks it after shooting, then resolves the player shots' hits.
 
-import {
-  GAME_HEIGHT,
-  GAME_WIDTH,
-  BULLET_SIZE,
-} from '../../core/GameConstants.js';
+import { BULLET_SIZE } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { GamePools } from '../../core/GamePools.js';
 import { GameDebugLogger } from '../../utils/dev/GameDebugLogger.js';
 import {
@@ -384,8 +381,8 @@ export class Projectiles {
 
   resolveEnemyProjectileLifetime(speed) {
     if (Number.isFinite(speed) && speed > 0) {
-      const width = Number.isFinite(GAME_WIDTH) ? GAME_WIDTH : 0;
-      const height = Number.isFinite(GAME_HEIGHT) ? GAME_HEIGHT : 0;
+      const width = field.width;
+      const height = field.height;
       const diagonal = Math.sqrt(width * width + height * height);
 
       if (diagonal > 0) {
@@ -402,8 +399,8 @@ export class Projectiles {
     }
 
     const physics = this.physics();
-    const gameWidth = Number.isFinite(GAME_WIDTH) ? GAME_WIDTH : Infinity;
-    const gameHeight = Number.isFinite(GAME_HEIGHT) ? GAME_HEIGHT : Infinity;
+    const gameWidth = field.width;
+    const gameHeight = field.height;
     const defaultBulletRadius = Number.isFinite(BULLET_SIZE) ? BULLET_SIZE : 0;
 
     const playerAlive =
@@ -670,9 +667,9 @@ export class Projectiles {
         : 0;
       const isOffscreen =
         bullet.x < 0 ||
-        bullet.x > GAME_WIDTH ||
+        bullet.x > field.width ||
         bullet.y < 0 ||
-        bullet.y > GAME_HEIGHT;
+        bullet.y > field.height;
 
       if (isOffscreen) {
         bullet.offscreenTimer =
@@ -687,9 +684,9 @@ export class Projectiles {
 
       const outOfBounds =
         bullet.x < -offscreenMargin ||
-        bullet.x > GAME_WIDTH + offscreenMargin ||
+        bullet.x > field.width + offscreenMargin ||
         bullet.y < -offscreenMargin ||
-        bullet.y > GAME_HEIGHT + offscreenMargin;
+        bullet.y > field.height + offscreenMargin;
 
       if (outOfBounds) {
         bullet.life = 0;

@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
@@ -118,8 +118,8 @@ export class SentinelInterdictor extends BossEnemy {
     this.subtitle = INTERDICTOR.subtitle;
     this.movementStrategy = 'linear';
     this.aimAngle = Math.atan2(
-      GAME_HEIGHT / 2 - this.y,
-      GAME_WIDTH / 2 - this.x
+      field.halfHeight - this.y,
+      field.halfWidth - this.x
     );
     this.gridTimer = this.cycle().drift;
     this.emitters = DOCKS.map(() => ({
@@ -263,7 +263,7 @@ export class SentinelInterdictor extends BossEnemy {
       const mx = (s.x1 + s.x2) / 2;
       const my = (s.y1 + s.y2) / 2;
       // never on the field's edge: out by it, the ship wraps across the field
-      if (mx <= 0 || my <= 0 || mx >= GAME_WIDTH || my >= GAME_HEIGHT) return;
+      if (mx <= 0 || my <= 0 || mx >= field.width || my >= field.height) return;
       const mid = Math.hypot(mx - this.x, my - this.y);
       if (mid < near) {
         near = mid;
@@ -316,8 +316,8 @@ export class SentinelInterdictor extends BossEnemy {
   placeCage(at, size) {
     const half = size / 2;
     const fit = (p) => ({
-      x: clamp(p.x, half, GAME_WIDTH - half),
-      y: clamp(p.y, half, GAME_HEIGHT - half),
+      x: clamp(p.x, half, field.width - half),
+      y: clamp(p.y, half, field.height - half),
     });
     const plain = fit(at);
     const dx = at.x - this.x;

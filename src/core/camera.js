@@ -1,7 +1,7 @@
-// Game camera (docs/NORTE.md §2 "Câmera"): frames the 800×600 logical field
-// at a zoom on a screen of any aspect. The view never outgrows the field and
-// is clamped to it, so nothing past the edges (and no wrap seam) is ever
-// visible. The renderer tells it how far its tilted shot really reaches
+// Game camera (docs/NORTE.md §2 "Câmera"): frames the field (core/field.js,
+// read when the camera is made) at a zoom on a screen of any aspect. The
+// view never outgrows the field and is clamped to it, so nothing past the
+// edges (and no wrap seam) is ever visible. The renderer tells it how far its tilted shot really reaches
 // (setReach); headless, the flat view is the shot.
 //
 // Modes: 'dynamic' (default) hands the shot to the camera director
@@ -21,7 +21,8 @@ import {
   MOMENTS,
 } from './cameraDirector.js';
 import { IS_DEV } from './env.js';
-import { GAME_HEIGHT, GAME_WIDTH, SHIP_MAX_SPEED } from './GameConstants.js';
+import { field } from './field.js';
+import { SHIP_MAX_SPEED } from './GameConstants.js';
 
 export const CAMERA_ZOOM = 1.3;
 const DEAD_ZONE_HALF_WIDTH = 30;
@@ -133,8 +134,8 @@ function outsideDeadZone(delta, half) {
 
 export function createCamera({
   zoom = CAMERA_ZOOM,
-  fieldWidth = GAME_WIDTH,
-  fieldHeight = GAME_HEIGHT,
+  fieldWidth = field.width,
+  fieldHeight = field.height,
 } = {}) {
   let enabled = true;
   let mode = 'dynamic';

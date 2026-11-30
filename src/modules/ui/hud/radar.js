@@ -6,7 +6,7 @@
 // range and in the camera's view, the rim markers and crowds beyond the
 // range, the blip budget and the calm / threat / Warden mode.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import RandomService from '../../../core/RandomService.js';
 import { CASTER_SHELL_RADIUS } from '../../../content/enemies/caster.js';
 
@@ -30,7 +30,6 @@ const HAZE_MAX = 16;
 // Sensor Jam: noise dots instead of contacts, re-rolled every RADAR_NOISE_MS.
 const RADAR_NOISE_DOTS = 28;
 const RADAR_NOISE_MS = 90;
-const FIELD = Object.freeze({ width: GAME_WIDTH, height: GAME_HEIGHT });
 // Kept first when the budget is short: lower first, then the nearest.
 const RANK = {
   herald: 0,
@@ -248,7 +247,7 @@ export function buildRadarState(input, memory) {
   }
 
   const mode = radarMode(memory, { warden, threat, now });
-  const state = { range, jammed: input.jammed, mode, ship, field: FIELD, view };
+  const state = { range, jammed: input.jammed, mode, ship, field, view };
   if (input.jammed) {
     state.blips = noise(memory, now);
     state.haze = [];

@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { lerp } from '../../utils/mathHelpers.js';
 import { ORB_SPATIAL_NEIGHBOURS } from './OrbField.js';
 import { getOrbConfig } from './orbClasses.js';
@@ -27,8 +27,8 @@ export class OrbSpacing {
       return;
     }
 
-    const width = Number.isFinite(GAME_WIDTH) ? GAME_WIDTH : 0;
-    const height = Number.isFinite(GAME_HEIGHT) ? GAME_HEIGHT : 0;
+    const width = field.width;
+    const height = field.height;
     if (width <= 0 || height <= 0) {
       return;
     }

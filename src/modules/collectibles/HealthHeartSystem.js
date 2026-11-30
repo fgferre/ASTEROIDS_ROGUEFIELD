@@ -12,7 +12,7 @@ import {
   resolveService,
 } from '../../core/serviceUtils.js';
 import { debugLog } from '../../core/debugLogging.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import RandomService from '../../core/RandomService.js';
 import { clamp } from '../../utils/mathHelpers.js';
 import HealthHeart from './HealthHeart.js';
@@ -104,8 +104,8 @@ export class HealthHeartSystem {
   spawnHeart(x, y, options = {}) {
     const margin = this.collectionRadius;
     const heart = new HealthHeart(
-      clamp(x, margin, GAME_WIDTH - margin),
-      clamp(y, margin, GAME_HEIGHT - margin),
+      clamp(x, margin, field.width - margin),
+      clamp(y, margin, field.height - margin),
       options
     );
     this.hearts.push(heart);

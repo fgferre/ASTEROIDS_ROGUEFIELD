@@ -36,6 +36,7 @@ import {
   stageMarkup,
 } from './editorView.js';
 import { getEditorCss } from './editorStyles.js';
+import { HUD_HEIGHT, HUD_WIDTH } from '../../../../core/viewport.js';
 import { createIcons } from '../../icons.js';
 import { mountThumb, pushFeedSample, wardenSample } from './editorThumbs.js';
 import {
@@ -399,8 +400,8 @@ export class HudEditor {
       const ship =
         this.hud().slotState('hull-ring')?.ship ??
         this.hud().slotState('recharges')?.ship;
-      const cx = ship ? (ship.x / 800) * view.width : view.width / 2;
-      const cy = ship ? (ship.y / 600) * view.height : view.height / 2;
+      const cx = ship ? (ship.x / HUD_WIDTH) * view.width : view.width / 2;
+      const cy = ship ? (ship.y / HUD_HEIGHT) * view.height : view.height / 2;
       const r = SHIP_RING * u;
       if (item.slot === 'hull-ring') {
         return { left: cx - r, top: cy - r, width: 2 * r, height: 2 * r };

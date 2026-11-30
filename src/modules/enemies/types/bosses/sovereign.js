@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
 import { driftToCentre } from '../../boss/drift.js';
@@ -94,7 +94,10 @@ export class Sovereign extends BossEnemy {
     this.minionTypes = SOV.minionTypes.filter((type) =>
       this.minionTypes.includes(type)
     );
-    this.facing = Math.atan2(GAME_HEIGHT / 2 - this.y, GAME_WIDTH / 2 - this.x);
+    this.facing = Math.atan2(
+      field.halfHeight - this.y,
+      field.halfWidth - this.x
+    );
     this.sovTimer = this.cycle().protectWindup;
     return this;
   }

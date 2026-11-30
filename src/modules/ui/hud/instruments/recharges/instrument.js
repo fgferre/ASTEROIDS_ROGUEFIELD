@@ -7,6 +7,8 @@
 // recharging and for a 0.5 s pulse when it is ready again (reduced motion:
 // held full for that 0.5 s, no pulse).
 
+import { HUD_HEIGHT, HUD_WIDTH } from '../../../../../core/viewport.js';
+
 const SIZE = 140;
 const DASH_R = 50;
 const SHIELD_R = 57;
@@ -86,7 +88,7 @@ export default {
 
   update({ now, ship, dash, shield }) {
     const at = ship
-      ? `${((ship.x / 800) * 100).toFixed(2)}%|${((ship.y / 600) * 100).toFixed(2)}%`
+      ? `${((ship.x / HUD_WIDTH) * 100).toFixed(2)}%|${((ship.y / HUD_HEIGHT) * 100).toFixed(2)}%`
       : null;
     if (at !== this.at) {
       this.at = at;

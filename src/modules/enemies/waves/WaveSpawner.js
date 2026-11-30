@@ -6,7 +6,7 @@
  * formation's points), the size of a rock, and the wave's spawn pacing.
  */
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import RandomService from '../../../core/RandomService.js';
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
 import { clamp } from '../../../utils/mathHelpers.js';
@@ -191,8 +191,8 @@ export class WaveSpawner {
       world && typeof world.getBounds === 'function'
         ? world.getBounds()
         : {
-            width: GAME_WIDTH || 800,
-            height: GAME_HEIGHT || 600,
+            width: field.width,
+            height: field.height,
           };
     const player = this.enemySystem.getCachedPlayer();
     const playerSnapshot = this.enemySystem.getPlayerPositionSnapshot(player);
@@ -446,8 +446,8 @@ export class WaveSpawner {
   formationPoints(formation, count) {
     const world = this.enemySystem?.getCachedWorld?.();
     const bounds = world?.getBounds?.() || {
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
+      width: field.width,
+      height: field.height,
     };
     const ship = this.enemySystem.getPlayerPositionSnapshot(
       this.enemySystem.getCachedPlayer()
@@ -475,8 +475,8 @@ export class WaveSpawner {
     safeDistance,
     random = this.waveRandom.getRandomScope('spawn')
   ) {
-    const width = bounds?.width || GAME_WIDTH || 800;
-    const height = bounds?.height || GAME_HEIGHT || 600;
+    const width = bounds?.width || field.width;
+    const height = bounds?.height || field.height;
     const horizontalMargin = Math.max(40, Math.floor(width * 0.075));
     const verticalMargin = Math.max(40, Math.floor(height * 0.075));
     const spawnRandom = this.waveRandom.resolveScopedRandom(
@@ -576,8 +576,8 @@ export class WaveSpawner {
     bounds,
     random = this.waveRandom.getRandomScope('spawn')
   ) {
-    const width = bounds?.width || GAME_WIDTH || 800;
-    const height = bounds?.height || GAME_HEIGHT || 600;
+    const width = bounds?.width || field.width;
+    const height = bounds?.height || field.height;
     const horizontalMargin = Math.max(40, Math.floor(width * 0.25));
     const verticalMargin = Math.max(40, Math.floor(height * 0.25));
     const spawnRandom = this.waveRandom.resolveScopedRandom(
@@ -615,8 +615,8 @@ export class WaveSpawner {
       return false;
     }
 
-    const width = bounds?.width || GAME_WIDTH || 800;
-    const height = bounds?.height || GAME_HEIGHT || 600;
+    const width = bounds?.width || field.width;
+    const height = bounds?.height || field.height;
 
     const minX = 0 - extraMargin;
     const maxX = width + extraMargin;
@@ -702,8 +702,8 @@ export class WaveSpawner {
     worldBounds,
     random = this.waveRandom.getRandomScope('spawn')
   ) {
-    const width = worldBounds?.width || GAME_WIDTH || 800;
-    const height = worldBounds?.height || GAME_HEIGHT || 600;
+    const width = worldBounds?.width || field.width;
+    const height = worldBounds?.height || field.height;
     const margin =
       typeof ASTEROID_EDGE_SPAWN_MARGIN === 'number'
         ? ASTEROID_EDGE_SPAWN_MARGIN
@@ -783,8 +783,8 @@ export class WaveSpawner {
    * edge farthest from the player.
    */
   calculateSurgeEdge(bounds, player) {
-    const width = bounds?.width || GAME_WIDTH || 800;
-    const height = bounds?.height || GAME_HEIGHT || 600;
+    const width = bounds?.width || field.width;
+    const height = bounds?.height || field.height;
     const px = Number.isFinite(player?.x) ? player.x : width / 2;
     const py = Number.isFinite(player?.y) ? player.y : height / 2;
 
@@ -811,8 +811,8 @@ export class WaveSpawner {
    * (they drift in), support enemies just inside it.
    */
   calculateSurgePosition(bounds, edge, isAsteroid, random) {
-    const width = bounds?.width || GAME_WIDTH || 800;
-    const height = bounds?.height || GAME_HEIGHT || 600;
+    const width = bounds?.width || field.width;
+    const height = bounds?.height || field.height;
     const depth = isAsteroid ? -ASTEROID_EDGE_SPAWN_MARGIN : SURGE_INSET;
     const length =
       edge.side === 'top' || edge.side === 'bottom' ? width : height;

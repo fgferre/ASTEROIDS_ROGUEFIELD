@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import {
   HERALD_FIELD_MARGIN,
   HERALD_KINDS,
@@ -183,11 +183,11 @@ export class Herald extends BaseEnemy {
     this.orbitAngle = (this.orbitAngle + orbitSpeed * deltaTime) % TAU;
     const px = clampToField(
       target.x + Math.cos(this.orbitAngle) * orbitDistance,
-      GAME_WIDTH
+      field.width
     );
     const py = clampToField(
       target.y + Math.sin(this.orbitAngle) * orbitDistance,
-      GAME_HEIGHT
+      field.height
     );
     const dx = px - this.x;
     const dy = py - this.y;
@@ -255,8 +255,8 @@ export class Herald extends BaseEnemy {
     const angle = this.random.range(0, TAU);
     const { blinkDistance } = this.data;
     return {
-      x: clampToField(this.x + Math.cos(angle) * blinkDistance, GAME_WIDTH),
-      y: clampToField(this.y + Math.sin(angle) * blinkDistance, GAME_HEIGHT),
+      x: clampToField(this.x + Math.cos(angle) * blinkDistance, field.width),
+      y: clampToField(this.y + Math.sin(angle) * blinkDistance, field.height),
     };
   }
 

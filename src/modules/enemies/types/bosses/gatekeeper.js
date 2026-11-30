@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { angleBetween } from '../../base/frontalShield.js';
 import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
@@ -18,8 +18,8 @@ const wrapAngle = (angle) => {
 function roomAhead(x, y, ux, uy, margin) {
   let room = Infinity;
   for (const [p, u, size] of [
-    [x, ux, GAME_WIDTH],
-    [y, uy, GAME_HEIGHT],
+    [x, ux, field.width],
+    [y, uy, field.height],
   ]) {
     if (u > 1e-6) room = Math.min(room, (size - margin - p) / u);
     else if (u < -1e-6) room = Math.min(room, (margin - p) / u);
@@ -62,7 +62,10 @@ export class SentinelGatekeeper extends BossEnemy {
     this.bossKind = 'gatekeeper';
     this.tier = GATE.tier;
     this.subtitle = GATE.subtitle;
-    this.facing = Math.atan2(GAME_HEIGHT / 2 - this.y, GAME_WIDTH / 2 - this.x);
+    this.facing = Math.atan2(
+      field.halfHeight - this.y,
+      field.halfWidth - this.x
+    );
     this.rotation = this.facing;
     this.gateTimer = this.cycle().drift;
     return this;

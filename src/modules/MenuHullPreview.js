@@ -24,7 +24,6 @@ import {
   HULL_SPECULAR_CAP_GLSL,
   NOZZLE_HEIGHT,
   VISUAL_SCALE,
-  buildHullEnvironment,
   buildHullModel,
   buildSensorGlass,
   buildTurret,
@@ -32,7 +31,6 @@ import {
   hullTones,
   seatTurret,
   throatGeometry,
-  useHullEnvironment,
 } from './render3d/hullModel.js';
 import * as hullLivery from './render3d/hullLivery.js';
 
@@ -48,8 +46,6 @@ const REST_ANGLE = 0.7;
 // Share of the stage box the hull may fill at its widest turn (12 % margin).
 const FILL = 0.88;
 const PLUME_LENGTH = 3.5;
-// The hull's reflection sky's strength here, against the game's (useSky).
-const MENU_SKY = 0.35;
 // Studio light: view-space direction (upper left, toward the viewer) and
 // strength, added to the hull's own shading only.
 const STUDIO_GLSL = 'vec3(-0.45, 0.7, 0.55)';
@@ -140,6 +136,10 @@ export class MenuHullPreview {
       // A locked hull: one flat dark tone, no glow or plume.
       silhouette: new THREE.MeshBasicMaterial({ color: SILHOUETTE_COLOR }),
     };
+    // What mirrors the hull's own reflection sky, as in the game (the
+    // opening dresses them: render3d/renderSetup.js buildSkies); not the
+    // turret: its dome mirrored the softboxes vivid blue (22/11).
+    this.skyMaterials = [...this.materials.hull, this.materials.canopy];
     this.hullId = null;
     this.silhouette = false;
     this.hull = null;
@@ -166,30 +166,6 @@ export class MenuHullPreview {
     }
     this.hull = this.build(getShipModelById(hullId));
     this.spin.add(this.hull);
-  }
-
-  /**
-   * The hull's own reflection sky (hullModel.js), as in the game, from the
-   * menu's `renderer` (its own generator), and again after a lost context,
-   * inside `seeded` (three names what it builds with Math.random).
-   */
-  useSky(renderer, seeded) {
-    const { hull, canopy } = this.materials;
-    // not the turret: its dome mirrored the softboxes vivid blue (22/11)
-    const materials = [...hull, canopy];
-    // the menu draws without tone mapping: the sky at the game's strength
-    // burned to white (22/11)
-    materials.forEach((material) => (material.envMapIntensity *= MENU_SKY));
-    const dress = () => {
-      hull[0].envMap?.dispose();
-      const pmrem = new this.THREE.PMREMGenerator(renderer);
-      useHullEnvironment(materials, buildHullEnvironment(this.THREE, pmrem));
-      pmrem.dispose();
-    };
-    dress();
-    renderer.domElement.addEventListener('webglcontextrestored', () =>
-      seeded(dress)
-    );
   }
 
   build(definition) {

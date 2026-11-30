@@ -8,6 +8,8 @@ import * as AsteroidConfigs from '../data/enemies/asteroid-configs.js';
 import * as BossConfigs from '../data/enemies/boss.js';
 
 // === DIMENSÕES DO JOGO ===
+// Read only by render3d now: the arena is core/field.js, the HUD's screen
+// space HUD_WIDTH/HUD_HEIGHT (core/viewport.js).
 export const GAME_WIDTH = 800;
 export const GAME_HEIGHT = 600;
 export const DEFAULT_SAFE_SPAWN_DISTANCE = 300;

@@ -1,8 +1,5 @@
-import {
-  GAME_HEIGHT,
-  GAME_WIDTH,
-  SHIP_SIZE,
-} from '../../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { ASTEROID_EDGE_SPAWN_MARGIN } from '../../../data/constants/gameplay.js';
 import { clamp, lerp } from '../../../utils/mathHelpers.js';
 import {
@@ -11,11 +8,12 @@ import {
 } from '../../../utils/vectorHelpers.js';
 import { requireRandom } from '../../../utils/randomHelpers.js';
 
-const DEFAULT_BOUNDS = Object.freeze({
+// The whole field, read when used: the field can change between runs.
+const fieldBounds = () => ({
   left: 0,
   top: 0,
-  right: GAME_WIDTH,
-  bottom: GAME_HEIGHT,
+  right: field.width,
+  bottom: field.height,
 });
 
 const createDefaultStrategies = () => ({
@@ -434,13 +432,14 @@ export class MovementComponent {
   }
 }
 
-export const wrapScreenEdges = (enemy, bounds = DEFAULT_BOUNDS) => {
-  if (!enemy) return;
+export const wrapScreenEdges = (enemy, bounds = fieldBounds()) => {
+  // A walled field is not built yet: only 'wrap' exists.
+  if (!enemy || field.edges !== 'wrap') return;
 
   const left = bounds.left ?? 0;
   const top = bounds.top ?? 0;
-  const right = bounds.right ?? bounds.width ?? GAME_WIDTH;
-  const bottom = bounds.bottom ?? bounds.height ?? GAME_HEIGHT;
+  const right = bounds.right ?? bounds.width ?? field.width;
+  const bottom = bounds.bottom ?? bounds.height ?? field.height;
 
   // Use larger wrap threshold to prevent immediate wrapping after spawn (asteroids spawn at ±80px)
   const wrapThreshold =
@@ -467,7 +466,7 @@ export const wrapScreenEdges = (enemy, bounds = DEFAULT_BOUNDS) => {
 
 const resolveBounds = (worldBounds) => {
   if (!worldBounds) {
-    return DEFAULT_BOUNDS;
+    return fieldBounds();
   }
 
   if (
@@ -487,9 +486,9 @@ const resolveBounds = (worldBounds) => {
   return {
     left: worldBounds.left ?? 0,
     top: worldBounds.top ?? 0,
-    right: worldBounds.right ?? GAME_WIDTH,
-    bottom: worldBounds.bottom ?? GAME_HEIGHT,
-    width: (worldBounds.right ?? GAME_WIDTH) - (worldBounds.left ?? 0),
-    height: (worldBounds.bottom ?? GAME_HEIGHT) - (worldBounds.top ?? 0),
+    right: worldBounds.right ?? field.width,
+    bottom: worldBounds.bottom ?? field.height,
+    width: (worldBounds.right ?? field.width) - (worldBounds.left ?? 0),
+    height: (worldBounds.bottom ?? field.height) - (worldBounds.top ?? 0),
   };
 };

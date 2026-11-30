@@ -5,10 +5,11 @@
 // the HUD's text scale follows the window.
 
 import {
+  HUD_HEIGHT,
+  HUD_WIDTH,
   applyCanvasResolution,
   resolveDevicePixelRatio,
 } from '../../core/viewport.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 
 // The window's share of the HUD scale stops here: a 1080p window is 1.2, the
 // size the instruments are drawn at (--hud-u = 1 there, hudStyles.js).
@@ -87,11 +88,11 @@ export class ViewportScaling {
     }
 
     const width =
-      window.innerWidth || document.documentElement?.clientWidth || GAME_WIDTH;
+      window.innerWidth || document.documentElement?.clientWidth || HUD_WIDTH;
     const height =
       window.innerHeight ||
       document.documentElement?.clientHeight ||
-      GAME_HEIGHT;
+      HUD_HEIGHT;
     const dpr = resolveDevicePixelRatio();
     if (
       !options.force &&
@@ -111,7 +112,7 @@ export class ViewportScaling {
     canvas.style.height = `${height}px`;
 
     // The HUD text scales as it did with the 800×600 box fitted to the window.
-    const fit = Math.min(width / GAME_WIDTH, height / GAME_HEIGHT);
+    const fit = Math.min(width / HUD_WIDTH, height / HUD_HEIGHT);
     this.updateHudScale(Math.min(HUD_FIT_MAX, Math.max(0.82, fit)));
   }
 

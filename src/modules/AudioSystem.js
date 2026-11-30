@@ -28,7 +28,7 @@ import { IS_DEV } from '../core/env.js';
 import RandomService from '../core/RandomService.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { sceneClock } from '../core/sceneClock.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import {
   AUDIO_BIG_MOMENT_DUCK,
   AUDIO_MASTER_LIMITER,
@@ -125,8 +125,8 @@ class AudioSystem extends BaseSystem {
     // Run-following music inputs: the player's position (pan + distance
     // reference for enemy-side cues) and the wave's enemies alive or still to spawn (density proxy:
     // wave-started totalEnemies + enemy-spawned + fragments − enemy-destroyed).
-    this.listenerX = GAME_WIDTH / 2;
-    this.listenerY = GAME_HEIGHT / 2;
+    this.listenerX = field.halfWidth;
+    this.listenerY = field.halfHeight;
     this.runEnemyCount = 0;
 
     // MusicMixer: the run's danger (no sound) that the recorded scores follow.
@@ -1011,8 +1011,8 @@ class AudioSystem extends BaseSystem {
     // Leaving a run (a new one, the menu): no line goes on speaking.
     this.voiceLines.clear();
     this.runEnemyCount = 0;
-    this.listenerX = GAME_WIDTH / 2;
-    this.listenerY = GAME_HEIGHT / 2;
+    this.listenerX = field.halfWidth;
+    this.listenerY = field.halfHeight;
 
     // Re-arm the low-HP edges so the first dip below 25% in the new run ducks.
     this.lowHealthWarning = false;
