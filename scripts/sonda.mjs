@@ -21,7 +21,7 @@
  *                then 20 s of it: worst frame, long tasks, the game
  *                renderer's info, JS heap, sim/draw per frame.
  *  horda         mite, drone and tether at N = 1, 30, 100, 300
- *                (?content=enemies/<id>&count=N&fire=1): calls, triangles,
+ *                (?content=enemies/<id>&count=N, ship not shooting so the N stay alive): calls, triangles,
  *                sim and draw per frame, 5 s each after a 3 s settle.
  *
  * Where the numbers come from (dev builds only; the published game exposes
@@ -68,7 +68,13 @@ const MENU_MS = 10000;
 const RUN_MS = 20000;
 const HORDE_SETTLE_MS = 3000;
 const HORDE_MS = 5000;
-const HORDE_KINDS = ['mite', 'drone', 'tether'];
+// The tether is the content file `mine` (displayName 'Tether'): there is no
+// `enemies/tether`, an unknown id leaves a normal run behind.
+const HORDE_KINDS = [
+  { label: 'mite', id: 'mite' },
+  { label: 'drone', id: 'drone' },
+  { label: 'tether', id: 'mine' },
+];
 const HORDE_COUNTS = [1, 30, 100, 300];
 // Time limits: a stage past its own is reported as timed out, not waited on.
 const LOAD_LIMIT_MS = 240000;
@@ -272,17 +278,16 @@ async function flow(browser, results) {
 }
 
 async function horde(browser, results) {
-  for (const kind of HORDE_KINDS) {
+  for (const { label, id } of HORDE_KINDS) {
     for (const count of HORDE_COUNTS) {
-      const stage = `horda ${kind} x${count}`;
+      const stage = `horda ${label} x${count}`;
       const { context, page } = await openPage(browser);
       try {
         const sample = await withLimit(HORDE_LIMIT_MS, async () => {
           await page.goto(
             address({
-              content: `enemies/${kind}`,
+              content: `enemies/${id}`,
               count: String(count),
-              fire: '1',
             }),
             { waitUntil: 'load' }
           );
@@ -298,7 +303,7 @@ async function horde(browser, results) {
           await page.waitForTimeout(HORDE_MS);
           return readSample(page, 'game-canvas');
         });
-        results.push({ stage, ...sample });
+        results.push({ stage, asked: count, ...sample });
       } catch (error) {
         results.push({ stage, failed: failure(error) });
       } finally {
@@ -365,6 +370,13 @@ try {
 }
 
 console.log(table(results));
+for (const r of results) {
+  if (r.asked !== undefined && r.enemies !== r.asked) {
+    console.log(
+      `AVISO: ${r.stage}: pedidos ${r.asked}, vivos ${count(r.enemies)} (limite do jogo ou cena que nao montou): a linha nao mede ${r.asked}.`
+    );
+  }
+}
 console.log(
   `\nTempos so valem numa GPU real; numa maquina sem GPU leia so as contagens e o heap. "${NOT_READ}": a pagina nao publica esse numero (ex.: o menu ainda nao chama publishRendererInfo).`
 );
