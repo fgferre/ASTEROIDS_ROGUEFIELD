@@ -1,8 +1,8 @@
 # PLAN — the structural fronts after the Gemini audit of 0.8.3 (30/11/2026). PROPOSAL: nothing below is approved; Felipe has not answered yet.
 
-Why: Felipe's direction for 1.0 (30/11, passed on with Gemini's note): new acts and sectors, arenas larger than 800×600, large hordes on screen, "tudo lindo e liso em 3D, inclusive em máquinas mais fracas e mobile", solved at the root, with none of today's look lost. And his complaint the same day: copies and rework ("falta de visao de arquitetura e de otimizacao e de retrabalho").
+Why: Felipe's direction for 1.0 (30/11, passed on with Gemini's note): new acts and sectors, arenas larger than 800×600, large hordes on screen, "tudo lindo e liso em 3D, inclusive em máquinas mais fracas e mobile", solved at the root. And his complaint the same day: copies and rework ("falta de visao de arquitetura e de otimizacao e de retrabalho").
 
-Ground rules for every step: the picture does not change unless the step says so and he has seen it; each step ships on its own with `npm run done` green; where a copy is removed, a test keeps it from coming back; numbers come from the running game on a real GPU (his Mac, a phone), never from this plan. Everything here marked "est." was read from code, not measured.
+Ground rules for every step: today's picture is not something to preserve (Felipe, 30/11: "bobagem, nao precisamos manter visuais atuais, podemos melhorar eles sempre. isso é preciosismo burro e ja prvou que gasta milhoe de tokens sem necessidade... ficar gerando antes e depois e ficar ajustando é o pior pesadelo."): choose the cleaner design even where the look shifts, never match the old picture with before/after captures, and show him one capture of the result when a player would see the change; each step ships on its own with `npm run done` green; where a copy is removed, a test keeps it from coming back; numbers come from the running game on a real GPU (his Mac, a phone), never from this plan. Everything here marked "est." was read from code, not measured.
 
 Order (each front lists its steps; do them in this order unless he says otherwise):
 
@@ -13,12 +13,11 @@ Order (each front lists its steps; do them in this order unless he says otherwis
 
 ## 1. Menu and game share one render setup (two contexts still)
 
-- [ ] One builder for scene lights and one for the post chain in `src/modules/render3d/`, used by `sceneSetup.js` and `menu/openingScene.js`; the menu's copies deleted. The menu keeps its vignette (0.5) as a parameter. Trap: with `displayTarget` the menu's hull overlay pass must draw into the display buffer or the hull vanishes.
-- [ ] The menu gains foldBloom, bloom mips, displayTarget without depth, SMAA edges in RG8 (pixel captures before/after).
+- [ ] One builder for scene lights and one for the post chain in `src/modules/render3d/`, used by `sceneSetup.js` and `menu/openingScene.js`; the menu's copies deleted. One colour path for both: the menu takes the game's tone mapping and vignette, and the hull's sky dimmed to 0.35, which only made up for the missing tone mapping, goes. Trap: with `displayTarget` the menu's hull overlay pass must draw into the display buffer or the hull vanishes.
+- [ ] The menu gains foldBloom, bloom mips, displayTarget without depth, SMAA edges in RG8.
 - [ ] The menu reads the graphics settings and `QUALITY_PRESETS` through the path `Renderer3D.js:590-633` uses; `menu/adaptiveQuality.js` deleted, one `AutoQuality` shared so the preset found on the menu carries into play.
 - [ ] Test: the menu builds no composer, lights or quality rule of its own.
-- Felipe decides, seeing captures: on Medium and Low the game turns edge smoothing off and the menu always has it on. Following the setting changes the menu's picture on those two.
-- Most delicate: the menu hull is drawn after the sRGB step with no tone mapping and a sky dimmed to 0.35 to make up for it; any change of colour path moves it.
+- Decided here, by his rule above: the menu follows the settings whole, edge smoothing included (off on Medium and Low, as in the game). He sees the menu once at the end of the front, on High and on Low.
 
 ## 2. The renderer stops writing into the simulation
 
@@ -37,18 +36,21 @@ Order (each front lists its steps; do them in this order unless he says otherwis
 - Not chosen: BatchedMesh (falls to one draw per instance without WEBGL_multi_draw, unconfirmed on his phone and Safari).
 - Felipe decides later, playing: at most 24 dissolves run at once, so a mass kill already cuts the oldest short; lifting that is feel tuning. Also whether each kind's pool max in the content files should rise.
 
-## 4. The arena's size as data
+## 4. The field as data: any size, either kind of edge
 
-- [ ] Rename first, values unchanged: three things wear `GAME_WIDTH/HEIGHT` today (362 lines, 68 files): the arena, the camera's view (`core/camera.js`, `cameraRig.js:70`), and the HUD's 800×600 screen space (`Renderer3D.worldToScreen`, `direction.js`, instrument literals).
-- [ ] One arena accessor for the sim; `HALF_*` in render3d and the `fieldVeil` uniform read it.
-- [ ] Camera wide/fit, spawn distance, radar scale, audio pan follow the view, not the field. An optional arena field in the replay format (old replays play while the default stays 800×600).
-- [ ] Culling of what is off screen: there is none today, every entity is walked and drawn every frame. Then a dev-only `?arena=` to capture a large field.
-- Felipe decides when it becomes a real arena: wrap or walls at the edges of a large field, and how far off screen enemies are born.
+Felipe (30/11): no expansion is planned yet, "mas queremos estar prontos para quando isso acontecer, entao podemos pensar numa forma de faer isso funcionar independetemente do mapa", as Vampire Survivors does; and stages where "a nave se movimenta lirvremente dentro dos limites fisicos do mapa" beside the ones that wrap as Asteroids does. So nothing may assume a size or a kind of edge: a stage declares its field, `{ width, height, edges: 'wrap' | 'walls' }`, and 800×600 with wrap is only today's value.
+
+- [ ] Rename first, values unchanged: three things wear `GAME_WIDTH/HEIGHT` today (362 lines, 68 files): the field, the camera's view (`core/camera.js`, `cameraRig.js:70`), and the HUD's 800×600 screen space (`Renderer3D.worldToScreen`, `direction.js`, instrument literals).
+- [ ] One field description the sim reads (size and edge rule), carried by the sector/stage data; the player's wrap (`PlayerSystem.js:536-539`), bullets' expiry, enemy bounds (`MovementComponent` and `BaseEnemy:653` already take injectable bounds) and boss patterns ask it instead of the constants. `HALF_*` in render3d and the `fieldVeil` walls read it too.
+- [ ] Everything that today means "the whole field is on screen" follows the camera's view instead: spawning (born just outside the view, not at the field's edge), the camera's wide moment and fit, radar scale, audio pan around the ship.
+- [ ] Culling of what is off screen: there is none today, every entity is walked and drawn every frame. With a large field and a horde this is what keeps the cost tied to the screen, not to the map.
+- [ ] The replay format carries the field (old replays play: the default stays today's). A dev-only `?arena=WxH&edges=walls` to fly a large walled field before any stage uses one.
+- Not designed here: what a walled stage plays like (what the walls are, how waves pace across a big map). That is game design for when he wants the stage; this front only makes it possible.
 
 ## 5. One WebGL context for menu and game
 
 - [ ] The renderer exists before the opening; one canvas in a layer under the menu's HTML; one frame owner; the hull sky out of `buildSkies`; one SpaceField, Ring and rock set for both. Est. 130-180 MB less while on the menu, and everything compiled once.
-- Costs to accept: the menu ↔ game cross-fade cannot show both pictures any more; the loading order changes (the opening draws today before the game's renderer exists).
+- Changes with it: the menu ↔ game cross-fade cannot show both pictures any more (a new transition takes its place); the loading order changes (the opening draws today before the game's renderer exists).
 - After front 1 on purpose (by then both sides run the same code) and before front 6 (so the loading pipeline is written once, for one renderer).
 
 ## 6. Scenes built and compiled on demand, no hitch
