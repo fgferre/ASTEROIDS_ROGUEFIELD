@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   GLOW_CAP,
   GlowBatch,
@@ -84,5 +84,24 @@ describe('GlowBatch', () => {
     expect(batch.capacity).toBe(capacity);
     expect(disposed).toEqual([]);
     expect(mesh.count).toBe(5);
+  });
+
+  // a developer sees a starting size that was too small, once per batch
+  it('says so once, in dev, the first time it grows', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const batch = new GlowBatch(THREE, new THREE.Scene(), 2);
+    const pose = new THREE.Matrix4();
+    const color = new THREE.Color();
+    batch.begin();
+    for (let i = 0; i < 9; i += 1) batch.push(pose, color);
+    batch.end();
+    const lines = log.mock.calls.filter(([line]) =>
+      String(line).includes('GlowBatch grew')
+    );
+    log.mockRestore();
+    expect(batch.capacity).toBe(16);
+    expect(lines).toEqual([
+      ['[render3d] GlowBatch grew past its starting size: 4'],
+    ]);
   });
 });

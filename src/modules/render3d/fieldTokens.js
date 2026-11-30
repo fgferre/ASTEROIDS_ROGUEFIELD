@@ -12,7 +12,8 @@ import { InstanceBatch } from './glowBatch.js';
 import { mergeStatic } from './mergeStatic.js';
 
 const TAU = Math.PI * 2;
-// XP_ORB_MAX_PER_CLASS × the six orb classes
+// starting sizes (XP_ORB_MAX_PER_CLASS × the six orb classes; a few hearts);
+// past them a batch doubles (rare)
 export const ORB_CAP = 600;
 export const HEART_CAP = 32;
 
@@ -226,7 +227,7 @@ export class OrbCrystals extends InstanceBatch {
       energyMaterial(THREE, keyDir, CRYSTAL_LOOK, true),
       capacity
     );
-    this.rich = rich;
+    this.extras = ['aRich'];
     this.seeds = new WeakMap();
     this.nextSeed = 0;
     scene.add(this.mesh);
@@ -261,11 +262,7 @@ export class OrbCrystals extends InstanceBatch {
       rgb,
       ORB_GAIN[t]
     );
-    if (i >= 0) this.rich.array[i] = ORB_RICH[t];
-  }
-
-  end() {
-    super.end(this.rich);
+    this.mesh.geometry.attributes.aRich.array[i] = ORB_RICH[t];
   }
 }
 

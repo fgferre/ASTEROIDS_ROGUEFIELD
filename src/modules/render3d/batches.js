@@ -1,8 +1,11 @@
 // Batched draws for everything small and numerous (particles, sparks, trails):
-// one draw call per batch, buffers allocated once and refilled every frame.
+// one draw call per batch, buffers refilled every frame. A batch's size is a
+// starting size: a full one doubles its buffers (growBuffer.js, rare), so a
+// horde's effects are never dropped.
 
 import { field } from '../../core/field.js';
 import { onScreen } from './drawnView.js';
+import { doubled, tellGrowth } from './growBuffer.js';
 
 // The one mapping from the field to the scene: field (x, y) → world
 // (x − halfWidth, h, y − halfHeight), the scene's origin on the field's
@@ -98,6 +101,20 @@ void main() {
 
 const SHAPES = { disc: 0, glow: 1, puff: 2 };
 
+// Doubles `geometry`'s attributes `names` (growBuffer.js), the old GL
+// buffers freed first (geometry dispose; the renderer re-creates them on the
+// next draw). The new attributes, in `names`' order.
+function doubleAttributes(geometry, names) {
+  geometry.dispose();
+  return names.map((name) => {
+    const bigger = doubled(geometry.attributes[name]);
+    geometry.setAttribute(name, bigger);
+    return bigger;
+  });
+}
+
+const POINT_ATTRIBUTES = ['position', 'aColor', 'aSize', 'aAlpha'];
+
 /**
  * A Points cloud. `glow` = additive light (energy); `disc` and `puff` = matte
  * chips and smoke with normal blending. `attenuate` sizes in world units,
@@ -125,10 +142,10 @@ export class PointBatch {
       return attribute;
     };
     this.attributes = [
-      attr(this.positions, 3, 'position'),
-      attr(this.colors, 3, 'aColor'),
-      attr(this.sizes, 1, 'aSize'),
-      attr(this.alphas, 1, 'aAlpha'),
+      attr(this.positions, 3, POINT_ATTRIBUTES[0]),
+      attr(this.colors, 3, POINT_ATTRIBUTES[1]),
+      attr(this.sizes, 1, POINT_ATTRIBUTES[2]),
+      attr(this.alphas, 1, POINT_ATTRIBUTES[3]),
     ];
     geometry.setDrawRange(0, 0);
     this.material = new THREE.ShaderMaterial({
@@ -159,8 +176,9 @@ export class PointBatch {
    * point sized in world units off screen is skipped (drawnView.js).
    */
   push(x, h, y, rgb, size, alpha, gain = 1) {
-    if (this.count >= this.capacity || alpha <= 0.002 || size <= 0) return;
+    if (alpha <= 0.002 || size <= 0) return;
     if (this.attenuate && !onScreen(x, y, size, h)) return;
+    if (this.count >= this.capacity) this.grow();
     const i = this.count;
     this.positions[i * 3] = sceneX(x);
     this.positions[i * 3 + 1] = h;
@@ -171,6 +189,14 @@ export class PointBatch {
     this.sizes[i] = size;
     this.alphas[i] = Math.min(1, alpha);
     this.count += 1;
+  }
+
+  grow() {
+    this.attributes = doubleAttributes(this.geometry, POINT_ATTRIBUTES);
+    [this.positions, this.colors, this.sizes, this.alphas] =
+      this.attributes.map((attribute) => attribute.array);
+    this.capacity *= 2;
+    tellGrowth(this, this.capacity);
   }
 
   end(pointScale) {
@@ -220,6 +246,20 @@ void main() {
 }`;
 
 const MAX_POLYLINE = 64;
+const RIBBON_ATTRIBUTES = ['position', 'aColor', 'aAxis', 'aSide'];
+
+// Every quad is (0 1 2) (2 1 3) of its four vertices. 16-bit while the
+// vertices fit below 65,535 (in WebGL 2 that index always restarts the
+// primitive), 32-bit past it.
+function quadIndex(THREE, quads) {
+  const Indices = quads * 4 > 65535 ? Uint32Array : Uint16Array;
+  const index = new Indices(quads * 6);
+  for (let q = 0; q < quads; q += 1) {
+    const v = q * 4;
+    index.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], q * 6);
+  }
+  return new THREE.BufferAttribute(index, 1);
+}
 
 /**
  * Additive ribbons, quads in one draw: light (trails, beams, arcs, sparks,
@@ -228,6 +268,7 @@ const MAX_POLYLINE = 64;
  */
 export class RibbonBatch {
   constructor(THREE, maxSegments) {
+    this.THREE = THREE;
     this.maxVerts = maxSegments * 4;
     this.verts = 0;
     this.positions = new Float32Array(this.maxVerts * 3);
@@ -242,20 +283,12 @@ export class RibbonBatch {
       return attribute;
     };
     this.attributes = [
-      attr(this.positions, 3, 'position'),
-      attr(this.colors, 3, 'aColor'),
-      attr(this.axes, 2, 'aAxis'),
-      attr(this.sides, 1, 'aSide'),
+      attr(this.positions, 3, RIBBON_ATTRIBUTES[0]),
+      attr(this.colors, 3, RIBBON_ATTRIBUTES[1]),
+      attr(this.axes, 2, RIBBON_ATTRIBUTES[2]),
+      attr(this.sides, 1, RIBBON_ATTRIBUTES[3]),
     ];
-    // every quad is (0 1 2) (2 1 3) of its four vertices
-    const index = new Uint16Array(maxSegments * 6);
-    for (let q = 0; q < maxSegments; q += 1) {
-      index.set(
-        [0, 1, 2, 2, 1, 3].map((k) => q * 4 + k),
-        q * 6
-      );
-    }
-    geometry.setIndex(new THREE.BufferAttribute(index, 1));
+    geometry.setIndex(quadIndex(THREE, maxSegments));
     geometry.setDrawRange(0, 0);
     this.geometry = geometry;
     this.material = new THREE.ShaderMaterial({
@@ -280,6 +313,18 @@ export class RibbonBatch {
     this.verts = 0;
   }
 
+  // The vertex buffers double; the index is the same fixed pattern, so it is
+  // written anew at the new size, not doubled.
+  grow() {
+    this.attributes = doubleAttributes(this.geometry, RIBBON_ATTRIBUTES);
+    [this.positions, this.colors, this.axes, this.sides] = this.attributes.map(
+      (attribute) => attribute.array
+    );
+    this.maxVerts *= 2;
+    this.geometry.setIndex(quadIndex(this.THREE, this.maxVerts / 4));
+    tellGrowth(this, this.maxVerts / 4);
+  }
+
   /** World point, its tangent (ax, az) and signed half width, linear rgb. */
   vertex(x, h, z, ax, az, side, r, g, b) {
     const i = this.verts;
@@ -300,7 +345,7 @@ export class RibbonBatch {
    * unit tangent, half width and gain on `rgb`.
    */
   tubeQuad(x0, z0, ax, az, w0, g0, x1, z1, bx, bz, w1, g1, h, rgb) {
-    if (this.verts + 4 > this.maxVerts) return;
+    if (this.verts + 4 > this.maxVerts) this.grow();
     const [r, g, b] = rgb;
     this.vertex(x0, h, z0, ax, az, w0, r * g0, g * g0, b * g0);
     this.vertex(x0, h, z0, ax, az, -w0, r * g0, g * g0, b * g0);
@@ -397,7 +442,7 @@ export class RibbonBatch {
    * the camera about its own line.
    */
   streak(tx, ty, hx, hy, h, rgb, width, gain) {
-    if (this.verts + 4 > this.maxVerts) return;
+    if (this.verts + 4 > this.maxVerts) this.grow();
     const dx = hx - tx;
     const dy = hy - ty;
     const len = Math.hypot(dx, dy);
@@ -496,7 +541,7 @@ export class RibbonBatch {
    * height `h`, or rising to `ah` at its start (a lock line from the turret).
    */
   segment(ax, ay, bx, by, h, rgb, width, gain, ah = h) {
-    if (this.verts + 4 > this.maxVerts) return;
+    if (this.verts + 4 > this.maxVerts) this.grow();
     const dx = bx - ax;
     const dy = by - ay;
     const len = Math.hypot(dx, dy);
@@ -783,7 +828,7 @@ export class CapsuleBatch {
 
   /** Half length and half width in world units; `kind` from SHOT_SHAPES. */
   push(x, y, h, angle, length, width, rgb, gain, kind = SHOT_SHAPES.bolt) {
-    if (this.count >= this.capacity) return;
+    if (this.count >= this.capacity) this.grow();
     this.position.set(sceneX(x), h, sceneZ(y));
     this.quaternion.setFromAxisAngle(this.axis, -angle);
     this.scale.set(length, width, width);
@@ -795,6 +840,19 @@ export class CapsuleBatch {
     this.tints[i + 2] = rgb[2] * gain;
     this.tints[i + 3] = kind;
     this.count += 1;
+  }
+
+  // Doubles the instance buffers (growBuffer.js), the old GL buffers freed
+  // first (mesh dispose for the matrices, geometry dispose for aTint; the
+  // shapes upload again once).
+  grow() {
+    const { mesh } = this;
+    mesh.dispose();
+    mesh.instanceMatrix = doubled(mesh.instanceMatrix);
+    [this.tint] = doubleAttributes(mesh.geometry, ['aTint']);
+    this.tints = this.tint.array;
+    this.capacity *= 2;
+    tellGrowth(this, this.capacity);
   }
 
   end() {

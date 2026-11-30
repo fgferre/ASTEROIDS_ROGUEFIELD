@@ -2,7 +2,8 @@
 // where it is drawn (poseOf), instanced per kind: a satin body and its light
 // (rim, glyph, hover lens) in the pickup colour, which pulses and goes dark
 // in the blink steps of the last seconds. Each token hovers and rocks a
-// little. At most POOL drawn. Chests are chestMirror.js's.
+// little. Every pickup on screen is drawn: POOL is each kind's starting
+// size, past it the batch doubles (rare). Chests are chestMirror.js's.
 
 import { poseOf } from '../../core/interpolation.js';
 
@@ -55,16 +56,14 @@ export class PickupMirror {
       view.body.begin();
       view.light.begin();
     });
-    let shown = 0;
-    for (let i = 0; i < pickups.length && shown < POOL; i += 1) {
+    for (let i = 0; i < pickups.length; i += 1) {
       const p = pickups[i];
       const view = this.kinds[p.kind];
       if (!view) continue;
       const radius = p.radius || PICKUP_TOKEN.radius;
       const { x, y } = poseOf(p);
-      // off screen, not drawn and no place in the pool (drawnView.js)
+      // off screen, not drawn (drawnView.js)
       if (!onScreen(x, y, radius, HOVER)) continue;
-      shown += 1;
       const h = HOVER + 0.6 * Math.sin(p.age * 2.4 + i);
       const yaw = 0.3 * Math.sin(p.age * 0.9 + i);
       const pitch = 0.1 * Math.sin(p.age * 1.7 + i);
