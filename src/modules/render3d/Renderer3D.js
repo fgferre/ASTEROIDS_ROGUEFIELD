@@ -10,7 +10,6 @@
 
 import { BaseSystem } from '../../core/BaseSystem.js';
 import { poolLife } from '../../core/ObjectPool.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 import {
   CAMERA_ZOOM,
   createCamera,
@@ -27,13 +26,13 @@ import {
   poseOf,
 } from '../../core/interpolation.js';
 import { AutoQuality, qualityFromUrl } from '../../core/qualityPresets.js';
-import { getViewport } from '../../core/viewport.js';
+import { HUD_HEIGHT, HUD_WIDTH, getViewport } from '../../core/viewport.js';
 import { BiomeTransition } from '../../data/biomes.js';
 import { resolveService } from '../../core/serviceUtils.js';
 import { sceneClock } from '../../core/sceneClock.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ENDING_SECTOR } from '../../data/story.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { CameraRig } from './cameraRig.js';
 import { EndingScene, isRevelationBeat } from './endingScene.js';
 import { markShadowCasters } from './enemyMirror.js';
@@ -223,8 +222,8 @@ class Renderer3D extends BaseSystem {
     // A Warden crossing the edge on its entrance lights the border there.
     this.registerEventListener('boss-arrival-crossed', (payload) => {
       this.three?.veil.flare(
-        payload.x - HALF_W,
-        payload.y - HALF_H,
+        sceneX(payload.x),
+        sceneZ(payload.y),
         payload.flare
       );
     });
@@ -234,7 +233,7 @@ class Renderer3D extends BaseSystem {
       const clock = this.cachedEnemies?.waveManager?.layerElapsed ?? 0;
       const until = clock + payload.warn;
       for (const { x, y } of this.formationMarks.add({ ...payload, until })) {
-        this.three?.veil.flare(x - HALF_W, y - HALF_H, PALETTE.threat);
+        this.three?.veil.flare(sceneX(x), sceneZ(y), PALETTE.threat);
       }
     });
     // A look at an announced attack, only when its source is out of sight.
@@ -338,9 +337,9 @@ class Renderer3D extends BaseSystem {
     const t = this.three;
     if (!t) return null;
     const v = this.projected || (this.projected = new t.THREE.Vector3());
-    v.set(x - HALF_W, 0, y - HALF_H).project(t.camera);
-    out.x = ((v.x + 1) / 2) * GAME_WIDTH;
-    out.y = ((1 - v.y) / 2) * GAME_HEIGHT;
+    v.set(sceneX(x), 0, sceneZ(y)).project(t.camera);
+    out.x = ((v.x + 1) / 2) * HUD_WIDTH;
+    out.y = ((1 - v.y) / 2) * HUD_HEIGHT;
     return out;
   }
 
@@ -375,10 +374,10 @@ class Renderer3D extends BaseSystem {
     const side = this.worldToScreen(x + brake.radius, y, this.lensSide);
     const ahead = this.worldToScreen(x, y + brake.radius, this.lensAhead);
     this.impact.lens(
-      at.x / GAME_WIDTH,
-      1 - at.y / GAME_HEIGHT,
-      Math.hypot(side.x - at.x, side.y - at.y) / GAME_WIDTH,
-      Math.hypot(ahead.x - at.x, ahead.y - at.y) / GAME_HEIGHT,
+      at.x / HUD_WIDTH,
+      1 - at.y / HUD_HEIGHT,
+      Math.hypot(side.x - at.x, side.y - at.y) / HUD_WIDTH,
+      Math.hypot(ahead.x - at.x, ahead.y - at.y) / HUD_HEIGHT,
       lensPull(brake.slowFraction)
     );
   }
@@ -402,15 +401,15 @@ class Renderer3D extends BaseSystem {
       trench.y + ((trench.ex - trench.x) / length) * trench.reach,
       side
     );
-    const sx = t.width / GAME_WIDTH;
-    const sy = t.height / GAME_HEIGHT;
+    const sx = t.width / HUD_WIDTH;
+    const sy = t.height / HUD_HEIGHT;
     const dx = (b.x - a.x) * sx;
     const dy = -(b.y - a.y) * sy;
     const k = trench.life / trench.maxLife;
     const strength = Math.min(1, (1 - k) * 8) * Math.min(1, k * 3);
     this.impact.line(
-      (a.x + b.x) / 2 / GAME_WIDTH,
-      1 - (a.y + b.y) / 2 / GAME_HEIGHT,
+      (a.x + b.x) / 2 / HUD_WIDTH,
+      1 - (a.y + b.y) / 2 / HUD_HEIGHT,
       dx,
       dy,
       Math.hypot(dx, dy) / 2,
@@ -999,8 +998,8 @@ class Renderer3D extends BaseSystem {
       time,
       Boolean(alive && state?.isActive),
       state?.maxHits > 0 ? state.currentHits / state.maxHits : 1,
-      alive ? alive.x - HALF_W : 0,
-      alive ? alive.y - HALF_H : 0,
+      alive ? sceneX(alive.x) : 0,
+      alive ? sceneZ(alive.y) : 0,
       alive ? ship.shieldRadius : 0
     );
   }

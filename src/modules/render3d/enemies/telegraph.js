@@ -16,7 +16,7 @@
 
 import { PALETTE } from '../../../data/constants/palette.js';
 import { poseOf } from '../../../core/interpolation.js';
-import { HALF_H, HALF_W, colorOf } from '../batches.js';
+import { sceneX, sceneZ, colorOf } from '../batches.js';
 import { ZONE, createTelegraphLook } from './telegraphLook.js';
 
 // How far Sovereign's split line and halves reach from its centre (field px).
@@ -198,7 +198,7 @@ export function createTelegraphs(kit) {
     const at = poseOf(boss);
     const ox = Number.isFinite(t.x) ? t.x : at.x;
     const oy = Number.isFinite(t.y) ? t.y : at.y;
-    parts.group.position.set(ox - HALF_W, 1, oy - HALF_H);
+    parts.group.position.set(sceneX(ox), 1, sceneZ(oy));
     // beams are placed on the field, not turned with the telegraph
     const chorus = t.type === 'chorus' || t.type === 'eject';
     parts.group.rotation.y = chorus ? 0 : -(t.angle || 0);

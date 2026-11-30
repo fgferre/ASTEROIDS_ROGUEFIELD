@@ -9,7 +9,7 @@
 
 import { PALETTE } from '../../data/constants/palette.js';
 import { CHEST } from '../../data/pickups.js';
-import { HALF_H, HALF_W, colorOf, rgbOf } from './batches.js';
+import { sceneX, sceneZ, colorOf, rgbOf } from './batches.js';
 import { SHINE } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
 import { addRimLight } from './rimLight.js';
@@ -208,8 +208,8 @@ export class ChestMirror {
       const beat = chest.claimed ? 7 : 2.2;
       const pulse = 1 + 0.18 * Math.sin(chest.age * beat + i);
       const h = HOVER + BOB * Math.sin(chest.age * 1.6 + i);
-      const x = chest.x - HALF_W;
-      const z = chest.y - HALF_H;
+      const x = sceneX(chest.x);
+      const z = sceneZ(chest.y);
 
       view.group.visible = true;
       view.group.position.set(x, h, z);

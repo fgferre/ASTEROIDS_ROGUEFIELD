@@ -29,7 +29,7 @@ import { DissolvePool } from './dissolve.js';
 import { POINT_DECAY } from './three.js';
 import { NOZZLE_HEIGHT, VISUAL_SCALE } from './hullModel.js';
 import * as hullLivery from './hullLivery.js';
-import { HALF_H, HALF_W, colorOf, rgbOf } from './batches.js';
+import { sceneX, sceneZ, colorOf, rgbOf } from './batches.js';
 import {
   createDash,
   hideGhosts,
@@ -307,7 +307,7 @@ export class PlayerMirror {
       this.fxTime === null ? 0 : Math.min(0.1, Math.max(0, time - this.fxTime));
     this.fxTime = time;
 
-    this.group.position.set(x - HALF_W, 0, y - HALF_H);
+    this.group.position.set(sceneX(x), 0, sceneZ(y));
     this.group.rotation.y = -angle;
     // The sim stays flat; the tilt and the recoil are only drawn.
     this.updateTilt(player, dt, reducedMotion);

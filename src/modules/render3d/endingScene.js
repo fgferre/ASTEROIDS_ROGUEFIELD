@@ -34,9 +34,10 @@ import {
   wakeAt,
 } from '../../core/cinematics.js';
 import { IS_DEV } from '../../core/env.js';
+import { field } from '../../core/field.js';
 import { biomeForLayer } from '../../data/biomes.js';
 import { sectorById } from '../../data/sectors.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { EndingHome, isHomeBeat } from './endingHome.js';
 import { LastImage } from './endingTwin.js';
 import { RING } from './ring/ringShape.js';
@@ -219,8 +220,8 @@ export class EndingScene {
   fallen(enemy) {
     const f = this.fell;
     f.known = true;
-    f.x = Number.isFinite(enemy.x) ? enemy.x : HALF_W;
-    f.y = Number.isFinite(enemy.y) ? enemy.y : HALF_H;
+    f.x = Number.isFinite(enemy.x) ? enemy.x : field.halfWidth;
+    f.y = Number.isFinite(enemy.y) ? enemy.y : field.halfHeight;
     f.radius = enemy.radius || 0;
     f.plateOpen = enemy.plateOpen ?? 0;
     f.plateTurn = enemy.plateTurn ?? 0;
@@ -243,7 +244,7 @@ export class EndingScene {
   takePose() {
     const f = this.fell;
     if (!f.known) this.fallen({});
-    this.centre.set(f.x - HALF_W, 0, f.y - HALF_H);
+    this.centre.set(sceneX(f.x), 0, sceneZ(f.y));
     const boss = this.boss;
     boss.radius = f.radius;
     boss.plateTurn = f.plateTurn;

@@ -1,7 +1,7 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
 import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
-import { HALF_H, HALF_W, colorOf } from '../../batches.js';
+import { sceneX, sceneZ, colorOf } from '../../batches.js';
 import {
   RIM,
   CORE_COLD,
@@ -406,7 +406,7 @@ export default function createInterdictor(sk) {
     // On the field, in field px: the emitters (bodies and lit lenses, four
     // instances each), the fences and the beam.
     const field = new THREE.Group();
-    field.position.set(-HALF_W, 0, -HALF_H);
+    field.position.set(sceneX(0), 0, sceneZ(0));
     const emitters = new THREE.InstancedMesh(emitterBody, panelMaterial, 4);
     const lensMaterial = new THREE.MeshBasicMaterial({
       color: threat.clone(),

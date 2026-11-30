@@ -1,11 +1,23 @@
 // Batched draws for everything small and numerous (particles, sparks, trails):
 // one draw call per batch, buffers allocated once and refilled every frame.
-// World mapping (see Renderer3D.js): logical (x, y) → world (x − 400, h, y − 300).
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 
-export const HALF_W = GAME_WIDTH / 2;
-export const HALF_H = GAME_HEIGHT / 2;
+// The one mapping from the field to the scene: field (x, y) → world
+// (x − halfWidth, h, y − halfHeight), the scene's origin on the field's
+// centre. The field is read at each call, never at import, so a stage of
+// another size moves every reader at once.
+export const sceneX = (x) => x - field.halfWidth;
+export const sceneZ = (y) => y - field.halfHeight;
+// And back: world (x, z) → field (x, y).
+export const fieldX = (x) => x + field.halfWidth;
+export const fieldY = (z) => z + field.halfHeight;
+
+// Frozen at import, for enemyMirror.js and enemies/machines.js only, which
+// another front is rewriting now: they move to sceneX/sceneZ next, and these
+// two go.
+export const HALF_W = field.halfWidth;
+export const HALF_H = field.halfHeight;
 
 // Colors are authored in sRGB (palette, simulation); lighting and blending
 // run in linear, and the composer encodes back to sRGB at the end. Three
@@ -150,9 +162,9 @@ export class PointBatch {
   push(x, h, y, rgb, size, alpha, gain = 1) {
     if (this.count >= this.capacity || alpha <= 0.002 || size <= 0) return;
     const i = this.count;
-    this.positions[i * 3] = x - HALF_W;
+    this.positions[i * 3] = sceneX(x);
     this.positions[i * 3 + 1] = h;
-    this.positions[i * 3 + 2] = y - HALF_H;
+    this.positions[i * 3 + 2] = sceneZ(y);
     this.colors[i * 3] = rgb[0] * gain;
     this.colors[i * 3 + 1] = rgb[1] * gain;
     this.colors[i * 3 + 2] = rgb[2] * gain;
@@ -328,14 +340,14 @@ export class RibbonBatch {
       const t0 = taper ? i / (n - 1) : 1;
       const t1 = taper ? (i + 1) / (n - 1) : 1;
       this.tubeQuad(
-        px[i] - HALF_W,
-        py[i] - HALF_H,
+        sceneX(px[i]),
+        sceneZ(py[i]),
         ax / al,
         ay / al,
         width * t0 * 0.5,
         gain * t0 * t0,
-        px[i + 1] - HALF_W,
-        py[i + 1] - HALF_H,
+        sceneX(px[i + 1]),
+        sceneZ(py[i + 1]),
         bx / bl,
         by / bl,
         width * t1 * 0.5,
@@ -349,8 +361,8 @@ export class RibbonBatch {
     const uy = ty[n - 2];
     if (!taper || (ux === 0 && uy === 0)) return;
     const w = width * 0.5;
-    const x = px[n - 1] - HALF_W;
-    const z = py[n - 1] - HALF_H;
+    const x = sceneX(px[n - 1]);
+    const z = sceneZ(py[n - 1]);
     this.tubeQuad(
       x,
       z,
@@ -393,20 +405,20 @@ export class RibbonBatch {
     const ux = dx / len;
     const uy = dy / len;
     const w = width * 0.5;
-    const mx = tx + dx * 0.65 - HALF_W;
-    const mz = ty + dy * 0.65 - HALF_H;
+    const mx = sceneX(tx + dx * 0.65);
+    const mz = sceneZ(ty + dy * 0.65);
     const r = rgb[0] * gain;
     const g = rgb[1] * gain;
     const b = rgb[2] * gain;
     const t = 0.25;
     // (tail, middle +, middle −) (middle −, middle +, head)
-    this.vertex(tx - HALF_W, h, ty - HALF_H, ux, uy, 0, r * t, g * t, b * t);
+    this.vertex(sceneX(tx), h, sceneZ(ty), ux, uy, 0, r * t, g * t, b * t);
     this.vertex(mx, h, mz, ux, uy, w, r, g, b);
     this.vertex(mx, h, mz, ux, uy, -w, r, g, b);
     this.vertex(
-      hx - HALF_W,
+      sceneX(hx),
       h,
-      hy - HALF_H,
+      sceneZ(hy),
       ux,
       uy,
       0,
@@ -426,14 +438,14 @@ export class RibbonBatch {
     const uy = dy / len;
     const w = width * 0.5;
     this.tubeQuad(
-      ax - HALF_W,
-      ay - HALF_H,
+      sceneX(ax),
+      sceneZ(ay),
       ux,
       uy,
       w,
       gain,
-      bx - HALF_W,
-      by - HALF_H,
+      sceneX(bx),
+      sceneZ(by),
       ux,
       uy,
       w,
@@ -457,14 +469,14 @@ export class RibbonBatch {
       const c1 = Math.cos(a);
       const s1 = Math.sin(a);
       this.tubeQuad(
-        cx + c0 * radius - HALF_W,
-        cy + s0 * radius - HALF_H,
+        sceneX(cx + c0 * radius),
+        sceneZ(cy + s0 * radius),
         -s0,
         c0,
         w,
         gain,
-        cx + c1 * radius - HALF_W,
-        cy + s1 * radius - HALF_H,
+        sceneX(cx + c1 * radius),
+        sceneZ(cy + s1 * radius),
         -s1,
         c1,
         w,
@@ -489,10 +501,10 @@ export class RibbonBatch {
     if (len < 0.01) return;
     const nx = (-dy / len) * width * 0.5;
     const ny = (dx / len) * width * 0.5;
-    const x0 = ax - HALF_W;
-    const z0 = ay - HALF_H;
-    const x1 = bx - HALF_W;
-    const z1 = by - HALF_H;
+    const x0 = sceneX(ax);
+    const z0 = sceneZ(ay);
+    const x1 = sceneX(bx);
+    const z1 = sceneZ(by);
     const r = rgb[0] * gain;
     const g = rgb[1] * gain;
     const b = rgb[2] * gain;
@@ -770,7 +782,7 @@ export class CapsuleBatch {
   /** Half length and half width in world units; `kind` from SHOT_SHAPES. */
   push(x, y, h, angle, length, width, rgb, gain, kind = SHOT_SHAPES.bolt) {
     if (this.count >= this.capacity) return;
-    this.position.set(x - HALF_W, h, y - HALF_H);
+    this.position.set(sceneX(x), h, sceneZ(y));
     this.quaternion.setFromAxisAngle(this.axis, -angle);
     this.scale.set(length, width, width);
     this.matrix.compose(this.position, this.quaternion, this.scale);

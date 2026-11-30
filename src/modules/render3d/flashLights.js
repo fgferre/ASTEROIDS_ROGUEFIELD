@@ -3,7 +3,7 @@
 // changes), idle at intensity 0. Each new shockwave lights one, which decays
 // fast; the oldest is reused when the pool is full.
 
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 
 // proposta 17/10: pool size, height over the plane, reach and decay.
@@ -64,7 +64,7 @@ export class FlashLights {
     const light = this.lights[this.next];
     this.next = (this.next + 1) % this.lights.length;
     light.color.setRGB(r, g, b);
-    light.position.set(x - HALF_W, LIGHT_HEIGHT, y - HALF_H);
+    light.position.set(sceneX(x), LIGHT_HEIGHT, sceneZ(y));
     light.distance = LIGHT_DISTANCE;
     light.intensity = pointStrength(light, intensity);
   }
@@ -80,7 +80,7 @@ export class FlashLights {
       if (strength(other) < strength(light)) light = other;
     }
     light.color.setRGB(rgb[0], rgb[1], rgb[2]);
-    light.position.set(x - HALF_W, HIT_HEIGHT, y - HALF_H);
+    light.position.set(sceneX(x), HIT_HEIGHT, sceneZ(y));
     light.distance = HIT_REACH;
     light.intensity = pointStrength(
       light,

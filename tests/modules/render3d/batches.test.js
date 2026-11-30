@@ -1,13 +1,33 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setField } from '../../../src/core/field.js';
 import {
   CapsuleBatch,
   RibbonBatch,
   SHOT_SHAPES,
+  fieldX,
+  fieldY,
   rgbOf,
+  sceneX,
+  sceneZ,
 } from '../../../src/modules/render3d/batches.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
 const WHITE = [1, 1, 1];
+
+describe('field to scene', () => {
+  afterEach(() => setField());
+
+  it('puts the scene’s origin on the live field’s centre, and back', () => {
+    expect([sceneX(0), sceneZ(0), sceneX(800), sceneZ(600)]).toEqual([
+      -400, -300, 400, 300,
+    ]);
+    setField({ width: 1600, height: 1200 });
+    expect([sceneX(0), sceneZ(0), sceneX(1600), sceneZ(1200)]).toEqual([
+      -800, -600, 800, 600,
+    ]);
+    expect([fieldX(sceneX(1234)), fieldY(sceneZ(987))]).toEqual([1234, 987]);
+  });
+});
 
 describe('rgbOf', () => {
   it('returns the same shared colour for a repeated string, alpha dropped', () => {

@@ -4,7 +4,7 @@
 // emergency brake's flare fan, shaped by the Braking System level.
 
 import { getHullThrusterPort } from '../../player/hullShape.js';
-import { HALF_H, HALF_W } from '../batches.js';
+import { sceneX, sceneZ } from '../batches.js';
 import { NOZZLE_HEIGHT, VISUAL_SCALE } from '../hullModel.js';
 import { glow } from './engines.js';
 
@@ -275,9 +275,9 @@ export function lightRetros(mirror, player, geometry, aux, dt) {
   const { x, y } = mirror.at;
   const ahead = geometry.extent * 0.4;
   mirror.flareFan.position.set(
-    x + mirror.flareDirX * ahead - HALF_W,
+    sceneX(x + mirror.flareDirX * ahead),
     NOZZLE_HEIGHT * VISUAL_SCALE,
-    y + mirror.flareDirY * ahead - HALF_H
+    sceneZ(y + mirror.flareDirY * ahead)
   );
   const out = 1 - (1 - Math.min(1, (1 - f) * 4)) ** 2;
   const rays = mirror.flareFan.children;

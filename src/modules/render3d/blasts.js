@@ -7,7 +7,7 @@
 // and seed. The sparks and the incandescent fragments are HitSparks'
 // (SPARK_KIND.blast); the light it throws on the hulls round it, FlashLights'.
 
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 
 // proposta 17/11 (efeito/impacto, lote 4): pool, height, and per look the
 // quad's half size (× the burst radius), the fire's time, the whole life
@@ -189,7 +189,7 @@ export class Blasts {
         slot.look = null;
         continue;
       }
-      this.position.set(slot.x - HALF_W, BLAST_HEIGHT, slot.y - HALF_H);
+      this.position.set(sceneX(slot.x), BLAST_HEIGHT, sceneZ(slot.y));
       this.scale.set(slot.size, slot.size, slot.size);
       this.matrix.compose(this.position, camera.quaternion, this.scale);
       this.mesh.setMatrixAt(n, this.matrix);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EnemySystem } from '../../../src/modules/EnemySystem.js';
 import * as CONSTANTS from '../../../src/core/GameConstants.js';
+import { field } from '../../../src/core/field.js';
 import { createTestContainer } from '../../__helpers__/test-container.js';
 
 function createEnemySystemWithSeed(seed) {
@@ -10,12 +11,12 @@ function createEnemySystemWithSeed(seed) {
 
   const world = {
     getBounds() {
-      return { width: CONSTANTS.GAME_WIDTH, height: CONSTANTS.GAME_HEIGHT };
+      return { width: field.width, height: field.height };
     },
   };
 
   const player = {
-    position: { x: CONSTANTS.GAME_WIDTH / 2, y: CONSTANTS.GAME_HEIGHT / 2 },
+    position: { x: field.width / 2, y: field.height / 2 },
     getHullBoundingRadius() {
       return CONSTANTS.SHIP_SIZE;
     },
@@ -50,10 +51,10 @@ function detectSpawnSide(asteroid) {
   if (Math.abs(asteroid.y + margin) < 1e-6) {
     return 'top';
   }
-  if (Math.abs(asteroid.x - (CONSTANTS.GAME_WIDTH + margin)) < 1e-6) {
+  if (Math.abs(asteroid.x - (field.width + margin)) < 1e-6) {
     return 'right';
   }
-  if (Math.abs(asteroid.y - (CONSTANTS.GAME_HEIGHT + margin)) < 1e-6) {
+  if (Math.abs(asteroid.y - (field.height + margin)) < 1e-6) {
     return 'bottom';
   }
   return 'left';

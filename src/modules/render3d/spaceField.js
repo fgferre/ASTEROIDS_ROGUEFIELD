@@ -11,7 +11,7 @@
 // nothing here is lit or takes shadows.
 
 import { createSeededRandom } from './asteroidMesh.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import {
   DriftingMap,
   FAR_BAKE_FRAGMENT,
@@ -1172,11 +1172,11 @@ export class SpaceField {
     this.pixel.value = pixel;
     const u = this.dustUniforms;
     u.uScale.value = pointScale;
-    u.uCenter.value.set(cx - HALF_W, cy - HALF_H);
+    u.uCenter.value.set(sceneX(cx), sceneZ(cy));
     this.cloudUniforms.uCenter.value.copy(u.uCenter.value);
     u.uShipGlow.value = ship
       ? DUST_LIGHT.base + DUST_LIGHT.perIntensity * shipLight
       : 0;
-    if (ship) u.uShip.value.set(ship.x - HALF_W, 0, ship.y - HALF_H);
+    if (ship) u.uShip.value.set(sceneX(ship.x), 0, sceneZ(ship.y));
   }
 }

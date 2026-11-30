@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../src/core/GameConstants.js';
+import { field } from '../../../src/core/field.js';
 import { getContent } from '../../../src/content/registry.js';
 import { recipeEnemyClass } from '../../../src/modules/enemies/types/RecipeEnemy.js';
 import { EnemyCombatRelay } from '../../../src/modules/enemies/systems/EnemyCombatRelay.js';
@@ -213,8 +213,8 @@ describe('Shade', () => {
     );
     expect(gap).toBeGreaterThanOrEqual(SHADE_FLANK_MIN_DISTANCE);
     expect(shade.x).toBeGreaterThanOrEqual(SHADE_FIELD_MARGIN);
-    expect(shade.x).toBeLessThanOrEqual(GAME_WIDTH - SHADE_FIELD_MARGIN);
+    expect(shade.x).toBeLessThanOrEqual(field.width - SHADE_FIELD_MARGIN);
     expect(shade.y).toBeGreaterThanOrEqual(SHADE_FIELD_MARGIN);
-    expect(shade.y).toBeLessThanOrEqual(GAME_HEIGHT - SHADE_FIELD_MARGIN);
+    expect(shade.y).toBeLessThanOrEqual(field.height - SHADE_FIELD_MARGIN);
   });
 });

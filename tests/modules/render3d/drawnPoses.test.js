@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObjectPool } from '../../../src/core/ObjectPool.js';
 import { defaultHull } from '../../../src/data/shipModels.js';
 import PlayerSystem from '../../../src/modules/PlayerSystem.js';
-import { HALF_H, HALF_W } from '../../../src/modules/render3d/batches.js';
+import {
+  fieldX,
+  fieldY,
+  sceneX,
+  sceneZ,
+} from '../../../src/modules/render3d/batches.js';
 import { EnemyMirror } from '../../../src/modules/render3d/enemyMirror.js';
 import {
   HeartTokens,
@@ -81,7 +86,7 @@ function drawnAt(batch, i = 0) {
   const matrix = new THREE.Matrix4();
   batch.mesh.getMatrixAt(i, matrix);
   const at = new THREE.Vector3().setFromMatrixPosition(matrix);
-  return { x: at.x + HALF_W, y: at.z + HALF_H };
+  return { x: fieldX(at.x), y: fieldY(at.z) };
 }
 
 // A flak shot at (x, y), as Projectiles.js leaves one.
@@ -148,10 +153,10 @@ describe('Renderer3D draws without writing into the simulation', () => {
     // drawn halfway, not at the live place
     const { views } = renderer.three.enemies;
     const a = views.get('a').object;
-    expect(a.position.x).toBeCloseTo(120 - HALF_W, 9);
-    expect(a.position.z).toBeCloseTo(180 - HALF_H, 9);
+    expect(a.position.x).toBeCloseTo(sceneX(120), 9);
+    expect(a.position.z).toBeCloseTo(sceneZ(180), 9);
     expect(a.rotation.y).toBeCloseTo(-0.4, 9);
-    expect(views.get('b').object.position.x).toBeCloseTo(310 - HALF_W, 9);
+    expect(views.get('b').object.position.x).toBeCloseTo(sceneX(310), 9);
     expect(live[0]).toMatchObject({ x: 140, y: 160, rotation: 0.8 });
   });
 
@@ -238,8 +243,8 @@ describe('Renderer3D draws without writing into the simulation', () => {
 
     expect(() => renderer.render(0.5)).not.toThrow();
     const ship = renderer.three.player.group;
-    expect(ship.position.x).toBeCloseTo(420 - HALF_W, 9);
-    expect(ship.position.z).toBeCloseTo(280 - HALF_H, 9);
+    expect(ship.position.x).toBeCloseTo(sceneX(420), 9);
+    expect(ship.position.z).toBeCloseTo(sceneZ(280), 9);
     expect(ship.rotation.y).toBeCloseTo(-0.4, 9);
     expect(renderer.camera.x).toBeCloseTo(420, 9);
     expect(renderer.camera.y).toBeCloseTo(280, 9);

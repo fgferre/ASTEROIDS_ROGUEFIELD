@@ -6,7 +6,7 @@
 import { poseOf } from '../../core/interpolation.js';
 import { PALETTE, withAlpha } from '../../data/constants/palette.js';
 import { getOrbConfig } from '../xp/orbClasses.js';
-import { HALF_H, HALF_W, SHOT_SHAPES, rgbOf } from './batches.js';
+import { sceneX, sceneZ, SHOT_SHAPES, rgbOf } from './batches.js';
 import { smoothstep } from './cameraRig.js';
 import { HEART_HEIGHT, orbHeight } from './fieldTokens.js';
 import {
@@ -268,7 +268,7 @@ export function mirrorEffects(t, effects, impact) {
     const extent = wave.radius + width * 3 + 2;
     const { uniforms } = mesh.material;
     mesh.visible = true;
-    mesh.position.set(wave.x - HALF_W, 1.5, wave.y - HALF_H);
+    mesh.position.set(sceneX(wave.x), 1.5, sceneZ(wave.y));
     mesh.scale.set(extent, 1, extent);
     uniforms.uRadius.value = wave.radius;
     uniforms.uWidth.value = width;

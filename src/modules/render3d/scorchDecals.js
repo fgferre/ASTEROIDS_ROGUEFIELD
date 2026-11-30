@@ -44,7 +44,7 @@ const HITS_PER_FRAME = 6;
 const WHITE_HOT = [2.9, 2.35, 1.5];
 const TINT_MIX = 0.75;
 
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 
 const DECAL_VERTEX = `
 attribute float aFade;
@@ -232,7 +232,7 @@ export class ScorchDecals {
     if (at && this.camera) {
       this.camera.getWorldPosition(this.origin);
       this.dir
-        .set(at.x - HALF_W, 0, at.y - HALF_H)
+        .set(sceneX(at.x), 0, sceneZ(at.y))
         .lerp(object.position, CONTACT_INSET)
         .sub(this.origin)
         .normalize();

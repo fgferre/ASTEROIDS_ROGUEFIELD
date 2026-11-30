@@ -11,11 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { createTestContainer } from '../../__helpers__/test-container.js';
 import { EnemySystem } from '../../../src/modules/EnemySystem.js';
-import {
-  GAME_WIDTH,
-  GAME_HEIGHT,
-  SHIP_SIZE,
-} from '../../../src/core/GameConstants.js';
+import { SHIP_SIZE } from '../../../src/core/GameConstants.js';
+import { field } from '../../../src/core/field.js';
 
 /**
  * Creates an EnemySystem instance with deterministic random seed
@@ -30,17 +27,17 @@ function createEnemySystemWithSeed(seed) {
   // Mock dependencies
   const world = {
     getBounds() {
-      return { width: GAME_WIDTH, height: GAME_HEIGHT };
+      return { width: field.width, height: field.height };
     },
   };
 
   const player = {
     position: {
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT / 2,
+      x: field.width / 2,
+      y: field.height / 2,
     },
-    x: GAME_WIDTH / 2,
-    y: GAME_HEIGHT / 2,
+    x: field.width / 2,
+    y: field.height / 2,
     getHullBoundingRadius() {
       return SHIP_SIZE / 2;
     },
@@ -136,12 +133,12 @@ describe('Asteroid movement migration to generic MovementComponent', () => {
       'parasite',
       'crystal',
     ];
-    const spacing = GAME_WIDTH / (variants.length + 1);
+    const spacing = field.width / (variants.length + 1);
 
     variants.forEach((variant, index) => {
       const asteroid = system1.acquireAsteroid({
         x: spacing * (index + 1), // Evenly spaced horizontally
-        y: GAME_HEIGHT / 2, // Centered vertically
+        y: field.height / 2, // Centered vertically
         size: 'large',
         variant: variant,
       });
@@ -160,7 +157,7 @@ describe('Asteroid movement migration to generic MovementComponent', () => {
     variants.forEach((variant, index) => {
       const asteroid = system2.acquireAsteroid({
         x: spacing * (index + 1),
-        y: GAME_HEIGHT / 2,
+        y: field.height / 2,
         size: 'large',
         variant: variant,
       });
@@ -199,8 +196,8 @@ describe('Asteroid movement migration to generic MovementComponent', () => {
     for (let frame = 0; frame < frameCount; frame++) {
       // Move player in a circle
       const angle = frame * 0.1;
-      player1.x = GAME_WIDTH / 2 + Math.cos(angle) * 100;
-      player1.y = GAME_HEIGHT / 2 + Math.sin(angle) * 100;
+      player1.x = field.width / 2 + Math.cos(angle) * 100;
+      player1.y = field.height / 2 + Math.sin(angle) * 100;
       player1.position.x = player1.x;
       player1.position.y = player1.y;
 
@@ -228,8 +225,8 @@ describe('Asteroid movement migration to generic MovementComponent', () => {
     for (let frame = 0; frame < frameCount; frame++) {
       // Same player movement
       const angle = frame * 0.1;
-      player2.x = GAME_WIDTH / 2 + Math.cos(angle) * 100;
-      player2.y = GAME_HEIGHT / 2 + Math.sin(angle) * 100;
+      player2.x = field.width / 2 + Math.cos(angle) * 100;
+      player2.y = field.height / 2 + Math.sin(angle) * 100;
       player2.position.x = player2.x;
       player2.position.y = player2.y;
 
@@ -250,8 +247,8 @@ describe('Asteroid movement migration to generic MovementComponent', () => {
     // First run
     const { system: system1 } = createEnemySystemWithSeed(seed);
     const volatileAsteroid1 = system1.acquireAsteroid({
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT / 2,
+      x: field.width / 2,
+      y: field.height / 2,
       size: 'large',
       variant: 'volatile',
     });
@@ -266,8 +263,8 @@ describe('Asteroid movement migration to generic MovementComponent', () => {
     // Second run with same seed
     const { system: system2 } = createEnemySystemWithSeed(seed);
     const volatileAsteroid2 = system2.acquireAsteroid({
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT / 2,
+      x: field.width / 2,
+      y: field.height / 2,
       size: 'large',
       variant: 'volatile',
     });

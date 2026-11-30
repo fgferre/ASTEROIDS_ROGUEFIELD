@@ -15,6 +15,7 @@ import {
   EXPLOSION_SIZE_BY_ENEMY_TYPE,
 } from '../../data/audio/explosions.js';
 import { SAMPLE_CUES, SAMPLE_PLAYBACK } from '../../data/audio/samples.js';
+import { viewFrame } from '../../core/cameraShot.js';
 import { field } from '../../core/field.js';
 import { getContent } from '../../content/registry.js';
 import { createBatchedCues } from './sfx/batched.js';
@@ -76,15 +77,18 @@ export function resolveExplosionSize(payload = {}) {
   return size;
 }
 
+const PAN_FRAME = { width: 0, height: 0 };
+
 /**
  * Stereo pan for a source at `sourceX` heard from `listenerX` (the player):
- * half a screen away reaches the ±AUDIO_STEREO_PAN_MAX edge. Centred when the
- * source position is unknown.
+ * half a screen away (the camera's view, not the field, which may be larger)
+ * reaches the ±AUDIO_STEREO_PAN_MAX edge. Centred when the source position is
+ * unknown; heard from the field's centre before there is a player.
  */
 export function resolveStereoPan(sourceX, listenerX = field.halfWidth) {
   if (!Number.isFinite(sourceX)) return 0;
   const reference = Number.isFinite(listenerX) ? listenerX : field.halfWidth;
-  const offset = (sourceX - reference) / field.halfWidth;
+  const offset = (sourceX - reference) / (viewFrame(PAN_FRAME).width / 2);
   return Math.max(-1, Math.min(1, offset)) * AUDIO_STEREO_PAN_MAX;
 }
 

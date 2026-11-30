@@ -19,13 +19,14 @@
 import { BIOMES, biomeForLayer } from '../../data/biomes.js';
 import { SECTORS, nextInChapter, sectorById } from '../../data/sectors.js';
 import { TRAVEL, easeInOut } from '../../core/cinematics.js';
+import { field } from '../../core/field.js';
 import {
   TRANSMISSION_CHARS_PER_SECOND,
   holdMsFor,
   travelTransmissions,
 } from '../ui/transmissions.js';
 import { createSeededRandom } from './asteroidMesh.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { fieldX, fieldY, sceneX, sceneZ } from './batches.js';
 import { RING, RING_LOOK } from './ring/ringShape.js';
 import { ShipMotion } from './travel/motion.js';
 import { MARKS, markPoint } from './travel/marks.js';
@@ -312,7 +313,7 @@ class TravelScene {
     this.forward = this.motion.forward;
     this.right = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
-    this.focus = { x: HALF_W, y: HALF_H };
+    this.focus = { x: field.halfWidth, y: field.halfHeight };
     this.introPos = new THREE.Vector3();
     this.introQuat = new THREE.Quaternion();
     this.introAim = new THREE.Vector3();
@@ -465,8 +466,8 @@ class TravelScene {
     this.startedAt = sceneClock.now();
     this.durationMs = durationMs;
     this.frozenAt = frozenAt;
-    const at = player?.position ?? { x: HALF_W, y: HALF_H };
-    this.end.set(at.x - HALF_W, 0, at.y - HALF_H);
+    const at = player?.position ?? { x: field.halfWidth, y: field.halfHeight };
+    this.end.set(sceneX(at.x), 0, sceneZ(at.y));
     // The world's heading down the arc lands up the field (−π/2), turned
     // to the spawn's heading.
     this.turn = (player?.angle ?? -Math.PI / 2) + Math.PI / 2;
@@ -725,8 +726,8 @@ class TravelScene {
     ring.material.opacity = shown;
     ring.material.transparent = shown < 0.999;
     ring.object.visible = shown > 0.001;
-    this.focus.x = ship.x + HALF_W;
-    this.focus.y = ship.z + HALF_H;
+    this.focus.x = fieldX(ship.x);
+    this.focus.y = fieldY(ship.z);
 
     const u = this.uniforms;
     u.uOrigin.value.copy(ship);

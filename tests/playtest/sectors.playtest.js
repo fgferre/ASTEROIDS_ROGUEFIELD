@@ -12,7 +12,7 @@ import { pressureRung } from '../../src/data/difficulty.js';
 import { afterAll, beforeEach, describe, it, vi } from 'vitest';
 import { GamePools } from '../../src/core/GamePools.js';
 import { SECTORS, chapterSectors, localLayer } from '../../src/data/sectors.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../src/core/GameConstants.js';
+import { field } from '../../src/core/field.js';
 import {
   createBotDriver,
   weaponReach,
@@ -78,7 +78,7 @@ function watchFrame(watch, player, enemies, combat, held) {
     watch.braking += 1;
   }
   const { x, y } = player.position;
-  if (Math.min(x, GAME_WIDTH - x, y, GAME_HEIGHT - y) < 40) watch.edge += 1;
+  if (Math.min(x, field.width - x, y, field.height - y) < 40) watch.edge += 1;
   const reach = weaponReach(combat);
   let near = false;
   let aimed = false;

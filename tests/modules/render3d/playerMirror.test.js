@@ -9,7 +9,12 @@ import {
 } from '../../../src/data/shipModels.js';
 import CombatSystem from '../../../src/modules/CombatSystem.js';
 import PlayerSystem from '../../../src/modules/PlayerSystem.js';
-import { HALF_H, HALF_W } from '../../../src/modules/render3d/batches.js';
+import {
+  fieldX,
+  fieldY,
+  sceneX,
+  sceneZ,
+} from '../../../src/modules/render3d/batches.js';
 import { BREAK_SECONDS } from '../../../src/modules/render3d/dissolve.js';
 import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
 import { createEventBusMock } from '../../__helpers__/mocks.js';
@@ -451,8 +456,8 @@ describe('PlayerMirror', () => {
     const { player, mirror } = mirrorFor(defaultHull);
     const rest = mirror.barrels.position.x;
     const hullOff = () => [
-      mirror.group.position.x - (player.position.x - HALF_W),
-      mirror.group.position.z - (player.position.y - HALF_H),
+      mirror.group.position.x - sceneX(player.position.x),
+      mirror.group.position.z - sceneZ(player.position.y),
     ];
     let time = 0;
     const step = (frames = 1) => {
@@ -492,10 +497,7 @@ describe('PlayerMirror', () => {
       time += 1 / 60;
       mirror.update(player, ribbons, time, 0, true);
       if (i === 10) expect(mirror.barrels.position.x).toBeLessThan(rest - 1);
-      expect(mirror.group.position.z).toBeCloseTo(
-        player.position.y - HALF_H,
-        6
-      );
+      expect(mirror.group.position.z).toBeCloseTo(sceneZ(player.position.y), 6);
       expect(mirror.group.rotation.x).toBe(0);
     }
     // a Scrap Rounds shard leaves its rock, far from the ship
@@ -661,8 +663,8 @@ describe('PlayerMirror', () => {
           new THREE.Vector3(TURRET_BARREL_LENGTH, 0, 0)
         );
         const muzzle = player.getMuzzlePoint(player.lockAims[i + 1].point);
-        expect(tip.x + HALF_W, hull.id).toBeCloseTo(muzzle.x, 2);
-        expect(tip.z + HALF_H, hull.id).toBeCloseTo(muzzle.y, 2);
+        expect(fieldX(tip.x), hull.id).toBeCloseTo(muzzle.x, 2);
+        expect(fieldY(tip.z), hull.id).toBeCloseTo(muzzle.y, 2);
         expect(
           new THREE.Box3().setFromObject(layer.barrel).min.y,
           hull.id
@@ -674,8 +676,8 @@ describe('PlayerMirror', () => {
       const pivot = player.getTurretPivot();
       const heights = [0, 1, 2, 3].map((i) => {
         const from = mirror.lockLineOrigin(i);
-        expect(from.x + HALF_W, hull.id).toBeCloseTo(pivot.x, 2);
-        expect(from.z + HALF_H, hull.id).toBeCloseTo(pivot.y, 2);
+        expect(fieldX(from.x), hull.id).toBeCloseTo(pivot.x, 2);
+        expect(fieldY(from.z), hull.id).toBeCloseTo(pivot.y, 2);
         return from.y;
       });
       expect(heights[1], hull.id).toBeGreaterThan(turretTop);

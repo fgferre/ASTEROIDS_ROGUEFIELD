@@ -6,6 +6,21 @@
 // half-angle's tangent (`tanV`) and the screen's width ÷ height (`aspect`).
 // The camera director (cameraDirector.js) frames with it.
 
+import { field } from './field.js';
+
+// The most of the field one screen ever shows: the view's design size, what
+// "zoom 1" frames (today's whole 800×600 field). A larger field is followed
+// and clamped to its edges, never shown whole, so the ship never shrinks to a
+// speck; a field smaller than this on a side is shown whole on that side.
+export const CAMERA_VIEW = Object.freeze({ width: 800, height: 600 });
+
+/** The box the camera frames at most (CAMERA_VIEW within the live field). */
+export function viewFrame(out = {}) {
+  out.width = Math.min(CAMERA_VIEW.width, field.width);
+  out.height = Math.min(CAMERA_VIEW.height, field.height);
+  return out;
+}
+
 const basis = {
   ex: 0, // eye
   eh: 0,

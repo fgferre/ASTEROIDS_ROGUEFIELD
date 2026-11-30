@@ -5,7 +5,7 @@
 // buffers in place (still one draw), so a horde never loses an eye. The file
 // also holds the generic InstanceBatch the field's pickups build on.
 
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { doubled } from './growBuffer.js';
 
 // the starting size; past it the batch doubles (rare)
@@ -51,7 +51,7 @@ export class InstanceBatch {
   pushPose(x, y, h, yaw, pitch, roll, scale, rgb, gain) {
     if (this.count >= this.capacity) return -1;
     const i = this.count;
-    this.position.set(x - HALF_W, h, y - HALF_H);
+    this.position.set(sceneX(x), h, sceneZ(y));
     this.quaternion.setFromEuler(this.euler.set(pitch, yaw, roll));
     this.scale.setScalar(scale);
     this.matrix.compose(this.position, this.quaternion, this.scale);

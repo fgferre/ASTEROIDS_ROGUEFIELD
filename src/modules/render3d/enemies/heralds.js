@@ -5,7 +5,7 @@
 
 import { PALETTE } from '../../../data/constants/palette.js';
 import { poseOf } from '../../../core/interpolation.js';
-import { HALF_H, HALF_W, colorOf } from '../batches.js';
+import { sceneX, sceneZ, colorOf } from '../batches.js';
 import { rimLoop } from '../rimBatch.js';
 import { addRimLight } from '../rimLight.js';
 import { createDustView } from './heraldDust.js';
@@ -626,7 +626,7 @@ export function createHeraldViews(kit, recipeViews) {
       if (to) {
         // from where it is drawn to the field point it blinks to
         const at = poseOf(herald);
-        t.group.position.set(at.x - HALF_W, 1, at.y - HALF_H);
+        t.group.position.set(sceneX(at.x), 1, sceneZ(at.y));
         t.target.position.set(to.x - at.x, 0, to.y - at.y);
         const r = radius * (BLINK_RING_START - (BLINK_RING_START - 1) * charge);
         t.target.scale.set(r, 1, r);

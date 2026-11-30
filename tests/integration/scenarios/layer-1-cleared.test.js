@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GamePools } from '../../../src/core/GamePools.js';
 import { createHeadlessGame } from '../../__helpers__/headlessGame.js';
 import { installDomStubs, keyEvent } from '../../__helpers__/domStubs.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../src/core/GameConstants.js';
+import { field } from '../../../src/core/field.js';
 
 const MAX_STEPS = 90 * 60;
 const SAMPLE_EVERY = 60;
@@ -49,9 +49,9 @@ describe('layer 1 scenario', () => {
         const r = Math.max(enemy.radius ?? 0, 100) + WRAP_SLACK;
         if (
           enemy.x < -r ||
-          enemy.x > GAME_WIDTH + r ||
+          enemy.x > field.width + r ||
           enemy.y < -r ||
-          enemy.y > GAME_HEIGHT + r
+          enemy.y > field.height + r
         ) {
           outOfBounds ??= { step, x: enemy.x, y: enemy.y, r };
         }

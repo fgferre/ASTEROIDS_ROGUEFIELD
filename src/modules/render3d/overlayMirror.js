@@ -2,10 +2,10 @@
 // the lock marks, the magnetism field), mirrored every frame into
 // Renderer3D's WebGL kit (`t`) and its DOM boss flash.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 import { PALETTE, withAlpha } from '../../data/constants/palette.js';
 import { poseOf } from '../../core/interpolation.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { HUD_HEIGHT, HUD_WIDTH } from '../../core/viewport.js';
+import { fieldX, fieldY } from './batches.js';
 
 const OVERLAY_H = 9;
 // The ship as drawn: the pull ring is centred on it.
@@ -384,8 +384,8 @@ export function mirrorLocks(t, combat) {
     );
     const from = t.player.lockLineOrigin(i);
     ribbons.segment(
-      from.x + HALF_W,
-      from.z + HALF_H,
+      fieldX(from.x),
+      fieldY(from.z),
       at.x,
       at.y,
       OVERLAY_H,
@@ -465,8 +465,8 @@ export function mirrorBossTransitions(t, list, flashScale) {
   // canvas px are logical px × the scale of the 800×600 box that fits it
   const scale =
     Math.min(
-      t.canvas.clientWidth / GAME_WIDTH,
-      t.canvas.clientHeight / GAME_HEIGHT
+      t.canvas.clientWidth / HUD_WIDTH,
+      t.canvas.clientHeight / HUD_HEIGHT
     ) || 1;
   const px = Math.max(1, width * scale);
   style.opacity = '1';
