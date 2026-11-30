@@ -258,6 +258,7 @@ export function createReplayController({
       hangar: hangar.getRunSetup(),
       // A sector run that carries the build of the sector before.
       build,
+      field: session.mode.field,
     });
     session.replayRecorder = recorder;
     input.setInputSource(recordSource);
@@ -379,6 +380,8 @@ export function createReplayController({
         sector: recording.sector ?? null,
         hull: recording.hull,
         build: recording.build ?? null,
+        // An older recording, or one on today's field, flies today's.
+        field: recording.field ?? null,
       };
     },
     /**

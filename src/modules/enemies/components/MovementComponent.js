@@ -433,8 +433,11 @@ export class MovementComponent {
 }
 
 export const wrapScreenEdges = (enemy, bounds = fieldBounds()) => {
-  // A walled field is not built yet: only 'wrap' exists.
-  if (!enemy || field.edges !== 'wrap') return;
+  if (!enemy) return;
+  if (field.edges === 'walls') {
+    keepInsideWalls(enemy, bounds);
+    return;
+  }
 
   const left = bounds.left ?? 0;
   const top = bounds.top ?? 0;
@@ -463,6 +466,47 @@ export const wrapScreenEdges = (enemy, bounds = fieldBounds()) => {
   if (enemy.y < top - wrapThreshold) enemy.y = bottom + wrapDestination;
   if (enemy.y > bottom + wrapThreshold) enemy.y = top - wrapDestination;
 };
+
+// Walls rules for enemies (proposals, to be judged by flying them). Each acts
+// only on an enemy past a wall (its edge, one radius in) and still heading
+// out through it, so one born outside the field, as spawning puts them,
+// drifts in untouched and is walled once inside.
+//
+// A rock drifts: it reflects, the velocity component into the wall mirrored.
+const REFLECT_AT_WALLS = (velocity) => -velocity;
+// A machine steers: it is held like the ship, the component into the wall
+// dropped, and slides along until its steering turns it away.
+const HOLD_AT_WALLS = () => 0;
+
+const drifts = (enemy) => enemy.type === 'asteroid';
+
+function keepInsideWalls(enemy, bounds) {
+  const radius = enemy.radius ?? enemy.size ?? 40;
+  const atWall = drifts(enemy) ? REFLECT_AT_WALLS : HOLD_AT_WALLS;
+  const left = (bounds.left ?? 0) + radius;
+  const top = (bounds.top ?? 0) + radius;
+  const right = (bounds.right ?? bounds.width ?? field.width) - radius;
+  const bottom = (bounds.bottom ?? bounds.height ?? field.height) - radius;
+  const vx = enemy.vx ?? 0;
+  const vy = enemy.vy ?? 0;
+
+  const outX = (enemy.x < left && vx < 0) || (enemy.x > right && vx > 0);
+  const outY = (enemy.y < top && vy < 0) || (enemy.y > bottom && vy > 0);
+  if (!outX && !outY) return;
+  if (outX) {
+    enemy.x = enemy.x < left ? left : right;
+    enemy.vx = atWall(vx);
+  }
+  if (outY) {
+    enemy.y = enemy.y < top ? top : bottom;
+    enemy.vy = atWall(vy);
+  }
+  // The steering strategies keep their state in `velocity`.
+  if (enemy.velocity) {
+    enemy.velocity.vx = enemy.vx;
+    enemy.velocity.vy = enemy.vy;
+  }
+}
 
 const resolveBounds = (worldBounds) => {
   if (!worldBounds) {

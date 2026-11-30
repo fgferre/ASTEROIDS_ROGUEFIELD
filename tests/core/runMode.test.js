@@ -68,3 +68,20 @@ describe('the kind of run', () => {
     expect(SWAPS.filter((key) => daily[key] === descent[key])).toEqual([]);
   });
 });
+
+describe('the run’s field', () => {
+  const walled = { width: 1600, height: 1200, edges: 'walls' };
+
+  it('none given is today’s: the mode itself, with no field', () => {
+    expect(runModeFor({ daily: true })).toBe(runModeFor({ daily: true }));
+    expect(runModeFor({}).field).toBeNull();
+  });
+
+  it('a field given rides on the kind picked, and is not kept by New Mission', () => {
+    const mode = runModeFor({ bossRush: true, field: walled });
+    expect(mode.kind).toBe('bossRush');
+    expect(mode.field).toEqual(walled);
+    expect(runModeFor({}, mode).kind).toBe('bossRush');
+    expect(runModeFor({}, mode).field).toBeNull();
+  });
+});

@@ -533,12 +533,38 @@ class PlayerSystem extends BaseSystem {
     this.position.x += this.velocity.vx * deltaTime;
     this.position.y += this.velocity.vy * deltaTime;
 
-    // Screen wrapping (a walled field is not built yet: only 'wrap' exists)
-    if (field.edges !== 'wrap') return;
+    if (field.edges === 'walls') {
+      this.slideAlongWalls();
+      return;
+    }
+
+    // Screen wrapping
     if (this.position.x < 0) this.position.x = field.width;
     if (this.position.x > field.width) this.position.x = 0;
     if (this.position.y < 0) this.position.y = field.height;
     if (this.position.y > field.height) this.position.y = 0;
+  }
+
+  // Walls rule for the ship (a proposal, to be judged by flying it): the hull
+  // stops with its edge on the wall and loses only the part of its velocity
+  // that pushes into it, so it slides along; no bounce, no damage.
+  slideAlongWalls() {
+    const radius = this.getHullBoundingRadius();
+    const { position, velocity } = this;
+    if (position.x < radius) {
+      position.x = radius;
+      velocity.vx = Math.max(0, velocity.vx);
+    } else if (position.x > field.width - radius) {
+      position.x = field.width - radius;
+      velocity.vx = Math.min(0, velocity.vx);
+    }
+    if (position.y < radius) {
+      position.y = radius;
+      velocity.vy = Math.max(0, velocity.vy);
+    } else if (position.y > field.height - radius) {
+      position.y = field.height - radius;
+      velocity.vy = Math.min(0, velocity.vy);
+    }
   }
 
   // === UTILITÁRIOS ===

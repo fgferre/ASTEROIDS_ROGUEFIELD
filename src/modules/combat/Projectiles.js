@@ -671,6 +671,14 @@ export class Projectiles {
         bullet.y < 0 ||
         bullet.y > field.height;
 
+      // Walls rule for the ship's shots: a wall ends one at once, as the
+      // field's edge does once the grace runs out (no grace: past a wall
+      // there is nothing to hit). Enemy shots already end at the edge.
+      if (isOffscreen && field.edges === 'walls') {
+        bullet.life = 0;
+        return;
+      }
+
       if (isOffscreen) {
         bullet.offscreenTimer =
           (Number(bullet.offscreenTimer) || 0) + deltaTime;

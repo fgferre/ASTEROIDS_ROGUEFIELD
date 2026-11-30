@@ -11,6 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePools } from '../../src/core/GamePools.js';
+import { setField } from '../../src/core/field.js';
 import { createHeadlessGame, SEED } from '../__helpers__/headlessGame.js';
 import { installDomStubs, keyEvent } from '../__helpers__/domStubs.js';
 import {
@@ -94,6 +95,7 @@ describe('run replay', () => {
   afterEach(() => {
     GamePools.releaseAll();
     restoreDom();
+    setField();
   });
 
   // Plays the scripted run with real key events; `beforePick(progression,
@@ -102,7 +104,7 @@ describe('run replay', () => {
   function recordRun(
     beforePick = () => {},
     difficulty = 'veteran',
-    { hull, bossRush } = {}
+    { hull, bossRush, field } = {}
   ) {
     const live = createHeadlessGame();
     live.services.settings.setSetting('gameplay', 'difficulty', difficulty);
@@ -111,7 +113,7 @@ describe('run replay', () => {
         true;
       live.services.settings.setSetting('gameplay', 'selectedHull', hull);
     }
-    live.session.startNewRun({ source: 'test', bossRush });
+    live.session.startNewRun({ source: 'test', bossRush, field });
     const { progression } = live.services;
     cheapLevels(progression);
     const input = live.services.input;
@@ -429,6 +431,23 @@ describe('run replay', () => {
     expect(replay.services.enemies.waveManager.mode.kind).toBe('bossRush');
     expect(replay.services.player.currentHull.id).toBe(BASTION_HULL_ID);
     expect(replay.snapshot()).toEqual(recorded);
+  });
+
+  it('replays a run in its own field, and one on today’s field there', () => {
+    const walls = { width: 1600, height: 1200, edges: 'walls' };
+    const { live, recording } = recordRun(() => {}, 'veteran', {
+      field: walls,
+    });
+    const recorded = live.snapshot();
+    expect(recording.field).toEqual(walls);
+
+    const replay = replayRun(recording);
+    expect(replay.session.mode.field).toEqual(walls);
+    expect(replay.snapshot()).toEqual(recorded);
+
+    const { recording: plain } = recordRun();
+    expect('field' in plain).toBe(false);
+    expect(replayRun(plain).session.mode.field).toBeNull();
   });
 
   it('replays a Daily Field on the day it was recorded', () => {
