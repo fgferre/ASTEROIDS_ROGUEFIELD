@@ -7,7 +7,7 @@
 // never left undrawn, since an unseen rock still hits; one off screen with
 // its shadow is not pushed at all (rocks.js, drawnView.js).
 
-import { doubled } from './growBuffer.js';
+import { doubled, tellGrowth } from './growBuffer.js';
 
 export const ROCK_INSTANCE_CAP = 64;
 
@@ -160,6 +160,7 @@ export class RockInstances {
     Object.keys(ROCK_ATTRIBUTES).forEach((name) =>
       mesh.geometry.setAttribute(name, doubled(mesh.geometry.attributes[name]))
     );
+    tellGrowth(this, mesh.instanceMatrix.count);
   }
 
   /** Uploads what was pushed; empty meshes are hidden. */

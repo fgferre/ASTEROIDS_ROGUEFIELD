@@ -31,6 +31,8 @@ export const NEXT = {
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
     'With more than eight pickups of one kind on the field at once, the ninth and later ones were there but not drawn. All of them are drawn now.', // not confirmed
+    'The same with chests: a fifth chest waiting on the field, with its beam and its halo, was not drawn. Every chest is drawn now.', // not confirmed
+    'When a great many things broke at once, the pieces of the latest kill were the ones left out. The newest pieces now take the place of the oldest.', // not confirmed
   ],
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",

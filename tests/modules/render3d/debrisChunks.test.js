@@ -36,6 +36,32 @@ describe('DebrisChunks', () => {
     expect(chunks.meshes.every((m) => !m.visible && m.count === 0)).toBe(true);
   });
 
+  it('past the budget, the newest chunks take the oldest slots', () => {
+    const chunks = new DebrisChunks(THREE, new THREE.Scene());
+    chunks.limit = 48;
+    const grey = [0.2, 0.2, 0.2];
+    const red = [0.9, 0.1, 0.1];
+    const reds = () => {
+      const color = new THREE.Color();
+      let n = 0;
+      for (const mesh of chunks.meshes) {
+        for (let i = 0; i < mesh.count; i += 1) {
+          mesh.getColorAt(i, color);
+          if (color.r > 0.8) n += 1;
+        }
+      }
+      return n;
+    };
+    chunks.begin();
+    for (let i = 0; i < 1000; i += 1) {
+      chunks.push(particle(i % 300, 0.8), grey);
+    }
+    for (let i = 0; i < 8; i += 1) chunks.push(particle(i, 0.8), red);
+    chunks.end();
+    expect(chunks.count).toBe(48);
+    expect(reds()).toBe(8);
+  });
+
   it('shrinks a chunk only in the last 30 % of its life', () => {
     const chunks = new DebrisChunks(THREE, new THREE.Scene());
     const scaleAt = (life) => {

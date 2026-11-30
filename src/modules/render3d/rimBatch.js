@@ -5,7 +5,7 @@
 // its buffers in place (still one draw), so a horde never loses an outline.
 // Not indexed: no 65,535-vertex limit to outgrow.
 
-import { doubled } from './growBuffer.js';
+import { doubled, tellGrowth } from './growBuffer.js';
 
 // the starting size; past it the batch doubles (rare)
 export const RIM_SEGMENT_CAP = 4096;
@@ -87,6 +87,7 @@ export class RimBatch {
     geometry.setAttribute('position', this.positions);
     geometry.setAttribute('color', this.colors);
     this.capacity *= 2;
+    tellGrowth(this, this.capacity);
   }
 
   /** Uploads what was pushed; hidden when empty. */

@@ -13,7 +13,12 @@ import { sceneX, sceneZ } from './batches.js';
 import { onScreen } from './drawnView.js';
 import { SHINE, takeSceneSky } from './hullModel.js';
 
-// proposta 17/10: pool, shape and motion of the chunks.
+// proposta 17/10: pool, shape and motion of the chunks. Packed each frame
+// in the order pushed (oldest first, the effects' lists append): once the
+// budget (`limit`) or a variant is full, a new chunk takes the slot of the
+// oldest of its own kind (rock or plate) packed this frame, so a fresh kill
+// always shows its chunks; it is skipped only if the other kind holds the
+// whole budget.
 const VARIANTS = 4;
 export const DEBRIS_CAPACITY = 160;
 const PER_VARIANT = DEBRIS_CAPACITY / VARIANTS;
@@ -66,6 +71,8 @@ export class DebrisChunks {
     });
     this.meshes = [];
     this.counts = new Int32Array(VARIANTS);
+    // per variant, the next slot a chunk past the budget takes over
+    this.recycled = new Int32Array(VARIANTS);
     // quality preset: live chunks at most (≤ DEBRIS_CAPACITY)
     this.limit = DEBRIS_CAPACITY;
     this.total = 0;
@@ -98,6 +105,7 @@ export class DebrisChunks {
     takeSceneSky(scene, [this.plateMaterial]);
     this.plates = [];
     this.plateCounts = new Int32Array(PLATE_VARIANTS);
+    this.plateRecycled = new Int32Array(PLATE_VARIANTS);
     for (let v = 0; v < PLATE_VARIANTS; v += 1) {
       const mesh = new THREE.InstancedMesh(
         plateGeometry(THREE, 7 + v * 13),
@@ -157,22 +165,18 @@ export class DebrisChunks {
   begin() {
     this.counts.fill(0);
     this.plateCounts.fill(0);
+    this.recycled.fill(0);
+    this.plateRecycled.fill(0);
     this.total = 0;
   }
 
   /** One debris particle `p` (EffectsSystem fields) in linear `rgb`. */
   push(p, rgb) {
-    if (this.total >= this.limit) return;
     const seed = p.rotationSpeed || p.maxLife || 1;
     const metal = p.material === 'metal';
     const kinds = metal ? PLATE_VARIANTS : VARIANTS;
     const cap = metal ? PER_PLATE : PER_VARIANT;
     const counts = metal ? this.plateCounts : this.counts;
-    let v = Math.floor(hash01(seed) * kinds);
-    for (let tries = 0; counts[v] >= cap; tries += 1) {
-      if (tries === kinds - 1) return;
-      v = (v + 1) % kinds;
-    }
     const lifeFrac = p.maxLife > 0 ? Math.max(0, p.life / p.maxLife) : 1;
     const shrink = Math.min(1, lifeFrac / SHRINK_FROM);
     const r = p.size * (metal ? PLATE_RADIUS : CHUNK_RADIUS) * shrink;
@@ -205,8 +209,28 @@ export class DebrisChunks {
     else this.scale.set(r, r * (0.6 + 0.3 * hash01(seed + 4)), r);
     this.matrix.compose(this.position, this.quaternion, this.scale);
 
+    let v = Math.floor(hash01(seed) * kinds);
+    let i = -1;
+    for (let tries = 0; this.total < this.limit && tries < kinds; tries += 1) {
+      if (counts[v] < cap) {
+        i = counts[v];
+        counts[v] = i + 1;
+        this.total += 1;
+        break;
+      }
+      v = (v + 1) % kinds;
+    }
+    if (i < 0) {
+      // full: over the oldest of its kind (see DEBRIS_CAPACITY)
+      for (let tries = 1; tries < kinds && !counts[v]; tries += 1) {
+        v = (v + 1) % kinds;
+      }
+      if (!counts[v]) return;
+      const recycled = metal ? this.plateRecycled : this.recycled;
+      i = recycled[v] % counts[v];
+      recycled[v] += 1;
+    }
     const mesh = metal ? this.plates[v] : this.meshes[v];
-    const i = counts[v];
     mesh.setMatrixAt(i, this.matrix);
     if (metal && hash01(seed + 6) >= PLATE_PAINTED) {
       const k = 0.8 + 0.4 * hash01(seed + 7);
@@ -217,8 +241,6 @@ export class DebrisChunks {
       );
     } else this.color.setRGB(rgb[0], rgb[1], rgb[2]);
     mesh.setColorAt(i, this.color);
-    counts[v] = i + 1;
-    this.total += 1;
   }
 
   end() {
