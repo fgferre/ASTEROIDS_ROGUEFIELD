@@ -520,7 +520,9 @@ export default function createInterdictor(sk) {
     const { fences } = view.telegraph;
     const g = boss.grid;
     const u = fences.material.uniforms;
-    u.uTime.value = time;
+    // Wrapped, as the shield's: the crackle's hash takes floor(uTime * 30),
+    // and a session's seconds unwrapped wear its sin() down to banding.
+    u.uTime.value = time % 1000;
     if (!g) {
       commit(fences, 0);
       return;

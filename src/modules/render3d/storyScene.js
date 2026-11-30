@@ -183,7 +183,13 @@ export class StoryScene {
   *buildSteps() {
     const { THREE, t } = this;
     const scene = new THREE.Scene();
-    scene.environment = t.scene.environment;
+    // The field's sky, taken at each draw: a restored context rebuilds it
+    // (sceneSetup.js watchContextRestore), and a copy taken once kept the
+    // disposed one.
+    scene.onBeforeRender = () => {
+      scene.environment = t.scene.environment;
+    };
+    scene.onBeforeRender();
     this.scene = scene;
     this.sky = buildStorySky(THREE);
     this.sky.mesh.visible = true;

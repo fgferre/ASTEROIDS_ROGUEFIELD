@@ -536,6 +536,9 @@ describe('EnemyMirror', () => {
     expect(beam.visible).toBe(true);
     expect(beam.geometry.attributes.aLen.getX(0)).toBeCloseTo(400 - 0.47 * 72);
     expect(view.charge.visible).toBe(true);
+    // the fences' crackle hashes its time: wrapped, it keeps its precision
+    mirror.update([boss], 4321.5);
+    expect(fences.material.uniforms.uTime.value).toBeCloseTo(321.5);
   });
 
   it('draws Sovereign with its plates opening by order and half, and its split', () => {

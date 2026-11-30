@@ -25,8 +25,13 @@
 export const NEXT = {
   new: [],
   improved: [],
-  fixed: [],
-  unseen: [],
+  fixed: [
+    'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
+  ],
+  unseen: [
+    "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
+    'With Chromatic Aberration off, the blur of a hard hit reads the picture once a sample, not three times: the same picture value for value, a little less work for the graphics chip in those instants.',
+  ],
 };
 
 export const RELEASES = [

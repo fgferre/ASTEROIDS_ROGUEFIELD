@@ -6,6 +6,7 @@ import {
   CAMERA_FAR,
   SpaceField,
 } from '../../../src/modules/render3d/spaceField.js';
+import { StoryScene } from '../../../src/modules/render3d/storyScene.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
 describe('a restored graphics context', () => {
@@ -80,5 +81,17 @@ describe('a restored graphics context', () => {
     expect(pmrem).toHaveBeenCalledTimes(1);
     scene.onBeforeRender(renderer, scene, camera);
     expect(farBakes()).toBe(2);
+  });
+
+  it("draws the story's Wake in the field's current sky, not the one before a restore", () => {
+    const field = new THREE.Scene();
+    field.environment = { first: true };
+    const story = new StoryScene({ THREE, scene: field });
+    // the generator's first step: the stage, before the Wake is built
+    story.buildSteps().next();
+    expect(story.scene.environment).toBe(field.environment);
+    field.environment = { fresh: true };
+    story.scene.onBeforeRender();
+    expect(story.scene.environment.fresh).toBe(true);
   });
 });
