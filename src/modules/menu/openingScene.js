@@ -15,6 +15,7 @@ import { IS_DEV } from '../../core/env.js';
 import { KEY_LIGHT_DIR } from '../../data/constants/palette.js';
 import { colorOf } from '../render3d/batches.js';
 import { BiomeController } from '../render3d/biomes3d.js';
+import { MAP_SEED } from '../render3d/enemyMirror.js';
 import { createRockViews } from '../render3d/enemies/rocks.js';
 import { createOpeningRocks } from './openingRocks.js';
 import { FieldBackdrop } from '../render3d/fieldBackdrop.js';
@@ -223,7 +224,7 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   const kit = {
     THREE,
     scene: world,
-    mapSeed: 7.31,
+    mapSeed: MAP_SEED,
     quality: { surfaceMaps: true },
     seeded: (build) => build(),
   };

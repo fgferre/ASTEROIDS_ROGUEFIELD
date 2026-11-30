@@ -34,6 +34,7 @@ export const NEXT = {
     "The baked surface maps of rocks, hulls and plates keep their shadowing and their roughness in one texture, not two: about 2 MB less graphics memory and a third fewer texture reads on every rock's pixels. Rendered before and after on the three kinds of surface: not one pixel differs.",
     "The menu's own 3D picture stopped paying for three things nobody sees. It no longer asks the browser for a multisampled canvas (its last pass already smooths the edges, so the extra samples only held memory). While a run is on, it gives back the four baked nebula maps it kept (about 29 MB of graphics memory); they bake again when the menu returns. And it no longer builds the ten sectors' places, which the opening never shows. The menu's three shots, frozen and rendered before and after: not one pixel differs. The game does the same with the middle nebula's maps when Quality falls to Low after starting higher.",
     "The dust clouds' shape atlas is one byte a texel, not four: it only ever carried one value.",
+    "The menu's rocks take their surface relief from the game's own bake: the menu used to bake a second set with a seed of its own, for no reason anyone wrote down. Same rocks, same shapes and places; only where the small craters and creases fall on them changed (Felipe saw them side by side, 30/11). One bake less at loading.",
   ],
 };
 

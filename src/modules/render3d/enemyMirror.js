@@ -84,8 +84,9 @@ const BOSS_PIECES = [16, 24];
 const KILL_PUSH = 24;
 export const LIGHTS_OUT = 0.15;
 // One seed for every baked map set (bakedMaps.js): the rocks' and the
-// Wardens' plates.
-const MAP_SEED = 4242.7;
+// Wardens' plates, and the menu's rocks, which then find the game's bake
+// already made.
+export const MAP_SEED = 4242.7;
 // Enemy types with a look: the rocks, every enemy of the content registry
 // (its id is its view kind) and the Wardens.
 export const KNOWN_KINDS = new Set([
