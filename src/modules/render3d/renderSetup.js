@@ -27,6 +27,10 @@ export const BLOOM = { strength: 0.9, radius: 0.6, threshold: 0.75 };
 // (toneAtEnd).
 const EXPOSURE = 1;
 const WARDEN_LIGHT_DISTANCE = 420;
+// What only the key's shadow pass draws (instancedMachines.js: the machines
+// the shadow budget picks): three takes the shadow camera's layers once they
+// hold one past layer 0, and the game camera sees layer 0 alone.
+export const SHADOW_ONLY_LAYER = 1;
 // Where the key sits along its direction when nothing places it (no shadow).
 const KEY_DISTANCE = 1000;
 // proposta 18/10: Settings > Bloom Intensity scales the preset's strength
@@ -84,6 +88,7 @@ export function buildSceneLights(
   );
   const keyDir = keyDirection(THREE);
   key.position.copy(keyDir).multiplyScalar(shadow?.distance ?? KEY_DISTANCE);
+  key.shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
   if (shadow) {
     key.shadow.bias = shadow.bias;
     key.shadow.normalBias = shadow.normalBias;

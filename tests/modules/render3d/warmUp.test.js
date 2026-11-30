@@ -13,7 +13,9 @@ import {
   EnemyMirror,
   KNOWN_KINDS,
   VARIANT_LOOKS,
+  VIEW_KINDS,
 } from '../../../src/modules/render3d/enemyMirror.js';
+import { INSTANCED_KINDS } from '../../../src/modules/render3d/instancedMachines.js';
 import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
 import { compileScene } from '../../../src/modules/render3d/warmUp.js';
 import { createEventBusMock } from '../../__helpers__/mocks.js';
@@ -231,6 +233,25 @@ describe('Renderer3D.warmUp', () => {
       batches[0],
       batches[0],
     ]);
+  });
+
+  it("compiles the instanced kinds' instanced meshes, body and shadow caster", () => {
+    const { renderer } = warmable();
+    const { enemies, renderer: gl } = renderer.three;
+    const seen = new Set();
+    gl.compile = (root) =>
+      root.traverse((object) => object.isInstancedMesh && seen.add(object));
+    const compiled = new WeakMap();
+    INSTANCED_KINDS.forEach((kind) => {
+      expect(VIEW_KINDS).toContain(kind);
+      const [plain] = enemies.warm(kind, () =>
+        compileScene(renderer, compiled)
+      );
+      const body = plain.object.getObjectByProperty('isMesh', true);
+      const drawn = [...seen].filter((o) => o.geometry === body.geometry);
+      expect(drawn.some((o) => !o.castShadow)).toBe(true);
+      expect(drawn.some((o) => o.castShadow)).toBe(true);
+    });
   });
 
   it('a compile that throws leaves the current preset on', () => {

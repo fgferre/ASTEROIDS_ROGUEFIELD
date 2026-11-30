@@ -40,6 +40,7 @@ import {
 } from './enemies/sentinels.js';
 import { WARDEN_VIEW_KINDS, createWardenViews } from './enemies/wardens.js';
 import { GlowBatch } from './glowBatch.js';
+import { INSTANCED_KINDS, MachineInstances } from './instancedMachines.js';
 import { SHINE, shiny } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
 import { RimBatch, rimLoop } from './rimBatch.js';
@@ -111,7 +112,8 @@ export { VARIANT_LOOKS };
 // proposta 18/10: shadow-pass budget. Machines (alive or burning) cast only
 // within SHADOW_RADIUS world units (= logical px) of the camera target,
 // nearest first, up to SHADOW_CASTERS meshes; the rest still receive. Each
-// rock mesh casts all its instances in one draw.
+// rock mesh casts all its instances in one draw, and the instanced machines
+// chosen cast through one shadow-only mesh per part (instancedMachines.js).
 export const SHADOW_RADIUS = 520;
 export const SHADOW_CASTERS = 24;
 // Dense Fog's strength and reach (enemies/rockShader.js).
@@ -642,6 +644,8 @@ export class EnemyMirror {
     this.rimBatch = new RimBatch(THREE, scene);
     this.glows = new GlowBatch(THREE, scene);
     this.packView = (view) => this.packLive(view);
+    // the instanced kinds' bodies and their budgeted casters
+    this.instances = new MachineInstances(THREE, scene);
     this.recipeViews = createRecipeViews(this.kit);
     this.machineViews = createMachineViews(this.kit, this.recipeViews);
     this.heraldViews = createHeraldViews(this.kit, this.recipeViews);
@@ -745,6 +749,8 @@ export class EnemyMirror {
         view.plateMesh.material = this.kit.darkMaterial;
       return view;
     });
+    // an instanced kind's parts (its plain look), so their programs too
+    if (INSTANCED_KINDS.has(kind)) this.instances.prepare(views[0]);
     compile();
     views.forEach((view) => {
       if (view.affix) view.affix.group.visible = false;
@@ -796,12 +802,16 @@ export class EnemyMirror {
       this.considerShadow(slots[i].view);
     const near = this.shadowNear;
     let left = SHADOW_CASTERS;
+    this.instances.beginCasts();
     for (let i = 0; i < near.length && left > 0; i += 1) {
       const { casters } = near[i];
       if (casters.length > left) continue;
       for (let j = 0; j < casters.length; j += 1) casters[j].castShadow = true;
+      // an undrawn proxy casts through the shadow-only instances
+      if (near[i].instance) this.instances.cast(near[i]);
       left -= casters.length;
     }
+    this.instances.endCasts();
   }
 
   // budgetShadows, one view: its casters off, and the view kept in
@@ -915,6 +925,7 @@ export class EnemyMirror {
   packBatches() {
     this.rimBatch.begin();
     this.glows.begin();
+    this.instances.begin();
     this.views.forEach(this.packView);
     const { slots } = this.dissolve;
     for (let i = 0; i < slots.length; i += 1) {
@@ -926,12 +937,15 @@ export class EnemyMirror {
     }
     this.rimBatch.end();
     this.glows.end();
+    this.instances.end();
   }
 
+  // A live view's outlines and glows, and an instanced one's meshes.
   packLive(view) {
-    const { rims, glows } = view;
-    if (!rims?.length && !glows?.length) return;
+    const { rims, glows, instance } = view;
+    if (!instance && !rims?.length && !glows?.length) return;
     view.object.updateMatrixWorld();
+    if (instance) this.instances.push(view);
     for (let i = 0; i < rims.length; i += 1) {
       const { anchor, points, color } = rims[i];
       if (!shown(anchor)) continue;
@@ -985,6 +999,8 @@ export class EnemyMirror {
   // breaks have their own pieces: only its final death bursts, bigger, lit.
   die(key, view) {
     this.views.delete(key);
+    // an instanced machine burns as a classic view, where its proxy stands
+    if (view.instance) this.setInstanced(view, false);
     if (view.kind === 'asteroid') {
       this.rockViews.crumble(view);
       this.pool(view);
@@ -1039,6 +1055,11 @@ export class EnemyMirror {
   // own look lights or moves.
   updateMachine(view, enemy, time, flash) {
     const { object } = view;
+    // an Elite stays classic: its gold ring and affix parts are its own
+    const instanced =
+      INSTANCED_KINDS.has(view.kind) && !enemy.elite && !enemy.affixes?.length;
+    if (instanced !== Boolean(view.instance))
+      this.setInstanced(view, instanced);
     object.rotation.y = -hullHeading(view, enemy, time);
     view.vx = enemy.vx || 0;
     view.vy = enemy.vy || 0;
@@ -1059,6 +1080,14 @@ export class EnemyMirror {
       this.affixViews.updateAffixes(view, enemy, time);
     }
     view.look?.update?.(view, enemy, time, flash);
+  }
+
+  // An instanced kind's view as an undrawn proxy (out of the scene: the
+  // instances draw it, instancedMachines.js) or drawn as itself.
+  setInstanced(view, on) {
+    view.instance = on;
+    if (on) this.scene.remove(view.object);
+    else this.scene.add(view.object);
   }
 
   // Elite look and affix badges (enemies/affixes.js).
@@ -1124,5 +1153,6 @@ export class EnemyMirror {
     this.rocks.clear();
     this.rimBatch.clear();
     this.glows.clear();
+    this.instances.clear();
   }
 }

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { drawPoses, poseOf } from '../../../src/core/interpolation.js';
+import { HALF_H, HALF_W } from '../../../src/modules/render3d/batches.js';
 import {
   EnemyMirror,
   SHADOW_CASTERS,
@@ -6,8 +8,13 @@ import {
 } from '../../../src/modules/render3d/enemyMirror.js';
 import { shown } from '../../../src/modules/render3d/fracture.js';
 import { GLOW_CAP } from '../../../src/modules/render3d/glowBatch.js';
+import {
+  SHADOW_ONLY_LAYER,
+  buildSceneLights,
+} from '../../../src/modules/render3d/renderSetup.js';
 import { RIM_SEGMENT_CAP } from '../../../src/modules/render3d/rimBatch.js';
 import THREE from '../../../src/modules/render3d/three.js';
+import { createCanvasDocumentStub } from '../../__helpers__/stubs.js';
 
 // The enemy mirror at horde size (PLAN.md section 3): nothing dropped past
 // the batches' starting sizes, and the shadow budget unchanged.
@@ -109,5 +116,219 @@ describe('EnemyMirror with a horde', () => {
     mirror.update(horde(10), 0);
     expect(mirror.rimBatch.positions).toBe(positions);
     expect(mirror.glows.mesh.instanceMatrix).toBe(instanceMatrix);
+  });
+});
+
+// The mites drawn instanced (instancedMachines.js): a mite's view is an
+// undrawn proxy, its body one instance of a mesh per kind.
+describe('EnemyMirror draws the mites instanced', () => {
+  afterEach(() => {
+    drawPoses(null);
+    vi.unstubAllGlobals();
+  });
+
+  const mirrorOf = () => {
+    const scene = new THREE.Scene();
+    const mirror = new EnemyMirror(THREE, scene, (fn) => fn(), {
+      spawn: () => {},
+    });
+    return { scene, mirror };
+  };
+  const mite = (i, extra = {}) => ({
+    id: `m${i}`,
+    type: 'mite',
+    x: (i * 7) % 800,
+    y: (i * 13) % 600,
+    vx: 10,
+    vy: 0,
+    rotation: 0,
+    radius: 9,
+    getHitFlash: () => 0,
+    ...extra,
+  });
+  const swarm = (n) => Array.from({ length: n }, (_, i) => mite(i));
+  // the body mesh a mite's view draws, and the instanced meshes drawing it
+  const bodyOf = (view) => view.instanceMeshes[0];
+  const instancedOf = (scene, geometry) => {
+    const meshes = [];
+    scene.traverse((o) => {
+      if (o.isInstancedMesh && o.geometry === geometry) meshes.push(o);
+    });
+    return {
+      body: meshes.find((o) => !o.castShadow),
+      caster: meshes.find((o) => o.castShadow),
+    };
+  };
+  const at = (mesh, i) =>
+    new THREE.Vector3().setFromMatrixPosition(
+      new THREE.Matrix4().fromArray(mesh.instanceMatrix.array, i * 16)
+    );
+
+  it('300 mites are one visible body mesh of 300 instances, no mesh each', () => {
+    const { scene, mirror } = mirrorOf();
+    mirror.update(swarm(300), 0);
+    const geometry = bodyOf(mirror.views.get('m0')).geometry;
+    const { body, caster } = instancedOf(scene, geometry);
+    expect(body.visible).toBe(true);
+    expect(body.count).toBe(300);
+    expect(body.frustumCulled).toBe(false);
+    let each = 0;
+    scene.traverse((o) => {
+      if (o.isMesh && !o.isInstancedMesh && o.geometry === geometry) each += 1;
+    });
+    expect(each).toBe(0);
+    mirror.views.forEach((view) => expect(view.object.parent).toBe(null));
+    // the shadow twin is out of the game camera's sight, in the key's
+    expect(caster.layers.test(new THREE.PerspectiveCamera().layers)).toBe(
+      false
+    );
+    const { key } = buildSceneLights(THREE, new THREE.Scene());
+    expect(key.shadow.camera.layers.isEnabled(SHADOW_ONLY_LAYER)).toBe(true);
+    expect(key.shadow.camera.layers.isEnabled(0)).toBe(true);
+  });
+
+  it("places a mite's instance at its drawn pose, jolt and bob included", () => {
+    const { scene, mirror } = mirrorOf();
+    const mites = swarm(3);
+    // drawn 12 px left and 5 down of where the simulation has them
+    drawPoses(
+      {
+        sample: (body, x, y, angle, alpha, out) =>
+          Object.assign(out, { x: x - 12, y: y + 5, angle }),
+      },
+      0.5
+    );
+    mirror.update(mites, 1);
+    const hit = mirror.views.get('m1');
+    mirror.jolt(hit, 1, 0, 20);
+    mirror.update(mites, hit.joltAt + 0.01);
+    const { body } = instancedOf(scene, bodyOf(hit).geometry);
+    const pose = poseOf(mites[1]);
+    const drawn = at(body, 1);
+    expect(drawn.x).toBeGreaterThan(pose.x - HALF_W);
+    expect(drawn.x).toBeLessThan(pose.x - HALF_W + 2.2);
+    expect(drawn.z).toBeCloseTo(pose.y - HALF_H, 6);
+    expect(pose.x).toBe(mites[1].x - 12);
+    const instance = body.instanceMatrix.array.slice(16, 32);
+    bodyOf(hit).matrixWorld.elements.forEach((e, i) =>
+      expect(instance[i]).toBeCloseTo(e, 4)
+    );
+    // the bob lifts the body off the field plane
+    expect(drawn.y).not.toBe(0);
+  });
+
+  it('casts through the shadow mesh only the mites the old budget picked', () => {
+    const { scene, mirror } = mirrorOf();
+    const enemies = [];
+    for (let i = 0; i < 90; i += 1) {
+      const type = i % 3 ? 'mite' : 'drone';
+      enemies.push({
+        ...mite(i),
+        type,
+        x: 400 + ((i * 37) % 700) - 350,
+        y: 300 + ((i * 53) % 500) - 250,
+        radius: type === 'mite' ? 9 : 12,
+      });
+    }
+    mirror.update(enemies, 0);
+    mirror.budgetShadows(0, 0);
+    // the budget as written before instancing: nearest first, all of a
+    // view's casters or none
+    const near = [...mirror.views.values()]
+      .filter((view) => view.casters?.length)
+      .map((view) => [
+        view,
+        Math.hypot(view.object.position.x, view.object.position.z),
+      ])
+      .filter(([, d]) => d <= SHADOW_RADIUS)
+      .sort((a, b) => a[1] - b[1]);
+    let left = SHADOW_CASTERS;
+    const chosen = [];
+    near.forEach(([view]) => {
+      if (left <= 0 || view.casters.length > left) return;
+      chosen.push(view);
+      left -= view.casters.length;
+    });
+    const mites = chosen.filter((view) => view.kind === 'mite');
+    const { body, caster } = instancedOf(
+      scene,
+      bodyOf(mirror.views.get('m1')).geometry
+    );
+    expect(mites.length).toBeGreaterThan(0);
+    expect(chosen.length).toBeLessThan(mirror.views.size);
+    expect(caster.count).toBe(mites.length);
+    expect(caster.visible).toBe(true);
+    expect(body.castShadow).toBe(false);
+    const cast = Array.from({ length: caster.count }, (_, i) => at(caster, i));
+    mites.forEach((view) => {
+      const p = new THREE.Vector3().setFromMatrixPosition(
+        bodyOf(view).matrixWorld
+      );
+      expect(cast.some((q) => q.distanceTo(p) < 1e-4)).toBe(true);
+    });
+    // the classic drones cast by the same choice
+    mirror.views.forEach((view) => {
+      if (view.kind === 'drone') {
+        view.casters.forEach((mesh) =>
+          expect(mesh.castShadow).toBe(chosen.includes(view))
+        );
+      }
+    });
+  });
+
+  it('a dying mite leaves the instances and burns as a classic view in place', () => {
+    const { scene, mirror } = mirrorOf();
+    const mites = swarm(3);
+    mirror.update(mites, 0);
+    const view = mirror.views.get('m1');
+    const place = view.object.position.clone();
+    const { body } = instancedOf(scene, bodyOf(view).geometry);
+    mirror.markDead(mites[1]);
+    mirror.update([mites[0], mites[2]], 0.05, 0.016);
+    expect(body.count).toBe(2);
+    expect(view.object.parent).toBe(scene);
+    expect(view.object.visible).toBe(true);
+    expect(view.object.position.equals(place)).toBe(true);
+    expect(mirror.dissolve.slots.some((slot) => slot.view === view)).toBe(true);
+    expect(view.dissolve.twins.has(bodyOf(view).material)).toBe(false);
+    expect([...view.dissolve.twins.values()]).toContain(bodyOf(view).material);
+  });
+
+  it('an Elite mite, with affixes or without, stays a classic view', () => {
+    vi.stubGlobal('document', createCanvasDocumentStub());
+    const { scene, mirror } = mirrorOf();
+    const mites = [
+      mite(0),
+      mite(1, { elite: true, affixes: [] }),
+      mite(2, {
+        elite: true,
+        affixes: ['swift'],
+        hasAffix: (id) => id === 'swift',
+        age: 0,
+        wardedUntil: 0,
+        volatileFuse: null,
+      }),
+    ];
+    mirror.update(mites, 0);
+    const { body } = instancedOf(
+      scene,
+      bodyOf(mirror.views.get('m0')).geometry
+    );
+    expect(body.count).toBe(1);
+    expect(mirror.views.get('m0').object.parent).toBe(null);
+    expect(mirror.views.get('m1').object.parent).toBe(scene);
+    expect(mirror.views.get('m2').object.parent).toBe(scene);
+  });
+
+  it('still batches the outlines and eyes of instanced mites', () => {
+    const { mirror } = mirrorOf();
+    mirror.update(swarm(300), 0);
+    let segments = 0;
+    mirror.views.forEach((view) =>
+      view.rims.forEach((rim) => (segments += rim.points.length / 3))
+    );
+    expect(segments).toBeGreaterThan(0);
+    expect(mirror.rimBatch.count).toBe(segments);
+    expect(mirror.glows.mesh.count).toBe(300);
   });
 });
