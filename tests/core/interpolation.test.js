@@ -96,4 +96,19 @@ describe('poseOf', () => {
     drawPoses(null);
     expect(poseOf(e)).toEqual({ x: 10, y: 20, rotation: 1 });
   });
+
+  it('reads a heading kept on another object under another key (the ship)', () => {
+    const interp = new StepInterpolator();
+    const ship = { position: { x: 0, y: 0 }, angle: 0 };
+    step(interp, [[ship.position, 0, 0, 0]]);
+    Object.assign(ship.position, { x: 10, y: 20 });
+    ship.angle = 1;
+    step(interp, [[ship.position, 10, 20, 1]]);
+    drawPoses(interp, 0.5);
+    const out = {};
+    expect(poseOf(ship.position, out, ship, 'angle')).toBe(out);
+    expect(out).toEqual({ x: 5, y: 10, rotation: 0.5 });
+    expect(ship).toEqual({ position: { x: 10, y: 20 }, angle: 1 });
+    drawPoses(null);
+  });
 });

@@ -23,6 +23,7 @@
 // blink). Each takes the mirror as its first argument; the mirror keeps the
 // creation order, the frame's order, the ship's death and its tilt.
 
+import { poseOf } from '../../core/interpolation.js';
 import { ALL_HULLS } from '../../data/shipModels.js';
 import { DissolvePool } from './dissolve.js';
 import { POINT_DECAY } from './three.js';
@@ -102,6 +103,8 @@ export class PlayerMirror {
     this.breakHidden = [];
     this.breaking = false;
     this.wasDead = false;
+    // The ship as drawn this frame (poseOf in update), read by its parts.
+    this.at = { x: 0, y: 0, rotation: 0 };
 
     const rim = createSurface(this, THREE);
     createEngines(this, THREE);
@@ -290,8 +293,13 @@ export class PlayerMirror {
     const levels = player.getHullVisualLevels();
     const geometry = this.build(player, levels);
     const thrust = player.updateThrusterVisual();
-    const { x, y } = player.position;
-    const angle = player.angle || 0;
+    const { x, y, rotation } = poseOf(
+      player.position,
+      this.at,
+      player,
+      'angle'
+    );
+    const angle = rotation || 0;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
 

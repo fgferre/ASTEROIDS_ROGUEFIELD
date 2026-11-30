@@ -93,6 +93,8 @@ export class CameraRig {
     this.lens = { tanV: TAN_V, aspect: 4 / 3, width: 0 };
     this.shot = { x: 0, y: 0, distance: 1, tilt: TILT, yaw: 0, roll: 0 };
     this.extent = {};
+    // The ship as drawn this frame (updateCamera).
+    this.ship = { x: 0, y: 0, rotation: 0 };
   }
 
   reset() {
@@ -151,9 +153,10 @@ export class CameraRig {
     snap,
     reducedMotion
   ) {
-    // The ship is posed by now (render → applyPoses), the enemies are read
-    // as drawn (poseOf): so is the scene.
-    const position = player?.position;
+    // The ship and the enemies are read as drawn (poseOf), and so is the
+    // director's scene: the camera follows the ship where it is drawn.
+    const position =
+      player?.position && poseOf(player.position, this.ship, player, 'angle');
     this.lens.aspect = t.camera.aspect;
     this.lens.width = getViewport().cssWidth;
     this.camera.setLens(this.lens);
@@ -169,6 +172,10 @@ export class CameraRig {
           enemies,
           xpOrbs
         );
+        // read live there: the drawn ship stands in
+        scene.x = position.x;
+        scene.y = position.y;
+        scene.heading = position.rotation || 0;
         this.camera.update(position.x, position.y, dt, scene);
       }
     }
@@ -328,9 +335,10 @@ export class CameraRig {
   // motion; the classic and static shots pass 0.
   updateRoll(player, dt, reducedMotion, rollMax) {
     let goal = 0;
-    const v = player?.velocity;
+    const v = player?.position && player.velocity;
     if (v && rollMax > 0 && !this.cinematic && !reducedMotion) {
-      const angle = player.angle || 0;
+      const { rotation } = poseOf(player.position, this.ship, player, 'angle');
+      const angle = rotation || 0;
       const sin = Math.sin(angle);
       const lateral = -v.vx * sin + v.vy * Math.cos(angle);
       const strafe = Math.max(

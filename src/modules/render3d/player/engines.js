@@ -266,10 +266,11 @@ function lightEmbers(mirror, danger, time) {
   }
 }
 
-// trail: nozzle exit in logical space, oldest first; longer at speed
+// trail: nozzle exit in logical space, of the ship as drawn (mirror.at),
+// oldest first; longer at speed
 export function updateTrail(mirror, player, ribbons, geometry, main, cos, sin) {
   const v = player.velocity || { vx: 0, vy: 0 };
-  const { x, y } = player.position;
+  const { x, y } = mirror.at;
   const speed = Math.min(1, Math.hypot(v.vx, v.vy) / SHIP_MAX_SPEED);
   const trailMax = Math.round(TRAIL_MIN + (TRAIL_LENGTH - TRAIL_MIN) * speed);
   const exitX = x + geometry.minNozzleX * VISUAL_SCALE * cos;

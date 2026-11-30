@@ -272,7 +272,7 @@ export function lightRetros(mirror, player, geometry, aux, dt) {
   mirror.flare = Math.max(0, mirror.flare - dt);
   mirror.flareFan.visible = f > 0;
   if (f <= 0) return;
-  const { x, y } = player.position;
+  const { x, y } = mirror.at;
   const ahead = geometry.extent * 0.4;
   mirror.flareFan.position.set(
     x + mirror.flareDirX * ahead - HALF_W,

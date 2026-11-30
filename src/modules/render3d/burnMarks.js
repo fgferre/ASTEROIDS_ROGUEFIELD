@@ -30,6 +30,8 @@ const WISP_ALPHA = 0.45;
 const SOOT = [0.14, 0.12, 0.11];
 // The burning body as drawn (poseOf): bite and soot sit on it.
 const drawn = { x: 0, y: 0, rotation: 0 };
+// The ship as drawn: a bite faces it.
+const shipAt = { x: 0, y: 0, rotation: 0 };
 
 export class BurnMarks {
   constructor() {
@@ -46,7 +48,8 @@ export class BurnMarks {
     if (!burns?.size || !three) return;
     this.clock += dt;
     const flare = combat.weapons.hasApex('thermal');
-    const ship = player?.position;
+    const ship =
+      player?.position && poseOf(player.position, shipAt, player, 'angle');
     burns.forEach((entry, enemy) => {
       const r = enemy.radius || 12;
       const at = poseOf(enemy, drawn);

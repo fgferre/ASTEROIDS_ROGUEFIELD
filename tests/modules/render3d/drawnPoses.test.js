@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ObjectPool } from '../../../src/core/ObjectPool.js';
+import { defaultHull } from '../../../src/data/shipModels.js';
+import PlayerSystem from '../../../src/modules/PlayerSystem.js';
 import { HALF_H, HALF_W } from '../../../src/modules/render3d/batches.js';
 import { EnemyMirror } from '../../../src/modules/render3d/enemyMirror.js';
 import {
@@ -7,8 +9,11 @@ import {
   OrbCrystals,
 } from '../../../src/modules/render3d/fieldTokens.js';
 import { PickupMirror } from '../../../src/modules/render3d/pickupMirror.js';
+import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
 import Renderer3D from '../../../src/modules/render3d/Renderer3D.js';
 import THREE from '../../../src/modules/render3d/three.js';
+import { createEventBusMock } from '../../__helpers__/mocks.js';
+import { createCanvasDocumentStub } from '../../__helpers__/stubs.js';
 
 // PLAN.md section 2: the renderer reads the simulation and never writes into
 // it, not even for the length of a draw.
@@ -27,6 +32,14 @@ function inert() {
     construct: () => proxy,
   });
   return proxy;
+}
+
+// `parts`, and inert where it has none.
+function orInert(parts) {
+  const rest = inert();
+  return new Proxy(parts, {
+    get: (target, key) => (key in target ? target[key] : rest),
+  });
 }
 
 // A body whose every write throws.
@@ -54,13 +67,11 @@ function mirrorRenderer(enemies = []) {
     orbCrystals: new OrbCrystals(THREE, scene, up),
     heartTokens: new HeartTokens(THREE, scene, up),
     pickups: new PickupMirror(THREE, scene),
+    player: new PlayerMirror(THREE, scene, (fn) => fn()),
     lances: { begin() {}, end() {}, push: (x, y) => shots.push([x, y]) },
     shots,
   };
-  const rest = inert();
-  renderer.three = new Proxy(parts, {
-    get: (target, key) => (key in target ? target[key] : rest),
-  });
+  renderer.three = orInert(parts);
   renderer.cachedEnemies = { getActiveEnemies: () => enemies };
   return renderer;
 }
@@ -84,12 +95,28 @@ const shot = (x, y) => ({
   trail: [],
 });
 
-// The shots in flight, as CombatSystem holds them.
-const combatOf = (bullets, enemyBullets) => ({
-  projectiles: { bullets, enemyBullets },
-  weapons: inert(),
-  cards: inert(),
-});
+// The shots in flight, as CombatSystem holds them; the weapons name the
+// ship their beams, blades and aura sit on.
+const combatOf = (bullets, enemyBullets, player = null) =>
+  orInert({
+    projectiles: { bullets, enemyBullets },
+    weapons: orInert({ player: () => player }),
+  });
+
+// The ship at (400, 300) heading 0, seen by the renderer sealed, its
+// position too; the live ones are what the simulation moves.
+function sealedShip() {
+  const live = new PlayerSystem({
+    eventBus: createEventBusMock(),
+    input: { takeStepFrame: () => ({}) },
+  });
+  live.setHull(defaultHull);
+  Object.assign(live.position, { x: 400, y: 300 });
+  live.angle = 0;
+  const position = live.position;
+  live.position = sealed(position, "the ship's position");
+  return { live, position, seen: sealed(live, 'the ship') };
+}
 
 // Steps `live` from (100, 200) to (140, 160), the renderer seeing it sealed
 // in `list`, and draws halfway: (120, 180).
@@ -198,5 +225,71 @@ describe('Renderer3D draws without writing into the simulation', () => {
     expect(renderer.three.shots[0]).toEqual([130, 200]);
   });
 
-  it.todo('draws the player ship without writing into it');
+  it('draws the ship and frames the camera between the last two steps, writing nothing into it', () => {
+    const renderer = mirrorRenderer();
+    const { live, position, seen } = sealedShip();
+    renderer.cachedPlayer = seen;
+    // the plain follow lands on the ship on the first frame
+    renderer.camera.setMode('classic');
+    renderer.snapshot();
+    Object.assign(position, { x: 440, y: 260 });
+    live.angle = 0.8;
+    renderer.snapshot();
+
+    expect(() => renderer.render(0.5)).not.toThrow();
+    const ship = renderer.three.player.group;
+    expect(ship.position.x).toBeCloseTo(420 - HALF_W, 9);
+    expect(ship.position.z).toBeCloseTo(280 - HALF_H, 9);
+    expect(ship.rotation.y).toBeCloseTo(-0.4, 9);
+    expect(renderer.camera.x).toBeCloseTo(420, 9);
+    expect(renderer.camera.y).toBeCloseTo(280, 9);
+    expect(position).toMatchObject({ x: 440, y: 260 });
+    expect(live.angle).toBe(0.8);
+  });
+
+  // Every list the renderer interpolates, sealed at once: whatever a future
+  // mirror writes into any of them during a draw fails here.
+  it('draws a whole frame writing into no body at all', () => {
+    const enemy = { id: 'a', type: 'drone', radius: 12, rotation: 0 };
+    enemy.getHitFlash = () => 0;
+    const bodies = [
+      enemy,
+      shot(0, 0),
+      { vx: 1, vy: 0, radius: 4 },
+      { kind: 'magnet', radius: 12, age: 1, lifetime: 18, color: '#44ccff' },
+      { vx: 0, vy: 0, class: 'blue', age: 1 },
+      { radius: 14, pulsePhase: 0, isCollected: () => false },
+    ];
+    const lists = bodies.map((body, i) => [sealed(body, `body ${String(i)}`)]);
+    const [enemies, bullets, enemyBullets, pickups, xpOrbs, hearts] = lists;
+    const renderer = mirrorRenderer(enemies);
+    const { live, position, seen } = sealedShip();
+    renderer.cachedPlayer = seen;
+    renderer.cachedCombat = combatOf(bullets, enemyBullets, seen);
+    renderer.cachedPickups = { pickups, getActivePickups: () => [] };
+    renderer.cachedXPOrbs = { xpOrbs };
+    renderer.cachedHealthHearts = { hearts };
+    const move = (dx) => {
+      bodies.forEach((body, i) =>
+        Object.assign(body, { x: 100 + 40 * i + dx, y: 200 })
+      );
+      position.x = 400 + dx;
+      live.angle = dx / 50;
+    };
+    move(0);
+    renderer.snapshot();
+    move(40);
+    renderer.snapshot();
+
+    expect(() => renderer.render(0.5)).not.toThrow();
+    bodies.forEach((body, i) => expect(body.x).toBe(140 + 40 * i));
+    expect(position).toMatchObject({ x: 440, y: 300 });
+    expect(live.angle).toBe(0.8);
+  });
 });
+
+beforeEach(() => {
+  // the hull's livery paints in a canvas
+  vi.stubGlobal('document', createCanvasDocumentStub());
+});
+afterEach(() => vi.unstubAllGlobals());

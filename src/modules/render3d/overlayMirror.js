@@ -8,6 +8,8 @@ import { poseOf } from '../../core/interpolation.js';
 import { HALF_H, HALF_W } from './batches.js';
 
 const OVERLAY_H = 9;
+// The ship as drawn: the pull ring is centred on it.
+const shipAt = { x: 0, y: 0, rotation: 0 };
 
 // The overlays as flat ribbons on the field plane and camera-facing
 // sprites. `flashScale`: Reduce Flashing (0.3) or 1.
@@ -25,7 +27,7 @@ export function mirrorOverlays(t, player, effects, xpOrbs, combat, flashScale) {
   }
 
   if (!alive) return;
-  const { x: px, y: py } = player.position;
+  const { x: px, y: py } = poseOf(player.position, shipAt, player, 'angle');
   mirrorLocks(t, combat);
 
   const orbs = xpOrbs?.xpOrbs || [];

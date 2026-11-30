@@ -28,6 +28,17 @@ const BEAM_H = 3.2;
 const ARC_H = 8;
 const TRAIL_H = 2;
 const ION_KINK = 14; // px, the most an ion segment bends off its line
+// The ship as drawn, and how far that is from its live place: what the
+// sim keeps on the ship each step (beams, blades, the aura) moves by it.
+const shipAt = { x: 0, y: 0, rotation: 0 };
+const lag = { x: 0, y: 0 };
+
+function shipLag(player) {
+  const ship =
+    player?.position && poseOf(player.position, shipAt, player, 'angle');
+  lag.x = ship ? ship.x - player.position.x : 0;
+  lag.y = ship ? ship.y - player.position.y : 0;
+}
 // proposta 18/10: Afterburn (the dash trail) band and core widths, point
 // glow size, all when fresh.
 const AFTERBURN_BAND = 7;
@@ -484,7 +495,11 @@ function mirrorBlades(THREE, combat, batches) {
   const edge = rgbOf(THREE, colors.edge);
   const core = rgbOf(THREE, colors.core);
   blades.forEach((blade) => {
-    const { x, y, angle, size, cx, cy, radius, around, spin } = blade;
+    const { angle, size, radius, around, spin } = blade;
+    const x = blade.x + lag.x;
+    const y = blade.y + lag.y;
+    const cx = blade.cx + lag.x;
+    const cy = blade.cy + lag.y;
     if (blade.index === 0) {
       ribbons.ring(cx, cy, radius, BLADE_H, edge, 0.8, 0.14);
     }
@@ -523,33 +538,21 @@ function mirrorAura(THREE, combat, batches, flashes) {
   if (aura) {
     const heat = rgbOf(THREE, aura.colors.heat);
     const k = aura.heat;
-    ribbons.ring(
-      aura.x,
-      aura.y,
-      aura.radius,
-      AURA_H,
-      heat,
-      AURA_HAZE,
-      0.04 + 0.08 * k
-    );
-    ribbons.ring(
-      aura.x,
-      aura.y,
-      aura.radius,
-      AURA_H,
-      heat,
-      AURA_CORE,
-      0.2 + 0.7 * k
-    );
+    const x = aura.x + lag.x;
+    const y = aura.y + lag.y;
+    ribbons.ring(x, y, aura.radius, AURA_H, heat, AURA_HAZE, 0.04 + 0.08 * k);
+    ribbons.ring(x, y, aura.radius, AURA_H, heat, AURA_CORE, 0.2 + 0.7 * k);
   }
   pulses.forEach((pulse) => {
     const heat = rgbOf(THREE, pulse.colors.heat);
     const core = rgbOf(THREE, pulse.colors.core);
     const k = pulse.life / pulse.maxLife;
     const r = pulse.maxRadius * (PULSE_FROM + (1 - PULSE_FROM) * (1 - k));
-    ribbons.ring(pulse.x, pulse.y, r, AURA_H, heat, 2 + 9 * k, 1.1 * k);
-    ribbons.ring(pulse.x, pulse.y, r * 0.96, AURA_H, core, 1.4, 1.6 * k);
-    glow.push(pulse.x, AURA_H, pulse.y, heat, pulse.maxRadius * 1.1, 0.16 * k);
+    const x = pulse.x + lag.x;
+    const y = pulse.y + lag.y;
+    ribbons.ring(x, y, r, AURA_H, heat, 2 + 9 * k, 1.1 * k);
+    ribbons.ring(x, y, r * 0.96, AURA_H, core, 1.4, 1.6 * k);
+    glow.push(x, AURA_H, y, heat, pulse.maxRadius * 1.1, 0.16 * k);
     flashes.observe(pulse, heat);
   });
 }
@@ -854,6 +857,7 @@ function mirrorImplosions(THREE, implosions, ribbons, white) {
 export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
   const { ribbons, glow, smoke } = batches;
   const white = rgbOf(THREE, PALETTE.text);
+  shipLag(combat.weapons.player());
   mirrorBlades(THREE, combat, batches);
   mirrorAura(THREE, combat, batches, flashes);
   if (combat.weapons.scars.length)
@@ -1048,15 +1052,19 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
     if (burst.lit) flashes.observe(burst, rgbOf(THREE, burst.colors.burst));
   });
 
+  // A beam rides the muzzle (CardEffects moves it there every step): its
+  // origin goes where the ship is drawn, its far end stays where it struck.
   combat.weapons.beams.forEach((beam) => {
     const { colors } = beam;
     const k = beam.life / beam.maxLife;
+    const x = beam.x + lag.x;
+    const y = beam.y + lag.y;
     BEAM_LAYERS.forEach(([key, width, gain, length]) => {
       ribbons.tube(
-        beam.x,
-        beam.y,
-        beam.x + (beam.ex - beam.x) * length,
-        beam.y + (beam.ey - beam.y) * length,
+        x,
+        y,
+        x + (beam.ex - x) * length,
+        y + (beam.ey - y) * length,
         BEAM_H,
         rgbOf(THREE, colors[key]),
         beam.width * width,
@@ -1066,9 +1074,9 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
     const glowRgb = rgbOf(THREE, colors.glow);
     const [along, nose] = BEAM_NOSE;
     glow.push(
-      beam.x + (beam.ex - beam.x) * along,
+      x + (beam.ex - x) * along,
       BEAM_H + 1,
-      beam.y + (beam.ey - beam.y) * along,
+      y + (beam.ey - y) * along,
       glowRgb,
       beam.width * nose,
       k,

@@ -111,19 +111,21 @@ export function drawPoses(interp, alpha = 1) {
 }
 
 /**
- * Where `body` (x, y, rotation) is drawn this frame, written into `out`
- * and returned; the body itself is only read. The default `out` is one
+ * Where `body` (x, y) is drawn this frame, its heading `holder[key]` (the
+ * body's own rotation unless named: the ship keeps its place in
+ * player.position and its heading in player.angle), written into `out` as
+ * x, y, rotation and returned; both are only read. The default `out` is one
  * shared scratch: pass your own to hold two poses at once. Live where
  * sample() finds no pose of its own.
  */
-export function poseOf(body, out = pose) {
-  const turns = Number.isFinite(body.rotation);
+export function poseOf(body, out = pose, holder = body, key = 'rotation') {
+  const turns = Number.isFinite(holder[key]);
   out.x = body.x;
   out.y = body.y;
-  out.rotation = body.rotation;
+  out.rotation = holder[key];
   // alpha 1 is the latest step: the live pose itself
   if (!drawing || !(drawAlpha < 1)) return out;
-  const angle = turns ? body.rotation : 0;
+  const angle = turns ? holder[key] : 0;
   const s = drawing.sample(body, body.x, body.y, angle, drawAlpha, sampled);
   if (!s) return out;
   out.x = s.x;

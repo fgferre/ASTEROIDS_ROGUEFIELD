@@ -24,6 +24,7 @@ import {
   StepInterpolator,
   drawPoses,
   interpolationDisabledByUrl,
+  poseOf,
 } from '../../core/interpolation.js';
 import { AutoQuality, qualityFromUrl } from '../../core/qualityPresets.js';
 import { getViewport } from '../../core/viewport.js';
@@ -128,32 +129,13 @@ class Renderer3D extends BaseSystem {
       },
     });
     // Render interpolation (interpolation.js): poses captured per step.
-    // Every body is read as drawn (poseOf) but the ship, which still has its
-    // pose written into it only while a frame is drawn, then restored.
+    // Every body, the ship too, is read as drawn (poseOf), never written.
     this.interp = interpolationDisabledByUrl() ? null : new StepInterpolator();
-    this.poseOut = { x: 0, y: 0, angle: 0 };
-    this.poseAlpha = 1;
-    this.posed = [];
     this.captureBody = (pos, holder, key, id) => {
       this.interp.capture(pos, pos.x, pos.y, angleOf(holder, key), id);
     };
-    this.poseBody = (pos, holder, key) => {
-      const angle = angleOf(holder, key);
-      const out = this.interp.sample(
-        pos,
-        pos.x,
-        pos.y,
-        angle,
-        this.poseAlpha,
-        this.poseOut
-      );
-      if (!out) return;
-      const turns = holder && Number.isFinite(holder[key]);
-      this.posed.push(pos, pos.x, pos.y, turns ? holder : null, key, angle);
-      pos.x = out.x;
-      pos.y = out.y;
-      if (turns) holder[key] = out.angle;
-    };
+    // The ship as drawn this frame (poseOf), one scratch for every reader.
+    this.shipAt = { x: 0, y: 0, rotation: 0 };
     this.impact = new ImpactKick();
     this.lensSide = { x: 0, y: 0 };
     this.lensAhead = { x: 0, y: 0 };
@@ -370,7 +352,8 @@ class Renderer3D extends BaseSystem {
    */
   trackShip(player) {
     const t = this.three;
-    const at = t.player.group.visible && player?.position;
+    const at =
+      t.player.group.visible && player?.position && this.shipPose(player);
     // The pose updateCamera set, before the draw would apply it.
     t.camera.updateMatrixWorld();
     this.shipOnScreen = at
@@ -388,7 +371,7 @@ class Renderer3D extends BaseSystem {
       this.impact.lens(0.5, 0.5, 0.1, 0.1, 0);
       return;
     }
-    const { x, y } = player.position;
+    const { x, y } = this.shipPose(player);
     const side = this.worldToScreen(x + brake.radius, y, this.lensSide);
     const ahead = this.worldToScreen(x, y + brake.radius, this.lensAhead);
     this.impact.lens(
@@ -609,8 +592,16 @@ class Renderer3D extends BaseSystem {
     }
   }
 
-  /** After every simulation step (app.js): captures poses to interpolate. */
+  /**
+   * After every simulation step (app.js), where the step hands over to the
+   * draw: flushes the step's muzzle flashes and captures poses to
+   * interpolate.
+   */
   snapshot() {
+    // The step's muzzle flashes become particles at its end, as many steps
+    // as a frame batches: the particle list (which the determinism suites
+    // read) never depends on how often frames are drawn.
+    this.cachedEffects?.flushMuzzleFlashQueue();
     if (!this.interp) return;
     this.interp.beginStep();
     this.visitBodies(this.captureBody);
@@ -646,24 +637,9 @@ class Renderer3D extends BaseSystem {
     }
   }
 
-  applyPoses(alpha) {
-    // alpha 1 is the latest step: the live pose itself
-    if (!this.interp || !(alpha < 1)) return;
-    this.poseAlpha = alpha;
-    // the ship alone is still written (the camera and the HUD read it);
-    // every other body is read as drawn (poseOf), never written
-    const player = this.cachedPlayer;
-    if (player?.position) this.poseBody(player.position, player, 'angle');
-  }
-
-  restorePoses() {
-    const p = this.posed;
-    for (let i = 0; i < p.length; i += 6) {
-      p[i].x = p[i + 1];
-      p[i].y = p[i + 2];
-      if (p[i + 3]) p[i + 3][p[i + 4]] = p[i + 5];
-    }
-    p.length = 0;
+  // Where `player`'s ship is drawn this frame (poseOf): x, y, rotation.
+  shipPose(player) {
+    return poseOf(player.position, this.shipAt, player, 'angle');
   }
 
   // The game's Reduce Motion, or the system's (the camera page's rule).
@@ -770,13 +746,11 @@ class Renderer3D extends BaseSystem {
   /** `alpha`: the fixed stepper's leftover fraction (1 = latest step). */
   render(alpha = 1) {
     if (!this.ready()) return;
-    this.applyPoses(alpha);
     drawPoses(this.interp, alpha);
     try {
       this.drawFrame();
     } finally {
       drawPoses(null);
-      this.restorePoses();
     }
   }
 
@@ -815,10 +789,10 @@ class Renderer3D extends BaseSystem {
     travel?.frame(t.camera, t.height);
     story?.frame(t.camera, sceneTime);
     this.ending?.frame(t.camera);
-    // The ambient field spawns around the view and muzzle flashes are queued
-    // until a draw: both are fed here, once per frame.
+    // The ambient field spawns around the view: drawn dust from a fork
+    // nothing else rolls, kept out of the determinism suites (Particles.js),
+    // so feeding it the view as drawn moves no simulation state.
     effects?.setAmbientView(this.camera.getView());
-    effects?.flushMuzzleFlashQueue();
 
     t.ribbons.begin();
     t.lances.begin();
@@ -923,7 +897,9 @@ class Renderer3D extends BaseSystem {
     const pointScale = this.pointScale(lens);
     this.biome.update(dt);
     t.biomes.update(travel?.look ?? this.ending?.look ?? this.biome, fog);
-    const ship = t.player.group.visible && (travel?.focus || player?.position);
+    const ship =
+      t.player.group.visible &&
+      (travel?.focus || (player?.position && this.shipPose(player)));
     const view = travel?.focus || this.camera;
     t.space.update(view.x, view.y, dt, {
       ship: ship || null,
@@ -1016,14 +992,15 @@ class Renderer3D extends BaseSystem {
   mirrorShield(player, time) {
     const { shield, player: ship } = this.three;
     const state = player?.getShieldState();
-    const alive = ship.group.visible && player?.position;
+    const alive =
+      ship.group.visible && player?.position && this.shipPose(player);
     shield.setFlicker(this.flashScale === 1);
     shield.update(
       time,
       Boolean(alive && state?.isActive),
       state?.maxHits > 0 ? state.currentHits / state.maxHits : 1,
-      alive ? player.position.x - HALF_W : 0,
-      alive ? player.position.y - HALF_H : 0,
+      alive ? alive.x - HALF_W : 0,
+      alive ? alive.y - HALF_H : 0,
       alive ? ship.shieldRadius : 0
     );
   }
