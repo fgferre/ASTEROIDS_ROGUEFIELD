@@ -5,9 +5,9 @@
 // its lights, its hull sky dimmed for a missing tone curve) that drifted
 // from the game's; none comes back. Nor does its own quality controller
 // (menu/adaptiveQuality.js: fps thresholds, a level of its own, its pixel
-// ratio set once): the menu follows the game's preset and Graphics settings
-// through the same code (renderSetup.js applyQualityToLights; the chain's
-// passes and size are the renderer's). And one WebGL context (PLAN.md §5,
+// ratio set once): the menu follows the game's preset and Graphics settings,
+// which the renderer puts on the world it shares with a run (oneWorld.test.js;
+// the chain's passes and size are the renderer's). And one WebGL context (PLAN.md §5,
 // 30/11): the menu drew with a second renderer on a canvas of its own, its
 // own chain and skies; now the game's renderer draws the menu's stage, so
 // one place in src/ makes a renderer.
@@ -75,13 +75,9 @@ describe('one render setup for the menu and the game', () => {
 
   it("has the menu draw through the shared builders, on the game's renderer", () => {
     const menu = MENU.map((f) => readFileSync(f, 'utf8')).join('\n');
-    [
-      'buildSceneLights',
-      'wearSkies',
-      'applyQualityToLights',
-      'readGraphics',
-      'renderStage',
-    ].forEach((name) => expect(menu).toContain(`${name}(`));
+    ['buildSceneLights', 'wearSkies', 'renderStage'].forEach((name) =>
+      expect(menu).toContain(`${name}(`)
+    );
     // no renderer, chain, skies, size or frame loop of its own (the pads'
     // polls in the loading screen and the pilots are not frames)
     expect(

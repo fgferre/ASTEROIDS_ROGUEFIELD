@@ -1,24 +1,26 @@
 // src/modules/MenuBackgroundSystem.js
 //
-// The Three.js scene behind the main menu: the opening scene (the game's own
-// space, broken Ring and rocks, one of three shots drawn each time the game
-// opens, rocks hurled into each other now and then) with the chosen hull
-// framed in front by the menu's own scene. This file orchestrates (boot, the
-// loading the game's shader warm-up waits on, the stage it puts on screen,
-// settings, screens, the seeded random) and owns that state; the parts live
-// in ./menu/: openingScene (+ openingRocks), cameraOrbit, loadingScreen and
-// threeUuid. It draws nothing itself: the game's renderer draws its stage on
-// the one canvas through the one post chain (Renderer3D.renderStage, called
-// from app.js's frame loop while the menu shows); the lights and skies are
-// the game's (render3d/renderSetup.js), and so are the quality preset
-// (Renderer3D's AutoQuality) and the Graphics settings they follow.
+// The Three.js scene behind the main menu: the opening, a stage of the game's
+// own world (its space, broken Ring and rocks: render3d/sceneSetup.js
+// setupWorldSteps, shared with a run; one of three shots drawn each time the
+// game opens, rocks hurled into each other now and then) with the chosen
+// hull framed in front by the menu's own scene. This file orchestrates (boot,
+// the loading the game's shader warm-up waits on, the stage it puts on
+// screen, settings, screens, the seeded random) and owns that state; the
+// parts live in ./menu/: openingScene (+ openingRocks), cameraOrbit,
+// loadingScreen and threeUuid. It draws and builds no world of its own: the
+// game's renderer builds the world and draws its stage on the one canvas
+// through the one post chain (Renderer3D.renderStage, called from app.js's
+// frame loop while the menu shows); the lights and skies are the game's
+// (render3d/renderSetup.js), and so are the quality preset (Renderer3D's
+// AutoQuality) and the Graphics settings they follow, which the renderer
+// puts on the world.
 
 import { BaseSystem } from '../core/BaseSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { createRandomHelpers } from '../utils/randomHelpers.js';
 import { MenuHullPreview } from './MenuHullPreview.js';
-import { QUALITY_LEVELS, QUALITY_PRESETS } from '../core/qualityPresets.js';
-import { buildSceneLights, readGraphics } from './render3d/renderSetup.js';
+import { buildSceneLights } from './render3d/renderSetup.js';
 import THREE from './render3d/three.js';
 import { orbitCamera } from './menu/cameraOrbit.js';
 import * as loadingScreen from './menu/loadingScreen.js';
@@ -106,7 +108,7 @@ class MenuBackgroundSystem extends BaseSystem {
     this.camera = null;
     // The opening scene, built while the loading screen shows, and the stage
     // the game's renderer draws while the menu shows (renderStage): the
-    // opening's world and camera, the hull's scene over it.
+    // world's scene through the opening's camera, the hull's scene over it.
     this.opening = null;
     this.stage = null;
     // The canvas the stage is drawn on (the Hangar copies a patch of it).
@@ -315,19 +317,20 @@ class MenuBackgroundSystem extends BaseSystem {
   }
 
   /**
-   * Makes the game's screen (the one renderer and post chain: Renderer3D
-   * .screen), builds the opening scene on it and draws it once (its programs
-   * compile and the nebula bakes) while the loading screen still covers the
-   * canvas, one step a task so the page stays responsive; the game's own
-   * scene is built after, under the same cover (loadingScreen.js
-   * holdLoadingForWarmUp).
+   * Has the renderer build the world the opening and a run share
+   * (Renderer3D.worldSteps, on its one screen) and builds the opening on it
+   * while the loading screen still covers the canvas, one step a task so
+   * the page stays responsive; the run's part is built after, under the
+   * same cover (loadingScreen.js holdLoadingForWarmUp), whose warm-up
+   * compiles the world's programs once, for the lights a run has, and bakes
+   * the nebula. The opening's first frame is drawn as the cover goes.
    */
   async preloadAssets() {
     const ls = this.loadingState;
     ls.isLoading = true;
     ls.isReady = false;
     ls.progress = 0;
-    ls.totalSteps = 2;
+    ls.totalSteps = 1;
     ls.currentStep = 0;
 
     const updateProgress = (message) => {
@@ -338,39 +341,40 @@ class MenuBackgroundSystem extends BaseSystem {
       }
     };
     const yieldToMain = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-    try {
-      await yieldToMain();
-      const screen = this.renderer.screen();
-      if (!screen) throw new Error('the renderer could not start');
-      this.canvas = screen.canvas;
-      // In slices, each seeded, the page repainting between them.
-      const build = createOpeningSceneSteps(
-        screen,
-        this,
-        () => this.randomFloat('asteroids'),
-        openingShotFromUrl()
-      );
+    // A build in slices, each seeded, the page repainting between them.
+    const sliced = async (build) => {
       let step = this.withSeededMathRandom(() => build.next());
       while (!step.done) {
         await yieldToMain();
         step = this.withSeededMathRandom(() => build.next());
       }
-      this.opening = step.value;
+      return step.value;
+    };
+
+    try {
+      await yieldToMain();
+      // The world in the preset it will draw in (Renderer3D.applyQuality).
+      const world = await sliced(this.renderer.worldSteps());
+      this.canvas = world.canvas;
+      this.opening = await sliced(
+        createOpeningSceneSteps(
+          world,
+          this,
+          () => this.randomFloat('asteroids'),
+          openingShotFromUrl()
+        )
+      );
+      const { camera, props, enter, leave } = this.opening;
       this.stage = {
-        scene: this.opening.world,
-        camera: this.opening.camera,
+        scene: world.scene,
+        camera,
         overlay: { scene: this.scene, camera: this.camera },
-        biomes: this.opening.biomes,
+        props,
+        enter,
+        leave,
         update: (dt, view) => this.update(dt, view),
       };
       updateProgress('Building the field');
-      await yieldToMain();
-
-      // Its programs compile in the preset it will draw in.
-      this.applyQuality();
-      this.renderer.renderStage(this.stage, 0);
-      updateProgress('Lighting the field');
 
       ls.isLoading = false;
       ls.isReady = true;
@@ -443,24 +447,6 @@ class MenuBackgroundSystem extends BaseSystem {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  // The game's quality preset: one AutoQuality (Renderer3D's, fed every
-  // frame by app.js), so a preset found here carries into play and back.
-  // Built alone (tests), the best one.
-  qualityPreset() {
-    return (
-      resolveService('renderer', this.dependencies)?.quality.settings ??
-      QUALITY_PRESETS[QUALITY_LEVELS[0]]
-    );
-  }
-
-  // The preset and the Graphics settings on the opening, the way the game
-  // applies them (render3d/renderSetup.js); its size and the chain's passes
-  // are the renderer's.
-  applyQuality() {
-    const graphics = this.getSettingsService()?.getCategoryValues('graphics');
-    this.opening.applyQuality(this.qualityPreset(), readGraphics(graphics));
-  }
-
   /**
    * True while the menu's stage is on screen (app.js draws it,
    * renderFrame): on, and not under the loading cover.
@@ -512,8 +498,6 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     this.isActive = true;
-    // The preset or the settings may have changed.
-    this.applyQuality();
     // A Hangar purchase may have unlocked the selected hull.
     this.syncHullPreview();
     this.elapsedTime = 0;
@@ -525,8 +509,6 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     this.isActive = false;
-    // The opening's nebula maps (held the whole run otherwise).
-    this.opening?.rest();
   }
 
   handleScreenChanged(event) {
@@ -571,13 +553,6 @@ class MenuBackgroundSystem extends BaseSystem {
 
   registerEventHooks() {
     this.registerEventListener('screen-changed', this.handleScreenChanged);
-    // A Graphics edit (or Reset All), or Auto picking another preset; while
-    // stopped, start() applies whatever changed.
-    for (const name of ['settings-graphics-changed', 'quality-changed']) {
-      this.registerEventListener(name, () => {
-        if (this.isActive) this.applyQuality();
-      });
-    }
     this.registerEventListener('gamepad-menu-back', () =>
       this.gate?.leaveMenu()
     );

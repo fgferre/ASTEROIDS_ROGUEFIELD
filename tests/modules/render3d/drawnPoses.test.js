@@ -75,6 +75,8 @@ function mirrorRenderer(enemies = []) {
     player: new PlayerMirror(THREE, scene, (fn) => fn()),
     lances: { begin() {}, end() {}, push: (x, y) => shots.push([x, y]) },
     shots,
+    // the world is the game's (sceneSetup.js setStage)
+    onStage: null,
   };
   renderer.three = orInert(parts);
   renderer.cachedEnemies = { getActiveEnemies: () => enemies };

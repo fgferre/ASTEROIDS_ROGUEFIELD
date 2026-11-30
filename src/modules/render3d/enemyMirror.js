@@ -87,8 +87,7 @@ const BOSS_PIECES = [16, 24];
 const KILL_PUSH = 24;
 export const LIGHTS_OUT = 0.15;
 // One seed for every baked map set (bakedMaps.js): the rocks' and the
-// Wardens' plates, and the menu's rocks, which then find the game's bake
-// already made.
+// Wardens' plates.
 export const MAP_SEED = 4242.7;
 // Enemy types with a look: the rocks, every enemy of the content registry
 // (its id is its view kind) and the Wardens.
@@ -599,9 +598,10 @@ function createKit(THREE, scene, seeded, dissolve) {
   return Object.freeze(kit);
 }
 
-/** An EnemyMirror built in slices (sceneSetup's setupThreeSteps). */
-export function* buildEnemyMirror(THREE, scene, seeded, bursts) {
+/** In slices (sceneSetup's setupThreeSteps), on the world's `rockViews`. */
+export function* buildEnemyMirror(THREE, scene, seeded, bursts, rockViews) {
   const mirror = new EnemyMirror(THREE, scene, seeded, bursts, false);
+  mirror.rockViews = rockViews;
   yield* mirror.parts();
   return mirror;
 }
@@ -645,7 +645,7 @@ export class EnemyMirror {
   *parts() {
     const { THREE, scene, seeded } = this;
     this.kit = createKit(THREE, scene, seeded, this.dissolve);
-    this.rockViews = createRockViews(this.kit);
+    this.rockViews ??= createRockViews(this.kit);
     yield;
     // Outlines and eyes/lenses/nodes draw batched (rimBatch.js,
     // glowBatch.js, packBatches): a view holds their anchors and colours.
@@ -855,10 +855,10 @@ export class EnemyMirror {
 
   /** Quality preset: baked surface maps on or off (one recompile each). */
   setSurfaceMaps(enabled) {
+    this.rockViews.setSurfaceMaps(enabled);
     const { quality } = this.kit;
     if (enabled === quality.surfaceMaps) return;
     quality.surfaceMaps = enabled;
-    this.rockViews.refreshSurfaceMaps();
     this.wardenViews.refreshSurfaceMaps();
   }
 

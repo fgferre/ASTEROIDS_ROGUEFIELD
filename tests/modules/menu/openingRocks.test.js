@@ -1,27 +1,56 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createOpeningRocks } from '../../../src/modules/menu/openingRocks.js';
 import { createSeededRandom } from '../../../src/modules/render3d/asteroidMesh.js';
 import { FieldBackdrop } from '../../../src/modules/render3d/fieldBackdrop.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
-// The game's rock views, reduced to what the menu's rocks use; `frame` holds
-// the views pushed since the last begin().
+// The world's rock views, reduced to what the menu's rocks use; `frame`
+// holds the views drawn since the last begin(), `bound` the bodies bound.
 function rockViews() {
   const frame = [];
-  return {
+  const bound = [];
+  const views = {
     frame,
+    bound,
     createRock: () => ({
       object: new THREE.Object3D(),
       rock: { vein: new THREE.Color(), glow: [0, 0, 0, 0] },
     }),
-    bindRock: () => {},
+    bindRock: (view, body) => {
+      view.body = body;
+      bound.push(body);
+    },
+    drawRock: (view) => {
+      view.object.updateMatrixWorld();
+      frame.push(view);
+    },
+    struck: vi.fn(),
+    split: vi.fn(),
+    crumble: vi.fn(),
+    updateBreaks: vi.fn(),
     rocks: {
       begin: () => (frame.length = 0),
       push: (view) => frame.push(view),
       end: () => {},
     },
   };
+  return views;
 }
+
+const opening = (views, field, debris = new THREE.InstancedMesh()) =>
+  createOpeningRocks({
+    THREE,
+    scene: new THREE.Scene(),
+    frame: new THREE.Matrix4(),
+    fov: 40,
+    aspect: 16 / 9,
+    field,
+    rockViews: views,
+    flashes: { lightAt: vi.fn(), update: vi.fn() },
+    random: createSeededRandom(5),
+    seeded: (fn) => fn(),
+    debris,
+  });
 
 describe('opening rocks', () => {
   it("draws the game's rocks, small and still, where the backdrop's dark fragments stand", () => {
@@ -34,18 +63,11 @@ describe('opening rocks', () => {
       hazeDensity: 1,
     });
     const views = rockViews();
-    const rocks = createOpeningRocks({
-      THREE,
-      world: new THREE.Scene(),
-      frame: new THREE.Matrix4(),
-      fov: 40,
-      aspect: 16 / 9,
-      field: { near: 180, far: 700, count: 0 },
-      rockViews: views,
-      random: createSeededRandom(5),
-      debris: backdrop.debris,
-    });
-    expect(backdrop.debris.visible).toBe(false);
+    const rocks = opening(
+      views,
+      { near: 180, far: 700, count: 0 },
+      backdrop.debris
+    );
 
     const fragment = new THREE.Matrix4();
     const shown = [];
@@ -67,5 +89,27 @@ describe('opening rocks', () => {
 
     for (let n = 0; n < 120; n += 1) rocks.update(1 / 60, n / 60, false, 500);
     expect(poses()).toEqual(first);
+  });
+
+  it("breaks a rock hit hard by the game's break: its pieces are the cut's", () => {
+    const views = rockViews();
+    const rocks = opening(views, { near: 180, far: 700, count: 8 });
+    rocks.update(1 / 60, 0, false, 500);
+    // each rock a body of its own
+    const ids = views.bound.map((body) => body.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (let n = 0; n < 600; n += 1) {
+      if (views.split.mock.calls.length) break;
+      if (n % 60 === 0) rocks.hurl(5, 26, [0.8, 0]);
+      rocks.update(1 / 60, n / 60, false, 500);
+    }
+    expect(views.split).toHaveBeenCalled();
+    const [, whole, pieces] = views.split.mock.calls[0];
+    expect(whole.variant).toBe('common');
+    expect(pieces.length).toBeGreaterThan(0);
+    // the pieces bind under the ids their cut was made for, then are drawn
+    rocks.update(1 / 60, 10, false, 500);
+    const later = views.bound.map((body) => body.id);
+    pieces.forEach(({ id }) => expect(later).toContain(id));
   });
 });

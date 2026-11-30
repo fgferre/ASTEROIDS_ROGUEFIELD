@@ -336,13 +336,21 @@ describe('Renderer3D frame size', () => {
 });
 
 describe('Renderer3D stages on one canvas', () => {
-  // The one screen (setupScreen's shape) before the game's part is built.
+  // The one screen and the shared world (setupScreen's and setupWorldSteps'
+  // shape) before the run's part is built.
   const onScreen = () => {
     const canvas = { width: 0, height: 0, dataset: {} };
     applyCanvasResolution(canvas, 1280, 720, 1);
     const renderer = new Renderer3D();
     renderer.base = {
       canvas,
+      scene: new THREE.Scene(),
+      shared: new Set(),
+      onStage: null,
+      hid: [],
+      rockViews: { rocks: { meshes: {}, clear: vi.fn() } },
+      flashes: { clear: vi.fn() },
+      biomes: { applied: 'x' },
       renderer: {
         setSize: vi.fn(),
         info: { reset: vi.fn(), render: {}, memory: {} },
@@ -363,18 +371,24 @@ describe('Renderer3D stages on one canvas', () => {
     return { renderer, t: renderer.base, seeded: () => seededDraws };
   };
 
+  // A stage of the world: its scene and camera, the hull over it.
+  const stageOf = (t) => ({
+    scene: t.scene,
+    camera: { lens: true },
+    overlay: { scene: { hull: true }, camera: { menu: true } },
+    props: [],
+    enter: vi.fn(),
+    leave: vi.fn(),
+    update: vi.fn(),
+  });
+
   it("draws the menu's stage through the one chain before the game exists, its hull over it", () => {
     const { renderer, t, seeded } = onScreen();
-    const biomes = { applied: 'x' };
-    const stage = {
-      scene: { world: true },
-      camera: { lens: true },
-      overlay: { scene: { hull: true }, camera: { menu: true } },
-      biomes,
-      update: vi.fn(),
-    };
+    const { biomes } = t;
+    const stage = stageOf(t);
     renderer.renderStage(stage, 1 / 60);
-    // updated with the chain's size, after its lights were claimed
+    // updated with the chain's size, once it entered the world
+    expect(stage.enter).toHaveBeenCalledWith(t);
     expect(stage.update).toHaveBeenCalledWith(
       1 / 60,
       expect.objectContaining({ canvasWidth: 1280, canvasHeight: 720 })
@@ -393,6 +407,65 @@ describe('Renderer3D stages on one canvas', () => {
     renderer.renderStage(stage, 1 / 60);
     expect(seeded()).toBe(1);
     expect(biomes.applied).toBe('y');
+    expect(stage.enter).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides a run's things while a stage is on, and gives them back as they were", () => {
+    const { renderer, t } = onScreen();
+    const { scene } = t;
+    // the world's own: a light and the Ring
+    const key = new THREE.DirectionalLight(0xffffff, 2);
+    const ring = new THREE.Group();
+    scene.add(key, ring);
+    t.shared = new Set([key, ring]);
+    // the run's: its border, a hidden pool, the ship and its stand-in, a
+    // light of its own
+    const veil = new THREE.Group();
+    const pooled = new THREE.Group();
+    pooled.visible = false;
+    const ship = new THREE.Group();
+    const standIn = new THREE.PointLight(0, 0);
+    standIn.visible = false;
+    const vein = new THREE.PointLight(0xffffff, 3);
+    scene.add(veil, pooled, ship, standIn, vein);
+    t.player = { group: ship, standIn };
+    const stage = stageOf(t);
+    const effects = new THREE.Group();
+    effects.visible = false;
+    scene.add(effects);
+    stage.props = [effects];
+
+    renderer.renderStage(stage, 0);
+    expect([veil, pooled, ship].map((o) => o.visible)).toEqual([
+      false,
+      false,
+      false,
+    ]);
+    expect([key, ring, effects].every((o) => o.visible)).toBe(true);
+    // the light count stays the run's: lights are darkened, not hidden
+    expect(vein.visible).toBe(true);
+    expect(vein.intensity).toBe(0);
+    expect(key.intensity).toBe(2);
+    expect(standIn.visible).toBe(true);
+    expect(t.rockViews.rocks.clear).toHaveBeenCalledTimes(1);
+    expect(t.flashes.clear).toHaveBeenCalledTimes(1);
+
+    t.biomes.applied = 'menu';
+    renderer.enterStage(null);
+    expect(stage.leave).toHaveBeenCalledWith(t);
+    expect([veil, pooled, ship, effects].map((o) => o.visible)).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(vein.intensity).toBe(3);
+    expect(standIn.visible).toBe(false);
+    expect(t.biomes.applied).toBeNull();
+    expect(t.rockViews.rocks.clear).toHaveBeenCalledTimes(2);
+    // the game's again: nothing more to hand over
+    renderer.enterStage(null);
+    expect(stage.leave).toHaveBeenCalledTimes(1);
   });
 
   it('makes one screen, and the game is built on it', () => {
@@ -405,16 +478,7 @@ describe('Renderer3D stages on one canvas', () => {
 
   it('turns the overlay off when the game takes the canvas back', () => {
     const { renderer, t } = onScreen();
-    renderer.renderStage(
-      {
-        scene: {},
-        camera: {},
-        overlay: { scene: {}, camera: {} },
-        biomes: {},
-        update() {},
-      },
-      0
-    );
+    renderer.renderStage(stageOf(t), 0);
     renderer.three = Object.assign(t, { camera: {} });
     const scene = {};
     renderer.present(scene, 0);

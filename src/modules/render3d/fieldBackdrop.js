@@ -106,7 +106,12 @@ function ringStructures(THREE) {
 }
 
 export class FieldBackdrop {
-  /** `places: false` builds no place sets (the menu's opening shows none). */
+  /**
+   * `places: false` builds no place sets yet (addPlaces): the world the
+   * menu's opening shares with a run is built before the menu shows
+   * (sceneSetup.js setupWorldSteps), and the ten sets take seconds on a
+   * slow machine; until then none shows.
+   */
   constructor(THREE, scene, { places = true } = {}) {
     this.THREE = THREE;
     const random = createSeededRandom(4242.5);
@@ -115,10 +120,8 @@ export class FieldBackdrop {
     this.ring = new BrokenRing(THREE);
     scene.add(this.ring.object);
 
-    // The sector's place (places/placeSets.js), in the Ring's haze.
-    this.places = places
-      ? new PlaceSets(THREE, scene, this.ring.uniforms.uHaze.value)
-      : null;
+    this.places = null;
+    if (places) this.addPlaces(scene);
 
     this.structures = ringStructures(THREE);
     scene.add(this.structures.group);
@@ -165,6 +168,18 @@ export class FieldBackdrop {
     this.debrisMatrix = new THREE.Matrix4();
     this.debrisScale = new THREE.Vector3();
     scene.add(this.debris);
+  }
+
+  /**
+   * The sectors' places (places/placeSets.js), in the Ring's haze, built
+   * into `scene`; the next look shows the one it names.
+   */
+  addPlaces(scene) {
+    this.places = new PlaceSets(
+      this.THREE,
+      scene,
+      this.ring.uniforms.uHaze.value
+    );
   }
 
   /** A biome look from BiomeController. */

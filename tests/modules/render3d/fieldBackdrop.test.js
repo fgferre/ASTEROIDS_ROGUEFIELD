@@ -81,6 +81,17 @@ describe('FieldBackdrop', () => {
     expect(backdrop.ring.uniforms.uWake.value).toBe(1);
   });
 
+  it('takes its place sets later, and the next look shows the one it names', () => {
+    const scene = new THREE.Scene();
+    const backdrop = new FieldBackdrop(THREE, scene, { places: false });
+    backdrop.setLook(look({ to: { backdrop: 'salvage-lanes' } }));
+    expect(backdrop.ring.object.visible).toBe(true);
+    backdrop.addPlaces(scene);
+    expect(scene.children).toContain(backdrop.places.object);
+    backdrop.setLook(look({ to: { backdrop: 'salvage-lanes' } }));
+    expect(backdrop.ring.object.visible).toBe(false);
+  });
+
   it("sits in the biome's haze and shows its share of fragments and the intact Ring", () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
     backdrop.setLook(look({ structures: 0.4, debris: 0.25 }));

@@ -1,7 +1,7 @@
 // The loading screen's warm-up (loadingScreen.js, through Renderer3D.warmUp): the
-// game's scene built on the screen the menu's opening already draws with
-// (sceneSetup.js) and every program a run can draw with compiled before the
-// menu shows, split from Renderer3D.js by subject. `r` is the renderer.
+// run's part built on the world the menu's opening already draws (sceneSetup.js)
+// and every program a run can draw with compiled before the menu shows, split
+// from Renderer3D.js by subject. `r` is the renderer.
 
 import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
 import { VIEW_KINDS, markShadowCasters } from './enemyMirror.js';
@@ -25,6 +25,9 @@ export async function warmUp(r, onProgress) {
   // Each step compiles only what it added or changed (keyed below).
   const compiled = new WeakMap();
   const compile = () => compileScene(r, compiled);
+  // The world is the game's while the run's part is built and compiled in
+  // it: the opening's things out of the way, the run's as they are.
+  r.enterStage(null);
   const steps = [
     () => r.setupSlice(SLICE_MS),
     () => r.three.player.warm(r.cachedPlayer, compile),

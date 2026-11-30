@@ -920,14 +920,6 @@ export class SpaceField {
     this.midMap.key = NaN;
   }
 
-  // The baked targets' GPU memory freed while nothing draws this field (the
-  // menu's in a run); the next frame drawn allocates and bakes them again.
-  releaseBakes() {
-    this.farTarget.dispose();
-    this.midMap.release();
-    this.baked = false;
-  }
-
   // The far nebula's structure, drawn once into its target; the mid bands'
   // keys while that plane is drawn.
   bake(renderer) {

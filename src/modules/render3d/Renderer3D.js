@@ -70,7 +70,14 @@ import {
   readGraphics,
   sizeChain,
 } from './renderSetup.js';
-import { FOV, SCENE_FOV, setupScreen, setupThreeSteps } from './sceneSetup.js';
+import {
+  FOV,
+  SCENE_FOV,
+  setStage,
+  setupScreen,
+  setupThreeSteps,
+  setupWorldSteps,
+} from './sceneSetup.js';
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
@@ -115,14 +122,12 @@ class Renderer3D extends BaseSystem {
     // The ship's screen point as last drawn (trackShip), or null.
     this.shipOnScreen = null;
     this.shipPoint = { x: 0, y: 0 };
-    // The renderer, its canvas and post chain (sceneSetup.js setupScreen),
-    // made before the menu's opening, which draws with them; `three` is the
-    // same kit once the game's part is built on it.
+    // The renderer, its post chain and the world the menu's opening and a
+    // run share (sceneSetup.js), made before the opening, a stage of that
+    // world; `three` is the same kit once the run's part is built on it.
     this.base = null;
     this.three = null;
-    // Whose lights and bloom the chain draws with (showStage), and the
-    // stages drawn once already (their first draw is seeded).
-    this.stageBiomes = null;
+    // The stages drawn once already (their first draw is seeded).
     this.stagesDrawn = new WeakSet();
     // A stage other than the game never kicks (renderStage).
     this.calm = new ImpactKick();
@@ -568,20 +573,23 @@ class Renderer3D extends BaseSystem {
     this.syncPasses();
   }
 
-  // The current preset (qualityPresets.js) on the live scene. Resolution
-  // follows in syncSize, which compares the scale every frame.
+  // The current preset (qualityPresets.js) on the shared world and, once
+  // built, the run's part. Resolution follows in syncSize, every frame.
   applyQuality() {
-    const t = this.three;
-    if (!t) return;
+    const t = this.three ?? this.base;
+    if (!t?.scene) return;
     const q = this.quality.settings;
-    t.enemies.setSurfaceMaps(q.surfaceMaps);
-    t.player.setSurfaceMaps(q.surfaceMaps);
+    t.rockViews.setSurfaceMaps(q.surfaceMaps);
     this.applyShadows(q.shadows);
-    t.debris.limit = q.debrisCap;
-    setRimLight(q.rimLight);
-    t.decals.setEnabled(q.decals);
     t.space.setLayers(q.spaceLayers);
-    t.backdrop.places.setDetail(q.placeDetail);
+    if (this.three) {
+      t.enemies.setSurfaceMaps(q.surfaceMaps);
+      t.player.setSurfaceMaps(q.surfaceMaps);
+      t.debris.limit = q.debrisCap;
+      setRimLight(q.rimLight);
+      t.decals.setEnabled(q.decals);
+      t.backdrop.places.setDetail(q.placeDetail);
+    }
     this.syncPasses();
   }
 
@@ -593,7 +601,7 @@ class Renderer3D extends BaseSystem {
   // the target the frame draws to, or it compiles a screen-encoded program
   // for every material, mid-play.
   applyShadows(size) {
-    const { renderer, key, scene, camera, composer } = this.three;
+    const { renderer, key, scene, camera, composer } = this.three ?? this.base;
     const on = size > 0;
     renderer.shadowMap.enabled = on;
     key.castShadow = on;
@@ -748,6 +756,17 @@ class Renderer3D extends BaseSystem {
     return this.base;
   }
 
+  // The world the menu's opening and a run share (sceneSetup.js), in the
+  // preset it will draw in: steps the menu runs seeded before its opening.
+  *worldSteps() {
+    const t = this.screen();
+    if (!t) throw new Error('no screen to build on');
+    if (t.scene) return t;
+    yield* setupWorldSteps(this.seeded, t);
+    this.applyQuality();
+    return t;
+  }
+
   // The WebGL side, built on first use (what a sliced build left, at once);
   // false once setup has failed.
   ready() {
@@ -806,7 +825,7 @@ class Renderer3D extends BaseSystem {
     // takes no step (a Warden's entrance flies on its springs).
     const sceneTime = sceneClock.now() / 1000;
     this.syncSize();
-    this.lightStage(this.three.biomes);
+    this.enterStage(null);
 
     const player = this.cachedPlayer;
     const effects = this.cachedEffects;
@@ -1013,13 +1032,9 @@ class Renderer3D extends BaseSystem {
     overlayPass.camera = overlay?.camera ?? null;
   }
 
-  // Each stage's BiomeController writes the one bloom pass's strength (and
-  // its own lights) when its look moves: the stage coming on screen
-  // (`biomes`, before its update this frame) writes them again.
-  lightStage(biomes) {
-    if (biomes === this.stageBiomes) return;
-    this.stageBiomes = biomes;
-    biomes.applied = null;
+  // The world set for the frame's stage, null the game's (sceneSetup.js).
+  enterStage(stage) {
+    setStage(this.three ?? this.base, stage);
   }
 
   /**
@@ -1044,7 +1059,7 @@ class Renderer3D extends BaseSystem {
 
   drawStage(t, stage, dt) {
     this.syncSize();
-    this.lightStage(stage.biomes);
+    this.enterStage(stage);
     stage.update(dt, t);
     this.showStage(stage.scene, stage.camera, stage.overlay);
     this.calm.apply(t.impactPass, t.width, t.height, false, t.grain);

@@ -1,7 +1,9 @@
 // Explosions light their surroundings: a fixed pool of point lights, all
 // created up front (Three recompiles every lit material when the light count
 // changes), idle at intensity 0. Each new shockwave lights one, which decays
-// fast; the oldest is reused when the pool is full.
+// fast; the oldest is reused when the pool is full. One pool for the world
+// the menu's opening and a run share (sceneSetup.js setupWorldSteps): the
+// opening's bursts light it too (lightAt).
 
 import { sceneX, sceneZ } from './batches.js';
 import { POINT_DECAY, pointStrength } from './three.js';
@@ -61,12 +63,37 @@ export class FlashLights {
 
   /** Lights the next pooled light at (x, y) logical. */
   light(x, y, r, g, b, intensity) {
-    const light = this.lights[this.next];
-    this.next = (this.next + 1) % this.lights.length;
+    const light = this.take();
     light.color.setRGB(r, g, b);
     light.position.set(sceneX(x), LIGHT_HEIGHT, sceneZ(y));
     light.distance = LIGHT_DISTANCE;
     light.intensity = pointStrength(light, intensity);
+  }
+
+  /**
+   * Lights the next pooled light at world `position` in `color`, reaching
+   * `distance` units at `intensity` (the menu's opening, whose bursts are
+   * not on the field).
+   */
+  lightAt(position, color, distance, intensity) {
+    const light = this.take();
+    light.color.copy(color);
+    light.position.copy(position);
+    light.distance = distance;
+    light.intensity = pointStrength(light, intensity);
+  }
+
+  take() {
+    const light = this.lights[this.next];
+    this.next = (this.next + 1) % this.lights.length;
+    return light;
+  }
+
+  /** All out at once: a stage leaves the world (Renderer3D.enterStage). */
+  clear() {
+    for (let i = 0; i < this.lights.length; i += 1) {
+      this.lights[i].intensity = 0;
+    }
   }
 
   /** A shot of `rgb` and `damage` hit something at (x, y) logical. */

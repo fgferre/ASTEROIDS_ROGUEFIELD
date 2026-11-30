@@ -4,17 +4,19 @@
 // every size and shape that now and then are hurled into each other at very
 // high speed, with damage and explosions, as the first menu had). They
 // drift in a box in front of the held shot (camera-frame units: x right,
-// y up, −z ahead), drawn as the game's own rocks (render3d/enemies/rocks.js),
-// so damage is light: a hit lights the cracks amber. Every few seconds one
-// rock flies in from off frame at a visible target; a hard hit shatters the
-// smaller rock into glowing pieces (or into chunks, if it is small), cracks
-// the bigger one, and throws embers, chunks, a glow and a flash of
-// light. With `still` (reduced motion) nothing moves and nothing is thrown.
+// y up, −z ahead) and are the game's own rocks (render3d/enemies/rocks.js:
+// the world's rock views, posed in the world, drawn instanced and broken
+// by the game's code), so damage is light: a hit lights the cracks amber,
+// growing from where it struck. Every few seconds one rock flies in from off
+// frame at a visible target; a hard hit splits the smaller rock along its
+// cracks into glowing pieces (or crumbles it, if it is small), cracks the
+// bigger one, and throws embers, chunks, a glow and a flash of the world's
+// lights. With `still` (reduced motion) nothing moves and nothing is thrown.
 
 import { PALETTE } from '../../data/constants/palette.js';
 import { createAsteroidGeometry } from '../render3d/asteroidMesh.js';
 import { colorOf } from '../render3d/batches.js';
-import { POINT_DECAY, pointStrength } from '../render3d/three.js';
+import { CRACK_GLOW, CRACK_REVEAL } from '../render3d/enemies/rocks.js';
 
 // proposta 17/11: sizes (radius in units, share of rocks), stretch per axis,
 // drift and spin. Radii scale with the shot's `scale`.
@@ -31,8 +33,6 @@ const DRIFT = [2, 7];
 const SPIN = [0.05, 0.35];
 // The game's crack light per damage stage (enemies/rocks.js CRACK_GLOW,
 // CRACK_REVEAL); a fresh hit glows `HOT` × that and cools in COOL seconds.
-const CRACK_GLOW = [0, 0.8, 1.15, 1.4];
-const CRACK_REVEAL = [0, 0.35, 0.65, 1];
 const HOT = 1.6;
 const COOL = 2.5;
 const FLASH_SECONDS = 0.08;
@@ -70,8 +70,9 @@ const BOTH = 1.5;
 const PIECES = { count: [2, 4], share: [0.35, 0.6], speed: [12, 40] };
 const DUST = 3;
 const MAX_ROCKS = 28;
-// Effects: sparks, embers, chunks, glows and lights, all pooled; each burst
-// scales them by its power (explode).
+// Effects: sparks, embers, chunks and glows, all pooled, and the world's
+// flash lights (render3d/flashLights.js); each burst scales them by its
+// power (explode).
 // Sparks are streaks along their flight (the game's hit sparks); embers the
 // few glowing bits that drift on after them.
 const SPARKS = {
@@ -89,7 +90,7 @@ const CHUNKS = {
   size: [0.8, 2.4],
 };
 const WAVES = { pool: 4, life: 0.4, reach: 3.2 };
-const LIGHTS = { pool: 3, peak: 6, reach: 14, decay: 0.2 };
+const LIGHTS = { peak: 6, reach: 14 };
 // Camera shake: units per unit of burst size and power, its cap and decay (s).
 const SHAKE = { amount: 0.05, max: 4, decay: 0.35 };
 // The backdrop's far fragments (fieldBackdrop.js) are plain dark solids made
@@ -144,18 +145,23 @@ void main() {
 /**
  * `frame`: the held shot's camera matrix (the box's frame); `fov` degrees
  * and `aspect` of the shot; `field`: { near, far, count, scale };
- * `rockViews`: the game's rock views; `random`: a seeded () => [0, 1);
- * `debris`: the backdrop's far fragments, hidden and drawn as rocks.
+ * `rockViews`: the world's rock views; `flashes`: the world's flash lights;
+ * `random`: a seeded () => [0, 1); `seeded`: the menu's seeded swap (a new
+ * rock names its mesh from Math.random); `debris`: the backdrop's far
+ * fragments, drawn as rocks (the stage hides them: openingScene.js).
+ * `effects`: the group of its own effects in `scene`, which the stage shows.
  */
 export function createOpeningRocks({
   THREE,
-  world,
+  scene,
   frame,
   fov,
   aspect,
   field,
   rockViews,
+  flashes,
   random,
+  seeded,
   debris,
 }) {
   const between = ([a, b]) => a + (b - a) * random();
@@ -164,28 +170,33 @@ export function createOpeningRocks({
   const halfH = (z) => tan * -z;
   const scale = field.scale ?? 1;
 
-  // Pose holders hang off a detached anchor in the shot's frame; the
-  // effects sit in a group in the same frame.
-  const anchor = new THREE.Object3D();
-  anchor.matrixAutoUpdate = false;
-  anchor.matrix.copy(frame);
-  anchor.matrixWorld.copy(frame);
+  // The box's frame, held; the rocks are posed in the world through it and
+  // the effects sit in a group in it.
+  const held = frame.clone();
+  const heldTurn = new THREE.Quaternion().setFromRotationMatrix(held);
   const fx = new THREE.Group();
   fx.matrixAutoUpdate = false;
-  fx.matrix.copy(frame);
-  world.add(fx);
+  fx.matrix.copy(held);
+  fx.visible = false;
+  scene.add(fx);
 
   const amber = colorOf(THREE, PALETTE.shot);
+  const flashColor = colorOf(THREE, '#ffd29a');
   const rocks = [];
   const spare = [];
   const temp = new THREE.Vector3();
   const axis = new THREE.Vector3();
   const spin = new THREE.Quaternion();
+  const lit = new THREE.Vector3();
+  const centre = new THREE.Vector3();
+  // A frame point in the world.
+  const inWorld = (p, out = new THREE.Vector3()) =>
+    out.copy(p).applyMatrix4(held);
+  // Each rock binds as a body of its own (its break's pieces find it by id).
+  let rockCount = 0;
 
   function newView() {
-    const view = spare.pop() || rockViews.createRock();
-    if (!view.object.parent) anchor.add(view.object);
-    return view;
+    return spare.pop() || seeded(() => rockViews.createRock());
   }
 
   // A depth (negative z) in the box where `radius` stays a modest size.
@@ -200,6 +211,8 @@ export function createOpeningRocks({
     return between(size.r) * scale;
   }
 
+  // `id`: a split's piece takes the id its cut was made for (split);
+  // `stretch` a piece's is its rock's.
   function addRock({
     position,
     velocity,
@@ -207,24 +220,31 @@ export function createOpeningRocks({
     stage = 0,
     heat = 0,
     family = null,
+    id = `opening-${(rockCount += 1)}`,
+    stretch = null,
   }) {
     if (rocks.length >= MAX_ROCKS) return null;
     const view = newView();
     view.seed = Math.floor(random() * 100000);
-    rockViews.bindRock(view, { variant: 'common' });
+    const body = { id, variant: 'common', crackStage: stage };
+    rockViews.bindRock(view, body);
     view.rock.vein.copy(amber);
-    const stretch = new THREE.Vector3(
-      between(STRETCH),
-      between(STRETCH),
-      between(STRETCH)
-    );
-    stretch.multiplyScalar(1 / Math.cbrt(stretch.x * stretch.y * stretch.z));
+    if (!stretch) {
+      stretch = new THREE.Vector3(
+        between(STRETCH),
+        between(STRETCH),
+        between(STRETCH)
+      );
+      stretch.multiplyScalar(1 / Math.cbrt(stretch.x * stretch.y * stretch.z));
+    }
     const rock = {
       view,
+      body,
+      turn: new THREE.Quaternion(),
       position: position.clone(),
       velocity: velocity.clone(),
       radius,
-      stretch,
+      stretch: stretch.clone(),
       spinAxis: new THREE.Vector3(
         random() - 0.5,
         random() - 0.5,
@@ -237,7 +257,7 @@ export function createOpeningRocks({
       thrown: false,
       family,
     };
-    view.object.quaternion.setFromAxisAngle(rock.spinAxis, random() * 6.28);
+    rock.turn.setFromAxisAngle(rock.spinAxis, random() * 6.28);
     rocks.push(rock);
     return rock;
   }
@@ -284,7 +304,6 @@ export function createOpeningRocks({
 
   // The far rocks (FAR_ROCK_SCALE), one per fragment the biome shows; their
   // seeds are fixed, so the field's own stream is untouched.
-  debris.visible = false;
   debris.updateMatrixWorld();
   const shrink = new THREE.Matrix4().makeScale(
     FAR_ROCK_SCALE,
@@ -296,9 +315,9 @@ export function createOpeningRocks({
   for (let i = 0; i < debris.count; i += 1) {
     debris.getMatrixAt(i, pose);
     if (pose.determinant() === 0) continue;
-    const view = rockViews.createRock();
+    const view = seeded(() => rockViews.createRock());
     view.seed = 900 + i * 37;
-    rockViews.bindRock(view, { variant: 'common' });
+    rockViews.bindRock(view, { id: `opening-far-${i}`, variant: 'common' });
     view.object.matrixAutoUpdate = false;
     view.object.matrixWorld
       .multiplyMatrices(debris.matrixWorld, pose)
@@ -480,19 +499,6 @@ export function createOpeningRocks({
   });
   let nextWave = 0;
 
-  // Created at 0 up front: the light count never changes (no recompiles).
-  const lights = Array.from({ length: LIGHTS.pool }, () => {
-    const light = new THREE.PointLight(
-      colorOf(THREE, '#ffd29a'),
-      0,
-      1,
-      POINT_DECAY
-    );
-    fx.add(light);
-    return light;
-  });
-  let nextLight = 0;
-
   const shake = { amount: 0 };
 
   // `size`: the radius that broke; the burst reads bigger than the rock.
@@ -552,12 +558,10 @@ export function createOpeningRocks({
     wave.reach = Math.min(burst * WAVES.reach, frame);
     wave.mesh.position.copy(at);
     wave.mesh.visible = true;
-    const light = lights[nextLight];
-    nextLight = (nextLight + 1) % lights.length;
-    light.position.copy(at);
-    light.distance = burst * LIGHTS.reach;
-    light.intensity = pointStrength(
-      light,
+    flashes.lightAt(
+      inWorld(at, lit),
+      flashColor,
+      burst * LIGHTS.reach,
       LIGHTS.peak * Math.min(1.6, 0.3 + 0.6 * power)
     );
     shake.amount = Math.max(
@@ -566,10 +570,14 @@ export function createOpeningRocks({
     );
   }
 
+  // The game's break (enemies/rockBreak.js): the rock splits along its
+  // cracks, each piece one of its cut parts, its face hot; one too small
+  // for pieces falls apart into hot bits of itself.
   function shatter(rock, power) {
     const family = {};
-    const pieces = Math.floor(between(PIECES.count) + 0.5);
-    for (let i = 0; i < pieces; i += 1) {
+    const count = Math.floor(between(PIECES.count) + 0.5);
+    const pieces = [];
+    for (let i = 0; i < count; i += 1) {
       const radius = rock.radius * between(PIECES.share);
       if (radius < DUST) continue;
       axis.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize();
@@ -580,6 +588,19 @@ export function createOpeningRocks({
         .clone()
         .multiplyScalar(0.4)
         .addScaledVector(axis, between(PIECES.speed) * (0.5 + 0.6 * power));
+      const at = inWorld(position);
+      const id = `opening-${(rockCount += 1)}`;
+      pieces.push({ position, velocity, radius, id, x: at.x, y: at.z });
+    }
+    if (pieces.length) {
+      const at = inWorld(rock.position);
+      rockViews.split(
+        rock.view,
+        { x: at.x, y: at.z, variant: 'common' },
+        pieces
+      );
+    } else rockViews.crumble(rock.view);
+    pieces.forEach(({ position, velocity, radius, id }) => {
       const piece = addRock({
         position,
         velocity,
@@ -587,16 +608,23 @@ export function createOpeningRocks({
         stage: 2,
         heat: Math.min(1, 0.35 + 0.45 * power),
         family,
+        id,
+        stretch: rock.stretch,
       });
       if (piece) piece.spinRate *= 3;
-    }
+    });
     removeRock(rock);
   }
 
-  function crack(rock, power) {
+  // Cracked where it was struck (`at`, a frame point): its cracks grow
+  // from there (enemies/rockBreak.js struck).
+  function crack(rock, power, at) {
     rock.stage = Math.min(3, rock.stage + (power > 1.2 ? 2 : 1));
+    rock.body.crackStage = rock.stage;
     rock.heat = Math.max(rock.heat, Math.min(1, 0.4 + 0.4 * power));
     rock.flash = FLASH_SECONDS;
+    const hit = inWorld(at).sub(inWorld(rock.position, centre));
+    rockViews.struck(rock.view, hit.x, hit.z);
   }
 
   // The power of a hit at `closing` units/s, depth `z`, between radii `ra`
@@ -644,7 +672,7 @@ export function createOpeningRocks({
       if (rock.radius < breaks && (smaller || power > BOTH)) {
         shatter(rock, power);
       } else {
-        crack(rock, power);
+        crack(rock, power, at);
       }
     });
   }
@@ -661,6 +689,7 @@ export function createOpeningRocks({
 
   return {
     shake,
+    effects: fx,
     // For captures: a throw or a burst on demand.
     hurl: throwRock,
     burstAt,
@@ -698,18 +727,21 @@ export function createOpeningRocks({
         }
       }
 
+      const step = still ? 0 : dt;
+      // Posed in the world through the held frame, then drawn as the game
+      // draws a rock (rocks.js drawRock), its breaks with it.
       rockViews.rocks.begin();
       rocks.forEach((rock) => {
         const { view } = rock;
         if (!still) {
           spin.setFromAxisAngle(rock.spinAxis, rock.spinRate * dt);
-          view.object.quaternion.multiply(spin);
+          rock.turn.multiply(spin);
           rock.heat = Math.max(0, rock.heat - dt / COOL);
           rock.flash = Math.max(0, rock.flash - dt);
         }
-        view.object.position.copy(rock.position);
+        inWorld(rock.position, view.object.position);
+        view.object.quaternion.multiplyQuaternions(heldTurn, rock.turn);
         view.object.scale.copy(rock.stretch).multiplyScalar(rock.radius * 1.08);
-        view.object.updateMatrixWorld();
         const g = view.rock.glow;
         g[0] =
           CRACK_GLOW[rock.stage] * (1 + (HOT - 1) * rock.heat) +
@@ -717,12 +749,13 @@ export function createOpeningRocks({
         g[1] = Math.max(CRACK_REVEAL[rock.stage], rock.heat * 0.5);
         g[2] = 0.035 + rock.stage * 0.012;
         g[3] = rock.flash > 0 ? 0.2 : 0;
-        rockViews.rocks.push(view);
+        rockViews.drawRock(view, step);
       });
       farRocks.forEach((view) => rockViews.rocks.push(view));
+      rockViews.updateBreaks(step);
       rockViews.rocks.end();
+      flashes.update(step);
 
-      const step = still ? 0 : dt;
       for (let n = 0; n < EMBERS.pool; n += 1) {
         if (embers.age[n] >= 1) continue;
         embers.age[n] = Math.min(1, embers.age[n] + step / embers.life[n]);
@@ -793,11 +826,6 @@ export function createOpeningRocks({
         wave.mesh.visible = wave.age < 1;
       });
 
-      const fade = Math.exp(-step / LIGHTS.decay);
-      lights.forEach((light) => {
-        const out = light.intensity <= pointStrength(light, 0.02);
-        light.intensity = out ? 0 : light.intensity * fade;
-      });
       shake.amount *= Math.exp(-step / SHAKE.decay);
       if (still) shake.amount = 0;
       fx.updateMatrixWorld(true);
