@@ -13,7 +13,7 @@ How to work
 
 * Before starting: if the request seems mistaken, has a simpler path, or misses something (existing code, an edge case, a trap below), say so in one or two sentences. Then do what was asked, unless it's on the ask list. State any assumption.
 * Do what was asked, no more. If you spot a bug or an improvement nearby, leave it and add one line to `BACKLOG.md`.
-* Before writing anything, look for what the project already has and use or extend it: a helper, system or util, and just as much a scene's lights, a post-processing chain, a quality rule, a shader chunk, a baked asset, a tuned number. One way to do each thing; never a copy in a second place (the menu of 17/11 copied the game's, and five of the game's optimizations never reached it). If sharing is bigger than the task, stop and propose it: the copy is not the small option.
+* Before writing anything, find what the project already has that does it, and use or extend that. One way to do each thing, one place for each thing: never a second copy, of anything. If sharing is bigger than the task, stop and propose it: the copy is not the small option.
 * Do the simplest thing that works. No abstractions, options, or config for needs that don't exist yet. No defensive `typeof x === 'function'` around a dependency the manifest guarantees.
 * Change as little as possible: targeted edits, not whole-file rewrites. Match the patterns already in the file; formatting is Prettier's job.
 * When you replace something, delete the old version. No commented-out code, unused functions, legacy flags, or leftover files.
