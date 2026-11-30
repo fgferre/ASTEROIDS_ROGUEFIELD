@@ -7,12 +7,14 @@
 // running lights, cracks, a star) — all sinking into the place's haze with
 // their depth under the field, as the broken Ring does (ring/ringMaterial.js),
 // so the far shapes sit low in contrast behind the play. Seen through the
-// arena (the view ray crossing the 800×600 field) a set may sink further,
-// to `under` of its contrast, so it never competes with the play there.
+// arena (the view ray crossing the field, whatever its size) a set may sink
+// further, to `under` of its contrast, so it never competes with the play
+// there.
 // A part is kept as its geometry and placement and only copied out where
 // its mesh is merged, so a set built in slices (placeSets.js) can hold its
 // merges back (`defer`) and do them a part at a time (`settle`).
 
+import { field } from '../../../core/field.js';
 import { createSeededRandom } from '../asteroidMesh.js';
 import { colorOf } from '../batches.js';
 import { SHINE } from '../hullModel.js';
@@ -46,14 +48,23 @@ const GEM = {
   under: 0.42,
 };
 const GLOW_HAZE = 0.55;
-// The field's half extents in world units, and the soft edge (inside,
-// outside) over which the arena's dimming fades.
-const FIELD_HALF = [400, 300];
+// The soft edge (inside, outside), in world units, over which the arena's
+// dimming fades, and the field's half extents as they are when a frame
+// uploads them (core/field.js: a stage may fly a field of another size).
 const FIELD_EDGE = [40, 120];
+const fieldHalf = [0, 0];
+const uFieldHalf = {
+  get value() {
+    fieldHalf[0] = field.halfWidth;
+    fieldHalf[1] = field.halfHeight;
+    return fieldHalf;
+  },
+};
 
 const VERTEX_HEAD = `
 uniform float uHazeDepth;
 uniform float uUnder;
+uniform vec2 uFieldHalf;
 varying float vPlaceHaze;
 varying float vPlaceUnder;`;
 const VERTEX = `
@@ -65,8 +76,7 @@ vPlaceHaze = 1.0 - exp(-placeReach * placeBelow / uHazeDepth);
 vec2 placeOn = cameraPosition.xz + (placeWorld.xz - cameraPosition.xz)
   * cameraPosition.y / max(cameraPosition.y - placeWorld.y, 1.0);
 vec2 placeIn = 1.0 - smoothstep(
-  vec2(${FIELD_HALF[0] - FIELD_EDGE[0]}.0, ${FIELD_HALF[1] - FIELD_EDGE[0]}.0),
-  vec2(${FIELD_HALF[0] + FIELD_EDGE[1]}.0, ${FIELD_HALF[1] + FIELD_EDGE[1]}.0),
+  uFieldHalf - ${FIELD_EDGE[0]}.0, uFieldHalf + ${FIELD_EDGE[1]}.0,
   abs(placeOn));
 vPlaceUnder = mix(1.0, uUnder, placeIn.x * placeIn.y);`;
 const FRAGMENT_HEAD = `
@@ -178,6 +188,7 @@ export function createPlaceKit(
     uHazeDepth: { value: hazeDepth },
     uGlowHaze: { value: GLOW_HAZE },
     uUnder: { value: under },
+    uFieldHalf,
   };
   const materials = new Map();
   // the merges held back (defer), or null: kit.mesh merges at once

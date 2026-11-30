@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setField } from '../../../src/core/field.js';
 import { biomeForLayer } from '../../../src/data/biomes.js';
 import { SECTORS, sectorById } from '../../../src/data/sectors.js';
 import { FieldBackdrop } from '../../../src/modules/render3d/fieldBackdrop.js';
@@ -25,6 +26,8 @@ const lookAt = (place) => ({
 });
 
 describe('place backdrop sets', () => {
+  afterEach(() => setField());
+
   it("has a set for every sector's backdrop, each placed off the Ring for its journey", () => {
     SECTORS.filter((s) => s.look?.backdrop).forEach((s) =>
       expect(PLACE_SETS[s.look.backdrop]).toBeTruthy()
@@ -79,6 +82,21 @@ describe('place backdrop sets', () => {
   it('colours a crystal from its foot to its point with no gaps', () => {
     const colors = crystal(THREE, 300, 27, 6, 0.08).getAttribute('color').array;
     expect(colors.every(Number.isFinite)).toBe(true);
+  });
+
+  it('dims a set under the field as it is, not under a fixed 800×600', () => {
+    const kit = createPlaceKit(THREE, new THREE.Color(), { under: 0.6 });
+    buildCrystalChoir(THREE, kit);
+    const shader = {
+      uniforms: {},
+      vertexShader: ShaderLib.standard.vertexShader,
+      fragmentShader: ShaderLib.standard.fragmentShader,
+    };
+    kit.materials.get('matte').onBeforeCompile(shader);
+    expect(shader.vertexShader).toContain('uFieldHalf');
+    expect([...shader.uniforms.uFieldHalf.value]).toEqual([400, 300]);
+    setField({ width: 1600, height: 1200 });
+    expect([...shader.uniforms.uFieldHalf.value]).toEqual([800, 600]);
   });
 
   it("draws the Crystal Choir's crystals polished, lit from inside, their sheen capped", () => {

@@ -7,9 +7,10 @@ import {
 } from '../../../src/modules/render3d/prepare.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
+// the current one last (warmUp.js presetVariants)
 const VARIANTS = [
-  { shadows: true, surfaceMaps: true },
   { shadows: false, surfaceMaps: true },
+  { shadows: true, surfaceMaps: true },
 ];
 
 // A clock the test moves: each build step and each compile takes 1 ms.
@@ -136,7 +137,7 @@ describe('prepare: a piece of the world made ready in the background', () => {
     expect(job.iterator).not.toBe(null);
   });
 
-  it('compiles a little at a time without parallel compiling, the current variant first', () => {
+  it('compiles a little at a time without parallel compiling, the current variant last', () => {
     const time = clock();
     const { gl } = rendererDouble(time);
     const scene = new THREE.Scene();
@@ -166,9 +167,52 @@ describe('prepare: a piece of the world made ready in the background', () => {
     for (let i = 0; i < 20; i += 1) preparer.step(0);
     expect(job.phase).toBe('compile');
     expect(gl.compileAsync).toHaveBeenCalled();
-    settle.forEach((resolve) => resolve());
+    // a variant at a time
+    for (let i = 0; i < VARIANTS.length; i += 1) {
+      settle.splice(0).forEach((resolve) => resolve());
+      await Promise.resolve();
+      await Promise.resolve();
+      preparer.step(0);
+    }
+    expect(job.phase).not.toBe('compile');
+  });
+
+  it('with parallel compiling waits for a variant before it starts the next', async () => {
+    const time = clock();
+    const { gl, settle } = rendererDouble(time, { parallel: true });
+    const scene = new THREE.Scene();
+    const { preparer, setVariant } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene));
+    for (let i = 0; i < 20; i += 1) preparer.step(0);
+    // three's compileAsync watches each material's current program, which
+    // the next variant's compile would replace
+    const started = () => setVariant.mock.calls.map(([v]) => v).filter(Boolean);
+    expect(new Set(started())).toEqual(new Set([VARIANTS[0]]));
+    settle.splice(0).forEach((resolve) => resolve());
+    await Promise.resolve();
     await Promise.resolve();
     preparer.step(0);
+    expect(started().at(-1)).toBe(VARIANTS[1]);
+    expect(job.phase).toBe('compile');
+  });
+
+  it('a compile that fails does not hold the queue', async () => {
+    const time = clock();
+    const { gl } = rendererDouble(time, { parallel: true });
+    gl.compileAsync.mockImplementation(() => {
+      const failed = Promise.reject(new Error('lost context'));
+      failed.catch(() => {});
+      return failed;
+    });
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene));
+    for (let i = 0; i < 40 && job.phase !== 'ready'; i += 1) {
+      preparer.step(0);
+      await new Promise((resolve) => queueMicrotask(resolve));
+      await new Promise((resolve) => queueMicrotask(resolve));
+    }
+    expect(job.pending).toBe(0);
     expect(job.phase).not.toBe('compile');
   });
 

@@ -280,6 +280,10 @@ export function warmEnding(r) {
   if (r.failed) return;
   const set = r.three.backdrop.places.need(ENDING_SECTOR);
   if (r.endingWarmed === set) return;
+  // the last image stands on the story's Wake and the beats at home in the
+  // story's scene: built now if the queue has not got to the story (a
+  // launch that tells none, the Crucible flown before the queue drained)
+  readyStory(r);
   const first = !r.endingWarmed;
   r.endingWarmed = set;
   r.seeded(() => r.ending.warm(() => compileScene(r)));
@@ -288,16 +292,19 @@ export function warmEnding(r) {
 
 /**
  * The program variants the presets switch between, the current preset's
- * first: { shadows, surfaceMaps }. `maps` false: each in the current surface
- * maps (programs that do not follow them, prepare.js).
+ * last (a material keeps the program of its last compile: the one the next
+ * frame draws with): { shadows, surfaceMaps }. `maps` false: each in the
+ * current surface maps (programs that do not follow them, prepare.js).
  */
 export function presetVariants(q, maps = true) {
   const variants = new Map();
-  [q, ...Object.values(QUALITY_PRESETS)].forEach((p) => {
+  [...Object.values(QUALITY_PRESETS), q].forEach((p) => {
     const shadows = p.shadows > 0;
     const surfaceMaps = maps ? p.surfaceMaps : q.surfaceMaps;
     const key = `${shadows}/${surfaceMaps}`;
-    if (!variants.has(key)) variants.set(key, { shadows, surfaceMaps });
+    // set again: the current preset's moves to the end
+    variants.delete(key);
+    variants.set(key, { shadows, surfaceMaps });
   });
   return [...variants.values()];
 }
@@ -307,10 +314,9 @@ export function presetVariants(q, maps = true) {
 // mesh's program key, 777 meshes 201 times: a second of the loading (28/11).
 export function compileScene(r, compiled = null) {
   const q = r.quality.settings;
-  const [current, ...others] = presetVariants(q);
   // A throw halfway leaves the scene in the current preset all the same.
   try {
-    [...others, current].forEach((v) => {
+    presetVariants(q).forEach((v) => {
       compileVariant(r, v.shadows, v.surfaceMaps, compiled);
     });
   } finally {

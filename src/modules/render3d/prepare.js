@@ -14,8 +14,9 @@
 // Math.random stream it is built in (its own by default: ownStream),
 // `stage(work)` (optional) runs each step of it with the scene set as it
 // will be drawn and puts it back (the story's, with the Ring and the ship
-// it borrows: their lights count), and `onReady(thing)`. Phases, in order: build, compile (each program variant
-// the presets can switch to, the current first), textures (one a frame),
+// it borrows: their lights count), and `onReady(thing)`. Phases, in order:
+// build, compile (each program variant the presets can switch to, one at a
+// time, the current last), textures (one a frame),
 // upload (a hidden draw of a few meshes into a tiny target), ready.
 
 import RandomService from '../../core/RandomService.js';
@@ -102,7 +103,7 @@ export class Preparer {
    * `renderer` (three's), `target()` the render target the frames draw
    * into (programs are keyed on it), `scene` and `camera` a job's by
    * default, `variants(maps)` the program variants the presets switch
-   * between ({ shadows, surfaceMaps }, the current first; `maps` false:
+   * between ({ shadows, surfaceMaps }, the current last; `maps` false:
    * the current surface maps in each), `setVariant(variant)` puts one on
    * (null: the current back).
    */
@@ -261,10 +262,16 @@ export class Preparer {
   }
 
   // A chunk of the objects in one variant a step, the current variant
-  // first. With parallel compiling the driver builds them off the main
+  // last. With parallel compiling the driver builds them off the main
   // thread (compileAsync) and the phase ends once every one is ready;
   // without it a program links at its first draw (the hidden draws below),
-  // so the chunks are small.
+  // so the chunks are small. A variant is waited for before the next
+  // starts: three's compileAsync watches each material's current program,
+  // which the next variant's compile replaces, so a light variant started
+  // on top would report a heavy one ready while the driver still builds it
+  // (the hidden draw then links it on the main thread, the freeze this
+  // exists to avoid). The current variant last, so the hidden draws find
+  // every material on the program they draw with.
   compile(job, until, now) {
     const { renderer } = this;
     const parallel = !now && this.parallel;
@@ -277,16 +284,22 @@ export class Preparer {
     while (job.at < objects.length * variants.length) {
       const variant = variants[Math.floor(job.at / objects.length)];
       const from = job.at % objects.length;
+      if (parallel && from === 0 && job.pending > 0) return false;
       const chunk = objects.slice(from, from + size);
       job.at += chunk.length;
       this.setVariant(variant);
       renderer.setRenderTarget(this.target());
       try {
         if (parallel) {
+          const built = renderer.compileAsync(
+            only(chunk),
+            job.camera,
+            job.scene
+          );
           job.pending += 1;
-          renderer
-            .compileAsync(only(chunk), job.camera, job.scene)
-            .then(() => (job.pending -= 1));
+          // settled either way: a compile that failed must not hold the queue
+          const settled = () => (job.pending -= 1);
+          built.then(settled, settled);
         } else renderer.compile(only(chunk), job.camera, job.scene);
       } finally {
         this.setVariant(null);

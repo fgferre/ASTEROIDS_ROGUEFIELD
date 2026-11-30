@@ -29,6 +29,7 @@ import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
 import {
   compileScene,
   createPreparer,
+  warmEnding,
 } from '../../../src/modules/render3d/warmUp.js';
 import { createEventBusMock } from '../../__helpers__/mocks.js';
 import { createCanvasDocumentStub } from '../../__helpers__/stubs.js';
@@ -366,6 +367,18 @@ describe('Renderer3D.warmUp', () => {
     expect(pooled(renderer.three.enemies)).toEqual(
       expect.arrayContaining([...common, ...bosses])
     );
+  });
+
+  it("builds the story before the ending's warm-up stands on its Wake", async () => {
+    const { renderer } = warmable({ parallel: true });
+    // a launch that tells no story: the cover leaves it to the queue
+    await cover(renderer);
+    expect(renderer.story.built).toBe(false);
+    renderer.three.backdrop.places.need = vi.fn(() => ({}));
+    const built = [];
+    renderer.ending.warm = vi.fn(() => built.push(renderer.story.built));
+    warmEnding(renderer);
+    expect(built).toEqual([true]);
   });
 
   describe('a launch', () => {

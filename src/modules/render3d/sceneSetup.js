@@ -267,7 +267,10 @@ export function setStage(t, to) {
     for (let i = 0; i < hid.length; i += 3) hid[i][hid[i + 1]] = hid[i + 2];
     hid.length = 0;
   }
-  if (to) hideRun(t, to, hid);
+  if (to) {
+    hideRun(t, to, hid);
+    clearScreenFlashes(t);
+  }
   t.rockViews.rocks.clear();
   t.flashes.clear();
   t.biomes.applied = null;
@@ -275,6 +278,18 @@ export function setStage(t, to) {
     to.props.forEach((prop) => (prop.visible = true));
     to.enter(t);
   }
+}
+
+// The damage flash and the boss's border over the canvas (fieldMirrors.js,
+// overlayMirror.js) are the run's frames' to drive: a run left in the middle
+// of one would leave it lit over the stage. Not there before the run's part
+// is built.
+function clearScreenFlashes(t) {
+  if (!t.flash) return;
+  t.flashAlpha = 0;
+  t.flash.style.opacity = '0';
+  t.bossFlashKey = '';
+  t.bossFlash.style.opacity = '0';
 }
 
 function hideRun(t, stage, hid) {

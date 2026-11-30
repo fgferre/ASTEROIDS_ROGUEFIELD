@@ -468,6 +468,20 @@ describe('Renderer3D stages on one canvas', () => {
     expect(stage.leave).toHaveBeenCalledTimes(1);
   });
 
+  it("puts out a run's damage flash and boss border when a stage comes on", () => {
+    const { renderer, t } = onScreen();
+    // a run left in the middle of both: nothing drives them on a stage
+    t.flash = { style: { opacity: '0.6' } };
+    t.flashAlpha = 0.6;
+    t.bossFlash = { style: { opacity: '1' } };
+    t.bossFlashKey = '#f00|40|10|6';
+    renderer.renderStage(stageOf(t), 0);
+    expect(t.flash.style.opacity).toBe('0');
+    expect(t.flashAlpha).toBe(0);
+    expect(t.bossFlash.style.opacity).toBe('0');
+    expect(t.bossFlashKey).toBe('');
+  });
+
   it('makes one screen, and the game is built on it', () => {
     const renderer = new Renderer3D();
     const screen = { built: 1 };
