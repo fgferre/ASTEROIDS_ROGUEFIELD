@@ -25,13 +25,11 @@ body.is-paused #game-canvas {
   filter: saturate(0.8) brightness(0.8);
 }
 
+/* The whole window: the canvas under it is (#scene-layer). */
 .game-field {
   position: relative;
-  display: inline-block;
-  width: fit-content;
-  max-width: 100%;
-  justify-self: center;
-  align-self: center;
+  width: 100%;
+  height: 100%;
 }
 
 .game-field__overlay {
@@ -40,6 +38,22 @@ body.is-paused #game-canvas {
   padding: var(--space-4);
   pointer-events: none;
   z-index: 15;
+}
+
+/* The one 3D canvas, under every screen and the game's UI (first in
+   #game-container): the menu's opening or the game, whichever stage is on
+   screen (app.js). A change of screen fades the HTML over it while the stage
+   under it switches. Hidden when no stage draws (app.js). */
+.scene-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--bg);
+}
+
+.scene-layer--idle {
+  visibility: hidden;
 }
 
 /* The whole window (viewportScaling.js sizes it). */

@@ -653,7 +653,7 @@ export class EnemyMirror {
     this.glows = new GlowBatch(THREE, scene);
     this.packView = (view) => this.packLive(view);
     // the instanced kinds' bodies and their budgeted casters
-    this.instances = new MachineInstances(THREE, scene);
+    this.instances = new MachineInstances(THREE, scene, seeded);
     this.recipeViews = createRecipeViews(this.kit);
     this.machineViews = createMachineViews(this.kit, this.recipeViews);
     this.heraldViews = createHeraldViews(this.kit, this.recipeViews);

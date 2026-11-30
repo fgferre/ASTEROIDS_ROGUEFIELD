@@ -167,6 +167,13 @@
       </symbol>
     </svg>
     <div id="game-container">
+      <!-- The one 3D canvas (one renderer, one WebGL context), under the
+           menu's HTML and the game's UI: it draws the menu's opening or the
+           game, whichever stage is on screen (app.js gameLoop). -->
+      <div id="scene-layer" class="scene-layer" aria-hidden="true">
+        <canvas id="game-canvas" width="800" height="600"></canvas>
+      </div>
+
       <!-- Loading Screen - Shown during asset preload -->
       <div id="loading-screen" class="loading-screen">
         <!-- The opening (the owner's option C, 19/11): the ship crosses the
@@ -356,15 +363,9 @@
         </div>
       </div>
 
-      <!-- High-Fidelity FX Pipeline handled by MenuBackgroundSystem (Three.js) -->
+      <!-- Over the 3D canvas (#scene-layer), which draws the menu's stage
+           (MenuBackgroundSystem) while it shows -->
       <div id="menu-screen" class="screen hidden">
-        <canvas
-          id="menu-background-canvas"
-          class="menu-screen__canvas"
-          width="1920"
-          height="1080"
-          aria-hidden="true"
-        ></canvas>
         <div class="menu-screen__overlay">
           <!-- Three steps (Felipe's pick C, 28/11): the main menu with Quick
                Launch, the Destination, the Flight deck (ui/MainMenu.js);
@@ -1704,7 +1705,6 @@
       <!-- Game UI -->
       <div id="game-ui" class="hidden">
         <div class="game-field">
-          <canvas id="game-canvas" width="800" height="600"></canvas>
           <div class="game-field__dim" aria-hidden="true"></div>
 
           <div class="game-field__overlay"></div>

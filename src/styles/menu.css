@@ -1,8 +1,9 @@
 /* ============================================
    MAIN MENU
    ============================================ */
+/* Clear: the 3D canvas under it (#scene-layer, gameUi.css) draws its scene. */
 #menu-screen {
-  background: var(--bg);
+  background: none;
   overflow: hidden;
   padding: 0;
 }
@@ -22,15 +23,6 @@
     radial-gradient(ellipse at 50% 0%, var(--accent-soft) 0%, transparent 60%);
   pointer-events: none;
   z-index: 1;
-}
-
-.menu-screen__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
 }
 
 .menu-screen__overlay {

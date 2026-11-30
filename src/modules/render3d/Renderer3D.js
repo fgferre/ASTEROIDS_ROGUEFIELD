@@ -64,8 +64,13 @@ import {
 } from './overlayMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { setRimLight } from './rimLight.js';
-import { applyQualityToChain, readGraphics, sizeChain } from './renderSetup.js';
-import { FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
+import {
+  applyQualityToChain,
+  applyQualityToLights,
+  readGraphics,
+  sizeChain,
+} from './renderSetup.js';
+import { FOV, SCENE_FOV, setupScreen, setupThreeSteps } from './sceneSetup.js';
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
@@ -110,7 +115,17 @@ class Renderer3D extends BaseSystem {
     // The ship's screen point as last drawn (trackShip), or null.
     this.shipOnScreen = null;
     this.shipPoint = { x: 0, y: 0 };
+    // The renderer, its canvas and post chain (sceneSetup.js setupScreen),
+    // made before the menu's opening, which draws with them; `three` is the
+    // same kit once the game's part is built on it.
+    this.base = null;
     this.three = null;
+    // Whose lights and bloom the chain draws with (showStage), and the
+    // stages drawn once already (their first draw is seeded).
+    this.stageBiomes = null;
+    this.stagesDrawn = new WeakSet();
+    // A stage other than the game never kicks (renderStage).
+    this.calm = new ImpactKick();
     // The journey between sectors (travelScene.js), built with the scene.
     this.travel = null;
     // The story before the first campaign's journey (storyScene.js).
@@ -654,13 +669,17 @@ class Renderer3D extends BaseSystem {
     this.impact.scale = this.flashScale;
   }
 
-  // The preset and the graphics settings on the post chain, the bloom
-  // strength and the fill lights, as the menu applies them to its own
-  // (renderSetup.js applyQualityToChain).
+  // The preset and the graphics settings on the one post chain, and on the
+  // game's bloom strength and fill lights once its scene exists, as the
+  // menu puts them on its own (renderSetup.js applyQualityToLights).
   syncPasses() {
-    const t = this.three;
+    const t = this.three ?? this.base;
     if (!t) return;
-    applyQualityToChain(t, this.quality.settings, this.graphics);
+    const q = this.quality.settings;
+    applyQualityToChain(t, q, this.graphics);
+    if (!t.biomes) return;
+    const level = t.bloomSet ? t.bloomScale : this.graphics.bloomLevel;
+    applyQualityToLights(t.biomes, q, level);
   }
 
   onReset() {
@@ -694,7 +713,9 @@ class Renderer3D extends BaseSystem {
   // The WebGL side as a generator: each `yield` a place the loading screen
   // may repaint (setupSlice). `three` is set once the whole is built.
   *setupSteps() {
-    const t = yield* setupThreeSteps(this.seeded);
+    const screen = this.screen();
+    if (!screen) throw new Error('no screen to build on');
+    const t = yield* setupThreeSteps(this.seeded, screen);
     yield;
     this.travel = yield* buildTravelScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
@@ -706,6 +727,25 @@ class Renderer3D extends BaseSystem {
     this.ending = new EndingScene(t, this.eventBus, this.story);
     this.three = t;
     this.applyQuality();
+  }
+
+  /**
+   * The one renderer, canvas and post chain (sceneSetup.js setupScreen),
+   * made on first use, seeded: the menu's opening asks for it first, the
+   * game builds on it. Null once setup has failed.
+   */
+  screen() {
+    if (this.failed) return null;
+    if (this.base) return this.base;
+    try {
+      this.base = this.seeded(() => setupScreen(this.seeded));
+    } catch (error) {
+      this.failed = true;
+      console.error('[Renderer3D] WebGL setup failed:', error);
+      return null;
+    }
+    this.syncPasses();
+    return this.base;
   }
 
   // The WebGL side, built on first use (what a sliced build left, at once);
@@ -766,6 +806,7 @@ class Renderer3D extends BaseSystem {
     // takes no step (a Warden's entrance flies on its springs).
     const sceneTime = sceneClock.now() / 1000;
     this.syncSize();
+    this.lightStage(this.three.biomes);
 
     const player = this.cachedPlayer;
     const effects = this.cachedEffects;
@@ -953,18 +994,72 @@ class Renderer3D extends BaseSystem {
   // one size (syncSize) and one colour path, the tone curve and sRGB at its
   // end; without effects only the scene and that last step run.
   present(drawn, dt) {
-    const { composer } = this.three;
-    composer.passes[0].scene = drawn;
-    composer.render(dt);
+    const t = this.three;
+    this.showStage(drawn, t.camera, null);
+    t.composer.render(dt);
+  }
+
+  /**
+   * What the one canvas shows: `scene` through `camera`, `overlay` ({ scene,
+   * camera } or null) over it, in the chain's two scene passes; the game's
+   * scene, or the menu's opening with its hull.
+   */
+  showStage(scene, camera, overlay) {
+    const { renderPass, overlayPass } = this.three ?? this.base;
+    renderPass.scene = scene;
+    renderPass.camera = camera;
+    overlayPass.enabled = Boolean(overlay);
+    overlayPass.scene = overlay?.scene ?? null;
+    overlayPass.camera = overlay?.camera ?? null;
+  }
+
+  // Each stage's BiomeController writes the one bloom pass's strength (and
+  // its own lights) when its look moves: the stage coming on screen
+  // (`biomes`, before its update this frame) writes them again.
+  lightStage(biomes) {
+    if (biomes === this.stageBiomes) return;
+    this.stageBiomes = biomes;
+    biomes.applied = null;
+  }
+
+  /**
+   * A frame of a stage other than the game's (app.js: the menu's opening,
+   * MenuBackgroundSystem.stage), on the same canvas through the same chain:
+   * sized as the game's (syncSize), `stage.update(dt, view)` given the
+   * chain's size (`view`: width, height, canvasWidth, canvasHeight), then
+   * drawn, its first frame seeded (three names what it makes lazily with
+   * Math.random); the next ones make nothing and enter no swap. No kick,
+   * the preset's grain and vignette.
+   */
+  renderStage(stage, dt) {
+    const t = this.screen();
+    if (!t) return;
+    if (this.stagesDrawn.has(stage)) this.drawStage(t, stage, dt);
+    else {
+      this.stagesDrawn.add(stage);
+      this.seeded(() => this.drawStage(t, stage, dt));
+    }
+    publishRendererInfo(t.canvas, t.renderer);
+  }
+
+  drawStage(t, stage, dt) {
+    this.syncSize();
+    this.lightStage(stage.biomes);
+    stage.update(dt, t);
+    this.showStage(stage.scene, stage.camera, stage.overlay);
+    this.calm.apply(t.impactPass, t.width, t.height, false, t.grain);
+    t.renderer.info.reset();
+    t.composer.render(dt);
   }
 
   // The canvas stays at native size (viewport.js); the composer draws at
-  // the preset's pixel-ratio cap and its last pass scales up, as the menu's
-  // (renderSetup.js sizeChain). t.width/height are the composer's pixels
-  // (point sizes, impact pass).
+  // the preset's pixel-ratio cap and its last pass scales up, for every
+  // stage (renderSetup.js sizeChain). t.width/height are the composer's
+  // pixels (point sizes, impact pass). The game's camera follows the
+  // canvas's shape once it exists.
   syncSize() {
-    const t = this.three;
-    const sized = sizeChain(
+    const t = this.three ?? this.base;
+    sizeChain(
       t,
       t.renderer,
       Math.max(1, t.canvas.width),
@@ -972,11 +1067,12 @@ class Renderer3D extends BaseSystem {
       this.quality.settings,
       getViewport().dpr
     );
-    if (!sized) return;
-    t.camera.aspect = t.canvasWidth / t.canvasHeight;
+    const aspect = t.canvasWidth / t.canvasHeight;
+    if (!t.camera || t.camera.aspect === aspect) return;
+    t.camera.aspect = aspect;
     t.camera.updateProjectionMatrix();
     // The logical camera frames the field for this screen (getView, clamp).
-    this.camera.setAspect(t.camera.aspect);
+    this.camera.setAspect(aspect);
   }
 
   // The follow point kept inside the field (cameraRig.js).

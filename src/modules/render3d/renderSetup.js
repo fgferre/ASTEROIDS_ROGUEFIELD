@@ -5,9 +5,11 @@
 // oneRenderSetup.test.js): the renderer's colour settings, the scene lights,
 // the reflection skies and the post chain, and how a quality preset and the
 // Graphics settings size and switch that chain (applyQualityToChain, sizeChain).
-// Two WebGL contexts still (PLAN.md §5), so each builds its own from the
-// same code: one picture path, the scene in linear HDR, the bloom, three's
-// Linear curve and sRGB at the end.
+// One WebGL context (PLAN.md §5): one renderer, one chain and one pair of
+// skies, made once (sceneSetup.js setupScreen); the chain draws whichever
+// stage is on screen, the game's scene or the menu's opening with its hull
+// over it (Renderer3D.showStage). One picture path: the scene in linear
+// HDR, the bloom, three's Linear curve and sRGB at the end.
 
 import { KEY_LIGHT_DIR, PALETTE } from '../../data/constants/palette.js';
 import { colorOf } from './batches.js';
@@ -134,27 +136,35 @@ export function buildSkies(THREE, renderer) {
   return skies;
 }
 
+/**
+ * The skies made once on the renderer (buildSkies) put on a stage's things:
+ * `scene` takes the scene's sky, `hullMaterials` the hull's; kept on
+ * `screen` so a restored context dresses them again (watchContextRestore),
+ * and `space`'s baked maps bake again then.
+ */
+export function wearSkies(screen, { scene, hullMaterials, space }) {
+  scene.environment = screen.skies.scene;
+  useHullEnvironment(hullMaterials, screen.skies.hull);
+  screen.wearers.push({ scene, hullMaterials, space });
+}
+
 // After a lost graphics context comes back, what was generated on the GPU is
-// empty: the reflection maps (the scene's, the player hull's on its
-// `hullMaterials`) are built again, the nebula's maps bake again. Seeded, as
-// every build: three names what it makes with Math.random.
-export function watchContextRestore(
-  THREE,
-  renderer,
-  scene,
-  space,
-  hullMaterials,
-  seeded
-) {
-  renderer.domElement.addEventListener('webglcontextrestored', () =>
+// empty: the two reflection maps are built again, with one generator, and
+// every stage that wears them (wearSkies) takes the new ones; the nebulas'
+// maps bake again. Seeded, as every build: three names what it makes with
+// Math.random.
+export function watchContextRestore(THREE, screen, seeded) {
+  screen.renderer.domElement.addEventListener('webglcontextrestored', () =>
     seeded(() => {
-      scene.environment?.dispose();
-      hullMaterials[0].envMap?.dispose();
-      const skies = buildSkies(THREE, renderer);
-      scene.environment = skies.scene;
-      retakeSceneSky(scene);
-      useHullEnvironment(hullMaterials, skies.hull);
-      space.invalidateBakes();
+      screen.skies.scene.dispose();
+      screen.skies.hull.dispose();
+      screen.skies = buildSkies(THREE, screen.renderer);
+      screen.wearers.forEach(({ scene, hullMaterials, space }) => {
+        scene.environment = screen.skies.scene;
+        retakeSceneSky(scene);
+        useHullEnvironment(hullMaterials, screen.skies.hull);
+        space.invalidateBakes();
+      });
     })
   );
 }
@@ -277,20 +287,21 @@ function displayTarget(THREE, composer, encoders, smaaPass) {
 }
 
 /**
- * The post chain: `scene` through `camera` in linear HDR, then `overlay`
- * ({ scene, camera }: the menu's hull) over it in the same target, its depth
- * its own, so it is bloomed, tone-mapped and encoded as the world is; the
- * bloom (folded into the end step, unused mips black: setBloomMips), the impact pass or the plain output (tone curve and sRGB),
- * SMAA on 8-bit edges. Sized `width` × `height` drawing-buffer pixels
- * (composer.setSize takes the same), whatever the renderer's pixel ratio.
- * Which passes run follows applyQualityToChain (the impact pass: ImpactKick.apply);
- * the output pass runs when the impact pass does not.
+ * The post chain: a stage's scene through its camera in linear HDR
+ * (`renderPass`), then its overlay (`overlayPass`, the menu's hull; off when
+ * the stage has none) over it in the same target, its depth its own, so it
+ * is bloomed, tone-mapped and encoded as the world is: both take the stage
+ * on screen (Renderer3D.showStage), the chain and its targets stay one. The
+ * overlay draws into the scene target (readBuffer), never the display one
+ * displayTarget makes, or it vanishes. Then the bloom (folded into the end
+ * step, unused mips black: setBloomMips), the impact pass or the plain
+ * output (tone curve and sRGB), SMAA on 8-bit edges. Sized `width` ×
+ * `height` drawing-buffer pixels (composer.setSize takes the same),
+ * whatever the renderer's pixel ratio. Which passes run follows
+ * applyQualityToChain (the impact pass: ImpactKick.apply); the output pass
+ * runs when the impact pass does not.
  */
-export function buildPostChain(
-  THREE,
-  renderer,
-  { scene, camera, width, height, overlay = null }
-) {
+export function buildPostChain(THREE, renderer, { width, height }) {
   const target = new THREE.WebGLRenderTarget(width, height, {
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -299,13 +310,13 @@ export function buildPostChain(
   });
   const composer = new THREE.EffectComposer(renderer, target);
   composer.setPixelRatio(1);
-  composer.addPass(new THREE.RenderPass(scene, camera));
-  if (overlay) {
-    const overlayPass = new THREE.RenderPass(overlay.scene, overlay.camera);
-    overlayPass.clear = false;
-    overlayPass.clearDepth = true;
-    composer.addPass(overlayPass);
-  }
+  const renderPass = new THREE.RenderPass(null, null);
+  composer.addPass(renderPass);
+  const overlayPass = new THREE.RenderPass(null, null);
+  overlayPass.clear = false;
+  overlayPass.clearDepth = true;
+  overlayPass.enabled = false;
+  composer.addPass(overlayPass);
   const bloomPass = new THREE.UnrealBloomPass(
     new THREE.Vector2(width, height),
     BLOOM.strength,
@@ -334,7 +345,7 @@ export function buildPostChain(
   composer.addPass(smaaPass);
   displayTarget(THREE, composer, [impactPass, outputPass], smaaPass);
   composer.setSize(width, height);
-  return { composer, bloomPass, impactPass, smaaPass };
+  return { composer, renderPass, overlayPass, bloomPass, impactPass, smaaPass };
 }
 
 // r128's UnrealBloomPass blurs a fixed five mips (two draws each) and its
@@ -372,27 +383,32 @@ export function readGraphics(values = {}) {
 
 /**
  * A quality preset (core/qualityPresets.js) and the Graphics settings
- * (readGraphics) on a post chain and its lights, the game's and the menu's
- * alike. `view` holds the chain (bloomPass, smaaPass), its BiomeController
- * (`biomes`, which writes the bloom strength and the fill and hemisphere
- * scales on its next update) and its size (sizeChain); the game's carries
- * the dev `?bloom=` override too (bloomUrl, bloomScale, bloomSet:
- * sceneSetup.js). Sets `view.kicks` (the impact pass may kick) and
- * `view.grain` (its grain and vignette), read by ImpactKick.apply.
+ * (readGraphics) on the one post chain. `chain` holds its passes
+ * (bloomPass, smaaPass), its size (sizeChain) and the dev `?bloom=0`
+ * (bloomUrl: sceneSetup.js). Sets `chain.kicks` (the impact pass may kick)
+ * and `chain.grain` (its grain and vignette), read by ImpactKick.apply.
  */
-export function applyQualityToChain(view, preset, graphics) {
-  const { bloomPass, smaaPass, biomes } = view;
+export function applyQualityToChain(chain, preset, graphics) {
+  const { bloomPass, smaaPass } = chain;
   const on = graphics.postProcessing;
-  const level = view.bloomSet ? view.bloomScale : graphics.bloomLevel;
+  setBloomMips(bloomPass, preset.bloomMips, chain.width, chain.height);
+  bloomPass.enabled = graphics.bloom && on && chain.bloomUrl !== false;
+  smaaPass.enabled = graphics.smaa && on && preset.smaa;
+  chain.kicks = on && preset.impactPass;
+  chain.grain = on && preset.filmGrain;
+}
+
+/**
+ * A quality preset on a stage's lights, the game's and the menu's alike:
+ * its BiomeController (`biomes`) writes the bloom strength (`level` × the
+ * preset's, the Bloom Intensity setting or the dev `?bloom=<n>`) and the
+ * fill and hemisphere scales on its next update.
+ */
+export function applyQualityToLights(biomes, preset, level) {
   biomes.targets.bloomBase = BLOOM.strength * level * preset.bloomScale;
   biomes.targets.fillScale = preset.fillScale;
   biomes.targets.hemiScale = preset.hemiScale;
   biomes.applied = null;
-  setBloomMips(bloomPass, preset.bloomMips, view.width, view.height);
-  bloomPass.enabled = graphics.bloom && on && view.bloomUrl !== false;
-  smaaPass.enabled = graphics.smaa && on && preset.smaa;
-  view.kicks = on && preset.impactPass;
-  view.grain = on && preset.filmGrain;
 }
 
 /**

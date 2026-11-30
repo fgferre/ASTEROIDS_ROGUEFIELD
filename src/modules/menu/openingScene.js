@@ -4,9 +4,10 @@
 // arrives at, built from the game's own pieces — its space (nebula, stars,
 // dust: render3d/spaceField.js), the broken Ring (render3d/fieldBackdrop.js)
 // and its rocks with the light inside (render3d/enemies/rocks.js) — under
-// the game's lights, skies and post chain (render3d/renderSetup.js), in a
-// world of its own; the menu's own scene (the hull preview) draws over it in
-// the same chain. Each time the game opens it draws one of three shots, and
+// the game's lights and skies (render3d/renderSetup.js), in a world of its
+// own, drawn by the game's renderer through its one post chain
+// (Renderer3D.renderStage) with the menu's own scene (the hull preview) over
+// it. What the menu sees of it: built, updated, its scene and camera. Each time the game opens it draws one of three shots, and
 // the camera drifts slowly about it; rocks of every size drift there and now
 // and then one is hurled into another (openingRocks.js). With reduced motion it all holds still.
 
@@ -18,17 +19,11 @@ import { createRockViews } from '../render3d/enemies/rocks.js';
 import { createOpeningRocks } from './openingRocks.js';
 import { FieldBackdrop } from '../render3d/fieldBackdrop.js';
 import { ringPoint } from '../render3d/ring/ringShape.js';
-import { useHullEnvironment } from '../render3d/hullModel.js';
-import { ImpactKick } from '../render3d/impactPass.js';
-import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
 import {
   BLOOM,
-  applyQualityToChain,
-  buildPostChain,
+  applyQualityToLights,
   buildSceneLights,
-  buildSkies,
-  sizeChain,
-  watchContextRestore,
+  wearSkies,
 } from '../render3d/renderSetup.js';
 import { CAMERA_FAR, SpaceField } from '../render3d/spaceField.js';
 
@@ -89,15 +84,22 @@ export function openingShotFromUrl() {
 }
 
 /**
- * The scene for the menu (its THREE, renderer, scene, camera), whose own
- * scene (the hull preview) draws over it; `random` a seeded () => [0, 1).
+ * The scene for the menu (its THREE, its own scene and camera), whose own
+ * scene (the hull preview) draws over it, on the game's `screen`
+ * (Renderer3D.screen: its bloom pass and skies); `random` a seeded
+ * () => [0, 1).
  * One of SHOTS, drawn each time the game opens (the owner, 17/11: "vamos
  * sempre sortear qq um dos 3"), or `shotName`. A generator: each `yield`
  * a place the loading screen may repaint (MenuBackgroundSystem.preloadAssets
  * steps it, seeded); returns the scene.
  */
-export function* createOpeningSceneSteps(menu, random, shotName = null) {
-  const { THREE, renderer, scene: overlayScene, camera: overlayCamera } = menu;
+export function* createOpeningSceneSteps(
+  screen,
+  menu,
+  random,
+  shotName = null
+) {
+  const { THREE, scene: overlayScene, camera: overlayCamera } = menu;
   // Three draws its UUIDs from Math.random: new rocks and the Ring's levels
   // of detail are built from the menu's seeded stream.
   const seeded = (fn) => menu.withSeededMathRandom(fn);
@@ -109,13 +111,8 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(shot.fov, 16 / 9, 5, CAMERA_FAR);
 
-  // The game's lights and reflection skies; the hull's sky dresses the menu's
-  // hull (MenuHullPreview.skyMaterials), as the game's dresses its own.
+  // The game's lights; its reflection skies below (wearSkies).
   const { key, keyDir, fill, hemi } = buildSceneLights(THREE, world);
-  const skies = buildSkies(THREE, renderer);
-  world.environment = skies.scene;
-  const hullMaterials = menu.hullPreview.skyMaterials;
-  useHullEnvironment(hullMaterials, skies.hull);
 
   // No sector's place shows here: none is built.
   const backdrop = new FieldBackdrop(THREE, world, { places: false });
@@ -125,29 +122,21 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   backdrop.structures.group.visible = false;
   yield;
   const space = new SpaceField(THREE, world);
-  watchContextRestore(THREE, renderer, world, space, hullMaterials, seeded);
-
-  // The game's post chain, the hull drawn over the world in its scene target,
-  // sized and switched as the game's (applyQuality, resize). The impact pass
-  // lays the game's grain and vignette where the preset has them
-  // (ImpactKick.apply); it never kicks here.
-  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const chain = buildPostChain(THREE, renderer, {
+  // The game's skies, the scene's on the world and the hull's on the menu's
+  // hull (MenuHullPreview.skyMaterials), as the game's dresses its own.
+  wearSkies(screen, {
     scene: world,
-    camera,
-    width: size.x,
-    height: size.y,
-    overlay: { scene: overlayScene, camera: overlayCamera },
+    hullMaterials: menu.hullPreview.skyMaterials,
+    space,
   });
-  const { composer, bloomPass, impactPass } = chain;
-  const impact = new ImpactKick();
 
+  // The chain's bloom strength while this stage is on screen.
   const biomes = new BiomeController(THREE, {
     key,
     fill,
     hemi,
     hemiBase: hemi.intensity,
-    bloomPass,
+    bloomPass: screen.bloomPass,
     bloomBase: BLOOM.strength,
     backdrop,
     space,
@@ -155,8 +144,6 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   const biome = BIOMES[shot.biome] ?? BIOMES[0];
   const look = { from: biome, to: biome, mix: 1 };
   biomes.update(look, 0);
-  // What applyQualityToChain and sizeChain read and write.
-  const view = { ...chain, biomes, width: size.x, height: size.y };
 
   // The rocks: the game's instanced rock views, posed in front of the shot.
   const kit = {
@@ -200,7 +187,7 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
 
   // The rocks' box hangs in the held shot, so the drift parallaxes it.
   pose(shot.az, shot.el, shot.d);
-  camera.aspect = size.x / size.y;
+  camera.aspect = screen.canvas.width / Math.max(1, screen.canvas.height);
   camera.updateProjectionMatrix();
   const rocks = createOpeningRocks({
     THREE,
@@ -217,19 +204,19 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
 
   let time = 0;
   let overlayHidden = false;
-  let drawn = false;
   return {
     name,
     // Its rocks, for captures (rocks.burstAt).
     rocks,
     world,
     camera,
-    composer,
+    biomes,
     // A quality preset and the Graphics settings (renderSetup.js
-    // readGraphics) on the chain, the nebula's layers and the rocks' surface
-    // maps, as Renderer3D.applyQuality puts them on the game's.
+    // readGraphics) on its lights and bloom strength, the nebula's layers
+    // and the rocks' surface maps, as Renderer3D.applyQuality puts them on
+    // the game's; the chain's passes are the renderer's (syncPasses).
     applyQuality(preset, graphics) {
-      applyQualityToChain(view, preset, graphics);
+      applyQualityToLights(biomes, preset, graphics.bloomLevel);
       biomes.update(look, 0);
       space.setLayers(preset.spaceLayers);
       if (kit.quality.surfaceMaps !== preset.surfaceMaps) {
@@ -237,22 +224,19 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
         rockViews.refreshSurfaceMaps();
       }
     },
-    // The canvas at `width` × `height` drawing-buffer pixels of the device's
-    // ratio `dpr`, the chain at the preset's cap (renderSetup.js sizeChain).
-    resize(width, height, preset, dpr) {
-      sizeChain(view, renderer, width, height, preset, dpr);
-      camera.aspect = width / Math.max(1, height);
-      camera.updateProjectionMatrix();
-    },
-    // While the menu is stopped (in play) the canvas and its big targets
-    // shrink to 1x1 and the nebula's baked maps go; resize() brings the
-    // targets back and the first frame drawn bakes the maps again, with no
-    // object rebuilt.
-    release() {
-      sizeChain(view, renderer, 1, 1, QUALITY_PRESETS.low, 1);
+    // While the menu is stopped (in play) the nebula's baked maps go; the
+    // first frame drawn again bakes them, with no object rebuilt.
+    rest() {
       space.releaseBakes();
     },
-    update(dt, still) {
+    // `height`: the chain's drawing pixels, `aspect` the canvas's shape
+    // (Renderer3D.renderStage).
+    update(dt, still, height, aspect) {
+      if (camera.aspect !== aspect) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+      biomes.update(look, 0);
       // Only the hull stays of the menu's own scene (its belt never spawns).
       if (!overlayHidden) {
         overlayHidden = true;
@@ -284,7 +268,6 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
       } else {
         key.position.copy(keyDir).multiplyScalar(1000).add(aim);
       }
-      const { height } = view;
       const pointScale = height / (2 * Math.tan((camera.fov * DEG) / 2));
       rocks.update(dt, time, still, pointScale);
       // A hard hit shakes the camera a little.
@@ -301,18 +284,6 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
         pointScale,
         pixel: height / 900,
       });
-    },
-    // The first frame makes what three makes lazily (seeded, its names from
-    // Math.random); the next ones make nothing.
-    render() {
-      impact.apply(impactPass, view.width, view.height, false, view.grain);
-      renderer.info.reset();
-      if (drawn) {
-        composer.render();
-        return;
-      }
-      drawn = true;
-      seeded(() => composer.render());
     },
   };
 }

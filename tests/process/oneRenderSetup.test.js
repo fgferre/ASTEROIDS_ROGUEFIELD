@@ -6,7 +6,11 @@
 // from the game's; none comes back. Nor does its own quality controller
 // (menu/adaptiveQuality.js: fps thresholds, a level of its own, its pixel
 // ratio set once): the menu follows the game's preset and Graphics settings
-// through the same code (renderSetup.js applyQualityToChain, sizeChain).
+// through the same code (renderSetup.js applyQualityToLights; the chain's
+// passes and size are the renderer's). And one WebGL context (PLAN.md §5,
+// 30/11): the menu drew with a second renderer on a canvas of its own, its
+// own chain and skies; now the game's renderer draws the menu's stage, so
+// one place in src/ makes a renderer.
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -69,17 +73,39 @@ describe('one render setup for the menu and the game', () => {
     ).toEqual([]);
   });
 
-  it('has the menu draw through the shared builders', () => {
+  it("has the menu draw through the shared builders, on the game's renderer", () => {
     const menu = MENU.map((f) => readFileSync(f, 'utf8')).join('\n');
     [
-      'buildPostChain',
       'buildSceneLights',
-      'buildSkies',
-      'createRenderer',
-      'applyQualityToChain',
-      'sizeChain',
+      'wearSkies',
+      'applyQualityToLights',
       'readGraphics',
+      'renderStage',
     ].forEach((name) => expect(menu).toContain(`${name}(`));
+    // no renderer, chain, skies, size or frame loop of its own (the pads'
+    // polls in the loading screen and the pilots are not frames)
+    expect(
+      offenders(
+        MENU,
+        /\b(createRenderer|buildPostChain|buildSkies|sizeChain|applyQualityToChain)\(|getContext\(['"]webgl/
+      )
+    ).toEqual([]);
+    expect(
+      offenders(['src/modules/MenuBackgroundSystem.js'], /AnimationFrame\(/)
+    ).toEqual([]);
+  });
+
+  it('makes a renderer in one place only: one WebGL context for menu and game', () => {
+    const calls = offenders(
+      files('src').filter((f) => f !== SETUP),
+      /\bcreateRenderer\(/
+    );
+    expect(calls).toEqual([
+      expect.stringMatching(/^src\/modules\/render3d\/sceneSetup\.js:\d+:/),
+    ]);
+    expect(offenders(files('src'), /new THREE\.WebGLRenderer\(/)).toEqual([
+      expect.stringMatching(/^src\/modules\/render3d\/renderSetup\.js:/),
+    ]);
   });
 
   it('gives the menu no quality rule, pass switch or size of its own', () => {

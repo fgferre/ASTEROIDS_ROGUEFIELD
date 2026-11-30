@@ -16,7 +16,7 @@
  * such, the rest go on):
  *  carregamento  navigation to the opening's "Press any key" being ready.
  *  menu          10 s on the menu after the gate: frame interval (mean,
- *                worst), the menu renderer's info.
+ *                worst), the renderer's info on the menu's stage.
  *  partida       Enter through the gate, pilot and Quick Launch into a run,
  *                then 20 s of it: worst frame, long tasks, the game
  *                renderer's info, JS heap, sim/draw per frame.
@@ -244,9 +244,9 @@ async function flow(browser, results) {
           }
         } else if (step === 'menu') {
           const sample = await withLimit(MENU_LIMIT_MS, async () => {
-            await startSample(page, 'menu-background-canvas');
+            await startSample(page, 'game-canvas');
             await page.waitForTimeout(MENU_MS);
-            return readSample(page, 'menu-background-canvas');
+            return readSample(page, 'game-canvas');
           });
           results.push({ stage: 'menu', ...sample });
         } else {

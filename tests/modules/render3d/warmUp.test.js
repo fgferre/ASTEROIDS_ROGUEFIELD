@@ -69,6 +69,8 @@ function warmable() {
       render: vi.fn(),
     },
     composer: { readBuffer: {}, render: vi.fn() },
+    renderPass: {},
+    overlayPass: {},
     // the passes and the bloom as the preset sets them (syncPasses)
     bloomPass: { ...pass(), nMips: QUALITY_PRESETS.ultra.bloomMips },
     smaaPass: pass(),

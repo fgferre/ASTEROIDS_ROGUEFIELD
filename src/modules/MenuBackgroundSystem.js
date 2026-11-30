@@ -4,11 +4,13 @@
 // space, broken Ring and rocks, one of three shots drawn each time the game
 // opens, rocks hurled into each other now and then) with the chosen hull
 // framed in front by the menu's own scene. This file orchestrates (boot, the
-// loading the game's shader warm-up waits on, the frame loop, settings,
-// screens, the seeded random) and owns that state; the parts live in
-// ./menu/: openingScene (+ openingRocks), rendering (the renderer),
-// cameraOrbit, loadingScreen and threeUuid; the lights, skies and post chain
-// are the game's (render3d/renderSetup.js), and so are the quality preset
+// loading the game's shader warm-up waits on, the stage it puts on screen,
+// settings, screens, the seeded random) and owns that state; the parts live
+// in ./menu/: openingScene (+ openingRocks), cameraOrbit, loadingScreen and
+// threeUuid. It draws nothing itself: the game's renderer draws its stage on
+// the one canvas through the one post chain (Renderer3D.renderStage, called
+// from app.js's frame loop while the menu shows); the lights and skies are
+// the game's (render3d/renderSetup.js), and so are the quality preset
 // (Renderer3D's AutoQuality) and the Graphics settings they follow.
 
 import { BaseSystem } from '../core/BaseSystem.js';
@@ -16,7 +18,6 @@ import { resolveService } from '../core/serviceUtils.js';
 import { createRandomHelpers } from '../utils/randomHelpers.js';
 import { MenuHullPreview } from './MenuHullPreview.js';
 import { QUALITY_LEVELS, QUALITY_PRESETS } from '../core/qualityPresets.js';
-import { resolveDevicePixelRatio } from '../core/viewport.js';
 import { buildSceneLights, readGraphics } from './render3d/renderSetup.js';
 import THREE from './render3d/three.js';
 import { orbitCamera } from './menu/cameraOrbit.js';
@@ -25,10 +26,8 @@ import {
   createOpeningSceneSteps,
   openingShotFromUrl,
 } from './menu/openingScene.js';
-import * as rendering from './menu/rendering.js';
 import * as threeUuid from './menu/threeUuid.js';
 import { createSeededStream } from '../core/seededMathRandom.js';
-import { publishRendererInfo } from '../utils/PerformanceMonitor.js';
 
 class MenuBackgroundSystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -69,15 +68,11 @@ class MenuBackgroundSystem extends BaseSystem {
     this.randomHelpers = randomHelpers;
     Object.assign(this, randomHelpers);
     this.settingsService = null;
-    this.canvas =
-      typeof document !== 'undefined'
-        ? document.getElementById('menu-background-canvas')
-        : null;
-
+    // A page with the one canvas the game's renderer draws the stage on.
     this.ready =
       typeof window !== 'undefined' &&
-      typeof requestAnimationFrame === 'function' &&
-      Boolean(this.canvas);
+      typeof document !== 'undefined' &&
+      Boolean(document.getElementById('game-canvas'));
 
     this.THREE = this.ready ? THREE : null;
 
@@ -89,9 +84,7 @@ class MenuBackgroundSystem extends BaseSystem {
     stream.use(() => this.ensureThreeUuidRandom().float());
     this.seededBuild = stream.seeded;
 
-    this.animationFrame = null;
     this.isActive = false;
-    this.timer = null;
     this.elapsedTime = 0;
 
     // Pre-loading state
@@ -103,7 +96,7 @@ class MenuBackgroundSystem extends BaseSystem {
       currentStep: 0,
       pendingStart: false, // True if start() was called during loading
       // The opaque loading screen still covers the canvas (through the game's
-      // shader warm-up): frames keep the scene moving but skip drawing.
+      // shader warm-up): the stage is not drawn.
       covered: false,
       onProgress: null, // Callback: (progress: 0-1, message: string) => void
       onComplete: null, // Callback: () => void
@@ -111,16 +104,17 @@ class MenuBackgroundSystem extends BaseSystem {
 
     this.scene = null;
     this.camera = null;
-    this.renderer = null;
-    // The opening scene, built while the loading screen shows.
+    // The opening scene, built while the loading screen shows, and the stage
+    // the game's renderer draws while the menu shows (renderStage): the
+    // opening's world and camera, the hull's scene over it.
     this.opening = null;
+    this.stage = null;
+    // The canvas the stage is drawn on (the Hangar copies a patch of it).
+    this.canvas = null;
 
-    this.stats = this.resolveStatsPanel();
     this.unsubscribeFromSettings = null;
 
-    this.handleResize = this.handleResize.bind(this);
     this.handleScreenChanged = this.handleScreenChanged.bind(this);
-    this.animate = this.animate.bind(this);
 
     if (this.ready) {
       this.withSeededMathRandom(() => {
@@ -251,13 +245,6 @@ class MenuBackgroundSystem extends BaseSystem {
   }
 
   destroy() {
-    if (
-      typeof window !== 'undefined' &&
-      typeof window.removeEventListener === 'function'
-    ) {
-      window.removeEventListener('resize', this.handleResize);
-    }
-
     if (typeof this.unsubscribeFromSettings === 'function') {
       this.unsubscribeFromSettings();
       this.unsubscribeFromSettings = null;
@@ -288,13 +275,18 @@ class MenuBackgroundSystem extends BaseSystem {
         // The frame the screen fades onto is drawn before it starts to fade.
         this.setLoadingCallbacks(onProgress, () => {
           this.loadingState.covered = false;
-          if (this.isActive) this.renderFrame();
+          if (this.isActive) this.renderFrame(0);
           hide();
         });
       },
       () => this.eventBus?.emit('press-start'),
       () => this.eventBus?.emit('opening-left')
     );
+  }
+
+  // The renderer service (Renderer3D), whose screen the stage is drawn on.
+  get renderer() {
+    return resolveService('renderer', this.dependencies);
   }
 
   bootstrapScene() {
@@ -304,23 +296,15 @@ class MenuBackgroundSystem extends BaseSystem {
     // children only render with the camera in the scene), under the game's
     // lights. The opening scene draws behind it.
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(
-      60,
-      this.getAspectRatio(),
-      0.1,
-      10000
-    );
+    this.camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 10000);
     this.camera.position.set(0, 0, 100);
     this.scene.add(this.camera);
-
-    this.renderer = rendering.createMenuRenderer(THREE, this.canvas);
-    this.timer = new THREE.Timer();
     buildSceneLights(THREE, this.scene);
 
     this.hullPreview = new MenuHullPreview(THREE, this.camera);
     this.hullStage = document.getElementById('menu-hull-stage');
     // While the Hangar is open the hull frames into its stage instead, and
-    // that patch of the menu canvas is copied into it (the overlay hides the
+    // that patch of the canvas is copied into it (the overlay hides the
     // canvas). A hovered hull button previews its hull.
     this.hangarStage = document.getElementById('hangar-hull-stage');
     this.hangarOpen = false;
@@ -331,9 +315,12 @@ class MenuBackgroundSystem extends BaseSystem {
   }
 
   /**
-   * Builds the opening scene and draws it once (its programs compile and the
-   * nebula bakes) while the loading screen still covers the canvas, one
-   * step a task so the page stays responsive.
+   * Makes the game's screen (the one renderer and post chain: Renderer3D
+   * .screen), builds the opening scene on it and draws it once (its programs
+   * compile and the nebula bakes) while the loading screen still covers the
+   * canvas, one step a task so the page stays responsive; the game's own
+   * scene is built after, under the same cover (loadingScreen.js
+   * holdLoadingForWarmUp).
    */
   async preloadAssets() {
     const ls = this.loadingState;
@@ -354,8 +341,12 @@ class MenuBackgroundSystem extends BaseSystem {
 
     try {
       await yieldToMain();
+      const screen = this.renderer.screen();
+      if (!screen) throw new Error('the renderer could not start');
+      this.canvas = screen.canvas;
       // In slices, each seeded, the page repainting between them.
       const build = createOpeningSceneSteps(
+        screen,
         this,
         () => this.randomFloat('asteroids'),
         openingShotFromUrl()
@@ -366,15 +357,19 @@ class MenuBackgroundSystem extends BaseSystem {
         step = this.withSeededMathRandom(() => build.next());
       }
       this.opening = step.value;
+      this.stage = {
+        scene: this.opening.world,
+        camera: this.opening.camera,
+        overlay: { scene: this.scene, camera: this.camera },
+        biomes: this.opening.biomes,
+        update: (dt, view) => this.update(dt, view),
+      };
       updateProgress('Building the field');
       await yieldToMain();
 
       // Its programs compile in the preset it will draw in.
       this.applyQuality();
-      this.withSeededMathRandom(() => {
-        this.opening.update(0, true);
-        this.opening.render();
-      });
+      this.renderer.renderStage(this.stage, 0);
       updateProgress('Lighting the field');
 
       ls.isLoading = false;
@@ -458,60 +453,48 @@ class MenuBackgroundSystem extends BaseSystem {
     );
   }
 
-  // The preset and the Graphics settings on the opening, then its size, the
-  // way the game applies them (render3d/renderSetup.js).
+  // The preset and the Graphics settings on the opening, the way the game
+  // applies them (render3d/renderSetup.js); its size and the chain's passes
+  // are the renderer's.
   applyQuality() {
     const graphics = this.getSettingsService()?.getCategoryValues('graphics');
     this.opening.applyQuality(this.qualityPreset(), readGraphics(graphics));
-    this.fit();
   }
 
-  resolveStatsPanel() {
-    if (!this.ready || typeof window === 'undefined') {
-      return null;
-    }
-
-    return typeof window.stats !== 'undefined' ? window.stats : null;
-  }
-
-  /** True while the menu's picture is being drawn: on, and not under the loading cover. */
+  /**
+   * True while the menu's stage is on screen (app.js draws it,
+   * renderFrame): on, and not under the loading cover.
+   */
   get drawing() {
     return this.isActive && !this.loadingState.covered;
   }
 
-  animate() {
-    if (!this.isActive) {
-      return;
+  // The stage's frame (Renderer3D.renderStage): the cameras take the
+  // canvas's shape, the opening moves, the menu camera circles (its key
+  // light turns about the hull with it) and the hull frames into its box.
+  update(dt, { height, canvasWidth, canvasHeight }) {
+    const aspect = canvasWidth / Math.max(1, canvasHeight);
+    if (this.camera.aspect !== aspect) {
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
     }
-
-    this.animationFrame = requestAnimationFrame(this.animate);
-
-    const delta = Math.min(this.timer.update().getDelta(), 0.05);
-    this.stats = this.stats || this.resolveStatsPanel();
-    this.stats?.begin();
-    this.elapsedTime += delta;
-
-    this.opening.update(delta, this.hullReducedMotion);
-
-    // The menu camera circles (its key light turns about the hull with it).
+    this.elapsedTime += dt;
+    this.opening.update(dt, this.hullReducedMotion, height, aspect);
     orbitCamera(this.camera, this.elapsedTime);
     this.camera.lookAt(0, 0, 0);
     this.hullPreview.update(
-      delta,
+      dt,
       this.hangarOpen ? this.hangarStage : this.hullStage,
       this.hullReducedMotion
     );
-
-    if (this.drawing) {
-      this.renderFrame();
-    }
-
-    this.stats?.end();
   }
 
-  renderFrame() {
-    this.opening.render();
-    publishRendererInfo(this.canvas, this.renderer);
+  /**
+   * One frame of the menu on the canvas (app.js, while `drawing`; the
+   * loading screen's last frame), `dt` seconds on.
+   */
+  renderFrame(dt) {
+    this.renderer.renderStage(this.stage, Math.min(dt, 0.05));
     if (this.hangarOpen) {
       this.copyHangarStage();
     }
@@ -529,14 +512,11 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     this.isActive = true;
-    // The window, the preset or the settings may have changed, and stop()
-    // released the render targets.
+    // The preset or the settings may have changed.
     this.applyQuality();
     // A Hangar purchase may have unlocked the selected hull.
     this.syncHullPreview();
-    this.timer?.reset();
     this.elapsedTime = 0;
-    this.animationFrame = requestAnimationFrame(this.animate);
   }
 
   stop() {
@@ -545,36 +525,8 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     this.isActive = false;
-    // Its drawing buffer and targets (held the whole run otherwise):
-    // start() gives them their size back.
-    this.opening?.release();
-    if (this.animationFrame) {
-      cancelAnimationFrame(this.animationFrame);
-      this.animationFrame = null;
-    }
-  }
-
-  handleResize() {
-    if (!this.ready || !this.isActive) {
-      return;
-    }
-    this.fit();
-  }
-
-  // The window at the device's ratio, read again each time (a window moved
-  // to another screen changes it), the chain at the preset's cap.
-  fit() {
-    const width = window.innerWidth;
-    const height = window.innerHeight;
-    const dpr = resolveDevicePixelRatio();
-    this.camera.aspect = this.getAspectRatio(width, height);
-    this.camera.updateProjectionMatrix();
-    this.opening.resize(
-      Math.max(1, Math.round(width * dpr)),
-      Math.max(1, Math.round(height * dpr)),
-      this.qualityPreset(),
-      dpr
-    );
+    // The opening's nebula maps (held the whole run otherwise).
+    this.opening?.rest();
   }
 
   handleScreenChanged(event) {
@@ -592,7 +544,7 @@ class MenuBackgroundSystem extends BaseSystem {
   // Same frame as the render, so the drawing buffer still holds it.
   copyHangarStage() {
     const target = this.hangarStage;
-    const source = this.renderer.domElement;
+    const source = this.canvas;
     const stage = target?.getBoundingClientRect();
     const view = source.getBoundingClientRect();
     if (!stage?.width || !view.width) return;
@@ -618,8 +570,6 @@ class MenuBackgroundSystem extends BaseSystem {
   }
 
   registerEventHooks() {
-    window.addEventListener('resize', this.handleResize, { passive: true });
-
     this.registerEventListener('screen-changed', this.handleScreenChanged);
     // A Graphics edit (or Reset All), or Auto picking another preset; while
     // stopped, start() applies whatever changed.
@@ -667,10 +617,6 @@ class MenuBackgroundSystem extends BaseSystem {
       );
     }
     return null;
-  }
-
-  getAspectRatio(width = window.innerWidth, height = window.innerHeight) {
-    return height === 0 ? 1 : width / height;
   }
 }
 

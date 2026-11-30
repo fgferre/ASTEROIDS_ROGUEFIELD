@@ -1,9 +1,12 @@
-// The WebGL side of Renderer3D, built on its first render(): the renderer,
-// the scene and its lights, the composer (bloom, impact, sRGB out, SMAA),
-// the overlay scene, every mirror and batch, the shockwave pool and the DOM
-// flashes, returned as one kit (Renderer3D's `three`). The renderer, the
-// lights, the skies and the post chain come from renderSetup.js, which the
-// menu's opening builds with too.
+// The WebGL side of Renderer3D, in two parts. First the screen (setupScreen),
+// what the menu's opening draws with too, made before it: the one renderer
+// on the one canvas, the composer (bloom, impact, sRGB out, SMAA) and the
+// reflection skies. Then, under the loading cover in slices
+// (setupThreeSteps), the game's own: the scene and its lights, the overlay
+// scene, every mirror and batch, the shockwave pool and the DOM flashes,
+// added to the screen's kit, which becomes Renderer3D's `three`. The
+// renderer, the lights, the skies and the post chain come from
+// renderSetup.js.
 
 import { PALETTE } from '../../data/constants/palette.js';
 import THREE from './three.js';
@@ -19,7 +22,7 @@ import { FlashLights, VeinLights } from './flashLights.js';
 import { PickupMirror } from './pickupMirror.js';
 import { ChestMirror } from './chestMirror.js';
 import { PlayerMirror } from './playerMirror.js';
-import { takeSceneSky, useHullEnvironment } from './hullModel.js';
+import { takeSceneSky } from './hullModel.js';
 import {
   BLOOM,
   buildPostChain,
@@ -27,6 +30,7 @@ import {
   buildSkies,
   createRenderer,
   watchContextRestore,
+  wearSkies,
 } from './renderSetup.js';
 import { Blasts } from './blasts.js';
 import { ScorchDecals } from './scorchDecals.js';
@@ -105,21 +109,60 @@ function bloomFromUrl() {
   }
 }
 
-// `seeded` runs object creation inside the menu's seeded Math.random swap
-// (Three.js draws UUIDs from it).
-export function setupThree(seeded) {
-  return drain(setupThreeSteps(seeded));
-}
-
-// The same, a generator: each `yield` is a place the loading screen may
-// repaint (Renderer3D.setupSlice); the order of everything built is the one
-// above, so the seeded draws are too.
-export function* setupThreeSteps(seeded) {
+/**
+ * The screen (Renderer3D.screen), once a page and seeded: the renderer on
+ * #game-canvas, the post chain at the canvas's size and the two reflection
+ * skies (one generator: renderSetup.js buildSkies), which every stage wears
+ * (wearSkies) and a restored context rebuilds once for all. The kit the game
+ * adds its own to (setupThreeSteps); its size fields are sizeChain's.
+ */
+export function setupScreen(seeded) {
   const canvas = document.getElementById('game-canvas');
   const renderer = createRenderer(THREE, canvas);
   renderer.setPixelRatio(1);
+  renderer.shadowMap.type = THREE.PCFShadowMap; // soft since r182
+  const bloomUrl = bloomFromUrl();
+  const chain = buildPostChain(THREE, renderer, {
+    width: Math.max(1, canvas.width),
+    height: Math.max(1, canvas.height),
+  });
+  const screen = {
+    THREE,
+    canvas,
+    renderer,
+    ...chain,
+    skies: buildSkies(THREE, renderer),
+    wearers: [],
+    bloomUrl: bloomUrl.enabled,
+    bloomScale: bloomUrl.scale,
+    bloomSet: bloomUrl.set,
+    width: 0,
+    height: 0,
+    canvasWidth: 0,
+    canvasHeight: 0,
+    scale: 1,
+  };
+  watchContextRestore(THREE, screen, seeded);
+  return screen;
+}
+
+// `seeded` runs object creation inside the menu's seeded Math.random swap
+// (Three.js draws UUIDs from it). A page with no menu (bootstrap/
+// ringScene.js) makes its screen here.
+export function setupThree(seeded, screen = setupScreen(seeded)) {
+  return drain(setupThreeSteps(seeded, screen));
+}
+
+// The game's part, a generator on `screen` (setupScreen): each `yield` is a
+// place the loading screen may repaint (Renderer3D.setupSlice); the order of
+// everything built is the one above, so the seeded draws are too. Returns
+// `screen` with the game's kit added.
+export function* setupThreeSteps(seeded, screen) {
+  const { canvas, bloomPass } = screen;
 
   const scene = new THREE.Scene();
+  // worn whole (wearSkies) once the hull and the space below exist
+  scene.environment = screen.skies.scene;
   // Far enough for the nebula from the high and the low shots (spaceField).
   const camera = new THREE.PerspectiveCamera(FOV, 4 / 3, 10, CAMERA_FAR);
 
@@ -131,21 +174,6 @@ export function* setupThreeSteps(seeded) {
     THREE,
     scene,
     { shadow: KEY_SHADOW, warden: true }
-  );
-  renderer.shadowMap.type = THREE.PCFShadowMap; // soft since r182
-  const skies = buildSkies(THREE, renderer);
-  scene.environment = skies.scene;
-
-  const bloomUrl = bloomFromUrl();
-  const { composer, bloomPass, impactPass, smaaPass } = buildPostChain(
-    THREE,
-    renderer,
-    {
-      scene,
-      camera,
-      width: Math.max(1, canvas.width),
-      height: Math.max(1, canvas.height),
-    }
   );
   yield;
 
@@ -163,7 +191,7 @@ export function* setupThreeSteps(seeded) {
     hemi,
     hemiBase: hemi.intensity,
     bloomPass,
-    bloomBase: BLOOM.strength * bloomUrl.scale,
+    bloomBase: BLOOM.strength * screen.bloomScale,
     backdrop,
     space,
   });
@@ -179,9 +207,8 @@ export function* setupThreeSteps(seeded) {
   // its own reflection sky (not the turret's: its dome mirrored the
   // softboxes vivid blue, 22/11)
   const hullMaterials = [...player.hullMaterials, player.canopyMaterial];
-  useHullEnvironment(hullMaterials, skies.hull);
+  wearSkies(screen, { scene, hullMaterials, space });
   takeSceneSky(scene, player.turretMaterials);
-  watchContextRestore(THREE, renderer, scene, space, hullMaterials, seeded);
   const pickups = new PickupMirror(THREE, scene);
   const chests = new ChestMirror(THREE, scene);
   const decals = new ScorchDecals(THREE, scene, camera);
@@ -242,19 +269,9 @@ export function* setupThreeSteps(seeded) {
   const bossFlash = flash.cloneNode();
   canvas.after(bossFlash);
 
-  return {
-    THREE,
-    canvas,
-    renderer,
+  return Object.assign(screen, {
     scene,
     camera,
-    composer,
-    bloomPass,
-    impactPass,
-    smaaPass,
-    bloomUrl: bloomUrl.enabled,
-    bloomScale: bloomUrl.scale,
-    bloomSet: bloomUrl.set,
     overlay,
     bossFlash,
     bossFlashKey: '',
@@ -289,15 +306,10 @@ export function* setupThreeSteps(seeded) {
     flash,
     flashAlpha: 0,
     flashEdges: false,
-    width: 0,
-    height: 0,
-    canvasWidth: 0,
-    canvasHeight: 0,
-    scale: 1,
     shotRgb: rgbOf(THREE, PALETTE.shot),
     threatRgb: rgbOf(THREE, PALETTE.threat),
     statusRgb: rgbOf(THREE, PALETTE.status),
     accentRgb: rgbOf(THREE, PALETTE.player),
     textRgb: rgbOf(THREE, PALETTE.text),
-  };
+  });
 }

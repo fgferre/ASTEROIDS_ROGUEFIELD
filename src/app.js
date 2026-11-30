@@ -45,6 +45,8 @@ import { ServiceRegistry } from './core/ServiceRegistry.js';
 const bootSeed = { randomSeed: null, randomSeedSource: 'unknown' };
 let gameCanvas = null;
 let gameUI = null;
+// The layer the one canvas sits in, under the menu's HTML and the game's UI.
+let sceneLayer = null;
 let initialized = false;
 // The 'game-state' service: the loop's last frame time is there, as a run's
 // start resets it.
@@ -176,6 +178,7 @@ function init(recording = null, touch = false) {
     }
 
     gameUI = document.getElementById('game-ui');
+    sceneLayer = document.getElementById('scene-layer');
 
     const { seed: initialSeed, source: seedSource } = recording
       ? { seed: recording.seed, source: 'replay' }
@@ -489,16 +492,30 @@ function gameLoop(currentTime) {
       metricsCacheFrameCount++;
     }
 
+    // One canvas, one frame owner: the stage on screen is the game's while
+    // its UI shows, else the menu's opening (MenuBackgroundSystem.stage),
+    // both drawn by the renderer through its one post chain. With neither
+    // (the loading cover, a screen of its own) nothing is drawn and the
+    // layer hides, so no frame of a stage left behind stays.
+    const menu = gameSystemServices['menu-background'];
     if (shouldRenderGame) {
       // Paused, the last step is what stays on screen.
       renderGame(shouldUpdateGame ? fixedStepper.alpha : 1);
+    } else if (menu.drawing) {
+      performanceMonitor.startMeasure('render');
+      menu.renderFrame(frameSeconds);
+      performanceMonitor.endMeasure('render');
     }
+    sceneLayer?.classList.toggle(
+      'scene-layer--idle',
+      !shouldRenderGame && !menu.drawing
+    );
     // The one automatic quality preset follows the frame rate wherever a 3D
     // picture is being drawn: a run, and the menu, which reads the same
     // preset (MenuBackgroundSystem), so what the menu finds carries into play.
     // Not under the loading cover: the warm-up's long frames are not the
     // machine's pace.
-    if (shouldUpdateGame || gameSystemServices['menu-background']?.drawing) {
+    if (shouldUpdateGame || menu.drawing) {
       gameSystemServices.renderer.quality?.update(
         frameSeconds,
         performanceMonitor.getAverageFrameInterval()

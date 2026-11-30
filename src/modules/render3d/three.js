@@ -85,7 +85,6 @@ import {
   SphereGeometry,
   Sprite,
   SpriteMaterial,
-  Timer,
   TorusGeometry,
   UnsignedByteType,
   Vector2,
@@ -154,8 +153,7 @@ export function forgetDeadHandles(gl, canvas) {
 // Warden light sit at 0; past its range it fades to 0) skips the lit
 // materials' BRDF there: the same sum for less work on every lit pixel, and
 // a horde of machines is a lot of lit pixels (PLAN.md 0a.8). Here, as three
-// loads, so it holds before either renderer (the menu's, the game's)
-// compiles a program.
+// loads, so it holds before the renderer compiles a program.
 function skipDarkPointLights() {
   const chunk = ShaderChunk.lights_fragment_begin;
   const start = chunk.indexOf('NUM_POINT_LIGHTS > 0');
@@ -250,7 +248,6 @@ const THREE = {
   SphereGeometry,
   Sprite,
   SpriteMaterial,
-  Timer,
   TorusGeometry,
   UnsignedByteType,
   Vector2,

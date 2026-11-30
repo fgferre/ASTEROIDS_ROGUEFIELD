@@ -1,7 +1,7 @@
 // The loading screen's warm-up (loadingScreen.js, through Renderer3D.warmUp): the
-// renderer's scene built and every program a run can draw with compiled
-// before the menu shows, split from Renderer3D.js by subject. `r` is the
-// renderer.
+// game's scene built on the screen the menu's opening already draws with
+// (sceneSetup.js) and every program a run can draw with compiled before the
+// menu shows, split from Renderer3D.js by subject. `r` is the renderer.
 
 import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
 import { VIEW_KINDS, markShadowCasters } from './enemyMirror.js';
@@ -152,6 +152,8 @@ function drawEverything(r) {
     t.bloomPass.enabled = true;
     t.smaaPass.enabled = true;
     t.impactPass.enabled = true;
+    // The chain draws the game's scene (the menu's opening drew last).
+    r.showStage(t.scene, t.camera, null);
     // Seeded: the shadow pass names its depth material with a Math.random
     // UUID the first time it draws.
     r.seeded(() => t.composer.render(0));

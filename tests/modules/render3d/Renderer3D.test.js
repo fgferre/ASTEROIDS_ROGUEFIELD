@@ -281,7 +281,9 @@ describe('Renderer3D frame size', () => {
     const t = {
       canvas,
       renderer: { setSize: vi.fn(), render: vi.fn() },
-      composer: { setSize: vi.fn(), render: vi.fn(), passes: [{}] },
+      composer: { setSize: vi.fn(), render: vi.fn() },
+      renderPass: {},
+      overlayPass: {},
       camera: { updateProjectionMatrix() {} },
     };
     renderer.three = t;
@@ -312,7 +314,11 @@ describe('Renderer3D frame size', () => {
         // to the canvas at native size
         const scene = {};
         renderer.present(scene, 1 / 60);
-        expect(t.composer.passes[0].scene).toBe(scene);
+        expect(t.renderPass.scene).toBe(scene);
+        expect(t.renderPass.camera).toBe(t.camera);
+        // the game draws no overlay through the chain (the menu's hull is
+        // the menu stage's)
+        expect(t.overlayPass.enabled).toBe(false);
         expect(t.composer.render).toHaveBeenCalledTimes(1);
         expect(t.renderer.render).not.toHaveBeenCalled();
       });
@@ -326,6 +332,94 @@ describe('Renderer3D frame size', () => {
         720 / (2 * Math.tan((FOV * Math.PI) / 360))
       );
     });
+  });
+});
+
+describe('Renderer3D stages on one canvas', () => {
+  // The one screen (setupScreen's shape) before the game's part is built.
+  const onScreen = () => {
+    const canvas = { width: 0, height: 0, dataset: {} };
+    applyCanvasResolution(canvas, 1280, 720, 1);
+    const renderer = new Renderer3D();
+    renderer.base = {
+      canvas,
+      renderer: {
+        setSize: vi.fn(),
+        info: { reset: vi.fn(), render: {}, memory: {} },
+      },
+      composer: { setSize: vi.fn(), render: vi.fn() },
+      renderPass: {},
+      overlayPass: {},
+      impactPass: { uniforms: {} },
+      bloomPass: { nMips: 0 },
+      smaaPass: {},
+    };
+    let seededDraws = 0;
+    renderer.seeded = (fn) => {
+      seededDraws += 1;
+      return fn();
+    };
+    applyCanvasResolution({}, 800, 600, 1);
+    return { renderer, t: renderer.base, seeded: () => seededDraws };
+  };
+
+  it("draws the menu's stage through the one chain before the game exists, its hull over it", () => {
+    const { renderer, t, seeded } = onScreen();
+    const biomes = { applied: 'x' };
+    const stage = {
+      scene: { world: true },
+      camera: { lens: true },
+      overlay: { scene: { hull: true }, camera: { menu: true } },
+      biomes,
+      update: vi.fn(),
+    };
+    renderer.renderStage(stage, 1 / 60);
+    // updated with the chain's size, after its lights were claimed
+    expect(stage.update).toHaveBeenCalledWith(
+      1 / 60,
+      expect.objectContaining({ canvasWidth: 1280, canvasHeight: 720 })
+    );
+    expect(biomes.applied).toBeNull();
+    expect(t.renderPass).toEqual({ scene: stage.scene, camera: stage.camera });
+    expect(t.overlayPass).toEqual({
+      enabled: true,
+      scene: stage.overlay.scene,
+      camera: stage.overlay.camera,
+    });
+    expect(t.composer.render).toHaveBeenCalledTimes(1);
+    // only its first frame is seeded
+    expect(seeded()).toBe(1);
+    biomes.applied = 'y';
+    renderer.renderStage(stage, 1 / 60);
+    expect(seeded()).toBe(1);
+    expect(biomes.applied).toBe('y');
+  });
+
+  it('makes one screen, and the game is built on it', () => {
+    const renderer = new Renderer3D();
+    const screen = { built: 1 };
+    renderer.base = screen;
+    expect(renderer.screen()).toBe(screen);
+    expect(renderer.screen()).toBe(screen);
+  });
+
+  it('turns the overlay off when the game takes the canvas back', () => {
+    const { renderer, t } = onScreen();
+    renderer.renderStage(
+      {
+        scene: {},
+        camera: {},
+        overlay: { scene: {}, camera: {} },
+        biomes: {},
+        update() {},
+      },
+      0
+    );
+    renderer.three = Object.assign(t, { camera: {} });
+    const scene = {};
+    renderer.present(scene, 0);
+    expect(t.renderPass).toEqual({ scene, camera: t.camera });
+    expect(t.overlayPass.enabled).toBe(false);
   });
 });
 

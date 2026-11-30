@@ -137,7 +137,7 @@ export class MenuHullPreview {
       silhouette: new THREE.MeshBasicMaterial({ color: SILHOUETTE_COLOR }),
     };
     // What mirrors the hull's own reflection sky, as in the game (the
-    // opening dresses them: render3d/renderSetup.js buildSkies); not the
+    // opening dresses them: render3d/renderSetup.js wearSkies); not the
     // turret: its dome mirrored the softboxes vivid blue (22/11).
     this.skyMaterials = [...this.materials.hull, this.materials.canopy];
     this.hullId = null;

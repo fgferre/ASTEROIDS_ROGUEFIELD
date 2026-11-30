@@ -55,9 +55,12 @@ export const INSTANCED_KINDS = new Set([
 const START_CAP = 64;
 
 export class MachineInstances {
-  constructor(THREE, scene) {
+  // `seeded`: three names what it makes with Math.random; a part is made
+  // inside the seeded stream, at warm-up or the first time a fight shows it.
+  constructor(THREE, scene, seeded) {
     this.THREE = THREE;
     this.scene = scene;
+    this.seeded = seeded;
     // geometry → material → { body, caster, drawn, cast }
     this.byGeometry = new Map();
     this.parts = [];
@@ -83,13 +86,13 @@ export class MachineInstances {
     if (!part) {
       const coloured = material === this.glowMaterial;
       const lit = material.isMeshStandardMaterial && !material.transparent;
-      part = {
+      part = this.seeded(() => ({
         body: this.createMesh(mesh.geometry, material, false, coloured),
         caster: lit ? this.createMesh(mesh.geometry, material, true) : null,
         coloured,
         drawn: 0,
         cast: 0,
-      };
+      }));
       part.body.receiveShadow = lit;
       byMaterial.set(material, part);
       this.parts.push(part);
