@@ -198,8 +198,7 @@ export function createRockViews(kit) {
   const stoneMaps = {
     ...rockNormal,
     uRockNormalScale: { value: ROCK_NORMAL_SCALE },
-    uRockRoughnessMap: { value: rockMaps.roughnessMap },
-    uRockAoMap: { value: rockMaps.aoMap },
+    uRockSurfaceMap: { value: rockMaps.aoMap },
     uRockAoIntensity: { value: ROCK_AO },
   };
   const crystalMaps = {

@@ -31,6 +31,7 @@ export const NEXT = {
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
     'With Chromatic Aberration off, the blur of a hard hit reads the picture once a sample, not three times: the same picture value for value, a little less work for the graphics chip in those instants.',
+    "The baked surface maps of rocks, hulls and plates keep their shadowing and their roughness in one texture, not two: about 2 MB less graphics memory and a third fewer texture reads on every rock's pixels. Rendered before and after on the three kinds of surface: not one pixel differs.",
   ],
 };
 
