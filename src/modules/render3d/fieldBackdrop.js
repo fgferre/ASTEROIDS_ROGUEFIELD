@@ -107,10 +107,10 @@ function ringStructures(THREE) {
 
 export class FieldBackdrop {
   /**
-   * `places: false` builds no place sets yet (addPlaces): the world the
+   * `places: false` takes no place sets yet (addPlaces): the world the
    * menu's opening shares with a run is built before the menu shows
-   * (sceneSetup.js setupWorldSteps), and the ten sets take seconds on a
-   * slow machine; until then none shows.
+   * (sceneSetup.js setupWorldSteps), the places are the run's; until then
+   * none shows.
    */
   constructor(THREE, scene, { places = true } = {}) {
     this.THREE = THREE;
@@ -171,8 +171,9 @@ export class FieldBackdrop {
   }
 
   /**
-   * The sectors' places (places/placeSets.js), in the Ring's haze, built
-   * into `scene`; the next look shows the one it names.
+   * The sectors' places (places/placeSets.js), in the Ring's haze, into
+   * `scene`, each built when a moment may show it (PlaceSets.keep, need);
+   * the next look shows the one it names once it is.
    */
   addPlaces(scene) {
     this.places = new PlaceSets(

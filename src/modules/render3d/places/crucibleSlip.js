@@ -54,6 +54,9 @@ function paintedTwin(THREE, wake, env) {
     material.userData.rimBase = part.material.userData.rimBase;
     material.envMapIntensity *= env;
     const mesh = new THREE.Mesh(part.geometry, material);
+    // its geometry and maps are the opening's Wake's: a set disposed
+    // (placeSets.js) leaves them to it
+    mesh.userData.borrowed = true;
     mesh.castShadow = part.castShadow;
     mesh.receiveShadow = part.receiveShadow;
     group.add(mesh);

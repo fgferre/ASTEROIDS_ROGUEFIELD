@@ -54,6 +54,8 @@ describe('FieldBackdrop', () => {
 
   it('leaves the Ring asleep at a win in a place where it does not wake', () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
+    backdrop.places.need('salvage-lanes');
+    backdrop.places.need('wardens-reach');
     backdrop.setLook(look({ to: { backdrop: 'salvage-lanes' } }));
     backdrop.setArrival(1);
     backdrop.setWake(1);
@@ -88,6 +90,7 @@ describe('FieldBackdrop', () => {
     expect(backdrop.ring.object.visible).toBe(true);
     backdrop.addPlaces(scene);
     expect(scene.children).toContain(backdrop.places.object);
+    backdrop.places.need('salvage-lanes');
     backdrop.setLook(look({ to: { backdrop: 'salvage-lanes' } }));
     expect(backdrop.ring.object.visible).toBe(false);
   });

@@ -9,6 +9,9 @@
 // so the far shapes sit low in contrast behind the play. Seen through the
 // arena (the view ray crossing the 800×600 field) a set may sink further,
 // to `under` of its contrast, so it never competes with the play there.
+// A part is kept as its geometry and placement and only copied out where
+// its mesh is merged, so a set built in slices (placeSets.js) can hold its
+// merges back (`defer`) and do them a part at a time (`settle`).
 
 import { createSeededRandom } from '../asteroidMesh.js';
 import { colorOf } from '../batches.js';
@@ -177,6 +180,8 @@ export function createPlaceKit(
     uUnder: { value: under },
   };
   const materials = new Map();
+  // the merges held back (defer), or null: kit.mesh merges at once
+  let held = null;
   const matrix = new THREE.Matrix4();
   const quaternion = new THREE.Quaternion();
   const euler = new THREE.Euler();
@@ -202,7 +207,7 @@ export function createPlaceKit(
      * `turn` ([x, y, z] radians, an Euler in 'YXZ' order unless a fourth
      * entry names another) and moved to
      * `position`, in `color`, onto `parts`. A geometry with its own vertex
-     * colours keeps them, times `color`.
+     * colours keeps them, times `color`. Returns the part.
      */
     put(parts, geometry, color, position, scale = 1, turn = null) {
       euler.set(
@@ -218,11 +223,9 @@ export function createPlaceKit(
           ? size.set(scale, scale, scale)
           : size.fromArray(scale)
       );
-      const placed = (
-        geometry.index ? geometry.toNonIndexed() : geometry.clone()
-      ).applyMatrix4(matrix);
-      parts.push({ geometry: placed, color, flat: !placed.userData.smooth });
-      return placed;
+      const part = { geometry, matrix: matrix.clone(), color };
+      parts.push(part);
+      return part;
     },
     /**
      * Moves every part of `parts` (already placed) by `turn` then
@@ -235,7 +238,7 @@ export function createPlaceKit(
         quaternion.setFromEuler(euler),
         size.set(1, 1, 1)
       );
-      parts.forEach((part) => part.geometry.applyMatrix4(matrix));
+      parts.forEach((part) => part.matrix.premultiply(matrix));
       return parts;
     },
     box(parts, color, position, scale, turn) {
@@ -249,14 +252,55 @@ export function createPlaceKit(
       if (!materials.has(name)) {
         materials.set(name, makeMaterial(THREE, kind, uniforms));
       }
-      const mesh = new THREE.Mesh(merge(THREE, parts), materials.get(name));
+      const mesh = new THREE.Mesh(
+        held ? new THREE.BufferGeometry() : merge(THREE, parts.map(placed)),
+        materials.get(name)
+      );
+      // as they are now: a list or a part changed later is not this mesh's
+      held?.push({
+        mesh,
+        parts: parts.map((part) => ({ ...part, matrix: part.matrix.clone() })),
+      });
       mesh.renderOrder = -10;
       mesh.matrixAutoUpdate = false;
       mesh.updateMatrix();
       return mesh;
     },
+    /**
+     * From here kit.mesh holds its merge back (its mesh draws nothing)
+     * until `settle`.
+     */
+    defer() {
+      held = [];
+    },
+    /**
+     * The merges held back, as a generator: a `yield` after each part
+     * placed and each mesh merged; kit.mesh merges at once again after.
+     */
+    *settle() {
+      const list = held ?? [];
+      held = null;
+      for (const { mesh, parts } of list) {
+        const done = [];
+        for (const part of parts) {
+          done.push(placed(part));
+          yield;
+        }
+        mesh.geometry.dispose();
+        mesh.geometry = merge(THREE, done);
+        yield;
+      }
+    },
   };
   return kit;
+}
+
+// A part (kit.put) as mergeStatic takes it: its own copy, placed.
+function placed({ geometry, matrix, color }) {
+  const copy = (
+    geometry.index ? geometry.toNonIndexed() : geometry.clone()
+  ).applyMatrix4(matrix);
+  return { geometry: copy, color, flat: !copy.userData.smooth };
 }
 
 // mergeStatic, then each part's own vertex colours (a gradient) multiplied

@@ -1,18 +1,127 @@
 // The place a sector is in, as what stands far below and beyond the field
 // (docs/ROTEIRO.md "Os lugares"): the backdrop set its look names
-// (`backdrop`, places/index.js), all built with the scene, each shown at the look's share of it (a biome cross-fade fades one set into the
-// next) and at the journey's `arrival` (travelScene.js: none while the ship
-// flies, all of it once the camera has risen onto the field; the place it
-// flies toward hangs ahead meanwhile, through setFlight). Like the
-// broken Ring each layer of a set moves with the point the camera aims at,
-// its own `follow` of the way, so it parallaxes like something deeper than
-// it sits. A builder returns { layers: [{ object, anchor, follow }],
-// update?(seconds, wake) }.
+// (`backdrop`, places/index.js), each shown at the look's share of it (a
+// biome cross-fade fades one set into the next) and at the journey's
+// `arrival` (travelScene.js: none while the ship flies, all of it once the
+// camera has risen onto the field; the place it flies toward hangs ahead
+// meanwhile, through setFlight). Like the broken Ring each layer of a set
+// moves with the point the camera aims at, its own `follow` of the way, so
+// it parallaxes like something deeper than it sits. A builder returns
+// { layers: [{ object, anchor, follow }], update?(seconds, wake) }.
 // A look with no backdrop (the Descent) shows none.
+// A set is built only while a moment may show it (placesWanted: the menu's
+// launch, the run's sector and the next, the ending's cuts): prepared in
+// the background (prepare.js) and in `built` once ready, made at once when
+// needed sooner (need), disposed once nothing wants or shows it (keep).
+// The programs every set shares stay compiled meanwhile (placeAnchors).
 
-import { takeSceneSky } from '../hullModel.js';
+import { REVELATION_SHOTS } from '../../../core/cinematics.js';
+import { nextSector, sectorById } from '../../../data/sectors.js';
+import { ENDING_SECTOR } from '../../../data/story.js';
+import { drain } from '../../../core/seededMathRandom.js';
+import { releaseSceneSky, takeSceneSky } from '../hullModel.js';
+import { ownStream } from '../prepare.js';
+import { travelLeg } from '../travelScene.js';
 import { createPlaceKit } from './kit.js';
 import { PLACE_SETS } from './index.js';
+
+const placeOf = (sector) => sectorById(sector)?.look?.backdrop ?? null;
+
+/** The places the ending cuts to (core/cinematics.js), its own the last
+ * sector's. */
+export const ENDING_PLACES = [
+  ...new Set(
+    [ENDING_SECTOR, ...Object.values(REVELATION_SHOTS).map((s) => s?.sector)]
+      .map(placeOf)
+      .filter(Boolean)
+  ),
+];
+
+/**
+ * The places a moment may show next, as place ids: the menu's `offered`
+ * launch (its sector and the place its journey leaves from), the run's
+ * `sector` and the next one (its journey leaves from this one), before the
+ * ending its cuts', a journey's both ends (`leg`, travelLeg's) and the
+ * ending's while it plays.
+ */
+export function placesWanted({
+  offered = null,
+  sector = null,
+  leg = null,
+  ending = false,
+}) {
+  const ids = [];
+  if (offered) ids.push(placeOf(offered), travelLeg(offered).from);
+  if (sector) {
+    ids.push(placeOf(sector), placeOf(nextSector(sectorById(sector))?.id));
+    if (sector === ENDING_SECTOR) ids.push(...ENDING_PLACES);
+  }
+  if (leg) ids.push(leg.from, leg.to);
+  if (ending) ids.push(...ENDING_PLACES);
+  return [...new Set(ids.filter((id) => PLACE_SETS[id]))];
+}
+
+/**
+ * The places the moment renderer `r` is in may show next (placesWanted: the
+ * menu's launch, the run's sector and the next, a journey's ends, the
+ * ending's) kept or prepared in the background, the others disposed;
+ * `now`: the place shown first (the run's sector's, else the launch's)
+ * made at once if it is not ready.
+ */
+export function wantPlaces(r, now = false) {
+  const places = r.three?.backdrop.places;
+  if (!places) return;
+  places.keep(
+    placesWanted({
+      offered: r.offered,
+      sector: r.runSector,
+      leg: r.travel?.active ? r.travel.leg : null,
+      ending: Boolean(r.ending?.active),
+    })
+  );
+  const first = placeOf(r.runSector ?? r.offered);
+  if (now && first) places.need(first);
+}
+
+/**
+ * One resident mesh per material kind a set's surfaces share programs
+ * through (kit.js `place-${kind}`), opaque and blended as a fading set
+ * draws them: never shown nor disposed, so their programs are never freed
+ * (three frees one with its last material) and a set built late compiles
+ * none of them. Compiled and drawn with the scene on the loading screen
+ * (warmUp.js).
+ */
+function placeAnchors(THREE, haze) {
+  const kit = createPlaceKit(THREE, haze, {});
+  const group = new THREE.Group();
+  group.visible = false;
+  const white = new THREE.Color(1, 1, 1);
+  const anchor = (kind, name, fading) => {
+    const parts = kit.parts();
+    kit.put(parts, kit.unit.octahedron, white, [0, 0, 0]);
+    const mesh = kit.mesh(parts, kind, name);
+    mesh.material.transparent ||= fading;
+    group.add(mesh);
+  };
+  ['matte', 'gem', 'lamp', 'glow'].forEach((kind) => {
+    anchor(kind, kind, false);
+    if (kind !== 'glow') anchor(kind, `${kind}-fading`, true);
+  });
+  return { group, materials: [...kit.materials.values()] };
+}
+
+// The textures a material owns: its maps and its uniforms' (the scene's sky
+// it took is the scene's).
+function ownTextures(material) {
+  const found = new Set();
+  Object.entries(material).forEach(([key, value]) => {
+    if (key !== 'envMap' && value?.isTexture) found.add(value);
+  });
+  Object.values(material.uniforms ?? {}).forEach((uniform) => {
+    if (uniform?.value?.isTexture) found.add(uniform.value);
+  });
+  return found;
+}
 
 export class PlaceSets {
   /** `haze`: the broken Ring's haze colour, which every set sinks into. */
@@ -47,8 +156,71 @@ export class PlaceSets {
     this.object = new THREE.LOD();
     this.object.update = (camera) => this.update(camera);
     scene.add(this.object);
-    // Built with the scene (seeded, and compiled by the warm-up), hidden.
-    Object.keys(PLACE_SETS).forEach((id) => this.build(id));
+    this.anchors = placeAnchors(THREE, haze);
+    takeSceneSky(scene, this.anchors.materials);
+    this.object.add(this.anchors.group);
+    // The sets being made (id → its job), and who makes them in the
+    // background (Renderer3D's prepare.js; none: `need` makes one at once).
+    this.making = new Map();
+    this.preparer = null;
+  }
+
+  /** Who makes the sets in the background from now (Renderer3D). */
+  prepareWith(preparer) {
+    this.preparer = preparer;
+    const ids = [...this.making.keys()];
+    this.making.clear();
+    ids.forEach((id) => this.start(id));
+  }
+
+  /**
+   * The places wanted now (placesWanted): each one not built is prepared in
+   * the background; every other built or being made is disposed, once
+   * nothing shows it (a later call takes it then).
+   */
+  keep(ids) {
+    ids.forEach((id) => {
+      if (!this.built.has(id) && !this.making.has(id)) this.start(id);
+    });
+    [...this.built.keys(), ...this.making.keys()].forEach((id) => {
+      if (!ids.includes(id) && !this.showing(id)) this.dispose(id);
+    });
+  }
+
+  /**
+   * Set `id` ready now, made at once if it was not (a held frame, under the
+   * transition that needs it); null for no such place.
+   */
+  need(id) {
+    if (!PLACE_SETS[id]) return null;
+    if (!this.built.has(id)) {
+      if (!this.making.has(id)) this.start(id);
+      const job = this.making.get(id);
+      if (this.preparer) this.preparer.finish(job);
+      else this.ready(job.seeded(() => drain(job.spec.build())));
+    }
+    return this.built.get(id);
+  }
+
+  start(id) {
+    const spec = {
+      id: `place:${id}`,
+      seeded: ownStream(`place:${id}`),
+      build: () => this.make(id),
+      objects: (set) => [set.object],
+      scene: this.scene,
+      onReady: (set) => this.ready(set),
+    };
+    this.making.set(id, this.preparer?.prepare(spec) ?? { spec, ...spec });
+  }
+
+  // Shown now: in the look, in a journey's flight (never on a stage that
+  // hides the run's things: sceneSetup.js setStage).
+  showing(id) {
+    return (
+      this.object.visible &&
+      (this.shareOf(id) > 0 || this.flightOf(id) !== null)
+    );
   }
 
   /** A look from BiomeController (its `from`/`to` places and `mix`). */
@@ -131,20 +303,32 @@ export class PlaceSets {
   /** The quality preset's `placeDetail`: a set's finer parts, built on first use. */
   setDetail(on) {
     this.detail = on;
-    this.list.forEach((set) => {
-      if (on && set.detail && !set.fine) set.fine = set.detail();
-      set.fine?.forEach((part) => (part.visible = on));
-    });
+    this.list.forEach((set) => this.showDetail(set));
   }
 
-  build(id) {
+  // In a stream of their own, as the set's (placesWanted builds it anew).
+  showDetail(set) {
+    if (this.detail && set.detail && !set.fine) {
+      set.fine = ownStream(`place:${set.id}:detail`)(() => set.detail());
+    }
+    set.fine?.forEach((part) => (part.visible = this.detail));
+  }
+
+  /**
+   * Set `id` as a generator (prepare.js): built with its merges held back,
+   * then merged a part a step, added to the scene hidden; `ready` lists it.
+   */
+  *make(id) {
     const { build, hazeDepth, under, seed } = PLACE_SETS[id];
     const kit = createPlaceKit(this.THREE, this.haze, {
       hazeDepth,
       under,
       seed,
     });
+    kit.defer();
     const set = { id, ...build(this.THREE, kit) };
+    yield;
+    yield* kit.settle();
     set.materials = [...kit.materials.values()];
     takeSceneSky(this.scene, set.materials);
     set.object = new this.THREE.Group();
@@ -155,8 +339,50 @@ export class PlaceSets {
     });
     set.object.visible = false;
     this.object.add(set.object);
-    this.built.set(id, set);
+    return set;
+  }
+
+  ready(set) {
+    this.making.delete(set.id);
+    this.built.set(set.id, set);
     this.list.push(set);
+    this.showDetail(set);
+    this.apply();
+  }
+
+  /**
+   * Set `id` gone: out of the scene, its geometries, materials and their
+   * textures freed (what it borrowed apart: the last image's twin draws the
+   * opening's Wake), its sky given up; a set still being made is dropped.
+   */
+  dispose(id) {
+    const job = this.making.get(id);
+    this.making.delete(id);
+    if (job) this.preparer?.drop(job);
+    const set = this.built.get(id) ?? job?.thing;
+    if (!set) return;
+    this.built.delete(id);
+    const at = this.list.indexOf(set);
+    if (at >= 0) this.list.splice(at, 1);
+    this.object.remove(set.object);
+    const materials = new Set(set.materials);
+    const borrowed = new Set();
+    set.object.traverse((object) => {
+      if (!object.material) return;
+      const own = !object.userData.borrowed;
+      if (own) object.geometry?.dispose();
+      [object.material].flat().forEach((material) => {
+        materials.add(material);
+        if (!own) borrowed.add(material);
+      });
+    });
+    materials.forEach((material) => {
+      if (!borrowed.has(material)) {
+        ownTextures(material).forEach((texture) => texture.dispose());
+      }
+      material.dispose();
+    });
+    releaseSceneSky(this.scene, [...materials]);
   }
 
   update(camera) {

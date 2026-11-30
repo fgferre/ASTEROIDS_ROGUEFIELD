@@ -10,14 +10,8 @@
 
 import { BaseSystem } from '../../core/BaseSystem.js';
 import { poolLife } from '../../core/ObjectPool.js';
-import {
-  CAMERA_ZOOM,
-  createCamera,
-  resolveCameraMode,
-} from '../../core/camera.js';
+import { createCamera, resolveCameraMode } from '../../core/camera.js';
 import { epiloguePath, introPath } from '../../core/cinematics.js';
-import { CAMERA_DIRECTOR } from '../../data/constants/camera.js';
-import { HERALD_KINDS } from '../../data/enemies/herald.js';
 import { publishRendererInfo } from '../../utils/PerformanceMonitor.js';
 import {
   StepInterpolator,
@@ -32,6 +26,7 @@ import { resolveService } from '../../core/serviceUtils.js';
 import { sceneClock } from '../../core/sceneClock.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ENDING_SECTOR } from '../../data/story.js';
+import { sectorById } from '../../data/sectors.js';
 import { sceneX, sceneZ } from './batches.js';
 import { CameraRig } from './cameraRig.js';
 import { setDrawnView } from './drawnView.js';
@@ -51,9 +46,11 @@ import {
   ShotWisps,
 } from './hitSparks.js';
 import { PickupFx } from './pickupFx.js';
+import { ENDING_PLACES, wantPlaces } from './places/placeSets.js';
+import { Preparer } from './prepare.js';
 import { BurnMarks } from './burnMarks.js';
 import { DECAL_KIND, SHIP_DECAL_ID } from './scorchDecals.js';
-import { hullLoss } from '../effects/ScreenFeedback.js';
+import { registerCameraEvents } from './cameraEvents.js';
 import { registerEffectEvents } from './effectEvents.js';
 import { ImpactKick, TRENCH_PULL, lensPull } from './impactPass.js';
 import {
@@ -81,21 +78,9 @@ import {
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
-import { buildTravelScene } from './travelScene.js';
-import { warmEnding, warmUp } from './warmUp.js';
+import { buildTravelScene, travelLeg } from './travelScene.js';
+import { presetVariants, setVariant, warmEnding, warmUp } from './warmUp.js';
 
-// proposta 17/10: what kicks the impact pass (strength 0..1); big
-// shockwaves kick it too (fieldMirrors.js).
-const KICK_PLAYER_HIT = 1;
-const KICK_BOSS_PHASE = 1;
-const KICK_DASH = 0.45;
-// proposta 18/10: the dash opens the shot for a beat (zoom × DASH_ZOOM_PULSE)
-// and the emergency brake leans in (× BRAKE_ZOOM_PULSE), each over its
-// seconds; none with reduced motion, like the slow-motion pulses.
-const DASH_ZOOM_PULSE = 0.94;
-const DASH_ZOOM_PULSE_SECONDS = 0.3;
-const BRAKE_ZOOM_PULSE = 1.04;
-const BRAKE_ZOOM_PULSE_SECONDS = 0.25;
 // Point sizes of the star layers are authored for a frame this tall.
 const STAR_FRAME_HEIGHT = 900;
 // The journey's rig holds the intro's first pose under its own camera.
@@ -135,6 +120,14 @@ class Renderer3D extends BaseSystem {
     this.travel = null;
     // The story before the first campaign's journey (storyScene.js).
     this.story = null;
+    // What makes the world's pieces ready in the background (prepare.js),
+    // once the run's part is built.
+    this.preparer = null;
+    // The sector the menu's launch flies (offerSector) and the run's
+    // (its journey, its layers): the places they may show are kept
+    // (wantPlaces).
+    this.offered = null;
+    this.runSector = null;
     this.failed = false;
     this.graphics = readGraphics();
     this.reducedMotion = false;
@@ -228,18 +221,21 @@ class Renderer3D extends BaseSystem {
       // A sector run shows its sector's look (the run's mode).
       const sector = this.cachedEnemies?.waveManager?.mode.sector;
       this.biome.enterLayer(payload.wave, sector);
+      // its place made at once if no journey prepared it (a replay, a dev
+      // door), under the layer's title, not under the story (its journey
+      // makes it, the ship back); the next one's prepared meanwhile
+      this.runSector = sector?.id ?? null;
+      wantPlaces(this, !this.story?.active);
       // The last sector reached with no journey (the dev ?final=1 door):
       // the ending warms before the fight, as the journey would have.
       if (sector?.id === ENDING_SECTOR) warmEnding(this);
       this.camera.trigger('waveStart');
     });
-    // What opens the camera director's wide view (core/cameraDirector.js).
-    this.registerEventListener('wave-complete', () => {
-      this.camera.trigger('cleared');
-    });
-    this.registerEventListener('elite-spawned', (payload) => {
-      this.camera.trigger('elite', payload);
-    });
+    // A sector offered (the menu's map, the victory screen's Next Sector):
+    // its places are prepared while the player decides.
+    this.registerEventListener('sector-picked', ({ sector } = {}) =>
+      this.offerSector(sector)
+    );
     // A Warden crossing the edge on its entrance lights the border there.
     this.registerEventListener('boss-arrival-crossed', (payload) => {
       this.three?.veil.flare(
@@ -255,21 +251,6 @@ class Renderer3D extends BaseSystem {
       const until = clock + payload.warn;
       for (const { x, y } of this.formationMarks.add({ ...payload, until })) {
         this.three?.veil.flare(sceneX(x), sceneZ(y), PALETTE.threat);
-      }
-    });
-    // A look at an announced attack, only when its source is out of sight.
-    this.registerEventListener('boss-telegraph', (payload) => {
-      this.camera.trigger('telegraph', payload?.enemy);
-    });
-    // A boss falling mid-run: the view dives back near, with a short push
-    // from above.
-    this.registerEventListener('boss-defeated', ({ enemy } = {}) => {
-      this.camera.trigger('dive', enemy);
-      if (!this.reducedMotion) {
-        this.camera.pulseZoom(
-          CAMERA_ZOOM * CAMERA_DIRECTOR.bossDown.zoom,
-          CAMERA_DIRECTOR.bossDown.duration
-        );
       }
     });
     this.registerEventListener('layer-modifier-started', (payload = {}) => {
@@ -305,46 +286,8 @@ class Renderer3D extends BaseSystem {
     this.registerEventListener('shield-broken', () => {
       this.three?.shield.break(performance.now() / 1000, this.flashScale);
     });
-    this.registerEventListener('camera-zoom-pulse', ({ zoom, duration }) => {
-      this.camera.pulseZoom(zoom, duration);
-    });
-    // The hull took it: the lens kicks. The shield took it all: no kick and
-    // no hurt blink (the i-frames still run; only their look is held).
-    this.registerEventListener('player-took-damage', (payload = {}) => {
-      if (hullLoss(payload) > 0) {
-        this.impact.kick(KICK_PLAYER_HIT);
-        this.strikeHull(payload);
-      } else this.three?.player.holdBlink(performance.now() / 1000 + 0.5);
-    });
-    this.registerEventListener('boss-phase-changed', ({ enemy } = {}) => {
-      this.impact.kick(KICK_BOSS_PHASE);
-      this.camera.trigger('dive', enemy);
-    });
-    this.registerEventListener('herald-defeated', ({ kind, x, y } = {}) => {
-      this.camera.trigger('dive', { x, y, radius: HERALD_KINDS[kind]?.radius });
-    });
-    this.registerEventListener('player-dashed', () => {
-      this.impact.kick(KICK_DASH);
-      if (!this.reducedMotion) {
-        this.camera.pulseZoom(
-          CAMERA_ZOOM * DASH_ZOOM_PULSE,
-          DASH_ZOOM_PULSE_SECONDS
-        );
-      }
-    });
-    // Its ring is an EffectsSystem shockwave: mirrorEffects draws it.
-    this.registerEventListener('player-braked', () => {
-      if (!this.reducedMotion) {
-        this.camera.pulseZoom(
-          CAMERA_ZOOM * BRAKE_ZOOM_PULSE,
-          BRAKE_ZOOM_PULSE_SECONDS
-        );
-      }
-    });
-    this.registerEventListener('weapon-beam-fired', (data) => {
-      this.impact.kick(data.kick);
-    });
     registerEffectEvents(this);
+    registerCameraEvents(this);
   }
 
   /**
@@ -457,12 +400,17 @@ class Renderer3D extends BaseSystem {
     if (!this.ready()) return false;
     if (!this.startCinematic(holdIntroStart, 1, true, 'travel')) return false;
     const freeze = this.cameraRig.cinematicFreeze;
+    // both ends made at once if they are not ready yet, under the cut
+    const { from, to: reached } = travelLeg(to);
+    [from, reached].forEach((id) => this.three.backdrop.places.need(id));
     this.travel.start(
       to,
       durationMs,
       this.cachedPlayer,
       freeze?.kind === 'travel' ? freeze.t : null
     );
+    this.runSector = sectorById(to)?.id ?? null;
+    wantPlaces(this);
     // The way to the Crucible warms its ending (warmUp.js) at the cut into
     // the journey (one held frame, ~80 ms, once a page). Not at the story's
     // start: its lights key other programs, and the warm compiled a hundred
@@ -511,6 +459,7 @@ class Renderer3D extends BaseSystem {
     this.travel.stop();
     const sector = this.cachedEnemies?.waveManager?.mode.sector;
     if (sector) this.biome.enterLayer(sector.layers[0], sector);
+    wantPlaces(this);
   }
 
   /** The victory pull-back; it holds its last shot until endCinematic(). */
@@ -526,10 +475,24 @@ class Renderer3D extends BaseSystem {
   playEndingBeat(id, durationMs, ending) {
     const kind = isRevelationBeat(id) ? 'revelation' : 'ending';
     const drawn = this.startCinematic(holdIntroStart, 1, true, kind);
-    // Warmed on the way to the Crucible; a door that skips it (the dev
-    // ?content= capture) warms it here, or the last image has no slip.
-    if (drawn) warmEnding(this);
-    return drawn && this.ending.start(id, durationMs, ending);
+    if (!drawn) return false;
+    // Prepared through the Crucible's fight; made at once here when not
+    // (a door that skips it: the dev ?content= capture), under the cut.
+    ENDING_PLACES.forEach((place) => this.three.backdrop.places.need(place));
+    // Warmed on the way to the Crucible; a door that skips it warms it
+    // here, or the last image has no slip.
+    warmEnding(this);
+    return this.ending.start(id, durationMs, ending);
+  }
+
+  /**
+   * The menu offers a launch to sector `sector` (its map's pick, the
+   * victory screen's Next Sector; app.js on the loading screen: Quick
+   * Launch's): its places are prepared while the player decides.
+   */
+  offerSector(sector) {
+    this.offered = sectorById(sector)?.id ?? null;
+    wantPlaces(this);
   }
 
   startCinematic(path, durationMs, hold, kind) {
@@ -691,6 +654,10 @@ class Renderer3D extends BaseSystem {
   }
 
   onReset() {
+    // a run starts or ends: its places stay until the next moment's wants
+    // (wantPlaces) say otherwise; the menu offers its launch again
+    this.offered = null;
+    this.runSector = null;
     this.camera.reset();
     this.cameraRig.reset();
     this.lastRenderTime = null;
@@ -734,6 +701,23 @@ class Renderer3D extends BaseSystem {
     );
     this.ending = new EndingScene(t, this.eventBus, this.story);
     this.three = t;
+    this.preparer = new Preparer({
+      THREE: t.THREE,
+      renderer: t.renderer,
+      target: () => t.composer.readBuffer,
+      scene: t.scene,
+      camera: t.camera,
+      variants: (maps) => presetVariants(this.quality.settings, maps),
+      setVariant: (variant) => {
+        const q = this.quality.settings;
+        setVariant(
+          this,
+          variant ? variant.shadows : q.shadows > 0,
+          variant ? variant.surfaceMaps : q.surfaceMaps
+        );
+      },
+    });
+    t.backdrop.places.prepareWith(this.preparer);
     this.applyQuality();
   }
 
@@ -1001,6 +985,11 @@ class Renderer3D extends BaseSystem {
     t.renderer.render(t.overlay, t.camera);
     t.renderer.autoClear = true;
     this.recordStats();
+    // What is being made ready, in what this frame left of its time; only
+    // under the field's own scene: the story and the ending's home beats
+    // borrow the ship (its light), and a program built meanwhile would be
+    // keyed on a light count the field never draws with.
+    if (drawn === t.scene) this.preparer?.step(performance.now() - now);
   }
 
   // Pixels per unit of tan(half `lens`) on the frame the composer draws, the
@@ -1049,12 +1038,15 @@ class Renderer3D extends BaseSystem {
   renderStage(stage, dt) {
     const t = this.screen();
     if (!t) return;
+    const start = performance.now();
     if (this.stagesDrawn.has(stage)) this.drawStage(t, stage, dt);
     else {
       this.stagesDrawn.add(stage);
       this.seeded(() => this.drawStage(t, stage, dt));
     }
     publishRendererInfo(t.canvas, t.renderer);
+    // the menu's launch's places, while the player decides
+    this.preparer?.step(performance.now() - start);
   }
 
   drawStage(t, stage, dt) {

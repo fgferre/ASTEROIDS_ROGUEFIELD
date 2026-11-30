@@ -1,0 +1,239 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  HIDDEN_LAYER,
+  PREPARE,
+  Preparer,
+  ownStream,
+} from '../../../src/modules/render3d/prepare.js';
+import THREE from '../../../src/modules/render3d/three.js';
+
+const VARIANTS = [
+  { shadows: true, surfaceMaps: true },
+  { shadows: false, surfaceMaps: true },
+];
+
+// A clock the test moves: each build step and each compile takes 1 ms.
+function clock() {
+  let now = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  return { tick: (ms) => (now += ms) };
+}
+
+// three's renderer as the preparer uses it, recording what it is asked;
+// `parallel`: KHR_parallel_shader_compile, its compiles settled by hand.
+function rendererDouble(time, { parallel = false } = {}) {
+  const settle = [];
+  const gl = {
+    extensions: { has: () => parallel },
+    shadowMap: { enabled: true, autoUpdate: true, needsUpdate: false },
+    compiled: [],
+    drawn: [],
+    textures: [],
+    setRenderTarget: vi.fn(),
+    compile: vi.fn((root) => {
+      time.tick(1);
+      root.traverse((object) => gl.compiled.push(object));
+    }),
+    compileAsync: vi.fn((root) => {
+      gl.compile(root);
+      return new Promise((resolve) => settle.push(resolve));
+    }),
+    initTexture: vi.fn((texture) => gl.textures.push(texture)),
+    render: vi.fn((scene, camera) => {
+      // what a draw through `camera` would show: visible, on its layers
+      scene.traverseVisible((object) => {
+        if (object.isMesh && object.layers.test(camera.layers)) {
+          gl.drawn.push(object);
+        }
+      });
+    }),
+  };
+  return { gl, settle };
+}
+
+// A job: `meshes` meshes (the first with a map) built one a step (1 ms on
+// `time`) into `scene`, hidden.
+function spec(scene, meshes = 7, time = null) {
+  const map = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  return {
+    id: 'test',
+    scene,
+    *build() {
+      const group = new THREE.Group();
+      group.visible = false;
+      for (let i = 0; i < meshes; i += 1) {
+        const material = new THREE.MeshBasicMaterial(i ? {} : { map });
+        group.add(new THREE.Mesh(new THREE.BufferGeometry(), material));
+        time?.tick(1);
+        yield;
+      }
+      scene.add(group);
+      return group;
+    },
+    objects: (group) => [group],
+    onReady: vi.fn(),
+  };
+}
+
+function preparerOn(gl, scene) {
+  const setVariant = vi.fn();
+  const preparer = new Preparer({
+    THREE,
+    renderer: gl,
+    target: () => 'composer',
+    scene,
+    camera: new THREE.PerspectiveCamera(),
+    variants: () => VARIANTS,
+    setVariant,
+  });
+  return { preparer, setVariant };
+}
+
+describe('prepare: a piece of the world made ready in the background', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('advances a bounded step a frame, phase by phase, and reports ready', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const s = spec(scene, 7, time);
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(s);
+    const phases = [];
+    let frames = 0;
+    while (!preparer.isReady(job) && frames < 100) {
+      const from = performance.now();
+      preparer.step(5);
+      frames += 1;
+      phases.push(job.phase);
+      // a frame's work ends within a step of the budget
+      expect(performance.now() - from).toBeLessThanOrEqual(
+        PREPARE.budgetMs + 1
+      );
+    }
+    expect(preparer.isReady(job)).toBe(true);
+    expect(frames).toBeGreaterThan(5);
+    expect(phases).toContain('compile');
+    expect(phases).toContain('upload');
+    expect(s.onReady).toHaveBeenCalledTimes(1);
+    expect(s.onReady).toHaveBeenCalledWith(job.thing);
+    // every mesh compiled in each variant, its map uploaded, drawn once
+    expect(gl.compiled).toHaveLength(7 * VARIANTS.length);
+    expect(gl.textures).toHaveLength(1);
+    expect(gl.drawn).toHaveLength(7);
+    expect(preparer.jobs).toHaveLength(0);
+  });
+
+  it('gives no time to a frame that already ran long', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene));
+    preparer.step(PREPARE.longMs);
+    expect(job.iterator).toBe(null);
+    preparer.step(PREPARE.longMs - 1);
+    expect(job.iterator).not.toBe(null);
+  });
+
+  it('compiles a little at a time without parallel compiling, the current variant first', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const { preparer, setVariant } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene));
+    while (['build', 'compile'].includes(job.phase)) preparer.step(0);
+    gl.compile.mock.calls.forEach(([root]) => {
+      let n = 0;
+      root.traverse(() => (n += 1));
+      expect(n).toBeLessThanOrEqual(PREPARE.compileChunkBlocking);
+    });
+    // each compile in a variant, then the current one back; into the
+    // target the frames draw into
+    const set = setVariant.mock.calls.map(([v]) => v);
+    expect(set.filter(Boolean)[0]).toBe(VARIANTS[0]);
+    expect(set.filter(Boolean).at(-1)).toBe(VARIANTS[1]);
+    expect(set.at(-1)).toBe(null);
+    expect(gl.setRenderTarget).toHaveBeenCalledWith('composer');
+  });
+
+  it('waits for the driver with parallel compiling, then goes on', async () => {
+    const time = clock();
+    const { gl, settle } = rendererDouble(time, { parallel: true });
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene));
+    for (let i = 0; i < 20; i += 1) preparer.step(0);
+    expect(job.phase).toBe('compile');
+    expect(gl.compileAsync).toHaveBeenCalled();
+    settle.forEach((resolve) => resolve());
+    await Promise.resolve();
+    preparer.step(0);
+    expect(job.phase).not.toBe('compile');
+  });
+
+  it('finishes at once when the thing is needed before it is ready', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time, { parallel: true });
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const s = spec(scene);
+    const job = preparer.prepare(s);
+    preparer.step(0);
+    const thing = preparer.finish(job);
+    expect(preparer.isReady(job)).toBe(true);
+    expect(thing).toBe(job.thing);
+    expect(s.onReady).toHaveBeenCalledTimes(1);
+    expect(gl.drawn).toHaveLength(7);
+    expect(preparer.jobs).toHaveLength(0);
+  });
+
+  it('uploads by a hidden draw: only its meshes, with the lights, everything put back', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const key = new THREE.DirectionalLight();
+    key.castShadow = true;
+    const other = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshBasicMaterial()
+    );
+    scene.add(key, other);
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene, 2));
+    preparer.finish(job);
+    expect(gl.drawn).not.toContain(other);
+    expect(gl.drawn).toHaveLength(2);
+    expect(key.layers.isEnabled(HIDDEN_LAYER)).toBe(true);
+    expect(key.shadow.camera.layers.mask).toBe(1);
+    job.thing.traverse((object) => {
+      if (!object.isMesh) return;
+      expect(object.layers.mask).toBe(1);
+      expect(object.frustumCulled).toBe(true);
+    });
+    expect(job.thing.visible).toBe(false);
+    // no caster drawn: the frame's shadow map is left as it is
+    expect(gl.shadowMap.autoUpdate).toBe(true);
+  });
+
+  it('builds a dropped job no further', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene));
+    preparer.drop(job);
+    preparer.step(0);
+    expect(job.iterator).toBe(null);
+    expect(preparer.jobs).toHaveLength(0);
+  });
+
+  it('gives each build its own stream, whatever was drawn before', () => {
+    // three names what it makes from Math.random: the stream's draws
+    const uuid = () => new THREE.Group().uuid;
+    const first = ownStream('place:debris-wake')(uuid);
+    ownStream('place:salvage-lanes')(uuid);
+    expect(ownStream('place:debris-wake')(uuid)).toBe(first);
+    expect(ownStream('place:prime-gate')(uuid)).not.toBe(first);
+  });
+});

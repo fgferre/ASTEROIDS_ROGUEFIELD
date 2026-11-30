@@ -5,9 +5,9 @@
 // slices: the scene and its lights, the space behind it, the broken Ring,
 // the rock views, the biome look and the flash lights; the opening is a
 // stage of it (Renderer3D.enterStage). Then, under the loading cover in
-// slices (setupThreeSteps), the run's own: the sectors' places, the
-// overlay scene, every mirror and batch, the field's border, the shockwave
-// pool and the DOM flashes. Each part is added to the screen's kit, which
+// slices (setupThreeSteps), the run's own: the sectors' places (each built
+// when needed, places/placeSets.js), the overlay scene, every mirror and
+// batch, the field's border, the shockwave pool and the DOM flashes. Each part is added to the screen's kit, which
 // becomes Renderer3D's `three`. The renderer, the lights, the skies and the
 // post chain come from renderSetup.js.
 
@@ -303,7 +303,7 @@ export function* setupThreeSteps(seeded, screen) {
   // Drawn after the composer, never bloomed (the travel veil).
   const overlay = new THREE.Scene();
 
-  // the slow part: the ten sectors' places
+  // the sectors' places, none built yet (Renderer3D wants them as needed)
   backdrop.addPlaces(scene);
   yield;
   // The arena's border, shown when the camera looks past it (fieldVeil.js).

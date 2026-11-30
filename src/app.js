@@ -248,6 +248,9 @@ function init(recording = null, touch = false) {
     // The key hints in the menu, briefing and pause name the bound keys.
     followBindingHints(services['event-bus'], services.settings);
 
+    // The place Quick Launch flies to is built under the loading cover; the
+    // others as the menu offers them (Renderer3D.offerSector).
+    services.renderer.offerSector(services.ui.mainMenu.resolveQuick().sector);
     holdLoadingForWarmUp(services['menu-background'], services.renderer);
 
     // Validate that all required services exist (DEV_MODE only)

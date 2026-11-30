@@ -1,0 +1,331 @@
+// A piece of the 3D world made ready in the background (PLAN.md front 6):
+// built in slices, its programs compiled without blocking, its textures and
+// buffers uploaded, a little each frame from the game's own frame
+// (Renderer3D), so nothing compiles or uploads in a visible burst when it
+// first shows. Compiling in the middle of play once froze a frame for
+// 150 ms (warmUp.js); here every phase is cut into steps that fit a small
+// budget, and a frame that already ran long gets none of it.
+//
+// A job: `build()` a generator whose return value is the thing (each
+// `yield` a place it may pause), `objects(thing)` the roots to make ready
+// (in `scene` once built: the hidden draws need its lights), `scene` and
+// `camera` it will be drawn with (the preparer's own by default), `maps`
+// whether its programs follow the surface maps switch, `seeded` the
+// Math.random stream it is built in (its own by default: ownStream), and
+// `onReady(thing)`. Phases, in order: build, compile (each program variant
+// the presets can switch to, the current first), textures (one a frame),
+// upload (a hidden draw of a few meshes into a tiny target), ready.
+
+import RandomService from '../../core/RandomService.js';
+import { createSeeded } from '../../core/seededMathRandom.js';
+
+// proposta 30/11: the work a frame may take (ms), and the frame that gets
+// none (its own draw took this long already: a fight wants the time more
+// than the next place does). The rest is how much one step does: objects
+// compiled at once (a few without parallel compiling, where each one
+// links on the main thread at its first draw), textures uploaded, meshes
+// drawn hidden.
+export const PREPARE = Object.freeze({
+  budgetMs: 3,
+  longMs: 12,
+  compileChunk: 24,
+  compileChunkBlocking: 2,
+  texturesPerFrame: 1,
+  uploadChunk: 3,
+});
+
+// The layer the hidden draws see: the job's meshes and the scene's lights,
+// nothing else of the scene.
+export const HIDDEN_LAYER = 31;
+
+const PHASES = ['build', 'compile', 'textures', 'upload', 'ready'];
+
+/**
+ * A Math.random stream of its own for a build named `id`, from a fixed hash
+ * of the name (never a fork of a stream whose position depends on what was
+ * built before it): what loaded earlier never changes what is built now.
+ * As seededMathRandom's `seeded(fn)`.
+ */
+export function ownStream(id) {
+  const random = new RandomService(`prepare:${id}`);
+  return createSeeded(() => random.float());
+}
+
+// The drawables of `roots` (what renderer.compile prepares a program for).
+function drawablesOf(roots) {
+  const list = [];
+  roots.forEach((root) =>
+    root.traverse((object) => {
+      if (
+        object.material &&
+        (object.isMesh || object.isPoints || object.isLine || object.isSprite)
+      ) {
+        list.push(object);
+      }
+    })
+  );
+  return list;
+}
+
+// What renderer.compile walks: only `list` (lights come from the target
+// scene).
+function only(list) {
+  return {
+    traverse: (visit) => list.forEach(visit),
+    traverseVisible() {},
+  };
+}
+
+// The textures `objects` draw with, the scene's sky (envMap) apart: it is
+// the scene's, uploaded already.
+function texturesOf(objects) {
+  const found = new Set();
+  const take = (value) => value?.isTexture && found.add(value);
+  objects.forEach((object) =>
+    [object.material].flat().forEach((material) => {
+      Object.entries(material).forEach(([key, value]) => {
+        if (key !== 'envMap') take(value);
+      });
+      Object.values(material.uniforms ?? {}).forEach((uniform) =>
+        take(uniform?.value)
+      );
+    })
+  );
+  return [...found];
+}
+
+export class Preparer {
+  /**
+   * `renderer` (three's), `target()` the render target the frames draw
+   * into (programs are keyed on it), `scene` and `camera` a job's by
+   * default, `variants(maps)` the program variants the presets switch
+   * between ({ shadows, surfaceMaps }, the current first; `maps` false:
+   * the current surface maps in each), `setVariant(variant)` puts one on
+   * (null: the current back).
+   */
+  constructor({
+    THREE,
+    renderer,
+    target,
+    scene,
+    camera,
+    variants,
+    setVariant,
+  }) {
+    this.THREE = THREE;
+    this.renderer = renderer;
+    this.target = target;
+    this.scene = scene;
+    this.camera = camera;
+    this.variants = variants;
+    this.setVariant = setVariant;
+    this.jobs = [];
+    this.tiny = null;
+    this.eye = null;
+  }
+
+  /** Starts `spec` (see above) in the background; returns its job. */
+  prepare(spec) {
+    const job = {
+      spec,
+      id: spec.id,
+      phase: 'build',
+      seeded: spec.seeded ?? ownStream(spec.id),
+      scene: spec.scene ?? this.scene,
+      camera: spec.camera ?? this.camera,
+      iterator: null,
+      thing: null,
+      objects: [],
+      variants: [],
+      at: 0,
+      pending: 0,
+      textures: [],
+    };
+    this.jobs.push(job);
+    return job;
+  }
+
+  /** Whether `job` is ready to show. */
+  isReady(job) {
+    return job.phase === 'ready';
+  }
+
+  /**
+   * The frame's turn (Renderer3D, after the frame is drawn): about
+   * PREPARE.budgetMs of the jobs' work, in the order they came; none when
+   * this frame took `frameMs` ≥ PREPARE.longMs.
+   */
+  step(frameMs = 0) {
+    if (frameMs >= PREPARE.longMs || this.jobs.length === 0) return;
+    const until = performance.now() + PREPARE.budgetMs;
+    for (let i = 0; i < this.jobs.length && performance.now() < until; ) {
+      const job = this.jobs[i];
+      this.advance(job, until);
+      if (job.phase === 'ready') this.jobs.splice(i, 1);
+      else i += 1;
+    }
+  }
+
+  /**
+   * Every phase left of `job` at once: for the thing needed before it is
+   * ready (a held frame under a transition). Returns its thing.
+   */
+  finish(job) {
+    if (job.phase !== 'ready' && job.phase !== 'dropped') {
+      this.advance(job, Infinity, true);
+      this.leave(job);
+    }
+    return job.thing;
+  }
+
+  /** `job` is no longer wanted: nothing more is done for it. */
+  drop(job) {
+    this.leave(job);
+    job.phase = 'dropped';
+  }
+
+  leave(job) {
+    const i = this.jobs.indexOf(job);
+    if (i >= 0) this.jobs.splice(i, 1);
+  }
+
+  // `job` on until `until` (performance.now) or a wait on the compiler;
+  // `now` runs everything, blocking.
+  advance(job, until, now = false) {
+    while (job.phase !== 'ready') {
+      const phase = job.phase;
+      const done = job.seeded(() => this[phase](job, until, now));
+      if (done) {
+        job.phase = PHASES[PHASES.indexOf(phase) + 1];
+        job.at = 0;
+        if (job.phase === 'ready') job.spec.onReady?.(job.thing);
+      }
+      if (!now && (!done || performance.now() >= until)) return;
+    }
+  }
+
+  build(job, until, now) {
+    job.iterator ??= job.spec.build();
+    do {
+      const step = job.iterator.next();
+      if (step.done) {
+        job.thing = step.value;
+        job.objects = drawablesOf(job.spec.objects(job.thing));
+        job.variants = this.variants(Boolean(job.spec.maps));
+        return true;
+      }
+    } while (now || performance.now() < until);
+    return false;
+  }
+
+  // A chunk of the objects in one variant a step, the current variant
+  // first. With parallel compiling the driver builds them off the main
+  // thread (compileAsync) and the phase ends once every one is ready;
+  // without it a program links at its first draw (the hidden draws below),
+  // so the chunks are small.
+  compile(job, until, now) {
+    const { renderer } = this;
+    const parallel =
+      !now && renderer.extensions?.has('KHR_parallel_shader_compile');
+    const size = now
+      ? Infinity
+      : parallel
+        ? PREPARE.compileChunk
+        : PREPARE.compileChunkBlocking;
+    const { objects, variants } = job;
+    while (job.at < objects.length * variants.length) {
+      const variant = variants[Math.floor(job.at / objects.length)];
+      const from = job.at % objects.length;
+      const chunk = objects.slice(from, from + size);
+      job.at += chunk.length;
+      this.setVariant(variant);
+      renderer.setRenderTarget(this.target());
+      try {
+        if (parallel) {
+          job.pending += 1;
+          renderer
+            .compileAsync(only(chunk), job.camera, job.scene)
+            .then(() => (job.pending -= 1));
+        } else renderer.compile(only(chunk), job.camera, job.scene);
+      } finally {
+        this.setVariant(null);
+        renderer.setRenderTarget(null);
+      }
+      if (!now && performance.now() >= until) return false;
+    }
+    // at once: a program still building finishes at its first draw
+    return now || job.pending === 0;
+  }
+
+  textures(job, until, now) {
+    if (job.at === 0) job.textures = texturesOf(job.objects);
+    const count = now ? Infinity : PREPARE.texturesPerFrame;
+    for (let n = 0; n < count && job.at < job.textures.length; n += 1) {
+      this.renderer.initTexture(job.textures[job.at]);
+      job.at += 1;
+    }
+    return job.at >= job.textures.length;
+  }
+
+  upload(job, until, now) {
+    const meshes = job.objects;
+    const size = now ? Infinity : PREPARE.uploadChunk;
+    const chunk = meshes.slice(job.at, job.at + size);
+    job.at += chunk.length;
+    if (chunk.length) this.drawHidden(job, chunk);
+    return job.at >= meshes.length;
+  }
+
+  /**
+   * `meshes` drawn once into a tiny target, unculled and shown for the
+   * draw, in the job's scene with its lights (so each program is the one
+   * the frame will use, the light count included) and nothing else of it:
+   * their buffers upload, each program links, and a mesh that casts a
+   * shadow builds its depth program in the key's shadow pass. Everything
+   * changed is put back.
+   */
+  drawHidden(job, meshes) {
+    const { THREE, renderer } = this;
+    this.tiny ??= new THREE.WebGLRenderTarget(4, 4);
+    this.eye ??= new THREE.PerspectiveCamera();
+    const eye = this.eye.copy(job.camera);
+    eye.layers.set(HIDDEN_LAYER);
+    const saved = [];
+    const keep = (object, field, value) => {
+      saved.push(object, field, object[field]);
+      object[field] = value;
+    };
+    let casts = false;
+    meshes.forEach((mesh) => {
+      keep(mesh.layers, 'mask', 0);
+      mesh.layers.set(HIDDEN_LAYER);
+      keep(mesh, 'frustumCulled', false);
+      casts ||= mesh.castShadow;
+      for (let up = mesh; up; up = up.parent) {
+        if (!up.visible) keep(up, 'visible', true);
+      }
+    });
+    job.scene.traverse((object) => {
+      if (!object.isLight) return;
+      object.layers.enable(HIDDEN_LAYER);
+      if (object.castShadow && object.shadow) {
+        keep(object.shadow.camera.layers, 'mask', 0);
+        object.shadow.camera.layers.set(HIDDEN_LAYER);
+      }
+    });
+    // no caster here: the shadow maps keep what the frame drew
+    if (!casts) {
+      keep(renderer.shadowMap, 'autoUpdate', false);
+      keep(renderer.shadowMap, 'needsUpdate', false);
+    }
+    try {
+      renderer.setRenderTarget(this.tiny);
+      renderer.render(job.scene, eye);
+    } finally {
+      for (let i = saved.length - 3; i >= 0; i -= 3) {
+        saved[i][saved[i + 1]] = saved[i + 2];
+      }
+      renderer.setRenderTarget(null);
+    }
+  }
+}

@@ -16,6 +16,7 @@ import {
   VIEW_KINDS,
 } from '../../../src/modules/render3d/enemyMirror.js';
 import { INSTANCED_KINDS } from '../../../src/modules/render3d/instancedMachines.js';
+import { PlaceSets } from '../../../src/modules/render3d/places/placeSets.js';
 import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
 import { compileScene } from '../../../src/modules/render3d/warmUp.js';
 import { createEventBusMock } from '../../__helpers__/mocks.js';
@@ -79,6 +80,7 @@ function warmable() {
     bloomUrl: true,
     enemies: new EnemyMirror(THREE, scene, seeded, null),
     player: new PlayerMirror(THREE, scene, seeded),
+    backdrop: { places: new PlaceSets(THREE, scene, new THREE.Color()) },
   };
   return { renderer, compiled, batches, variants };
 }
@@ -188,6 +190,25 @@ describe('Renderer3D.warmUp', () => {
     expect(progress.at(-1)).toBe(1);
     progress.forEach((value, i) =>
       expect(value).toBeGreaterThan(i ? progress[i - 1] : 0)
+    );
+  });
+
+  it("builds only the place of the menu's launch, and keeps the shared place programs compiled", async () => {
+    vi.useFakeTimers();
+    const { renderer, compiled } = warmable();
+    renderer.story = { buildSlice: () => true, warm: vi.fn() };
+    const { places } = renderer.three.backdrop;
+    // Quick Launch's sector (app.js): its journey leaves from the Debris Wake
+    renderer.offerSector('salvage-lanes');
+    const done = renderer.warmUp(() => {});
+    await vi.runAllTimersAsync();
+    await done;
+    vi.useRealTimers();
+    expect([...places.built.keys()]).toEqual(['salvage-lanes']);
+    // the journey's other end waits for its turn in the background
+    expect([...places.making.keys()]).toEqual(['debris-wake']);
+    places.anchors.materials.forEach((material) =>
+      expect(compiled.has(material)).toBe(true)
     );
   });
 
@@ -305,7 +326,11 @@ describe('Renderer3D.warmUp', () => {
       enemies: { waveManager: { mode: { sector: { id: 'the-crucible' } } } },
       'three-stream': { seeded },
     });
-    renderer.three = { camera: {} };
+    const crucible = {};
+    renderer.three = {
+      camera: {},
+      backdrop: { places: { keep: vi.fn(), need: vi.fn(() => crucible) } },
+    };
     renderer.graphics = { postProcessing: true };
     renderer.biome = { enterLayer: vi.fn() };
     renderer.camera = { trigger: vi.fn() };

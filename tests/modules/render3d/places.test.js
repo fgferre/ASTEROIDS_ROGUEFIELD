@@ -38,6 +38,7 @@ describe('place backdrop sets', () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
     const wake = sectorById('debris-wake');
     const { built } = backdrop.places;
+    backdrop.places.need('debris-wake');
 
     backdrop.setLook(lookAt(biomeForLayer(wake.layers[0], wake)));
     expect(built.get('debris-wake').object.visible).toBe(true);
@@ -57,7 +58,7 @@ describe('place backdrop sets', () => {
 
   it("builds the Crystal Choir's finer shards only when the quality preset asks, never on low", () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
-    const choir = backdrop.places.built.get('crystal-choir');
+    const choir = backdrop.places.need('crystal-choir');
     const meshes = () => {
       let n = 0;
       choir.object.traverse((o) => (n += o.isMesh ? 1 : 0));
@@ -99,7 +100,7 @@ describe('place backdrop sets', () => {
 
   it("fades the Quarantine Grid's planet with its set and turns its ground under a fixed sun", () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
-    const grid = backdrop.places.built.get('quarantine-grid');
+    const grid = backdrop.places.need('quarantine-grid');
     const ground = backdrop.places.built
       .get('quarantine-grid')
       .materials.find((m) => m.uniforms?.uMap);

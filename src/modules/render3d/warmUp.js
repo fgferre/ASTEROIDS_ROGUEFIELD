@@ -4,6 +4,8 @@
 // from Renderer3D.js by subject. `r` is the renderer.
 
 import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
+import { ENDING_SECTOR } from '../../data/story.js';
+import { wantPlaces } from './places/placeSets.js';
 import { VIEW_KINDS, markShadowCasters } from './enemyMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 
@@ -15,8 +17,10 @@ const SLICE_MS = 50;
 /**
  * Loading screen (app.js): builds the scene (maps baked) and compiles every
  * program a run can draw with — each enemy view kind in all its looks and
- * burning, both hulls, the bosses' danger looks, then one frame of everything through the composer
- * (post passes, texture and buffer uploads). One chunk per task, so the
+ * burning, both hulls, the bosses' danger looks, the place the menu's
+ * launch flies (the others are prepared as they are wanted:
+ * places/placeSets.js wantPlaces), then one frame of everything through the
+ * composer (post passes, texture and buffer uploads). One chunk per task, so the
  * bar repaints (a step that returns false is not done: it runs again next
  * task); `onProgress(done)` after each, 0..1. A renderer whose setup failed
  * stops there: the loading screen shows the failure line.
@@ -33,6 +37,7 @@ export async function warmUp(r, onProgress) {
     () => r.three.player.warm(r.cachedPlayer, compile),
     ...VIEW_KINDS.map((kind) => () => r.three.enemies.warm(kind, compile)),
     () => r.three.enemies.kit.warmLooks(compile),
+    () => wantPlaces(r, true),
     () => {
       // the whole scene once more, in every variant: the net under the keys
       compileScene(r);
@@ -65,13 +70,34 @@ export async function warmUp(r, onProgress) {
  * story's scene: no longer on every player's loading screen (the outside
  * review, 26/11), only on the way to the last sector (Renderer3D: the
  * journey to the Crucible, or its first layer when no journey led there).
- * Once a page; seeded, as three names programs with Math.random.
+ * The last image's slip once per Crucible set built (it goes with the set),
+ * the home beats once a page; seeded, as three names programs with
+ * Math.random.
  */
 export function warmEnding(r) {
-  if (r.endingWarmed || r.failed) return;
-  r.endingWarmed = true;
+  if (r.failed) return;
+  const set = r.three.backdrop.places.need(ENDING_SECTOR);
+  if (r.endingWarmed === set) return;
+  const first = !r.endingWarmed;
+  r.endingWarmed = set;
   r.seeded(() => r.ending.warm(() => compileScene(r)));
-  r.seeded(() => r.ending.warmHome(r.three.camera));
+  if (first) r.seeded(() => r.ending.warmHome(r.three.camera));
+}
+
+/**
+ * The program variants the presets switch between, the current preset's
+ * first: { shadows, surfaceMaps }. `maps` false: each in the current surface
+ * maps (programs that do not follow them, prepare.js).
+ */
+export function presetVariants(q, maps = true) {
+  const variants = new Map();
+  [q, ...Object.values(QUALITY_PRESETS)].forEach((p) => {
+    const shadows = p.shadows > 0;
+    const surfaceMaps = maps ? p.surfaceMaps : q.surfaceMaps;
+    const key = `${shadows}/${surfaceMaps}`;
+    if (!variants.has(key)) variants.set(key, { shadows, surfaceMaps });
+  });
+  return [...variants.values()];
 }
 
 // `compiled` (the warm-up's): only the drawables not compiled before in a
@@ -79,15 +105,11 @@ export function warmEnding(r) {
 // mesh's program key, 777 meshes 201 times: a second of the loading (28/11).
 export function compileScene(r, compiled = null) {
   const q = r.quality.settings;
-  const variants = new Map();
-  Object.values(QUALITY_PRESETS).forEach((p) =>
-    variants.set(`${p.shadows > 0}/${p.surfaceMaps}`, p)
-  );
-  variants.delete(`${q.shadows > 0}/${q.surfaceMaps}`);
+  const [current, ...others] = presetVariants(q);
   // A throw halfway leaves the scene in the current preset all the same.
   try {
-    [...variants.values(), q].forEach((p) => {
-      compileVariant(r, p.shadows > 0, p.surfaceMaps, compiled);
+    [...others, current].forEach((v) => {
+      compileVariant(r, v.shadows, v.surfaceMaps, compiled);
     });
   } finally {
     setVariant(r, q.shadows > 0, q.surfaceMaps);
@@ -130,7 +152,7 @@ function notCompiled(scene, variant, compiled) {
   };
 }
 
-function setVariant(r, shadows, surfaceMaps) {
+export function setVariant(r, shadows, surfaceMaps) {
   const t = r.three;
   t.renderer.shadowMap.enabled = shadows;
   t.key.castShadow = shadows;
