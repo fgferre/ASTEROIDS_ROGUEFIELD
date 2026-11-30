@@ -244,13 +244,22 @@ describe('Renderer3D.warmUp', () => {
     const compiled = new WeakMap();
     INSTANCED_KINDS.forEach((kind) => {
       expect(VIEW_KINDS).toContain(kind);
-      const [plain] = enemies.warm(kind, () =>
+      const [plain, elite] = enemies.warm(kind, () =>
         compileScene(renderer, compiled)
       );
       const body = plain.object.getObjectByProperty('isMesh', true);
       const drawn = [...seen].filter((o) => o.geometry === body.geometry);
       expect(drawn.some((o) => !o.castShadow)).toBe(true);
       expect(drawn.some((o) => o.castShadow)).toBe(true);
+      // its glows with their instance colours, and the Elite's ring
+      plain.object.traverse((o) => {
+        if (!o.material?.userData.glow) return;
+        expect(
+          [...seen].some((m) => m.geometry === o.geometry && m.instanceColor)
+        ).toBe(true);
+      });
+      const ring = elite.eliteRing.geometry;
+      expect([...seen].some((o) => o.geometry === ring)).toBe(true);
     });
   });
 

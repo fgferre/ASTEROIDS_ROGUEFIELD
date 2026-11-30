@@ -489,8 +489,11 @@ function createKit(THREE, scene, seeded, dissolve) {
     };
   }
 
+  // A glow: drawn instanced, its colour is the instance's
+  // (instancedMachines.js), so the material is the view's own.
   function emissive(hex, gain) {
     const material = new THREE.MeshBasicMaterial({ toneMapped: false });
+    material.userData.glow = true;
     material.userData.base = colorOf(THREE, hex);
     setGain(material, gain);
     return material;
@@ -744,13 +747,20 @@ export class EnemyMirror {
       view.seed = i;
       this.bind(view, { variant: look });
       if (look === true) this.affixViews.showAll(view);
-      // the Bulwark's plate as broken: dark, a material only a fight shows
-      if (view.plateMesh && i > 0)
-        view.plateMesh.material = this.kit.darkMaterial;
       return view;
     });
-    // an instanced kind's parts (its plain look), so their programs too
-    if (INSTANCED_KINDS.has(kind)) this.instances.prepare(views[0]);
+    const instanced = INSTANCED_KINDS.has(kind);
+    // an instanced kind's views share what they draw (before the plate
+    // below makes one differ, as a fight may)
+    if (instanced && IS_DEV) this.instances.assertShared(views);
+    // the Bulwark's plate as broken: dark, a material only a fight shows
+    views.forEach((view, i) => {
+      if (view.plateMesh && i > 0)
+        view.plateMesh.material = this.kit.darkMaterial;
+    });
+    // an instanced kind's parts in every look (the Elite's ring, the broken
+    // plate), so their programs too
+    if (instanced) views.forEach((view) => this.instances.prepare(view));
     compile();
     views.forEach((view) => {
       if (view.affix) view.affix.group.visible = false;
@@ -1055,9 +1065,9 @@ export class EnemyMirror {
   // own look lights or moves.
   updateMachine(view, enemy, time, flash) {
     const { object } = view;
-    // an Elite stays classic: its gold ring and affix parts are its own
-    const instanced =
-      INSTANCED_KINDS.has(view.kind) && !enemy.elite && !enemy.affixes?.length;
+    // an Elite with affixes stays classic: its affix parts are its own (a
+    // plain one's gold is its glows' colour, its ring a shared part)
+    const instanced = INSTANCED_KINDS.has(view.kind) && !enemy.affixes?.length;
     if (instanced !== Boolean(view.instance))
       this.setInstanced(view, instanced);
     object.rotation.y = -hullHeading(view, enemy, time);

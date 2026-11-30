@@ -138,6 +138,8 @@ export function createAffixViews(kit) {
         () => new THREE.Mesh(bladeGeometry(), bladeMaterial)
       );
       view.object.add(view.eliteRing);
+      // an instanced view lists its meshes again, the ring with them
+      view.instanceMeshes = null;
     }
     if (view.eliteRing) view.eliteRing.visible = elite;
   }

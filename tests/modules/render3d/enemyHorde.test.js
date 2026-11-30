@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawPoses, poseOf } from '../../../src/core/interpolation.js';
-import { HALF_H, HALF_W } from '../../../src/modules/render3d/batches.js';
+import { PALETTE } from '../../../src/data/constants/palette.js';
+import {
+  HALF_H,
+  HALF_W,
+  colorOf,
+} from '../../../src/modules/render3d/batches.js';
 import {
   EnemyMirror,
   SHADOW_CASTERS,
@@ -294,7 +299,7 @@ describe('EnemyMirror draws the mites instanced', () => {
     expect([...view.dissolve.twins.values()]).toContain(bodyOf(view).material);
   });
 
-  it('an Elite mite, with affixes or without, stays a classic view', () => {
+  it('a plain Elite mite is instanced, one with affixes stays classic', () => {
     vi.stubGlobal('document', createCanvasDocumentStub());
     const { scene, mirror } = mirrorOf();
     const mites = [
@@ -314,9 +319,9 @@ describe('EnemyMirror draws the mites instanced', () => {
       scene,
       bodyOf(mirror.views.get('m0')).geometry
     );
-    expect(body.count).toBe(1);
+    expect(body.count).toBe(2);
     expect(mirror.views.get('m0').object.parent).toBe(null);
-    expect(mirror.views.get('m1').object.parent).toBe(scene);
+    expect(mirror.views.get('m1').object.parent).toBe(null);
     expect(mirror.views.get('m2').object.parent).toBe(scene);
   });
 
@@ -330,5 +335,180 @@ describe('EnemyMirror draws the mites instanced', () => {
     expect(segments).toBeGreaterThan(0);
     expect(mirror.rimBatch.count).toBe(segments);
     expect(mirror.glows.mesh.count).toBe(300);
+  });
+});
+
+// Every rigid machine drawn instanced (instancedMachines.js INSTANCED_KINDS):
+// glows through instance colours, a plain Elite's gold and ring too.
+describe('EnemyMirror draws the rigid machines instanced', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const mirrorOf = () => {
+    const scene = new THREE.Scene();
+    const mirror = new EnemyMirror(THREE, scene, (fn) => fn(), {
+      spawn: () => {},
+      flash: () => {},
+    });
+    return { scene, mirror };
+  };
+  const machine = (type, i, extra = {}) => ({
+    id: `${type}${i}`,
+    type,
+    x: (i * 7) % 800,
+    y: (i * 13) % 600,
+    vx: 10,
+    vy: 0,
+    rotation: 0,
+    radius: 14,
+    armed: i % 2 === 0,
+    telegraphRatio: 0,
+    damageRatio: 0.5,
+    layGlow: 0,
+    getHitFlash: () => 0,
+    ...extra,
+  });
+  const many = (type, n) =>
+    Array.from({ length: n }, (_, i) => machine(type, i));
+  // the instanced meshes drawing `mesh` (its geometry, as the instances draw
+  // it), and the plain meshes in the scene with its geometry
+  const instancedOf = (scene, mirror, mesh) => {
+    const material = mirror.instances.drawnOf(mesh);
+    let body = null;
+    let each = 0;
+    scene.traverse((o) => {
+      if (o.geometry !== mesh.geometry) return;
+      if (!o.isInstancedMesh) each += o.isMesh ? 1 : 0;
+      else if (!o.castShadow && o.material === material) body = o;
+    });
+    return { body, each };
+  };
+  // instance `i`'s colour is `color` (stored in 32 bits)
+  const coloured = (mesh, i, color) =>
+    [color.r, color.g, color.b].every(
+      (c, k) => Math.abs(mesh.instanceColor.array[i * 3 + k] - c) < 1e-5
+    );
+  const glowOf = (view) =>
+    view.instanceMeshes.find((mesh) => mesh.material.userData.glow);
+
+  it.each(['drone', 'mine', 'twain'])(
+    'N %s views are one body mesh per shared part with N instances, no mesh each',
+    (type) => {
+      const { scene, mirror } = mirrorOf();
+      mirror.update(many(type, 40), 0.3);
+      mirror.views.forEach((view) => expect(view.object.parent).toBe(null));
+      const meshes = mirror.views.get(`${type}0`).instanceMeshes;
+      expect(meshes.length).toBeGreaterThan(0);
+      meshes.filter(shown).forEach((mesh) => {
+        const { body, each } = instancedOf(scene, mirror, mesh);
+        expect(body.visible).toBe(true);
+        expect(body.count).toBe(40);
+        expect(each).toBe(0);
+      });
+    }
+  );
+
+  it("carries each view's glow gain as its instance colour", () => {
+    const { scene, mirror } = mirrorOf();
+    mirror.update(
+      [
+        machine('weaver', 0, { layGlow: 0 }),
+        machine('weaver', 1, { layGlow: 1 }),
+      ],
+      0
+    );
+    const [a, b] = [...mirror.views.values()].map(glowOf);
+    const { body } = instancedOf(scene, mirror, a);
+    expect(body.material).toBe(mirror.instances.glowMaterial);
+    expect(a.material).not.toBe(b.material);
+    expect(coloured(body, 0, a.material.color)).toBe(true);
+    expect(coloured(body, 1, b.material.color)).toBe(true);
+    expect(a.material.color.equals(b.material.color)).toBe(false);
+  });
+
+  it('a plain Elite is instanced with gold glows and one ring instance', () => {
+    const { scene, mirror } = mirrorOf();
+    mirror.update(
+      [
+        machine('twain', 0, { elite: true, affixes: [] }),
+        machine('drone', 1, { elite: true, affixes: [] }),
+        machine('twain', 2),
+      ],
+      0
+    );
+    const elite = mirror.views.get('twain0');
+    expect(elite.object.parent).toBe(null);
+    const glow = glowOf(elite);
+    expect(glow.material.userData.base.equals(colorOf(THREE, PALETTE.xp))).toBe(
+      true
+    );
+    const { body } = instancedOf(scene, mirror, glow);
+    expect(coloured(body, 0, glow.material.color)).toBe(true);
+    // the plain Twain's glow, red
+    expect(coloured(body, 1, glow.material.color)).toBe(false);
+    // one ring mesh for both kinds' Elites
+    const ring = instancedOf(scene, mirror, elite.eliteRing);
+    expect(ring.body.count).toBe(2);
+    expect(ring.each).toBe(0);
+  });
+
+  it('an Elite with affixes, a Leech, a Shade and a Warden stay classic', () => {
+    vi.stubGlobal('document', createCanvasDocumentStub());
+    const { scene, mirror } = mirrorOf();
+    mirror.update(
+      [
+        machine('twain', 0, {
+          elite: true,
+          affixes: ['swift'],
+          hasAffix: (id) => id === 'swift',
+          age: 0,
+          wardedUntil: 0,
+          volatileFuse: null,
+        }),
+        machine('leech', 1, { fullness: 0.5, full: false }),
+        machine('shade', 2, { visibility: 1 }),
+        {
+          id: 'choir',
+          type: 'boss',
+          bossKind: 'choir',
+          x: 400,
+          y: 300,
+          radius: 118,
+          singingIndex: 0,
+          cores: [{ alive: true, x: 400, y: 300 }],
+          getHitFlash: () => 0,
+        },
+      ],
+      0
+    );
+    mirror.views.forEach((view) => {
+      expect(view.instance).toBeFalsy();
+      expect(view.object.parent).toBe(scene);
+    });
+    expect(mirror.views.size).toBe(4);
+  });
+
+  it('a dying glow machine leaves the instances and burns classic, its own glow twinned', () => {
+    const { scene, mirror } = mirrorOf();
+    const twains = many('twain', 3);
+    mirror.update(twains, 0);
+    const view = mirror.views.get('twain1');
+    const glow = glowOf(view);
+    const own = glow.material;
+    const { body } = instancedOf(scene, mirror, glow);
+    mirror.markDead(twains[1]);
+    mirror.update([twains[0], twains[2]], 0.05, 0.016);
+    expect(body.count).toBe(2);
+    expect(view.object.parent).toBe(scene);
+    expect(mirror.dissolve.slots.some((slot) => slot.view === view)).toBe(true);
+    expect(view.dissolve.twins.get(own)).toBe(glow.material);
+  });
+
+  it('the sharing check fails on a view that draws with a material of its own', () => {
+    const { mirror } = mirrorOf();
+    const views = [mirror.acquire('drone'), mirror.acquire('drone')];
+    expect(() => mirror.instances.assertShared(views)).not.toThrow();
+    const hull = views[1].object.getObjectByProperty('isMesh', true);
+    hull.material = hull.material.clone();
+    expect(() => mirror.instances.assertShared(views)).toThrow(/do not share/);
   });
 });
