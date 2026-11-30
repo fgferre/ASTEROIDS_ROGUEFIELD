@@ -23,6 +23,8 @@ const STRUCTURE_EDGE_ALPHA = 0.35;
 // its arc (ring/ringMaterial.js), the intact structures from their dark
 // silhouettes to this.
 const STRUCTURE_WAKE_COLOR = '#2c2470';
+// What a backdrop built without places reads in their stead: none shows.
+const NO_PLACE = { hidesRing: 0, hidesStructures: 0, sleeps: 0 };
 
 // The intact Ring of Warden's Reach: two thick arcs and the beams between
 // them, far below, as dark silhouettes with a faint lit edge.
@@ -104,7 +106,8 @@ function ringStructures(THREE) {
 }
 
 export class FieldBackdrop {
-  constructor(THREE, scene) {
+  /** `places: false` builds no place sets (the menu's opening shows none). */
+  constructor(THREE, scene, { places = true } = {}) {
     this.THREE = THREE;
     const random = createSeededRandom(4242.5);
 
@@ -113,7 +116,9 @@ export class FieldBackdrop {
     scene.add(this.ring.object);
 
     // The sector's place (places/placeSets.js), in the Ring's haze.
-    this.places = new PlaceSets(THREE, scene, this.ring.uniforms.uHaze.value);
+    this.places = places
+      ? new PlaceSets(THREE, scene, this.ring.uniforms.uHaze.value)
+      : null;
 
     this.structures = ringStructures(THREE);
     scene.add(this.structures.group);
@@ -165,7 +170,7 @@ export class FieldBackdrop {
   /** A biome look from BiomeController. */
   setLook(look) {
     this.structureShare = look.structures;
-    this.places.setLook(look);
+    this.places?.setLook(look);
     this.applyStructures();
     // The haze the broken Ring sits in: the biome's sky and its clouds.
     this.ring.uniforms.uHaze.value
@@ -192,13 +197,13 @@ export class FieldBackdrop {
   setWake(wake) {
     if (wake === this.wake) return;
     this.wake = wake;
-    this.places.wake = wake;
+    if (this.places) this.places.wake = wake;
     this.applyStructures();
   }
 
   /** The journey's arrival at the place's set (places/placeSets.js). */
   setArrival(arrival) {
-    this.places.setArrival(arrival);
+    this.places?.setArrival(arrival);
     this.applyStructures();
   }
 
@@ -209,7 +214,7 @@ export class FieldBackdrop {
   // set sleeps through the win (places/index.js `wakes`).
   applyStructures() {
     const { group, dark, edge } = this.structures;
-    const { hidesRing, hidesStructures, sleeps } = this.places;
+    const { hidesRing, hidesStructures, sleeps } = this.places ?? NO_PLACE;
     const wake = this.wake * (1 - Math.min(1, sleeps));
     this.ring.uniforms.uWake.value = wake;
     dark.color.copy(this.structureColor).lerp(this.structureWakeColor, wake);

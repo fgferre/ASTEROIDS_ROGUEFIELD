@@ -155,6 +155,46 @@ describe('SpaceField', () => {
     ]);
   });
 
+  it('frees its baked maps on release and bakes them again with the next frame', () => {
+    const scene = new THREE.Scene();
+    const space = new SpaceField(THREE, scene);
+    const targets = [space.farTarget, ...space.midMap.keys];
+    const freed = targets.map((target) => {
+      const dispose = vi.fn();
+      target.addEventListener('dispose', dispose);
+      return dispose;
+    });
+    const baked = [];
+    const renderer = {
+      getRenderTarget: () => null,
+      setRenderTarget: (target) => target && baked.push(target),
+      render: () => {},
+    };
+    scene.onBeforeRender(renderer, scene, posed(18, 580));
+    space.releaseBakes();
+    freed.forEach((dispose) => expect(dispose).toHaveBeenCalledTimes(1));
+    baked.length = 0;
+    scene.onBeforeRender(renderer, scene, posed(18, 580));
+    expect(baked.slice(0, 3)).toEqual(targets.slice(0, 3));
+  });
+
+  it('frees the mid keys when the quality drops to the far layer alone', () => {
+    const space = new SpaceField(THREE, new THREE.Scene());
+    const dispose = vi.fn();
+    space.midMap.keys[0].addEventListener('dispose', dispose);
+    space.setLayers(QUALITY_PRESETS.low.spaceLayers);
+    space.setLayers(QUALITY_PRESETS.low.spaceLayers);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(Number.isNaN(space.midMap.key)).toBe(true);
+  });
+
+  it('keeps the cloud atlas one byte a texel, its opacity in red', () => {
+    const space = new SpaceField(THREE, new THREE.Scene());
+    const { image, format } = space.cloudUniforms.uMap.value;
+    expect(format).toBe(THREE.RedFormat);
+    expect(image.data.length).toBe(image.width * image.height);
+  });
+
   it('draws the live layers by quality: far only on low, mid from medium, all from high', () => {
     const space = new SpaceField(THREE, new THREE.Scene());
     const shown = (level) => {

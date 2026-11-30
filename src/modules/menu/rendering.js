@@ -11,11 +11,13 @@ import { resolveDevicePixelRatio } from '../../core/viewport.js';
 
 export function createMenuRenderer(THREE, canvas) {
   // three makes the WebGL2 context itself, listening for its loss first.
+  // Every frame reaches the canvas through the opening's SMAA pass, one
+  // opaque quad over the whole canvas: multisampling it would cost memory
+  // and change no pixel, and nothing shows through it.
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: true,
-    alpha: true,
-    premultipliedAlpha: true,
+    antialias: false,
+    alpha: false,
     powerPreference: 'high-performance',
   });
 

@@ -22,9 +22,8 @@ describe('the menu renderer', () => {
       expect(canvas.getContext).not.toHaveBeenCalled();
       expect(renderer.parameters).toEqual({
         canvas,
-        antialias: true,
-        alpha: true,
-        premultipliedAlpha: true,
+        antialias: false,
+        alpha: false,
         powerPreference: 'high-performance',
       });
     } finally {

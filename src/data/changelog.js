@@ -32,6 +32,8 @@ export const NEXT = {
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
     'With Chromatic Aberration off, the blur of a hard hit reads the picture once a sample, not three times: the same picture value for value, a little less work for the graphics chip in those instants.',
     "The baked surface maps of rocks, hulls and plates keep their shadowing and their roughness in one texture, not two: about 2 MB less graphics memory and a third fewer texture reads on every rock's pixels. Rendered before and after on the three kinds of surface: not one pixel differs.",
+    "The menu's own 3D picture stopped paying for three things nobody sees. It no longer asks the browser for a multisampled canvas (its last pass already smooths the edges, so the extra samples only held memory). While a run is on, it gives back the four baked nebula maps it kept (about 29 MB of graphics memory); they bake again when the menu returns. And it no longer builds the ten sectors' places, which the opening never shows. The menu's three shots, frozen and rendered before and after: not one pixel differs. The game does the same with the middle nebula's maps when Quality falls to Low after starting higher.",
+    "The dust clouds' shape atlas is one byte a texel, not four: it only ever carried one value.",
   ],
 };
 

@@ -155,7 +155,8 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   );
   world.add(key, key.target, fill, hemi);
 
-  const backdrop = new FieldBackdrop(THREE, world);
+  // No sector's place shows here: none is built.
+  const backdrop = new FieldBackdrop(THREE, world, { places: false });
   const ring = backdrop.ring;
   ring.follow = 0;
   // The broken Ring only: the intact one belongs to the deepest place.
@@ -300,10 +301,12 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
       camera.updateProjectionMatrix();
       output.uniforms.uAspect.value = camera.aspect;
     },
-    // While the menu is stopped (in play) its big targets shrink to 1x1;
-    // resize() brings them back, with no object rebuilt.
+    // While the menu is stopped (in play) its big targets shrink to 1x1 and
+    // the nebula's baked maps go; resize() brings the targets back and the
+    // first frame drawn bakes the maps again, with no object rebuilt.
     release() {
       composer.setSize(1, 1);
+      space.releaseBakes();
     },
     update(dt, still) {
       // Only the hull stays of the menu's own scene (its belt never spawns).
