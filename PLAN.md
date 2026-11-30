@@ -1,10 +1,10 @@
-# PLAN — the structural fronts after the Gemini audit of 0.8.3 (30/11/2026). PROPOSAL: nothing below is approved; Felipe has not answered yet.
+# PLAN — the structural fronts after the Gemini audit of 0.8.3 (30/11/2026). APPROVED by Felipe 30/11: "aprovado, pode seguir na ordem que fizer mais sentido sob o ponto de vista de eficiencia e racionalizacao..."
 
 Why: Felipe's direction for 1.0 (30/11, passed on with Gemini's note): new acts and sectors, arenas larger than 800×600, large hordes on screen, "tudo lindo e liso em 3D, inclusive em máquinas mais fracas e mobile", solved at the root. And his complaint the same day: copies and rework ("falta de visao de arquitetura e de otimizacao e de retrabalho").
 
 Ground rules for every step: today's picture is not something to preserve (Felipe, 30/11: "bobagem, nao precisamos manter visuais atuais, podemos melhorar eles sempre. isso é preciosismo burro e ja prvou que gasta milhoe de tokens sem necessidade... ficar gerando antes e depois e ficar ajustando é o pior pesadelo."): choose the cleaner design even where the look shifts, never match the old picture with before/after captures, and show him one capture of the result when a player would see the change; each step ships on its own with `npm run done` green; where a copy is removed, a test keeps it from coming back; numbers come from the running game on a real GPU (his Mac, a phone), never from this plan. Everything here marked "est." was read from code, not measured.
 
-Order (each front lists its steps; do them in this order unless he says otherwise):
+Order: the numbers give the dependencies (2 before 3, 1 before 5, 5 before 6), not a queue: fronts whose files do not meet run side by side. First round, 30/11: the probe (0), the shared render setup (1, first step) and the field description on the sim side (4, first two steps, outside render3d).
 
 ## 0. The probe (first, blocks everything else)
 
