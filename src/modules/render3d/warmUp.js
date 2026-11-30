@@ -10,7 +10,7 @@ import { ENDING_SECTOR } from '../../data/story.js';
 import { placesWanted, wantPlaces } from './places/placeSets.js';
 import { VIEW_KINDS, markShadowCasters } from './enemyMirror.js';
 import { kindJob } from './enemyWarm.js';
-import { firstSectorKinds, launchMode } from './launchNeeds.js';
+import { launchMode, sectorKinds } from './launchNeeds.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { Preparer } from './prepare.js';
 
@@ -135,10 +135,11 @@ export function queueWarmUp(r) {
   rankQueue(r);
 }
 
-// The jobs a run in `mode` needs before its first sector shows: its
-// enemies, then its bosses and Heralds, and their danger looks.
-function needsOf(q, mode) {
-  const { common, bosses } = firstSectorKinds(mode);
+// The jobs a run in `mode` needs before its sector shows from layer `from`
+// on (its first sector by default): its enemies, then its bosses and
+// Heralds, and their danger looks.
+function needsOf(q, mode, from) {
+  const { common, bosses } = sectorKinds(mode, from);
   return [...common, ...bosses]
     .map((kind) => q.kinds.get(kind))
     .concat(q.looks);
@@ -170,10 +171,20 @@ export function rankQueue(r) {
  * everything left is finished here.
  */
 export function launchQueue(r, mode) {
-  const q = r.warmQueue;
-  if (!q || !mode) return;
-  needsOf(q, mode).forEach((job) => r.preparer.finish(job));
+  if (!r.warmQueue || !mode) return;
+  readySector(r, mode);
   if (!r.preparer.parallel) r.preparer.drain();
+}
+
+/**
+ * What a run in `mode` can show in its sector from layer `from` on (its
+ * first by default) finished now if not yet: a launch's (launchQueue), and
+ * each layer's as it starts (Renderer3D 'wave-started', under the layer's
+ * title), for the chapter a long run reaches before the queue got to it.
+ */
+export function readySector(r, mode, from) {
+  if (!r.warmQueue || !mode) return;
+  needsOf(r.warmQueue, mode, from).forEach((job) => r.preparer.finish(job));
 }
 
 /** The story about to play (Renderer3D.playStory): ready now if not yet. */

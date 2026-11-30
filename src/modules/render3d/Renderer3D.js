@@ -82,6 +82,7 @@ import {
   createPreparer,
   launchQueue,
   rankQueue,
+  readySector,
   readyStory,
   warmEnding,
   warmUp,
@@ -228,13 +229,16 @@ class Renderer3D extends BaseSystem {
     });
     this.registerEventListener('wave-started', (payload = {}) => {
       // A sector run shows its sector's look (the run's mode).
-      const sector = this.cachedEnemies?.waveManager?.mode.sector;
+      const mode = this.cachedEnemies?.waveManager?.mode;
+      const sector = mode?.sector;
       this.biome.enterLayer(payload.wave, sector);
       // its place made at once if no journey prepared it (a replay, a dev
       // door), under the layer's title, not under the story (its journey
-      // makes it, the ship back); the next one's prepared meanwhile
+      // makes it, the ship back); the next one's prepared meanwhile. What
+      // the rest of its sector shows too, if the warm-up's queue has not.
       this.runSector = sector?.id ?? null;
       wantPlaces(this, !this.story?.active);
+      if (!this.story?.active) readySector(this, mode, payload.wave);
       // The last sector reached with no journey (the dev ?final=1 door):
       // the ending warms before the fight, as the journey would have.
       if (sector?.id === ENDING_SECTOR) warmEnding(this);
@@ -245,6 +249,11 @@ class Renderer3D extends BaseSystem {
     this.registerEventListener('sector-picked', ({ sector } = {}) =>
       this.offerSector(sector)
     );
+    // The mode tab the menu shows: its launch's needs first in the queue.
+    this.registerEventListener('mode-picked', ({ mode } = {}) => {
+      this.offeredMode = mode;
+      rankQueue(this);
+    });
     // A run starts: what its first sector shows is made ready now if not yet.
     this.registerEventListener('game-started', ({ mode } = {}) =>
       launchQueue(this, mode)

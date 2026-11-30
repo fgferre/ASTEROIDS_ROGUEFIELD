@@ -1,7 +1,7 @@
-// What a launch's first sector can show, as enemy view kinds (enemyMirror.js
-// VIEW_KINDS): the warm-up queue (warmUp.js) makes these ready first and
-// finishes them under the launch's transition, so the first fight shows
-// nothing that is not ready. Read from the same data the run plays: the
+// What a sector of a run can show, as enemy view kinds (enemyMirror.js
+// VIEW_KINDS): the warm-up queue (warmUp.js) makes a launch's first ready
+// first and finishes it under the launch's transition, and a later one as
+// its first layer starts, so a fight shows nothing that is not ready. Read from the same data the run plays: the
 // mode's first layers (core/runMode.js), each layer's plan and the roles it
 // casts (data/layers.js enemiesFor), its Warden, Sentinel or Herald, and
 // whatever those bring with them (a boss's minions, a Sower's mines, a
@@ -33,10 +33,10 @@ export function launchMode(menuMode, sector = null) {
   return modes.find((mode) => menuModeOfRun(mode) === menuMode) ?? modes[0];
 }
 
-// The layers of a run's first sector: a campaign sector's range, Boss
-// Rush's first Warden, a Descent's (or a Daily Field's) first chapter.
-function firstLayers(mode) {
-  const first = mode.firstLayer;
+// The layers of a run's sector from layer `first` on: to the end of a
+// campaign sector's range, one Warden of Boss Rush, to the end of a
+// Descent's (or a Daily Field's) chapter.
+function sectorLayers(mode, first) {
   let last = first;
   if (mode.sector) last = mode.sector.layers[1];
   else if (!mode.rushStage(first)) last = biomeForLayer(first).layers[1];
@@ -55,15 +55,16 @@ function namedIds(value, found) {
 }
 
 /**
- * What run mode `mode`'s first sector can show: { common, bosses }, view
- * kinds; `common` the rocks and the enemies (most likely first), `bosses`
- * its Wardens, Sentinels and Heralds.
+ * What run mode `mode`'s sector can show from layer `from` on (its first
+ * sector by default): { common, bosses }, view kinds; `common` the rocks
+ * and the enemies (most likely first), `bosses` its Wardens, Sentinels and
+ * Heralds.
  */
-export function firstSectorKinds(mode) {
+export function sectorKinds(mode, from = mode.firstLayer) {
   const common = new Set(['asteroid']);
   const bosses = new Set();
   const named = new Set();
-  firstLayers(mode).forEach((layer) => {
+  sectorLayers(mode, from).forEach((layer) => {
     const plan = mode.layerPlan(layer, 0);
     const castAt = plan.castLayer ?? layer;
     const roles = [

@@ -216,6 +216,24 @@ describe('prepare: a piece of the world made ready in the background', () => {
     expect(gl.shadowMap.autoUpdate).toBe(true);
   });
 
+  it("sets the scene's lights up as they are now before a hidden draw", () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    // the compile phase ends on a variant that is not the current one; the
+    // shadow pass keys depth programs on the lights last set up
+    const order = [];
+    gl.compile.mockImplementation((root, camera, target) => {
+      let count = 0;
+      root.traverse(() => (count += 1));
+      order.push(count ? 'compile' : target === scene && 'lights');
+    });
+    gl.render.mockImplementation(() => order.push('draw'));
+    preparer.finish(preparer.prepare(spec(scene, 2)));
+    expect(order.slice(-2)).toEqual(['lights', 'draw']);
+  });
+
   it('builds a dropped job no further', () => {
     const time = clock();
     const { gl } = rendererDouble(time);

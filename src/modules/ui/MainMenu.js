@@ -200,6 +200,8 @@ export class MainMenu {
       else button.removeAttribute('aria-current');
     });
     this.refreshDest();
+    // what its launch shows is made ready first (Renderer3D)
+    this.emit('mode-picked', { mode: tab });
   }
 
   /** LB/RB, Q/E: the previous or next mode shown; its tab button. */

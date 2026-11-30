@@ -21,8 +21,8 @@ import {
 import { kindJob } from '../../../src/modules/render3d/enemyWarm.js';
 import { INSTANCED_KINDS } from '../../../src/modules/render3d/instancedMachines.js';
 import {
-  firstSectorKinds,
   launchMode,
+  sectorKinds,
 } from '../../../src/modules/render3d/launchNeeds.js';
 import { PlaceSets } from '../../../src/modules/render3d/places/placeSets.js';
 import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
@@ -140,7 +140,7 @@ async function cover(renderer) {
 // What the first sector of the launch a menu offers by default shows
 // (Renderer3D.offered null, in the campaign's place: a Descent's).
 const OFFERED = (() => {
-  const { common, bosses } = firstSectorKinds(launchMode('campaign', null));
+  const { common, bosses } = sectorKinds(launchMode('campaign', null));
   return [...common, ...bosses].sort();
 })();
 
@@ -312,7 +312,7 @@ describe('Renderer3D.warmUp', () => {
     await cover(renderer);
     const ids = () => renderer.preparer.jobs.map((job) => job.id);
     const needs = (mode) => {
-      const { common, bosses } = firstSectorKinds(mode);
+      const { common, bosses } = sectorKinds(mode);
       return [...common, ...bosses].map((kind) => `enemy:${kind}`);
     };
     const descent = needs(launchMode('descent'));
@@ -327,6 +327,45 @@ describe('Renderer3D.warmUp', () => {
     // its places before them, the story it tells after
     expect(ids()[0]).toMatch(/^place:/);
     expect(ids().indexOf('story')).toBe(ids().indexOf(reach.at(-1)) + 1);
+  });
+
+  it("puts a picked mode's needs first", async () => {
+    const { renderer, eventBus } = warmable({ parallel: true });
+    const kinds = (menuMode) => {
+      const { common, bosses } = sectorKinds(launchMode(menuMode));
+      return [...common, ...bosses];
+    };
+    // Quick Launch flies Boss Rush: the cover makes its first Warden ready
+    renderer.offerSector(null, 'bossrush');
+    await cover(renderer);
+    eventBus.emit('mode-picked', { mode: 'descent' });
+    const rush = kinds('bossrush');
+    const descent = kinds('descent')
+      .filter((kind) => !rush.includes(kind))
+      .map((kind) => `enemy:${kind}`);
+    expect(descent.length).toBeGreaterThan(0);
+    const ids = renderer.preparer.jobs.map((job) => job.id);
+    expect(ids.slice(0, descent.length)).toEqual(descent);
+  });
+
+  it("finishes a later chapter's needs as its first layer starts", async () => {
+    const { renderer, eventBus } = warmable({ parallel: true });
+    await cover(renderer);
+    const mode = runModeFor({});
+    renderer.cachedEnemies = { waveManager: { mode } };
+    renderer.biome = { enterLayer: vi.fn() };
+    eventBus.emit('game-started', { mode });
+    // the first layer of the Descent's second chapter
+    const { common: first } = sectorKinds(mode);
+    let layer = mode.firstLayer;
+    while (sectorKinds(mode, layer).common.every((k) => first.includes(k))) {
+      layer += 1;
+    }
+    eventBus.emit('wave-started', { wave: layer });
+    const { common, bosses } = sectorKinds(mode, layer);
+    expect(pooled(renderer.three.enemies)).toEqual(
+      expect.arrayContaining([...common, ...bosses])
+    );
   });
 
   describe('a launch', () => {
@@ -344,7 +383,7 @@ describe('Renderer3D.warmUp', () => {
         const mode = runModeFor(start);
         eventBus.emit('game-started', { mode });
         const { enemies } = renderer.three;
-        const { common, bosses } = firstSectorKinds(mode);
+        const { common, bosses } = sectorKinds(mode);
         // with what the cover made for the menu's launch
         expect(pooled(enemies).sort()).toEqual(
           [...new Set([...OFFERED, ...common, ...bosses])].sort()
@@ -365,21 +404,21 @@ describe('Renderer3D.warmUp', () => {
 
     it("brings each boss's minions and what its enemies spawn", () => {
       // Boss Rush's first Warden is Prime, whose escorts are Drones and Hunters
-      const rush = firstSectorKinds(runModeFor({ bossRush: true }));
+      const rush = sectorKinds(runModeFor({ bossRush: true }));
       expect(rush.bosses).toEqual(['boss']);
       expect(rush.common).toEqual(expect.arrayContaining(['drone', 'hunter']));
       // a Descent's first chapter: Mites in formation, the Herald of Dust
-      const descent = firstSectorKinds(runModeFor({}));
+      const descent = sectorKinds(runModeFor({}));
       expect(descent.common).toContain('mite');
       expect(descent.bosses).toEqual(
         expect.arrayContaining(['herald-dust', 'boss'])
       );
       // a Sower lays Tethers (`mine`)
       const sowers = Object.values(LAUNCHES).find((start) =>
-        firstSectorKinds(runModeFor(start)).common.includes('sower')
+        sectorKinds(runModeFor(start)).common.includes('sower')
       );
       if (sowers) {
-        expect(firstSectorKinds(runModeFor(sowers)).common).toContain('mine');
+        expect(sectorKinds(runModeFor(sowers)).common).toContain('mine');
       }
     });
 
@@ -398,7 +437,7 @@ describe('Renderer3D.warmUp', () => {
       await cover(renderer);
       const mode = runModeFor({ bossRush: true });
       eventBus.emit('game-started', { mode });
-      const { common, bosses } = firstSectorKinds(mode);
+      const { common, bosses } = sectorKinds(mode);
       expect(pooled(renderer.three.enemies).sort()).toEqual(
         [...new Set([...OFFERED, ...common, ...bosses])].sort()
       );

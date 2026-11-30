@@ -361,6 +361,12 @@ export class Preparer {
     }
     try {
       renderer.setRenderTarget(this.tiny);
+      // The shadow pass keys its depth programs on the lights the scene's
+      // last render or compile set up, and the compile phase ends on a
+      // variant that is not the current one: set up as the scene is now, or
+      // a caster's depth program is built for lights no frame draws with
+      // (a Warden's linked again at its entrance).
+      renderer.compile(only([]), eye, job.scene);
       renderer.render(job.scene, eye);
     } finally {
       for (let i = saved.length - 3; i >= 0; i -= 3) {
