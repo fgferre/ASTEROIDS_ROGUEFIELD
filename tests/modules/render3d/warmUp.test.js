@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AFFIX_IDS } from '../../../src/data/enemies/affixes.js';
 import { ALL_HULLS } from '../../../src/data/shipModels.js';
+import { QUALITY_PRESETS } from '../../../src/core/qualityPresets.js';
 import PlayerSystem from '../../../src/modules/PlayerSystem.js';
 import Renderer3D from '../../../src/modules/render3d/Renderer3D.js';
 import {
@@ -66,9 +67,11 @@ function warmable() {
       render: vi.fn(),
     },
     composer: { readBuffer: {}, render: vi.fn() },
-    bloomPass: pass(),
+    // the passes and the bloom as the preset sets them (syncPasses)
+    bloomPass: { ...pass(), nMips: QUALITY_PRESETS.ultra.bloomMips },
     smaaPass: pass(),
     impactPass: pass(),
+    biomes: { targets: {} },
     bloomUrl: true,
     enemies: new EnemyMirror(THREE, scene, seeded, null),
     player: new PlayerMirror(THREE, scene, seeded),

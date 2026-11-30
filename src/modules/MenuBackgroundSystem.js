@@ -7,16 +7,18 @@
 // loading the game's shader warm-up waits on, the frame loop, settings,
 // screens, the seeded random) and owns that state; the parts live in
 // ./menu/: openingScene (+ openingRocks), rendering (the renderer),
-// adaptiveQuality, cameraOrbit, loadingScreen and threeUuid; the lights,
-// skies and post chain are the game's (render3d/renderSetup.js).
+// cameraOrbit, loadingScreen and threeUuid; the lights, skies and post chain
+// are the game's (render3d/renderSetup.js), and so are the quality preset
+// (Renderer3D's AutoQuality) and the Graphics settings they follow.
 
 import { BaseSystem } from '../core/BaseSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { createRandomHelpers } from '../utils/randomHelpers.js';
 import { MenuHullPreview } from './MenuHullPreview.js';
-import { buildSceneLights } from './render3d/renderSetup.js';
+import { QUALITY_LEVELS, QUALITY_PRESETS } from '../core/qualityPresets.js';
+import { resolveDevicePixelRatio } from '../core/viewport.js';
+import { buildSceneLights, readGraphics } from './render3d/renderSetup.js';
 import THREE from './render3d/three.js';
-import * as quality from './menu/adaptiveQuality.js';
 import { orbitCamera } from './menu/cameraOrbit.js';
 import * as loadingScreen from './menu/loadingScreen.js';
 import {
@@ -26,6 +28,7 @@ import {
 import * as rendering from './menu/rendering.js';
 import * as threeUuid from './menu/threeUuid.js';
 import { createSeededStream } from '../core/seededMathRandom.js';
+import { publishRendererInfo } from '../utils/PerformanceMonitor.js';
 
 class MenuBackgroundSystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -112,7 +115,6 @@ class MenuBackgroundSystem extends BaseSystem {
     // The opening scene, built while the loading screen shows.
     this.opening = null;
 
-    this.adaptiveQuality = quality.createAdaptiveQualityState();
     this.stats = this.resolveStatsPanel();
     this.unsubscribeFromSettings = null;
 
@@ -367,6 +369,8 @@ class MenuBackgroundSystem extends BaseSystem {
       updateProgress('Building the field');
       await yieldToMain();
 
+      // Its programs compile in the preset it will draw in.
+      this.applyQuality();
       this.withSeededMathRandom(() => {
         this.opening.update(0, true);
         this.opening.render();
@@ -444,12 +448,22 @@ class MenuBackgroundSystem extends BaseSystem {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  // The menu's adaptive quality follows the frame rate; the opening scene
-  // drops its bloom at the low level.
-  updateAdaptiveQuality(delta) {
-    quality.updateAdaptiveQuality(this.adaptiveQuality, delta, (level) =>
-      this.opening?.setQuality(level)
+  // The game's quality preset: one AutoQuality (Renderer3D's, fed every
+  // frame by app.js), so a preset found here carries into play and back.
+  // Built alone (tests), the best one.
+  qualityPreset() {
+    return (
+      resolveService('renderer', this.dependencies)?.quality.settings ??
+      QUALITY_PRESETS[QUALITY_LEVELS[0]]
     );
+  }
+
+  // The preset and the Graphics settings on the opening, then its size, the
+  // way the game applies them (render3d/renderSetup.js).
+  applyQuality() {
+    const graphics = this.getSettingsService()?.getCategoryValues('graphics');
+    this.opening.applyQuality(this.qualityPreset(), readGraphics(graphics));
+    this.fit();
   }
 
   resolveStatsPanel() {
@@ -458,6 +472,11 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     return typeof window.stats !== 'undefined' ? window.stats : null;
+  }
+
+  /** True while the menu's picture is being drawn: on, and not under the loading cover. */
+  get drawing() {
+    return this.isActive && !this.loadingState.covered;
   }
 
   animate() {
@@ -472,7 +491,6 @@ class MenuBackgroundSystem extends BaseSystem {
     this.stats?.begin();
     this.elapsedTime += delta;
 
-    this.updateAdaptiveQuality(delta);
     this.opening.update(delta, this.hullReducedMotion);
 
     // The menu camera circles (its key light turns about the hull with it).
@@ -484,7 +502,7 @@ class MenuBackgroundSystem extends BaseSystem {
       this.hullReducedMotion
     );
 
-    if (!this.loadingState.covered) {
+    if (this.drawing) {
       this.renderFrame();
     }
 
@@ -493,6 +511,7 @@ class MenuBackgroundSystem extends BaseSystem {
 
   renderFrame() {
     this.opening.render();
+    publishRendererInfo(this.canvas, this.renderer);
     if (this.hangarOpen) {
       this.copyHangarStage();
     }
@@ -510,8 +529,9 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     this.isActive = true;
-    // The window may have changed, and stop() released the render targets.
-    this.handleResize();
+    // The window, the preset or the settings may have changed, and stop()
+    // released the render targets.
+    this.applyQuality();
     // A Hangar purchase may have unlocked the selected hull.
     this.syncHullPreview();
     this.timer?.reset();
@@ -525,10 +545,9 @@ class MenuBackgroundSystem extends BaseSystem {
     }
 
     this.isActive = false;
+    // Its drawing buffer and targets (held the whole run otherwise):
+    // start() gives them their size back.
     this.opening?.release();
-    // Its drawing buffer too (held the whole run otherwise): start() gives
-    // it its size back.
-    this.renderer.setSize(1, 1, false);
     if (this.animationFrame) {
       cancelAnimationFrame(this.animationFrame);
       this.animationFrame = null;
@@ -539,13 +558,23 @@ class MenuBackgroundSystem extends BaseSystem {
     if (!this.ready || !this.isActive) {
       return;
     }
+    this.fit();
+  }
 
+  // The window at the device's ratio, read again each time (a window moved
+  // to another screen changes it), the chain at the preset's cap.
+  fit() {
     const width = window.innerWidth;
     const height = window.innerHeight;
+    const dpr = resolveDevicePixelRatio();
     this.camera.aspect = this.getAspectRatio(width, height);
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
-    this.opening?.resize(width, height);
+    this.opening.resize(
+      Math.max(1, Math.round(width * dpr)),
+      Math.max(1, Math.round(height * dpr)),
+      this.qualityPreset(),
+      dpr
+    );
   }
 
   handleScreenChanged(event) {
@@ -592,6 +621,13 @@ class MenuBackgroundSystem extends BaseSystem {
     window.addEventListener('resize', this.handleResize, { passive: true });
 
     this.registerEventListener('screen-changed', this.handleScreenChanged);
+    // A Graphics edit (or Reset All), or Auto picking another preset; while
+    // stopped, start() applies whatever changed.
+    for (const name of ['settings-graphics-changed', 'quality-changed']) {
+      this.registerEventListener(name, () => {
+        if (this.isActive) this.applyQuality();
+      });
+    }
     this.registerEventListener('gamepad-menu-back', () =>
       this.gate?.leaveMenu()
     );

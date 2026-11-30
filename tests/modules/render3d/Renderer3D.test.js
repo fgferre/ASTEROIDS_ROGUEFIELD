@@ -6,9 +6,8 @@ import { QUALITY_PRESETS } from '../../../src/core/qualityPresets.js';
 import RandomService from '../../../src/core/RandomService.js';
 import { applyCanvasResolution } from '../../../src/core/viewport.js';
 import EffectsSystem from '../../../src/modules/EffectsSystem.js';
-import Renderer3D, {
-  setBloomMips,
-} from '../../../src/modules/render3d/Renderer3D.js';
+import Renderer3D from '../../../src/modules/render3d/Renderer3D.js';
+import { setBloomMips } from '../../../src/modules/render3d/renderSetup.js';
 import { FOV } from '../../../src/modules/render3d/sceneSetup.js';
 import { CAMERA_FAR } from '../../../src/modules/render3d/spaceField.js';
 import THREE from '../../../src/modules/render3d/three.js';

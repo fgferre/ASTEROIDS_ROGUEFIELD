@@ -15,8 +15,9 @@ function menuReadyToAnimate() {
     isActive: true,
     timer: { update: () => ({ getDelta: () => 1 / 60 }) },
     stats: null,
-    updateAdaptiveQuality: vi.fn(),
     opening: { update: vi.fn(), render: vi.fn() },
+    canvas: { dataset: {} },
+    renderer: { info: { render: {}, memory: {} } },
     hullPreview: { update: vi.fn() },
     camera: { position: { x: 0, y: 0, z: 0 }, lookAt: vi.fn() },
   });

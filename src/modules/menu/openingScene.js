@@ -20,11 +20,14 @@ import { FieldBackdrop } from '../render3d/fieldBackdrop.js';
 import { ringPoint } from '../render3d/ring/ringShape.js';
 import { useHullEnvironment } from '../render3d/hullModel.js';
 import { ImpactKick } from '../render3d/impactPass.js';
+import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
 import {
   BLOOM,
+  applyQualityToChain,
   buildPostChain,
   buildSceneLights,
   buildSkies,
+  sizeChain,
   watchContextRestore,
 } from '../render3d/renderSetup.js';
 import { CAMERA_FAR, SpaceField } from '../render3d/spaceField.js';
@@ -124,19 +127,20 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   const space = new SpaceField(THREE, world);
   watchContextRestore(THREE, renderer, world, space, hullMaterials, seeded);
 
-  // The game's post chain, the hull drawn over the world in its scene target.
-  // The impact pass lays the game's grain and vignette (ImpactKick.apply,
-  // as Renderer3D does on presets with film grain); it never kicks here.
+  // The game's post chain, the hull drawn over the world in its scene target,
+  // sized and switched as the game's (applyQuality, resize). The impact pass
+  // lays the game's grain and vignette where the preset has them
+  // (ImpactKick.apply); it never kicks here.
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const { composer, bloomPass, impactPass } = buildPostChain(THREE, renderer, {
+  const chain = buildPostChain(THREE, renderer, {
     scene: world,
     camera,
     width: size.x,
     height: size.y,
     overlay: { scene: overlayScene, camera: overlayCamera },
   });
+  const { composer, bloomPass, impactPass } = chain;
   const impact = new ImpactKick();
-  let grain = true;
 
   const biomes = new BiomeController(THREE, {
     key,
@@ -149,7 +153,10 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
     space,
   });
   const biome = BIOMES[shot.biome] ?? BIOMES[0];
-  biomes.update({ from: biome, to: biome, mix: 1 }, 0);
+  const look = { from: biome, to: biome, mix: 1 };
+  biomes.update(look, 0);
+  // What applyQualityToChain and sizeChain read and write.
+  const view = { ...chain, biomes, width: size.x, height: size.y };
 
   // The rocks: the game's instanced rock views, posed in front of the shot.
   const kit = {
@@ -161,7 +168,6 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   };
   yield;
   const rockViews = createRockViews(kit);
-  rockViews.refreshSurfaceMaps();
   // A new rock names its mesh from Math.random: its making alone is seeded
   // (the frames that make none enter no swap).
   const makeRock = rockViews.createRock;
@@ -219,25 +225,31 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
     world,
     camera,
     composer,
-    // The menu's adaptive quality (menu/adaptiveQuality.js, 0 low .. 3
-    // ultra): low drops the bloom and the grain, as the game's Low preset.
-    setQuality(level) {
-      bloomPass.enabled = level > 0;
-      grain = level > 0;
+    // A quality preset and the Graphics settings (renderSetup.js
+    // readGraphics) on the chain, the nebula's layers and the rocks' surface
+    // maps, as Renderer3D.applyQuality puts them on the game's.
+    applyQuality(preset, graphics) {
+      applyQualityToChain(view, preset, graphics);
+      biomes.update(look, 0);
+      space.setLayers(preset.spaceLayers);
+      if (kit.quality.surfaceMaps !== preset.surfaceMaps) {
+        kit.quality.surfaceMaps = preset.surfaceMaps;
+        rockViews.refreshSurfaceMaps();
+      }
     },
-    // The composer's own pixel ratio is 1: it takes the drawing buffer's
-    // size, not CSS pixels, or the menu would render at a fraction of them.
-    resize(width, height) {
-      const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
-      composer.setSize(buffer.x, buffer.y);
+    // The canvas at `width` × `height` drawing-buffer pixels of the device's
+    // ratio `dpr`, the chain at the preset's cap (renderSetup.js sizeChain).
+    resize(width, height, preset, dpr) {
+      sizeChain(view, renderer, width, height, preset, dpr);
       camera.aspect = width / Math.max(1, height);
       camera.updateProjectionMatrix();
     },
-    // While the menu is stopped (in play) its big targets shrink to 1x1 and
-    // the nebula's baked maps go; resize() brings the targets back and the
-    // first frame drawn bakes the maps again, with no object rebuilt.
+    // While the menu is stopped (in play) the canvas and its big targets
+    // shrink to 1x1 and the nebula's baked maps go; resize() brings the
+    // targets back and the first frame drawn bakes the maps again, with no
+    // object rebuilt.
     release() {
-      composer.setSize(1, 1);
+      sizeChain(view, renderer, 1, 1, QUALITY_PRESETS.low, 1);
       space.releaseBakes();
     },
     update(dt, still) {
@@ -272,7 +284,7 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
       } else {
         key.position.copy(keyDir).multiplyScalar(1000).add(aim);
       }
-      const height = composer.renderTarget1.height;
+      const { height } = view;
       const pointScale = height / (2 * Math.tan((camera.fov * DEG) / 2));
       rocks.update(dt, time, still, pointScale);
       // A hard hit shakes the camera a little.
@@ -293,8 +305,8 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
     // The first frame makes what three makes lazily (seeded, its names from
     // Math.random); the next ones make nothing.
     render() {
-      const { width, height } = composer.renderTarget1;
-      impact.apply(impactPass, width, height, false, grain);
+      impact.apply(impactPass, view.width, view.height, false, view.grain);
+      renderer.info.reset();
       if (drawn) {
         composer.render();
         return;

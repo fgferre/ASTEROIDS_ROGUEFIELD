@@ -13,8 +13,7 @@ function menuWithStubs() {
     syncHullPreview: vi.fn(),
     camera: { aspect: 1, updateProjectionMatrix: vi.fn() },
     getAspectRatio: () => 1.5,
-    renderer: { setSize: vi.fn() },
-    opening: { resize: vi.fn(), release: vi.fn() },
+    opening: { resize: vi.fn(), release: vi.fn(), applyQuality: vi.fn() },
   });
   return system;
 }
@@ -26,16 +25,26 @@ describe('MenuBackgroundSystem resize and stop', () => {
       vi.fn(() => 1)
     );
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
-    vi.stubGlobal('window', { innerWidth: 1280, innerHeight: 760 });
+    vi.stubGlobal('window', {
+      innerWidth: 1280,
+      innerHeight: 760,
+      devicePixelRatio: 2,
+      location: { search: '' },
+    });
     try {
       const system = menuWithStubs();
       system.handleResize();
-      expect(system.renderer.setSize).not.toHaveBeenCalled();
       expect(system.opening.resize).not.toHaveBeenCalled();
 
       system.start();
-      expect(system.renderer.setSize).toHaveBeenCalledTimes(1);
-      expect(system.opening.resize).toHaveBeenCalledTimes(1);
+      expect(system.opening.applyQuality).toHaveBeenCalledTimes(1);
+      // the window in drawing-buffer pixels, the device's ratio read again
+      expect(system.opening.resize).toHaveBeenCalledWith(
+        2560,
+        1520,
+        expect.objectContaining({ pixelRatio: expect.any(Number) }),
+        2
+      );
 
       system.stop();
       expect(system.opening.release).toHaveBeenCalledTimes(1);

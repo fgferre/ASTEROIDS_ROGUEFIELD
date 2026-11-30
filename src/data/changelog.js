@@ -26,6 +26,7 @@ export const NEXT = {
   new: [],
   improved: [
     "The menu and the Hangar are now drawn exactly the way the game is, by the same code: the same colours and contrast, the game's fine grain and soft dark corners, rocks that catch the sky's light, and a ship in the Hangar lit as in play, its engine glowing.", // not confirmed
+    'The menu now follows your graphics settings, as the game does: Quality, Post-Processing, Bloom, Bloom Intensity and Antialiasing change the menu too, and the automatic quality watches the menu as well, so a slow machine is no longer made to draw the title screen at full cost. What it settles on in the menu carries into the run.', // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
@@ -42,6 +43,8 @@ export const NEXT = {
     "The enemies' glows and outlines were drawn from buffers of a fixed size that dropped, without a word, whatever passed it (256 glows; the outlines of roughly 100 to 200 machines). No fight reaches that today; a horde would. Both now grow when full, the way the rocks' already did, by one shared piece of code, and the enemy loop no longer creates throwaway objects every frame. Tested with 1,000 machines: every glow and outline is there, and the same 24 nearest still cast shadows.",
     "A measuring tool for the people who build the game, npm run sonda: loading time, the menu's and a run's frames, memory, and what 1, 30, 100 and 300 enemies cost, the simulation and the drawing timed apart. The game itself only gained two dev-only readings, absent from the published build.",
     "Enemies are now drawn from a pose the drawing reads, where before each frame overwrote their position inside the simulation and put it back afterwards. A check wraps the enemies so that any write during a draw fails. On the way, parts that belong to a boss (the Choir's cores, the Null's plates, the Prism Crown's mirrors, casings stuck in a hull) stopped sliding a hair against the body they sit on. Shots, pickups, orbs, hearts and the ship still go the old way; they are next.",
+    'Shots, enemy shots, pickups, orbs and hearts followed the enemies: drawn from a pose that is read, never written into the simulation. Only the ship is still written while a frame is drawn. A shot or an orb taken back from the pool and used again within the same step used to be drawn sliding in from where its earlier life ended, when the two places were close; each now starts where it was born.',
+    'The menu had a quality rule of its own (it only ever switched its bloom off) and set its sharpness once, at full screen density, whatever the settings said. That code is gone: the menu applies the preset and the settings through the same lines the game does, and a check fails if it grows a rule of its own again.',
   ],
 };
 

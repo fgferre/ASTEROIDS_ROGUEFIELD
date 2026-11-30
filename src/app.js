@@ -492,13 +492,17 @@ function gameLoop(currentTime) {
     if (shouldRenderGame) {
       // Paused, the last step is what stays on screen.
       renderGame(shouldUpdateGame ? fixedStepper.alpha : 1);
-      if (shouldUpdateGame) {
-        // Renderer3D's automatic quality preset follows the frame rate.
-        gameSystemServices.renderer.quality?.update(
-          frameSeconds,
-          performanceMonitor.getAverageFrameInterval()
-        );
-      }
+    }
+    // The one automatic quality preset follows the frame rate wherever a 3D
+    // picture is being drawn: a run, and the menu, which reads the same
+    // preset (MenuBackgroundSystem), so what the menu finds carries into play.
+    // Not under the loading cover: the warm-up's long frames are not the
+    // machine's pace.
+    if (shouldUpdateGame || gameSystemServices['menu-background']?.drawing) {
+      gameSystemServices.renderer.quality?.update(
+        frameSeconds,
+        performanceMonitor.getAverageFrameInterval()
+      );
     }
 
     // Capture render timing AFTER render completes

@@ -63,7 +63,7 @@ import {
 } from './overlayMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { setRimLight } from './rimLight.js';
-import { BLOOM } from './renderSetup.js';
+import { applyQualityToChain, readGraphics, sizeChain } from './renderSetup.js';
 import { FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
@@ -71,9 +71,6 @@ import { pointStrength } from './three.js';
 import { buildTravelScene } from './travelScene.js';
 import { warmEnding, warmUp } from './warmUp.js';
 
-// proposta 18/10: Settings > Bloom Intensity scales the preset's strength
-// (Bloom off is the toggle, which drops the pass).
-const BLOOM_INTENSITY = { low: 0.6, normal: 1, high: 1.4 };
 // proposta 17/10: what kicks the impact pass (strength 0..1); big
 // shockwaves kick it too (fieldMirrors.js).
 const KICK_PLAYER_HIT = 1;
@@ -97,22 +94,6 @@ function angleOf(holder, key) {
   return holder && Number.isFinite(holder[key]) ? holder[key] : 0;
 }
 
-// r128's UnrealBloomPass blurs a fixed five mips (two draws each) and its
-// composite samples all five: fewer `mips` end the blur loop early and point
-// the composite's unused slots at `pass.blackMip` (a black texel, made in
-// setup). The active targets are resized to the composer's (`width` ×
-// `height`, skipped before the first).
-export function setBloomMips(pass, mips, width, height) {
-  if (pass.nMips === mips) return;
-  pass.nMips = mips;
-  const { uniforms } = pass.compositeMaterial;
-  pass.renderTargetsVertical.forEach((target, i) => {
-    uniforms[`blurTexture${i + 1}`].value =
-      i < mips ? target.texture : pass.blackMip;
-  });
-  if (width > 0) pass.setSize(width, height);
-}
-
 class Renderer3D extends BaseSystem {
   constructor(dependencies = {}) {
     super(dependencies, {
@@ -134,13 +115,7 @@ class Renderer3D extends BaseSystem {
     // The story before the first campaign's journey (storyScene.js).
     this.story = null;
     this.failed = false;
-    this.graphics = {
-      bloom: true,
-      bloomLevel: BLOOM_INTENSITY.normal,
-      postProcessing: true,
-      smaa: true,
-      aberration: true,
-    };
+    this.graphics = readGraphics();
     this.reducedMotion = false;
     this.flashScale = 1; // Reduce Flashing: 0.3
     // `?quality=` pins a preset (or 'auto') over the Graphics setting.
@@ -587,32 +562,12 @@ class Renderer3D extends BaseSystem {
     this.impact.kick(strength);
   }
 
-  // The graphics settings: postProcessing off drops the effects (bloom, SMAA,
-  // the impact pass), never the composer: the scene still draws at the
-  // preset's size and ends in the tone curve and sRGB (syncSize, drawFrame);
-  // antialiasing 'None' drops the SMAA pass.
+  // The graphics settings (renderSetup.js readGraphics, the menu's too).
   applyGraphicsPreferences(values = {}) {
-    this.graphics.postProcessing = values.postProcessing !== false;
-    this.graphics.bloom = values.bloom !== false;
-    this.graphics.bloomLevel =
-      BLOOM_INTENSITY[values.bloomIntensity] ?? BLOOM_INTENSITY.normal;
-    this.graphics.smaa = values.antialiasing !== 'None';
-    this.graphics.aberration = values.chromaticAberration !== false;
+    this.graphics = readGraphics(values);
     if (!this.qualityUrl) this.quality.setMode(values.quality);
     this.camera.setMode(resolveCameraMode(values.cameraMode));
-    this.applyBloomStrength();
     this.syncPasses();
-  }
-
-  // The bloom strength: the preset's scale times Bloom Intensity (or the
-  // `?bloom=<n>` scale when given). biomes.update writes it next frame.
-  applyBloomStrength() {
-    const t = this.three;
-    if (!t) return;
-    const level = t.bloomSet ? t.bloomScale : this.graphics.bloomLevel;
-    t.biomes.targets.bloomBase =
-      BLOOM.strength * level * this.quality.settings.bloomScale;
-    t.biomes.applied = null;
   }
 
   // The current preset (qualityPresets.js) on the live scene. Resolution
@@ -621,10 +576,6 @@ class Renderer3D extends BaseSystem {
     const t = this.three;
     if (!t) return;
     const q = this.quality.settings;
-    this.applyBloomStrength();
-    t.biomes.targets.fillScale = q.fillScale;
-    t.biomes.targets.hemiScale = q.hemiScale;
-    setBloomMips(t.bloomPass, q.bloomMips, t.width, t.height);
     t.enemies.setSurfaceMaps(q.surfaceMaps);
     t.player.setSurfaceMaps(q.surfaceMaps);
     this.applyShadows(q.shadows);
@@ -727,12 +678,13 @@ class Renderer3D extends BaseSystem {
     this.impact.scale = this.flashScale;
   }
 
+  // The preset and the graphics settings on the post chain, the bloom
+  // strength and the fill lights, as the menu applies them to its own
+  // (renderSetup.js applyQualityToChain).
   syncPasses() {
     const t = this.three;
     if (!t) return;
-    const { bloom, postProcessing, smaa } = this.graphics;
-    t.bloomPass.enabled = bloom && postProcessing && t.bloomUrl;
-    t.smaaPass.enabled = smaa && postProcessing && this.quality.settings.smaa;
+    applyQualityToChain(t, this.quality.settings, this.graphics);
   }
 
   onReset() {
@@ -986,25 +938,18 @@ class Renderer3D extends BaseSystem {
     t.smoke.end(pointScale);
     t.debris.end();
     t.bodies.end();
-    this.aimLens(
-      player,
-      this.graphics.postProcessing && this.quality.settings.impactPass
-    );
-    this.aimTrench(
-      this.graphics.postProcessing && this.quality.settings.impactPass
-    );
+    this.aimLens(player, t.kicks);
+    this.aimTrench(t.kicks);
     this.impact.apply(
       t.impactPass,
       t.width,
       t.height,
       this.impact.update(
         dt,
-        this.graphics.postProcessing &&
-          !this.reducedMotion &&
-          this.quality.settings.impactPass,
+        t.kicks && !this.reducedMotion,
         this.graphics.aberration
       ),
-      this.graphics.postProcessing && this.quality.settings.filmGrain
+      t.grain
     );
 
     t.renderer.info.reset();
@@ -1035,32 +980,22 @@ class Renderer3D extends BaseSystem {
     composer.render(dt);
   }
 
-  // The canvas stays at native size; the composer draws at the preset's
-  // pixel-ratio cap and its last pass scales up. t.width/height are the
-  // composer's pixels (point sizes, impact pass).
+  // The canvas stays at native size (viewport.js); the composer draws at
+  // the preset's pixel-ratio cap and its last pass scales up, as the menu's
+  // (renderSetup.js sizeChain). t.width/height are the composer's pixels
+  // (point sizes, impact pass).
   syncSize() {
     const t = this.three;
-    const width = Math.max(1, t.canvas.width);
-    const height = Math.max(1, t.canvas.height);
-    const scale = Math.min(
-      1,
-      this.quality.settings.pixelRatio / (getViewport().dpr || 1)
+    const sized = sizeChain(
+      t,
+      t.renderer,
+      Math.max(1, t.canvas.width),
+      Math.max(1, t.canvas.height),
+      this.quality.settings,
+      getViewport().dpr
     );
-    if (
-      width === t.canvasWidth &&
-      height === t.canvasHeight &&
-      scale === t.scale
-    ) {
-      return;
-    }
-    t.canvasWidth = width;
-    t.canvasHeight = height;
-    t.scale = scale;
-    t.width = Math.max(1, Math.round(width * scale));
-    t.height = Math.max(1, Math.round(height * scale));
-    t.renderer.setSize(width, height, false);
-    t.composer.setSize(t.width, t.height);
-    t.camera.aspect = width / height;
+    if (!sized) return;
+    t.camera.aspect = t.canvasWidth / t.canvasHeight;
     t.camera.updateProjectionMatrix();
     // The logical camera frames the field for this screen (getView, clamp).
     this.camera.setAspect(t.camera.aspect);

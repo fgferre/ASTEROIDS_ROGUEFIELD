@@ -11,9 +11,8 @@ describe('the menu renderer', () => {
       const WebGLRenderer = vi.fn(function (parameters) {
         this.parameters = parameters;
         this.capabilities = { isWebGL2: true };
-        this.setPixelRatio = vi.fn();
-        this.setSize = vi.fn();
         this.setClearColor = vi.fn();
+        this.info = {};
       });
       const fake = Object.assign(Object.create(THREE), { WebGLRenderer });
       const renderer = createMenuRenderer(fake, canvas);

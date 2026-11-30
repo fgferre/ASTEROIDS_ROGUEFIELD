@@ -3,9 +3,11 @@
 // What the game (sceneSetup.js) and the menu's opening (menu/openingScene.js)
 // both draw with, built here and nowhere else (tests/process/
 // oneRenderSetup.test.js): the renderer's colour settings, the scene lights,
-// the reflection skies and the post chain. Two WebGL contexts still (PLAN.md
-// §5), so each builds its own from the same code: one picture path, the
-// scene in linear HDR, the bloom, three's Linear curve and sRGB at the end.
+// the reflection skies and the post chain, and how a quality preset and the
+// Graphics settings size and switch that chain (applyQualityToChain, sizeChain).
+// Two WebGL contexts still (PLAN.md §5), so each builds its own from the
+// same code: one picture path, the scene in linear HDR, the bloom, three's
+// Linear curve and sRGB at the end.
 
 import { KEY_LIGHT_DIR, PALETTE } from '../../data/constants/palette.js';
 import { colorOf } from './batches.js';
@@ -27,6 +29,9 @@ const EXPOSURE = 1;
 const WARDEN_LIGHT_DISTANCE = 420;
 // Where the key sits along its direction when nothing places it (no shadow).
 const KEY_DISTANCE = 1000;
+// proposta 18/10: Settings > Bloom Intensity scales the preset's strength
+// (Bloom off is the toggle, which drops the pass).
+const BLOOM_INTENSITY = { low: 0.6, normal: 1, high: 1.4 };
 
 /** The key light's direction: from the upper left, 40° up (KEY_LIGHT_DIR). */
 export function keyDirection(THREE) {
@@ -38,8 +43,10 @@ export function keyDirection(THREE) {
 }
 
 /**
- * A WebGL2 renderer on `canvas` with the game's colour settings; its size,
- * pixel ratio and frame counting stay the caller's. Every frame reaches the
+ * A WebGL2 renderer on `canvas` with the game's colour settings; its size
+ * and pixel ratio stay the caller's. Its draw counts cover a whole frame,
+ * every pass: the caller resets `info` once a frame (the probe reads them:
+ * publishRendererInfo). Every frame reaches the
  * canvas through the post chain's last pass, one opaque quad: multisampling
  * would cost memory and change no pixel. three makes the context itself,
  * listening for its loss first.
@@ -54,6 +61,7 @@ export function createRenderer(THREE, canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.LinearToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
+  renderer.info.autoReset = false;
   renderer.setClearColor(colorOf(THREE, PALETTE.background), 1);
   return renderer;
 }
@@ -267,12 +275,11 @@ function displayTarget(THREE, composer, encoders, smaaPass) {
  * The post chain: `scene` through `camera` in linear HDR, then `overlay`
  * ({ scene, camera }: the menu's hull) over it in the same target, its depth
  * its own, so it is bloomed, tone-mapped and encoded as the world is; the
- * bloom (folded into the end step, unused mips black: Renderer3D's
- * setBloomMips), the impact pass or the plain output (tone curve and sRGB),
+ * bloom (folded into the end step, unused mips black: setBloomMips), the impact pass or the plain output (tone curve and sRGB),
  * SMAA on 8-bit edges. Sized `width` × `height` drawing-buffer pixels
  * (composer.setSize takes the same), whatever the renderer's pixel ratio.
- * Which passes run is the caller's: bloomPass, impactPass and smaaPass
- * `enabled`; the output pass runs when the impact pass does not.
+ * Which passes run follows applyQualityToChain (the impact pass: ImpactKick.apply);
+ * the output pass runs when the impact pass does not.
  */
 export function buildPostChain(
   THREE,
@@ -323,4 +330,88 @@ export function buildPostChain(
   displayTarget(THREE, composer, [impactPass, outputPass], smaaPass);
   composer.setSize(width, height);
   return { composer, bloomPass, impactPass, smaaPass };
+}
+
+// r128's UnrealBloomPass blurs a fixed five mips (two draws each) and its
+// composite samples all five: fewer `mips` end the blur loop early and point
+// the composite's unused slots at `pass.blackMip` (a black texel, made with
+// the chain). The active targets are resized to the composer's (`width` ×
+// `height`, skipped before the first).
+export function setBloomMips(pass, mips, width, height) {
+  if (pass.nMips === mips) return;
+  pass.nMips = mips;
+  const { uniforms } = pass.compositeMaterial;
+  pass.renderTargetsVertical.forEach((target, i) => {
+    uniforms[`blurTexture${i + 1}`].value =
+      i < mips ? target.texture : pass.blackMip;
+  });
+  if (width > 0) pass.setSize(width, height);
+}
+
+/**
+ * The Graphics settings (Settings → Graphics values) as the chain reads
+ * them; none given, the defaults. Post-Processing off drops the effects
+ * (bloom, SMAA, the impact pass), never the composer: the scene still draws
+ * at the preset's size and ends in the tone curve and sRGB.
+ */
+export function readGraphics(values = {}) {
+  return {
+    postProcessing: values.postProcessing !== false,
+    bloom: values.bloom !== false,
+    bloomLevel:
+      BLOOM_INTENSITY[values.bloomIntensity] ?? BLOOM_INTENSITY.normal,
+    smaa: values.antialiasing !== 'None',
+    aberration: values.chromaticAberration !== false,
+  };
+}
+
+/**
+ * A quality preset (core/qualityPresets.js) and the Graphics settings
+ * (readGraphics) on a post chain and its lights, the game's and the menu's
+ * alike. `view` holds the chain (bloomPass, smaaPass), its BiomeController
+ * (`biomes`, which writes the bloom strength and the fill and hemisphere
+ * scales on its next update) and its size (sizeChain); the game's carries
+ * the dev `?bloom=` override too (bloomUrl, bloomScale, bloomSet:
+ * sceneSetup.js). Sets `view.kicks` (the impact pass may kick) and
+ * `view.grain` (its grain and vignette), read by ImpactKick.apply.
+ */
+export function applyQualityToChain(view, preset, graphics) {
+  const { bloomPass, smaaPass, biomes } = view;
+  const on = graphics.postProcessing;
+  const level = view.bloomSet ? view.bloomScale : graphics.bloomLevel;
+  biomes.targets.bloomBase = BLOOM.strength * level * preset.bloomScale;
+  biomes.targets.fillScale = preset.fillScale;
+  biomes.targets.hemiScale = preset.hemiScale;
+  biomes.applied = null;
+  setBloomMips(bloomPass, preset.bloomMips, view.width, view.height);
+  bloomPass.enabled = graphics.bloom && on && view.bloomUrl !== false;
+  smaaPass.enabled = graphics.smaa && on && preset.smaa;
+  view.kicks = on && preset.impactPass;
+  view.grain = on && preset.filmGrain;
+}
+
+/**
+ * The canvas at `width` × `height` drawing-buffer pixels (the window × the
+ * device's ratio `dpr`, the renderer's own ratio left at 1), the chain at ×
+ * min(1, the preset's pixelRatio cap / `dpr`): its last pass scales up.
+ * `view.width`/`height` become the chain's pixels. False when nothing
+ * changed.
+ */
+export function sizeChain(view, renderer, width, height, preset, dpr) {
+  const scale = Math.min(1, preset.pixelRatio / (dpr || 1));
+  if (
+    width === view.canvasWidth &&
+    height === view.canvasHeight &&
+    scale === view.scale
+  ) {
+    return false;
+  }
+  view.canvasWidth = width;
+  view.canvasHeight = height;
+  view.scale = scale;
+  view.width = Math.max(1, Math.round(width * scale));
+  view.height = Math.max(1, Math.round(height * scale));
+  renderer.setSize(width, height, false);
+  view.composer.setSize(view.width, view.height);
+  return true;
 }

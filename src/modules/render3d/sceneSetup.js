@@ -118,7 +118,6 @@ export function* setupThreeSteps(seeded) {
   const canvas = document.getElementById('game-canvas');
   const renderer = createRenderer(THREE, canvas);
   renderer.setPixelRatio(1);
-  renderer.info.autoReset = false;
 
   const scene = new THREE.Scene();
   // Far enough for the nebula from the high and the low shots (spaceField).

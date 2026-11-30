@@ -3,7 +3,10 @@
 // factory, one post chain, one set of scene lights, one sky builder. The
 // menu kept copies of each (its own composer, output shader and vignette,
 // its lights, its hull sky dimmed for a missing tone curve) that drifted
-// from the game's; none comes back.
+// from the game's; none comes back. Nor does its own quality controller
+// (menu/adaptiveQuality.js: fps thresholds, a level of its own, its pixel
+// ratio set once): the menu follows the game's preset and Graphics settings
+// through the same code (renderSetup.js applyQualityToChain, sizeChain).
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -73,6 +76,24 @@ describe('one render setup for the menu and the game', () => {
       'buildSceneLights',
       'buildSkies',
       'createRenderer',
+      'applyQualityToChain',
+      'sizeChain',
+      'readGraphics',
     ].forEach((name) => expect(menu).toContain(`${name}(`));
+  });
+
+  it('gives the menu no quality rule, pass switch or size of its own', () => {
+    expect(
+      offenders(
+        MENU,
+        /\bfps\b|frameTimes|targetFps|currentLevel|qualityLevel|setQuality\b|new AutoQuality\b/i
+      )
+    ).toEqual([]);
+    expect(
+      offenders(
+        MENU,
+        /setPixelRatio\(|\b(composer|renderer)\.setSize\(|\.(bloomPass|smaaPass)\.enabled\s*=[^=]|\b(bloomPass|smaaPass)\.enabled\s*=[^=]|setBloomMips\(/
+      )
+    ).toEqual([]);
   });
 });
