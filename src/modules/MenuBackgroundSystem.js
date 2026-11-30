@@ -6,14 +6,15 @@
 // framed in front by the menu's own scene. This file orchestrates (boot, the
 // loading the game's shader warm-up waits on, the frame loop, settings,
 // screens, the seeded random) and owns that state; the parts live in
-// ./menu/: openingScene (+ openingRocks), rendering (the renderer and the
-// hull's key light), adaptiveQuality, cameraOrbit, loadingScreen and
-// threeUuid.
+// ./menu/: openingScene (+ openingRocks), rendering (the renderer),
+// adaptiveQuality, cameraOrbit, loadingScreen and threeUuid; the lights,
+// skies and post chain are the game's (render3d/renderSetup.js).
 
 import { BaseSystem } from '../core/BaseSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { createRandomHelpers } from '../utils/randomHelpers.js';
 import { MenuHullPreview } from './MenuHullPreview.js';
+import { buildSceneLights } from './render3d/renderSetup.js';
 import THREE from './render3d/three.js';
 import * as quality from './menu/adaptiveQuality.js';
 import { orbitCamera } from './menu/cameraOrbit.js';
@@ -298,8 +299,8 @@ class MenuBackgroundSystem extends BaseSystem {
     const { THREE } = this;
 
     // The menu's own scene: the hull preview, hanging off the camera (camera
-    // children only render with the camera in the scene), under its key
-    // light. The opening scene draws behind it.
+    // children only render with the camera in the scene), under the game's
+    // lights. The opening scene draws behind it.
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(
       60,
@@ -312,12 +313,9 @@ class MenuBackgroundSystem extends BaseSystem {
 
     this.renderer = rendering.createMenuRenderer(THREE, this.canvas);
     this.timer = new THREE.Timer();
-    this.keyLight = rendering.createLighting(THREE, this.scene);
+    buildSceneLights(THREE, this.scene);
 
     this.hullPreview = new MenuHullPreview(THREE, this.camera);
-    this.hullPreview.useSky(this.renderer, (fn) =>
-      this.withSeededMathRandom(fn)
-    );
     this.hullStage = document.getElementById('menu-hull-stage');
     // While the Hangar is open the hull frames into its stage instead, and
     // that patch of the menu canvas is copied into it (the overlay hides the

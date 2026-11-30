@@ -4,27 +4,32 @@
 // arrives at, built from the game's own pieces — its space (nebula, stars,
 // dust: render3d/spaceField.js), the broken Ring (render3d/fieldBackdrop.js)
 // and its rocks with the light inside (render3d/enemies/rocks.js) — under
-// the game's lights, tone and bloom, in a world of its own. The menu's own
-// scene (the hull preview) draws over it, unchanged. Each time the game
-// opens it draws one of three shots, and the camera drifts slowly about it;
-// rocks of every size drift there and now and then one is hurled into
-// another (openingRocks.js). With reduced motion it all holds still.
+// the game's lights, skies and post chain (render3d/renderSetup.js), in a
+// world of its own; the menu's own scene (the hull preview) draws over it in
+// the same chain. Each time the game opens it draws one of three shots, and
+// the camera drifts slowly about it; rocks of every size drift there and now
+// and then one is hurled into another (openingRocks.js). With reduced motion it all holds still.
 
 import { BIOMES } from '../../data/biomes.js';
 import { IS_DEV } from '../../core/env.js';
-import { KEY_LIGHT_DIR } from '../../data/constants/palette.js';
-import { colorOf } from '../render3d/batches.js';
 import { BiomeController } from '../render3d/biomes3d.js';
 import { MAP_SEED } from '../render3d/enemyMirror.js';
 import { createRockViews } from '../render3d/enemies/rocks.js';
 import { createOpeningRocks } from './openingRocks.js';
 import { FieldBackdrop } from '../render3d/fieldBackdrop.js';
 import { ringPoint } from '../render3d/ring/ringShape.js';
-import { BLOOM } from '../render3d/sceneSetup.js';
+import { useHullEnvironment } from '../render3d/hullModel.js';
+import { ImpactKick } from '../render3d/impactPass.js';
+import {
+  BLOOM,
+  buildPostChain,
+  buildSceneLights,
+  buildSkies,
+  watchContextRestore,
+} from '../render3d/renderSetup.js';
 import { CAMERA_FAR, SpaceField } from '../render3d/spaceField.js';
 
 const DEG = Math.PI / 180;
-const KEY_ELEVATION = 40 * DEG;
 
 // The shots, one per direction (proposta 17/11). `biome`: whose sky, haze
 // and lights (src/data/biomes.js); `aim`: a point by the Ring [s along the
@@ -80,38 +85,6 @@ export function openingShotFromUrl() {
   return new URLSearchParams(window.location.search).get('abertura');
 }
 
-// How much the frame's edges darken (the game's soft vignette, NORTE §2).
-const VIGNETTE = 0.5;
-
-// Three's Linear and linear → sRGB after the bloom, as the game's composer ends.
-const OUTPUT_SHADER = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uVignette: { value: 0 },
-    uAspect: { value: 1 },
-    toneMappingExposure: { value: 1 },
-  },
-  vertexShader: `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`,
-  fragmentShader: `
-#include <tonemapping_pars_fragment>
-uniform sampler2D tDiffuse;
-uniform float uVignette;
-uniform float uAspect;
-varying vec2 vUv;
-void main() {
-  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
-  float edge = smoothstep(0.35, 1.1, length(p));
-  vec3 color = LinearToneMapping(texture2D(tDiffuse, vUv).rgb)
-    * (1.0 - uVignette * edge);
-  gl_FragColor = sRGBTransferOETF(vec4(color, 1.0));
-}`,
-};
-
 /**
  * The scene for the menu (its THREE, renderer, scene, camera), whose own
  * scene (the hull preview) draws over it; `random` a seeded () => [0, 1).
@@ -133,28 +106,13 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(shot.fov, 16 / 9, 5, CAMERA_FAR);
 
-  // The game's lights (sceneSetup.js): warm key from the upper left, cool
-  // fill, a hemisphere so the dark sides never go void.
-  const key = new THREE.DirectionalLight(
-    colorOf(THREE, '#fff1e2'),
-    1.6 * Math.PI
-  );
-  const keyDir = new THREE.Vector3(
-    KEY_LIGHT_DIR.x * Math.cos(KEY_ELEVATION),
-    Math.sin(KEY_ELEVATION),
-    KEY_LIGHT_DIR.y * Math.cos(KEY_ELEVATION)
-  );
-  const fill = new THREE.DirectionalLight(
-    colorOf(THREE, '#64748b'),
-    0.35 * Math.PI
-  );
-  fill.position.set(0.7, 0.3, 0.65);
-  const hemi = new THREE.HemisphereLight(
-    colorOf(THREE, '#2a3346'),
-    colorOf(THREE, '#050608'),
-    0.3 * Math.PI
-  );
-  world.add(key, key.target, fill, hemi);
+  // The game's lights and reflection skies; the hull's sky dresses the menu's
+  // hull (MenuHullPreview.skyMaterials), as the game's dresses its own.
+  const { key, keyDir, fill, hemi } = buildSceneLights(THREE, world);
+  const skies = buildSkies(THREE, renderer);
+  world.environment = skies.scene;
+  const hullMaterials = menu.hullPreview.skyMaterials;
+  useHullEnvironment(hullMaterials, skies.hull);
 
   // No sector's place shows here: none is built.
   const backdrop = new FieldBackdrop(THREE, world, { places: false });
@@ -164,48 +122,21 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
   backdrop.structures.group.visible = false;
   yield;
   const space = new SpaceField(THREE, world);
-  // A lost graphics context that comes back finds the nebula's maps empty.
-  renderer.domElement.addEventListener('webglcontextrestored', () =>
-    space.invalidateBakes()
-  );
+  watchContextRestore(THREE, renderer, world, space, hullMaterials, seeded);
 
-  // The post chain: the world in linear HDR, the game's bloom, three's Linear
-  // and sRGB out, then the menu's scene over it and the edges smoothed.
+  // The game's post chain, the hull drawn over the world in its scene target.
+  // The impact pass lays the game's grain and vignette (ImpactKick.apply,
+  // as Renderer3D does on presets with film grain); it never kicks here.
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat,
-    type: THREE.HalfFloatType,
+  const { composer, bloomPass, impactPass } = buildPostChain(THREE, renderer, {
+    scene: world,
+    camera,
+    width: size.x,
+    height: size.y,
+    overlay: { scene: overlayScene, camera: overlayCamera },
   });
-  const composer = new THREE.EffectComposer(renderer, target);
-  // Sized in drawing-buffer pixels (setSize below), so at ratio 1: it takes
-  // the renderer's, the device's, and would draw the chain at twice the
-  // screen's width and height.
-  composer.setPixelRatio(1);
-  composer.addPass(new THREE.RenderPass(world, camera));
-  const bloomPass = new THREE.UnrealBloomPass(
-    new THREE.Vector2(size.x, size.y),
-    BLOOM.strength,
-    BLOOM.radius,
-    BLOOM.threshold
-  );
-  composer.addPass(bloomPass);
-  const output = new THREE.ShaderPass(OUTPUT_SHADER);
-  output.uniforms.uVignette.value = VIGNETTE;
-  output.uniforms.uAspect.value = size.x / size.y;
-  // The world's exposure is the menu renderer's (it tone-maps nothing itself).
-  Object.defineProperty(output.uniforms.toneMappingExposure, 'value', {
-    get: () => renderer.toneMappingExposure,
-  });
-  composer.addPass(output);
-  const overlayPass = new THREE.RenderPass(overlayScene, overlayCamera);
-  overlayPass.clear = false;
-  overlayPass.clearDepth = true;
-  composer.addPass(overlayPass);
-  // The last pass draws to the screen: it stays on at every quality (the
-  // menu's own pass alone would draw only the hull).
-  if (THREE.SMAAPass) composer.addPass(new THREE.SMAAPass());
+  const impact = new ImpactKick();
+  let grain = true;
 
   const biomes = new BiomeController(THREE, {
     key,
@@ -289,9 +220,10 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
     camera,
     composer,
     // The menu's adaptive quality (menu/adaptiveQuality.js, 0 low .. 3
-    // ultra): low drops the bloom.
+    // ultra): low drops the bloom and the grain, as the game's Low preset.
     setQuality(level) {
       bloomPass.enabled = level > 0;
+      grain = level > 0;
     },
     // The composer's own pixel ratio is 1: it takes the drawing buffer's
     // size, not CSS pixels, or the menu would render at a fraction of them.
@@ -300,7 +232,6 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
       composer.setSize(buffer.x, buffer.y);
       camera.aspect = width / Math.max(1, height);
       camera.updateProjectionMatrix();
-      output.uniforms.uAspect.value = camera.aspect;
     },
     // While the menu is stopped (in play) its big targets shrink to 1x1 and
     // the nebula's baked maps go; resize() brings the targets back and the
@@ -362,6 +293,8 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
     // The first frame makes what three makes lazily (seeded, its names from
     // Math.random); the next ones make nothing.
     render() {
+      const { width, height } = composer.renderTarget1;
+      impact.apply(impactPass, width, height, false, grain);
       if (drawn) {
         composer.render();
         return;

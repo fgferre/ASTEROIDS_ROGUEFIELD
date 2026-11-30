@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QUALITY_PRESETS } from '../../../src/core/qualityPresets.js';
 import { takeSceneSky } from '../../../src/modules/render3d/hullModel.js';
-import { watchContextRestore } from '../../../src/modules/render3d/sceneSetup.js';
+import { watchContextRestore } from '../../../src/modules/render3d/renderSetup.js';
 import {
   CAMERA_FAR,
   SpaceField,
@@ -77,7 +77,7 @@ describe('a restored graphics context', () => {
     expect(steel.envMap).toBe(scene.environment);
     expect(paint.envMap).toBe(null);
     // One generator for both skies: a second one after a dispose in the same
-    // renderer frame drew the shared blur planes unsent, black (sceneSetup.js)
+    // renderer frame drew the shared blur planes unsent, black (renderSetup.js)
     expect(pmrem).toHaveBeenCalledTimes(1);
     scene.onBeforeRender(renderer, scene, camera);
     expect(farBakes()).toBe(2);

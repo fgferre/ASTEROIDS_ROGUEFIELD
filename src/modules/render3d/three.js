@@ -13,7 +13,6 @@
 import {
   WebGLRenderer as CoreWebGLRenderer,
   AdditiveBlending,
-  AmbientLight,
   BackSide,
   Box3,
   BoxGeometry,
@@ -58,7 +57,6 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   MirroredRepeatWrapping,
-  NoToneMapping,
   NormalBlending,
   Object3D,
   OctahedronGeometry,
@@ -152,6 +150,25 @@ export function forgetDeadHandles(gl, canvas) {
   });
 }
 
+// A point light that adds nothing at a pixel (the idle flash pool and the
+// Warden light sit at 0; past its range it fades to 0) skips the lit
+// materials' BRDF there: the same sum for less work on every lit pixel, and
+// a horde of machines is a lot of lit pixels (PLAN.md 0a.8). Here, as three
+// loads, so it holds before either renderer (the menu's, the game's)
+// compiles a program.
+function skipDarkPointLights() {
+  const chunk = ShaderChunk.lights_fragment_begin;
+  const start = chunk.indexOf('NUM_POINT_LIGHTS > 0');
+  const end = chunk.indexOf('#pragma unroll_loop_end', start);
+  ShaderChunk.lights_fragment_begin =
+    chunk.slice(0, start) +
+    chunk
+      .slice(start, end)
+      .replace('RE_Direct(', 'if ( directLight.visible ) RE_Direct(') +
+    chunk.slice(end);
+}
+skipDarkPointLights();
+
 class WebGLRenderer extends CoreWebGLRenderer {
   constructor(...args) {
     super(...args);
@@ -161,7 +178,6 @@ class WebGLRenderer extends CoreWebGLRenderer {
 
 const THREE = {
   AdditiveBlending,
-  AmbientLight,
   BackSide,
   Box3,
   BoxGeometry,
@@ -206,7 +222,6 @@ const THREE = {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   MirroredRepeatWrapping,
-  NoToneMapping,
   NormalBlending,
   Object3D,
   OctahedronGeometry,

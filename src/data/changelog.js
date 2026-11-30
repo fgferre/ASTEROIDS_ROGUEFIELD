@@ -24,7 +24,9 @@
 
 export const NEXT = {
   new: [],
-  improved: [],
+  improved: [
+    "The menu and the Hangar are now drawn exactly the way the game is, by the same code: the same colours and contrast, the game's fine grain and soft dark corners, rocks that catch the sky's light, and a ship in the Hangar lit as in play, its engine glowing.", // not confirmed
+  ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
   ],
@@ -36,6 +38,7 @@ export const NEXT = {
     "The dust clouds' shape atlas is one byte a texel, not four: it only ever carried one value.",
     "The menu's rocks take their surface relief from the game's own bake: the menu used to bake a second set with a seed of its own, for no reason anyone wrote down. Same rocks, same shapes and places; only where the small craters and creases fall on them changed (shown to Felipe side by side, 30/11). One bake less at loading.",
     "The simulation no longer assumes the arena is 800 by 600 and wraps around: outside the 3D drawing, every reader asks one description of the field (its size and its kind of edge), and the HUD's screen size and the camera's view have names of their own. Every value is today's, so nothing plays differently: the reference matches come out byte for byte the same. It is the first step toward stages of any size, with walls or wrapping.",
+    "The menu had its own hand-made copies of the game's renderer settings, lights, reflection sky and post-processing chain, and five of the game's optimizations had never reached them. Both now build all of it from one file, and a check fails if a second copy appears anywhere.",
   ],
 };
 

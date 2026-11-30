@@ -1,0 +1,326 @@
+// src/modules/render3d/renderSetup.js
+//
+// What the game (sceneSetup.js) and the menu's opening (menu/openingScene.js)
+// both draw with, built here and nowhere else (tests/process/
+// oneRenderSetup.test.js): the renderer's colour settings, the scene lights,
+// the reflection skies and the post chain. Two WebGL contexts still (PLAN.md
+// §5), so each builds its own from the same code: one picture path, the
+// scene in linear HDR, the bloom, three's Linear curve and sRGB at the end.
+
+import { KEY_LIGHT_DIR, PALETTE } from '../../data/constants/palette.js';
+import { colorOf } from './batches.js';
+import {
+  buildHullEnvironment,
+  retakeSceneSky,
+  useHullEnvironment,
+} from './hullModel.js';
+import { SCENE_READ, createImpactPass } from './impactPass.js';
+import { POINT_DECAY } from './three.js';
+
+const KEY_ELEVATION = (40 * Math.PI) / 180;
+export const BLOOM = { strength: 0.9, radius: 0.6, threshold: 0.75 };
+// The scene draws in linear HDR and is bloomed there; three's Linear curve
+// (the exposure and a clamp, no shoulder: the owner chose today's picture
+// over a curve's, 27/11) and sRGB come once, at the composer's end
+// (toneAtEnd).
+const EXPOSURE = 1;
+const WARDEN_LIGHT_DISTANCE = 420;
+// Where the key sits along its direction when nothing places it (no shadow).
+const KEY_DISTANCE = 1000;
+
+/** The key light's direction: from the upper left, 40° up (KEY_LIGHT_DIR). */
+export function keyDirection(THREE) {
+  return new THREE.Vector3(
+    KEY_LIGHT_DIR.x * Math.cos(KEY_ELEVATION),
+    Math.sin(KEY_ELEVATION),
+    KEY_LIGHT_DIR.y * Math.cos(KEY_ELEVATION)
+  );
+}
+
+/**
+ * A WebGL2 renderer on `canvas` with the game's colour settings; its size,
+ * pixel ratio and frame counting stay the caller's. Every frame reaches the
+ * canvas through the post chain's last pass, one opaque quad: multisampling
+ * would cost memory and change no pixel. three makes the context itself,
+ * listening for its loss first.
+ */
+export function createRenderer(THREE, canvas) {
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: false,
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.LinearToneMapping;
+  renderer.toneMappingExposure = EXPOSURE;
+  renderer.setClearColor(colorOf(THREE, PALETTE.background), 1);
+  return renderer;
+}
+
+/**
+ * The game's lights in `scene`: a warm key from the upper left, a cool fill
+ * from below right, a hemisphere so the dark sides never go void. `shadow`
+ * (KEY_SHADOW's shape) readies the key's shadow box, cast or not by the
+ * preset (Renderer3D.applyShadows); `warden` adds the boss's point light,
+ * dark until a Warden fights. Returns the lights and the key's direction.
+ */
+export function buildSceneLights(
+  THREE,
+  scene,
+  { shadow = null, warden = false } = {}
+) {
+  const key = new THREE.DirectionalLight(
+    colorOf(THREE, '#fff1e2'),
+    1.6 * Math.PI
+  );
+  const keyDir = keyDirection(THREE);
+  key.position.copy(keyDir).multiplyScalar(shadow?.distance ?? KEY_DISTANCE);
+  if (shadow) {
+    key.shadow.bias = shadow.bias;
+    key.shadow.normalBias = shadow.normalBias;
+    key.shadow.camera.near = shadow.distance - shadow.depth;
+    key.shadow.camera.far = shadow.distance + shadow.depth;
+  }
+  const fill = new THREE.DirectionalLight(
+    colorOf(THREE, PALETTE.neutral),
+    0.35 * Math.PI
+  );
+  fill.position.set(0.7, 0.3, 0.65);
+  const hemi = new THREE.HemisphereLight(
+    colorOf(THREE, '#2a3346'),
+    colorOf(THREE, '#050608'),
+    0.3 * Math.PI
+  );
+  scene.add(key, key.target, fill, hemi);
+  const wardenLight = warden
+    ? new THREE.PointLight(
+        colorOf(THREE, PALETTE.boss),
+        0,
+        WARDEN_LIGHT_DISTANCE,
+        POINT_DECAY
+      )
+    : null;
+  if (wardenLight) scene.add(wardenLight);
+  return { key, keyDir, fill, hemi, wardenLight };
+}
+
+// The scene's and the player hull's reflection skies from one PMREMGenerator,
+// disposed once after both. Its blur planes are shared by every generator
+// and disposed with any; the renderer sends a geometry once per frame count,
+// which only Renderer3D's frame advances (info.autoReset is off), so a
+// second generator after a dispose in the same count drew unsent planes:
+// a black sky (22/11).
+export function buildSkies(THREE, renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const skies = {
+    scene: buildEnvironment(THREE, pmrem),
+    hull: buildHullEnvironment(THREE, pmrem),
+  };
+  pmrem.dispose();
+  return skies;
+}
+
+// After a lost graphics context comes back, what was generated on the GPU is
+// empty: the reflection maps (the scene's, the player hull's on its
+// `hullMaterials`) are built again, the nebula's maps bake again. Seeded, as
+// every build: three names what it makes with Math.random.
+export function watchContextRestore(
+  THREE,
+  renderer,
+  scene,
+  space,
+  hullMaterials,
+  seeded
+) {
+  renderer.domElement.addEventListener('webglcontextrestored', () =>
+    seeded(() => {
+      scene.environment?.dispose();
+      hullMaterials[0].envMap?.dispose();
+      const skies = buildSkies(THREE, renderer);
+      scene.environment = skies.scene;
+      retakeSceneSky(scene);
+      useHullEnvironment(hullMaterials, skies.hull);
+      space.invalidateBakes();
+    })
+  );
+}
+
+// A dim reflection environment so metal reads as metal: black below, a
+// cool sky, one warm patch where the key light is.
+function buildEnvironment(THREE, pmrem) {
+  const sky = new THREE.SphereGeometry(100, 32, 16);
+  const position = sky.getAttribute('position');
+  const colors = new Float32Array(position.count * 3);
+  const keyDir = keyDirection(THREE);
+  const dir = new THREE.Vector3();
+  for (let i = 0; i < position.count; i += 1) {
+    dir.fromBufferAttribute(position, i).normalize();
+    const up = Math.max(0, dir.y);
+    const warm = Math.pow(Math.max(0, dir.dot(keyDir)), 24);
+    colors[i * 3] = 0.03 * up + 0.3 * warm;
+    colors[i * 3 + 1] = 0.045 * up + 0.27 * warm;
+    colors[i * 3 + 2] = 0.07 * up + 0.24 * warm;
+  }
+  sky.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const envScene = new THREE.Scene();
+  envScene.add(
+    new THREE.Mesh(
+      sky,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.BackSide,
+      })
+    )
+  );
+  return pmrem.fromScene(envScene, 0.02).texture;
+}
+
+// Last step of the composer, the tone curve (SCENE_READ) and linear → sRGB
+// (the passes work in linear HDR; three tone-maps and encodes only what it
+// draws to the screen), on frames the impact pass, which ends in the same
+// step, does not run.
+const OUTPUT_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tBloom: { value: null },
+    uBloom: { value: 0 },
+    toneMappingExposure: { value: 1 },
+  },
+  vertexShader: `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+  fragmentShader: `
+${SCENE_READ}
+varying vec2 vUv;
+void main() {
+  gl_FragColor = sRGBTransferOETF(vec4(sceneAt(vUv), 1.0));
+}`,
+};
+
+// The bloom's last step, its half-res result blended over the whole scene
+// target, moves into the read of the pass after it (impactPass.js
+// SCENE_READ): one full-screen read and write less per frame at native
+// resolution, where a horde of lit machines already fills the GPU (PLAN.md
+// 0a.8). The bloom's copy draw is hidden; `passes` add its result on frames
+// it ran.
+function foldBloom(bloomPass, passes) {
+  bloomPass.blendMaterial.visible = false;
+  passes.forEach(({ uniforms }) => {
+    uniforms.tBloom.value = bloomPass.renderTargetsHorizontal[0].texture;
+    Object.defineProperty(uniforms.uBloom, 'value', {
+      get: () => (bloomPass.enabled ? 1 : 0),
+    });
+  });
+}
+
+// The composer's end steps (`passes`) tone-map with three's Linear (SCENE_READ)
+// at the renderer's exposure, read every frame: the ending sets it per shot,
+// and what three draws to the screen itself (the travel veil) gets the same.
+// Left out of three's own tone mapping, which would define the curve a
+// second time in one that draws to the screen (SMAA off).
+function toneAtEnd(renderer, passes) {
+  passes.forEach(({ material, uniforms }) => {
+    material.toneMapped = false;
+    Object.defineProperty(uniforms.toneMappingExposure, 'value', {
+      get: () => renderer.toneMappingExposure,
+    });
+  });
+}
+
+// After the sRGB step (`encoders`, one per frame) only SMAA reads the
+// picture: it waits in a target with no depth buffer instead of the
+// composer's second one, which carried a depth nobody reads. Half-float
+// still, so SMAA finds the same edges (an 8-bit one saves ~1 ms more at
+// 2560×1600 on an M1 but flips a few hundred edge pixels). The buffers no
+// longer swap: readBuffer stays the scene's, and SMAA, always last, reads
+// writeBuffer.
+function displayTarget(THREE, composer, encoders, smaaPass) {
+  const scene = composer.renderTarget1;
+  const display = new THREE.WebGLRenderTarget(scene.width, scene.height, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.HalfFloatType,
+    depthBuffer: false,
+  });
+  composer.renderTarget2.dispose();
+  composer.renderTarget2 = display;
+  composer.readBuffer = scene;
+  composer.writeBuffer = display;
+  [...encoders, smaaPass].forEach((pass) => {
+    pass.needsSwap = false;
+  });
+  smaaPass.render = (renderer, writeBuffer) =>
+    THREE.SMAAPass.prototype.render.call(
+      smaaPass,
+      renderer,
+      writeBuffer,
+      writeBuffer
+    );
+}
+
+/**
+ * The post chain: `scene` through `camera` in linear HDR, then `overlay`
+ * ({ scene, camera }: the menu's hull) over it in the same target, its depth
+ * its own, so it is bloomed, tone-mapped and encoded as the world is; the
+ * bloom (folded into the end step, unused mips black: Renderer3D's
+ * setBloomMips), the impact pass or the plain output (tone curve and sRGB),
+ * SMAA on 8-bit edges. Sized `width` × `height` drawing-buffer pixels
+ * (composer.setSize takes the same), whatever the renderer's pixel ratio.
+ * Which passes run is the caller's: bloomPass, impactPass and smaaPass
+ * `enabled`; the output pass runs when the impact pass does not.
+ */
+export function buildPostChain(
+  THREE,
+  renderer,
+  { scene, camera, width, height, overlay = null }
+) {
+  const target = new THREE.WebGLRenderTarget(width, height, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    type: THREE.HalfFloatType,
+  });
+  const composer = new THREE.EffectComposer(renderer, target);
+  composer.setPixelRatio(1);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+  if (overlay) {
+    const overlayPass = new THREE.RenderPass(overlay.scene, overlay.camera);
+    overlayPass.clear = false;
+    overlayPass.clearDepth = true;
+    composer.addPass(overlayPass);
+  }
+  const bloomPass = new THREE.UnrealBloomPass(
+    new THREE.Vector2(width, height),
+    BLOOM.strength,
+    BLOOM.radius,
+    BLOOM.threshold
+  );
+  bloomPass.blackMip = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  bloomPass.blackMip.needsUpdate = true;
+  composer.addPass(bloomPass);
+  const impactPass = createImpactPass(THREE);
+  composer.addPass(impactPass);
+  // the impact pass ends in the sRGB step: one of the two runs, never both
+  const outputPass = new THREE.ShaderPass(OUTPUT_SHADER);
+  Object.defineProperty(outputPass, 'enabled', {
+    get: () => !impactPass.enabled,
+  });
+  composer.addPass(outputPass);
+  foldBloom(bloomPass, [impactPass, outputPass]);
+  toneAtEnd(renderer, [impactPass, outputPass]);
+  const smaaPass = new THREE.SMAAPass();
+  // its weights read only the edges' red and green: two bytes a pixel, not
+  // four (8-bit as in r128; three makes the target half-float since r158)
+  smaaPass._edgesRT.texture.type = THREE.UnsignedByteType;
+  smaaPass._edgesRT.texture.format = THREE.RGFormat;
+  smaaPass._edgesRT.texture.internalFormat = 'RG8';
+  composer.addPass(smaaPass);
+  displayTarget(THREE, composer, [impactPass, outputPass], smaaPass);
+  composer.setSize(width, height);
+  return { composer, bloomPass, impactPass, smaaPass };
+}

@@ -61,7 +61,8 @@ import {
 } from './overlayMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { setRimLight } from './rimLight.js';
-import { BLOOM, FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
+import { BLOOM } from './renderSetup.js';
+import { FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
