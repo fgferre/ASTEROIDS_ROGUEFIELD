@@ -9,6 +9,7 @@
 // WebGL side is created on the first render().
 
 import { BaseSystem } from '../../core/BaseSystem.js';
+import { poolLife } from '../../core/ObjectPool.js';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 import {
   CAMERA_ZOOM,
@@ -152,8 +153,8 @@ class Renderer3D extends BaseSystem {
       },
     });
     // Render interpolation (interpolation.js): poses captured per step.
-    // Enemies are read as drawn (poseOf); the other bodies still have their
-    // pose written into them only while a frame is drawn, then restored.
+    // Every body is read as drawn (poseOf) but the ship, which still has its
+    // pose written into it only while a frame is drawn, then restored.
     this.interp = interpolationDisabledByUrl() ? null : new StepInterpolator();
     this.poseOut = { x: 0, y: 0, angle: 0 };
     this.poseAlpha = 1;
@@ -666,9 +667,9 @@ class Renderer3D extends BaseSystem {
   }
 
   // Every entity drawn at an interpolated pose: visit(pos, angleHolder,
-  // angleKey, id), pos holding x/y; the enemies only with `withEnemies`.
-  visitBodies(visit, withEnemies = true) {
-    const enemies = withEnemies ? this.cachedEnemies?.getActiveEnemies() : null;
+  // angleKey, id), pos holding x/y.
+  visitBodies(visit) {
+    const enemies = this.cachedEnemies?.getActiveEnemies();
     for (let i = 0; i < (enemies?.length ?? 0); i += 1) {
       const e = enemies[i];
       if (e) visit(e, e, 'rotation', e.id);
@@ -685,9 +686,11 @@ class Renderer3D extends BaseSystem {
     ];
     for (let l = 0; l < lists.length; l += 1) {
       const list = lists[l] || [];
+      // pooled (shots, orbs) they have no id: their pool life tells a
+      // reused one's new life from its last, so it starts where it spawned
       for (let i = 0; i < list.length; i += 1) {
         const item = list[i];
-        if (item) visit(item, null, null, item.id);
+        if (item) visit(item, null, null, poolLife(item));
       }
     }
   }
@@ -696,8 +699,10 @@ class Renderer3D extends BaseSystem {
     // alpha 1 is the latest step: the live pose itself
     if (!this.interp || !(alpha < 1)) return;
     this.poseAlpha = alpha;
-    // enemies are read as drawn (poseOf), never written
-    this.visitBodies(this.poseBody, false);
+    // the ship alone is still written (the camera and the HUD read it);
+    // every other body is read as drawn (poseOf), never written
+    const player = this.cachedPlayer;
+    if (player?.position) this.poseBody(player.position, player, 'angle');
   }
 
   restorePoses() {

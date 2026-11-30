@@ -336,16 +336,25 @@ function pushRail(batches, flashes, arc, k, s, railRgb, white) {
 /**
  * One evolved or base lance: body bolt, trail, and an arrowhead once evolved.
  * An Apex adds a wider `outer` ribbon, a white core ribbon and needle, a
- * thicker head, and Motherlode's gold glints along the trail.
+ * thicker head, and Motherlode's gold glints along the trail. `at`: where
+ * the bullet is drawn (poseOf), as for every shot below.
  */
-export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
+export function pushLance(
+  THREE,
+  batches,
+  look,
+  evolved,
+  bullet,
+  at,
+  pushTrail
+) {
   const angle = Math.atan2(bullet.vy || 0, bullet.vx || 1);
   if (look.outer) {
-    pushTrail(bullet, rgbOf(THREE, look.outer), 6 * look.width, 0.45);
+    pushTrail(bullet, at, rgbOf(THREE, look.outer), 6 * look.width, 0.45);
   }
-  pushTrail(bullet, rgbOf(THREE, look.trail), 2.4 * look.width, 1.3);
+  pushTrail(bullet, at, rgbOf(THREE, look.trail), 2.4 * look.width, 1.3);
   if (look.apex) {
-    pushTrail(bullet, rgbOf(THREE, PALETTE.text), 0.9 * look.width, 1.7);
+    pushTrail(bullet, at, rgbOf(THREE, PALETTE.text), 0.9 * look.width, 1.7);
   }
   if (look.sparkle) {
     const rgb = rgbOf(THREE, look.sparkle);
@@ -358,8 +367,8 @@ export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
     }
   }
   batches.lances.push(
-    bullet.x,
-    bullet.y,
+    at.x,
+    at.y,
     LANCE_H,
     angle,
     6.5 * look.headLength,
@@ -372,8 +381,8 @@ export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
   const reach = HEAD_REACH * look.headLength;
   const headWidth =
     HEAD_WIDTH * Math.max(0.8, look.width) * (look.apex ? 1.4 : 1);
-  const hx = bullet.x + Math.cos(angle) * reach;
-  const hy = bullet.y + Math.sin(angle) * reach;
+  const hx = at.x + Math.cos(angle) * reach;
+  const hy = at.y + Math.sin(angle) * reach;
   batches.lances.push(
     hx,
     hy,
@@ -404,15 +413,15 @@ export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
  * A flak bolt: tracer and white-hot core trails, and a slug in the tracer's
  * colour that runs white-hot at its heart, in its weapon's colours.
  */
-export function pushFlakBolt(THREE, batches, bullet, pushTrail) {
+export function pushFlakBolt(THREE, batches, bullet, at, pushTrail) {
   const { colors } = bullet;
   const tracer = rgbOf(THREE, colors.tracer);
   const core = rgbOf(THREE, colors.core);
-  pushTrail(bullet, tracer, FLAK_TRACER_WIDTH, 1.5);
-  pushTrail(bullet, core, FLAK_CORE_WIDTH, 2);
+  pushTrail(bullet, at, tracer, FLAK_TRACER_WIDTH, 1.5);
+  pushTrail(bullet, at, core, FLAK_CORE_WIDTH, 2);
   batches.lances.push(
-    bullet.x,
-    bullet.y,
+    at.x,
+    at.y,
     FLAK_H,
     Math.atan2(bullet.vy || 0, bullet.vx || 1),
     FLAK_HEAD_LENGTH,
@@ -421,15 +430,7 @@ export function pushFlakBolt(THREE, batches, bullet, pushTrail) {
     2,
     SHOT_SHAPES.flak
   );
-  batches.glow.push(
-    bullet.x,
-    FLAK_H + 1,
-    bullet.y,
-    tracer,
-    FLAK_HEAD_GLOW,
-    0.45,
-    1.2
-  );
+  batches.glow.push(at.x, FLAK_H + 1, at.y, tracer, FLAK_HEAD_GLOW, 0.45, 1.2);
 }
 
 /**
@@ -437,25 +438,25 @@ export function pushFlakBolt(THREE, batches, bullet, pushTrail) {
  * in the tracer colour over a hot core, a flame and glow at the tail and a
  * small light at the nose.
  */
-export function pushSeeker(THREE, batches, bullet, pushTrail) {
+export function pushSeeker(THREE, batches, bullet, at, pushTrail) {
   const { colors } = bullet;
   const tracer = rgbOf(THREE, colors.tracer);
   const core = rgbOf(THREE, colors.core);
-  pushTrail(bullet, tracer, 2.2, 0.45);
-  pushTrail(bullet, core, 0.7, 1.1);
+  pushTrail(bullet, at, tracer, 2.2, 0.45);
+  pushTrail(bullet, at, core, 0.7, 1.1);
   const angle = Math.atan2(bullet.vy || 0, bullet.vx || 1);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   batches.bodies.casing(
-    bullet.x,
-    bullet.y,
+    at.x,
+    at.y,
     SEEKER_H,
     angle,
     SEEKER_LENGTH,
     SEEKER_WIDTH
   );
-  const tx = bullet.x - cos * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
-  const ty = bullet.y - sin * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
+  const tx = at.x - cos * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
+  const ty = at.y - sin * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
   batches.lances.push(
     tx,
     ty,
@@ -468,8 +469,8 @@ export function pushSeeker(THREE, batches, bullet, pushTrail) {
     SHOT_SHAPES.bolt
   );
   batches.glow.push(tx, SEEKER_H, ty, core, SEEKER_GLOW, 0.4, 1.2);
-  const nx = bullet.x + cos * SEEKER_LENGTH;
-  const ny = bullet.y + sin * SEEKER_LENGTH;
+  const nx = at.x + cos * SEEKER_LENGTH;
+  const ny = at.y + sin * SEEKER_LENGTH;
   batches.glow.push(nx, SEEKER_H + 0.5, ny, rgbOf(THREE, colors.burst), 2, 0.8);
 }
 

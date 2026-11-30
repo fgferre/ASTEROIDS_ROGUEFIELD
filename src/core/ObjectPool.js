@@ -1,4 +1,18 @@
 import { IS_DEV } from './env.js';
+
+// Which life of a pooled object this is: the pool's acquire count when it
+// was handed out. The renderer's interpolation (core/interpolation.js) tells
+// by it an object reused within one step from its last life, which would
+// otherwise be drawn sliding from where that life ended. Kept beside the
+// objects, never on them: nothing of the simulation's state gains a field
+// (the Retry's state walk refuses a key it cannot read).
+const lives = new WeakMap();
+
+/** The life `object` is on (undefined for one no pool handed out). */
+export function poolLife(object) {
+  return lives.get(object);
+}
+
 /**
  * Generic Object Pool for managing object lifecycle and reducing garbage collection.
  *
@@ -99,6 +113,7 @@ export class ObjectPool {
     this.totalAcquired++;
     if (typeof obj === 'object' && obj !== null) {
       this.objectUsage.add(obj);
+      lives.set(obj, this.totalAcquired);
     }
 
     return obj;

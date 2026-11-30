@@ -2,6 +2,7 @@
 // combat/fanForms.js): Grapeshot's glance lines, Kindling's flames, and the
 // Scrap Rounds shard, drawn into Renderer3D's shared batches.
 
+import { poseOf } from '../../core/interpolation.js';
 import { SHOT_SHAPES, glint, rgbOf } from './batches.js';
 
 const ARC_H = 8; // as weaponMirror's arcs
@@ -60,6 +61,7 @@ export function mirrorKindled(THREE, kindled, batches, time) {
     const { enemy } = k;
     if (enemy.destroyed || enemy.id !== k.id) return;
     const r = enemy.radius || 10;
+    const at = poseOf(enemy);
     for (let i = 0; i < KINDLE_TONGUES; i += 1) {
       const clock = time * KINDLE_RATE + glint(k.seed, i);
       const p = clock % 1;
@@ -70,8 +72,8 @@ export function mirrorKindled(THREE, kindled, batches, time) {
       pushFlame(
         THREE,
         batches,
-        enemy.x + ux * r * 0.8,
-        enemy.y + uy * r * 0.8,
+        at.x + ux * r * 0.8,
+        at.y + uy * r * 0.8,
         ux,
         uy,
         r * (0.4 + 0.8 * grow),
@@ -82,9 +84,9 @@ export function mirrorKindled(THREE, kindled, batches, time) {
     }
     const drift = (time * 0.7 + glint(k.seed, 9)) % 1;
     batches.smoke.push(
-      enemy.x + r * 0.6 * drift,
+      at.x + r * 0.6 * drift,
       ARC_H + 4 + drift * 6,
-      enemy.y - r * 0.8 * drift,
+      at.y - r * 0.8 * drift,
       KINDLE_SOOT,
       r * (1.1 + drift),
       0.35 * (1 - drift)
@@ -102,11 +104,12 @@ export function pushBurningPiece(THREE, batches, flung, ux, uy, k) {
   const r = enemy.radius || 8;
   const length = r * (1 + 2.5 * k);
   const wave = glint(flung.seed, Math.floor(flung.age * 12));
+  const at = poseOf(enemy);
   pushFlame(
     THREE,
     batches,
-    enemy.x - ux * r * 0.5,
-    enemy.y - uy * r * 0.5,
+    at.x - ux * r * 0.5,
+    at.y - uy * r * 0.5,
     -ux,
     -uy,
     length,
@@ -115,9 +118,9 @@ export function pushBurningPiece(THREE, batches, flung, ux, uy, k) {
     wave
   );
   batches.smoke.push(
-    enemy.x - ux * (r + length),
+    at.x - ux * (r + length),
     ARC_H + 3,
-    enemy.y - uy * (r + length),
+    at.y - uy * (r + length),
     KINDLE_SOOT,
     r * 1.4,
     0.3 * k
@@ -174,12 +177,15 @@ function pushScrapBody(THREE, batches, x, y, heading, age) {
   }
 }
 
-/** A Scrap Rounds shard in flight (a flak bolt of a `scrap` volley). */
-export function pushScrap(THREE, batches, bullet, pushTrail) {
-  pushTrail(bullet, rgbOf(THREE, SCRAP_HOT), 1.1, 0.6);
+/**
+ * A Scrap Rounds shard in flight (a flak bolt of a `scrap` volley), drawn
+ * at `at` (poseOf).
+ */
+export function pushScrap(THREE, batches, bullet, at, pushTrail) {
+  pushTrail(bullet, at, rgbOf(THREE, SCRAP_HOT), 1.1, 0.6);
   const age = bullet.scrapAge + bullet.maxLife - bullet.life;
   const heading = Math.atan2(bullet.vy || 0, bullet.vx || 1);
-  pushScrapBody(THREE, batches, bullet.x, bullet.y, heading, age);
+  pushScrapBody(THREE, batches, at.x, at.y, heading, age);
 }
 
 /** The scrap a kill threw, tumbling before it fires (fanForms' `scraps`). */

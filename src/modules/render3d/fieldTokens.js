@@ -243,13 +243,16 @@ export class OrbCrystals extends InstanceBatch {
     return seed;
   }
 
-  /** One orb of `tier` and drawn size `size`, `age` s old, in `rgb`. */
-  pushOrb(orb, tier, size, age, rgb) {
+  /**
+   * One orb, drawn at `at` (poseOf), of `tier` and drawn size `size`, `age`
+   * s old, in `rgb`.
+   */
+  pushOrb(orb, at, tier, size, age, rgb) {
     const seed = this.seedOf(orb);
     const t = Math.min(6, Math.max(1, tier));
     const i = this.pushPose(
-      orb.x,
-      orb.y,
+      at.x,
+      at.y,
       orbHeight(size) + ORB_LOOK.bob * Math.sin(age * 2.1 + seed),
       age * ORB_LOOK.spin + seed,
       ORB_LOOK.tilt * Math.sin(age * 0.9 + seed),

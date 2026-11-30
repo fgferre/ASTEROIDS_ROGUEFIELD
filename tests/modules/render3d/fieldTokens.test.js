@@ -15,8 +15,8 @@ describe('OrbCrystals', () => {
       new THREE.Vector3(0, 1, 0)
     );
     crystals.begin();
-    crystals.pushOrb({ x: 100, y: 100 }, 1, 8, 0, GOLD);
-    crystals.pushOrb({ x: 200, y: 100 }, 6, 16, 0, GOLD);
+    crystals.pushOrb({}, { x: 100, y: 100 }, 1, 8, 0, GOLD);
+    crystals.pushOrb({}, { x: 200, y: 100 }, 6, 16, 0, GOLD);
     crystals.end();
 
     const { mesh } = crystals;

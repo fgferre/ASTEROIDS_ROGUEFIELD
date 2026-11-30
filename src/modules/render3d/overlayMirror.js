@@ -42,13 +42,15 @@ const MAGNET_RING_FADE = 1.5;
 const MAGNET_RING_GAIN = 0.25;
 
 // How strongly the pull ring shows: full while an uncollected orb is inside
-// the pull radius, none once the nearest is MAGNET_RING_FADE radii away.
+// the pull radius (as drawn), none once the nearest is MAGNET_RING_FADE
+// radii away.
 export function magnetRingGain(orbs, px, py, radius) {
   let nearest = Infinity;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i];
     if (orb && !orb.collected) {
-      nearest = Math.min(nearest, Math.hypot(orb.x - px, orb.y - py));
+      const at = poseOf(orb);
+      nearest = Math.min(nearest, Math.hypot(at.x - px, at.y - py));
     }
   }
   const away = (nearest / radius - 1) / (MAGNET_RING_FADE - 1);

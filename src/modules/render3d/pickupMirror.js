@@ -1,8 +1,10 @@
-// Mirrors PickupSystem tokens as machined pucks (fieldTokens.js), instanced
-// per kind: a satin body and its light (rim, glyph, hover lens) in the
-// pickup colour, which pulses and goes dark in the blink steps of the last
-// seconds. Each token hovers and rocks a little. At most POOL drawn. Chests
-// come in the same list and are chestMirror.js's.
+// Mirrors PickupSystem's pickups as machined pucks (fieldTokens.js), each
+// where it is drawn (poseOf), instanced per kind: a satin body and its light
+// (rim, glyph, hover lens) in the pickup colour, which pulses and goes dark
+// in the blink steps of the last seconds. Each token hovers and rocks a
+// little. At most POOL drawn. Chests are chestMirror.js's.
+
+import { poseOf } from '../../core/interpolation.js';
 
 import { PICKUP_KINDS, PICKUP_TOKEN } from '../../data/pickups.js';
 import { rgbOf } from './batches.js';
@@ -63,7 +65,8 @@ export class PickupMirror {
       const yaw = 0.3 * Math.sin(p.age * 0.9 + i);
       const pitch = 0.1 * Math.sin(p.age * 1.7 + i);
       const roll = 0.1 * Math.cos(p.age * 1.3 + i);
-      view.body.pushPose(p.x, p.y, h, yaw, pitch, roll, radius, WHITE, 1);
+      const { x, y } = poseOf(p);
+      view.body.pushPose(x, y, h, yaw, pitch, roll, radius, WHITE, 1);
       const blinking =
         p.lifetime - p.age < PICKUP_TOKEN.blinkTime &&
         Math.floor(p.age / BLINK_WINDOW) % 2 === 1;
@@ -72,7 +75,7 @@ export class PickupMirror {
       const gain = blinking
         ? BLINK_GAIN
         : (LIGHT_LUMA / luma) * (1 + 0.15 * Math.sin(p.age * 5 + i));
-      view.light.pushPose(p.x, p.y, h, yaw, pitch, roll, radius, rgb, gain);
+      view.light.pushPose(x, y, h, yaw, pitch, roll, radius, rgb, gain);
     }
     views.forEach((view) => {
       view.body.end();
