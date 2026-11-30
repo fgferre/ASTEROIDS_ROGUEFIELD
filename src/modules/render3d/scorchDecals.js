@@ -44,7 +44,8 @@ const HITS_PER_FRAME = 6;
 const WHITE_HOT = [2.9, 2.35, 1.5];
 const TINT_MIX = 0.75;
 
-import { sceneX, sceneZ } from './batches.js';
+import { fieldX, fieldY, sceneX, sceneZ } from './batches.js';
+import { onScreen } from './drawnView.js';
 
 const DECAL_VERTEX = `
 attribute float aFade;
@@ -335,9 +336,23 @@ export class ScorchDecals {
         this.count -= 1;
         continue;
       }
+      // its machine culled off screen (EnemyMirror.cull): kept, not drawn
+      if (slot.view.culled) continue;
       const { object } = slot.view;
       object.updateMatrixWorld();
       this.world.multiplyMatrices(object.matrixWorld, slot.local);
+      // a mark off screen with its rock is kept, not drawn (drawnView.js):
+      // its place and its size (the matrix's scale) say where it shows
+      const w = this.world.elements;
+      if (
+        !onScreen(
+          fieldX(w[12]),
+          fieldY(w[14]),
+          Math.hypot(w[0], w[1], w[2]),
+          w[13]
+        )
+      )
+        continue;
       this.mesh.setMatrixAt(n, this.world);
       const t = slot.age / DECAL_LIFE;
       this.fade.array[n] = 1 - t * t;

@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawPoses, poseOf } from '../../../src/core/interpolation.js';
 import { PALETTE } from '../../../src/data/constants/palette.js';
 import {
-  HALF_H,
-  HALF_W,
   colorOf,
+  sceneX,
+  sceneZ,
 } from '../../../src/modules/render3d/batches.js';
 import {
   EnemyMirror,
@@ -210,9 +210,9 @@ describe('EnemyMirror draws the mites instanced', () => {
     const { body } = instancedOf(scene, bodyOf(hit).geometry);
     const pose = poseOf(mites[1]);
     const drawn = at(body, 1);
-    expect(drawn.x).toBeGreaterThan(pose.x - HALF_W);
-    expect(drawn.x).toBeLessThan(pose.x - HALF_W + 2.2);
-    expect(drawn.z).toBeCloseTo(pose.y - HALF_H, 6);
+    expect(drawn.x).toBeGreaterThan(sceneX(pose.x));
+    expect(drawn.x).toBeLessThan(sceneX(pose.x) + 2.2);
+    expect(drawn.z).toBeCloseTo(sceneZ(pose.y), 6);
     expect(pose.x).toBe(mites[1].x - 12);
     const instance = body.instanceMatrix.array.slice(16, 32);
     bodyOf(hit).matrixWorld.elements.forEach((e, i) =>

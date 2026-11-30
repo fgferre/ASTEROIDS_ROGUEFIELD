@@ -10,6 +10,7 @@
 import { PALETTE } from '../../data/constants/palette.js';
 import { CHEST } from '../../data/pickups.js';
 import { sceneX, sceneZ, colorOf, rgbOf } from './batches.js';
+import { onScreen } from './drawnView.js';
 import { SHINE } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
 import { addRimLight } from './rimLight.js';
@@ -201,9 +202,13 @@ export class ChestMirror {
     for (let i = 0; i < pickups.length && n < POOL; i += 1) {
       const chest = pickups[i];
       if (chest.kind !== 'chest') continue;
+      const r = chest.radius;
+      // off screen with its halo (up to 5.2 × its size, pulsing) and its
+      // beam (BEAM_HEIGHT × its size, standing up), not drawn (drawnView.js)
+      if (!onScreen(chest.x, chest.y, r * 6.2, r * BEAM_HEIGHT + HOVER))
+        continue;
       const view = this.views[n];
       n += 1;
-      const r = chest.radius;
       const live = 1 - chest.fade;
       const beat = chest.claimed ? 7 : 2.2;
       const pulse = 1 + 0.18 * Math.sin(chest.age * beat + i);

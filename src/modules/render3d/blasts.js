@@ -8,6 +8,7 @@
 // (SPARK_KIND.blast); the light it throws on the hulls round it, FlashLights'.
 
 import { sceneX, sceneZ } from './batches.js';
+import { onScreen } from './drawnView.js';
 
 // proposta 17/11 (efeito/impacto, lote 4): pool, height, and per look the
 // quad's half size (× the burst radius), the fire's time, the whole life
@@ -189,6 +190,8 @@ export class Blasts {
         slot.look = null;
         continue;
       }
+      // aged all the same; off screen, not drawn (drawnView.js)
+      if (!onScreen(slot.x, slot.y, slot.size, BLAST_HEIGHT)) continue;
       this.position.set(sceneX(slot.x), BLAST_HEIGHT, sceneZ(slot.y));
       this.scale.set(slot.size, slot.size, slot.size);
       this.matrix.compose(this.position, camera.quaternion, this.scale);

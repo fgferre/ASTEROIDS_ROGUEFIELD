@@ -3,8 +3,9 @@
 // live rocks' poses and looks as per-instance attributes the rock shader
 // reads (enemyMirror.js). A mesh with no rock this frame is hidden, so it
 // costs no draw call, in the main pass or the shadow pass. A full mesh
-// doubles its buffers in place (still one draw): a live rock is never left
-// undrawn, since an unseen rock still hits.
+// doubles its buffers in place (still one draw): a live rock on screen is
+// never left undrawn, since an unseen rock still hits; one off screen with
+// its shadow is not pushed at all (rocks.js, drawnView.js).
 
 import { doubled } from './growBuffer.js';
 

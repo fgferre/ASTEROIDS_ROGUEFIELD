@@ -34,6 +34,7 @@ import { PALETTE } from '../../data/constants/palette.js';
 import { ENDING_SECTOR } from '../../data/story.js';
 import { sceneX, sceneZ } from './batches.js';
 import { CameraRig } from './cameraRig.js';
+import { setDrawnView } from './drawnView.js';
 import { EndingScene, isRevelationBeat } from './endingScene.js';
 import { markShadowCasters } from './enemyMirror.js';
 import {
@@ -788,6 +789,8 @@ class Renderer3D extends BaseSystem {
     travel?.frame(t.camera, t.height);
     story?.frame(t.camera, sceneTime);
     this.ending?.frame(t.camera);
+    // what the camera as posed sees: the mirrors skip the rest (drawnView.js)
+    setDrawnView(t.camera, t.keyDir);
     // The ambient field spawns around the view: drawn dust from a fork
     // nothing else rolls, kept out of the determinism suites (Particles.js),
     // so feeding it the view as drawn moves no simulation state.

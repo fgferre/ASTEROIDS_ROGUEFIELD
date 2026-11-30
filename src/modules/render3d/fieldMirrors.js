@@ -8,6 +8,7 @@ import { PALETTE, withAlpha } from '../../data/constants/palette.js';
 import { getOrbConfig } from '../xp/orbClasses.js';
 import { sceneX, sceneZ, SHOT_SHAPES, rgbOf } from './batches.js';
 import { smoothstep } from './cameraRig.js';
+import { onScreen } from './drawnView.js';
 import { HEART_HEIGHT, orbHeight } from './fieldTokens.js';
 import {
   mirrorWeaponEffects,
@@ -44,6 +45,10 @@ const ORB_STREAK = {
 // proposta 20/10: a fused orb is born `scale` bigger and eases back to its
 // size over `seconds`.
 const FUSION_POP = { scale: 0.35, seconds: 0.3 };
+// What a shot's body and glow reach past its point, past its trail (an
+// evolved lance's head and needle sit 7 × 1.7 ahead, its glow 9 across):
+// the trail itself is measured shot by shot (shotOnScreen).
+const SHOT_REACH = 24;
 
 // The shots, orbs and hearts as drawn (poseOf), each read once into this
 // one place: the push helpers take it beside the body.
@@ -61,6 +66,7 @@ export function mirrorProjectiles(t, combat) {
     const b = bullets[i];
     if (!b || b.hit) continue;
     poseOf(b, at);
+    if (!shotOnScreen(b, at)) continue;
     if (b.kind === 'flak' && b.volley?.scrap)
       pushScrap(t.THREE, t, b, at, trail);
     else if (b.kind === 'flak') pushFlakBolt(t.THREE, t, b, at, trail);
@@ -74,9 +80,10 @@ export function mirrorProjectiles(t, combat) {
   for (let i = 0; i < enemyBullets.length; i += 1) {
     const b = enemyBullets[i];
     if (!b || b.hit) continue;
+    poseOf(b, at);
+    if (!shotOnScreen(b, at)) continue;
     const rgb = b.color ? rgbOf(t.THREE, b.color) : t.threatRgb;
     const r = b.radius || 4;
-    poseOf(b, at);
     pushTrail(t, b, at, rgb, r * 1.2, 1.2);
     lances.push(
       at.x,
@@ -90,6 +97,19 @@ export function mirrorProjectiles(t, combat) {
       SHOT_SHAPES.dart
     );
   }
+}
+
+// A shot is kept while any of it may show: the circle around its drawn
+// point and the oldest point of its trail, so a trail still crossing the
+// view behind a shot that has left it is drawn.
+function shotOnScreen(bullet, head) {
+  const tail = bullet.trail?.[0] || head;
+  const half = Math.hypot(head.x - tail.x, head.y - tail.y) / 2;
+  return onScreen(
+    (head.x + tail.x) / 2,
+    (head.y + tail.y) / 2,
+    half + SHOT_REACH
+  );
 }
 
 // `head`: where the bullet is drawn, the trail's last point.
@@ -125,6 +145,8 @@ export function mirrorPickups(t, time, xpOrbs, healthHearts, pickups) {
     const pulse = 1 + 0.18 * Math.sin(age * 4 + i * 0.7);
     const h = orbHeight(base);
     poseOf(orb, at);
+    // its glow (1.6 × its size, pulsing) and its streak (ORB_STREAK)
+    if (!onScreen(at.x, at.y, base * 2 + ORB_STREAK.maxLength, h)) continue;
     t.glow.push(at.x, h, at.y, rgb, base * 1.6 * pulse, 0.45, 1);
     t.orbCrystals.pushOrb(orb, at, tier, base, age, rgb);
     pushOrbStreak(t, orb, at, h, base, rgb);
@@ -141,6 +163,8 @@ export function mirrorPickups(t, time, xpOrbs, healthHearts, pickups) {
     const r = heart.radius || 14;
     const h = HEART_HEIGHT;
     poseOf(heart, at);
+    // its glow, 1.9 × its radius, pulsing
+    if (!onScreen(at.x, at.y, r * 2.2, h)) continue;
     t.glow.push(at.x, h, at.y, t.statusRgb, r * 1.9 * pulse, 0.5, 1);
     t.heartTokens.pushHeart(at.x, at.y, r, phase, t.statusRgb);
   }

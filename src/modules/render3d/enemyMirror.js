@@ -23,8 +23,9 @@ import { PALETTE } from '../../data/constants/palette.js';
 import { ELITE_AFFIXES } from '../../data/enemies/affixes.js';
 import { getContent, listContent } from '../../content/registry.js';
 import { HERALD_KINDS } from '../../data/enemies/herald.js';
-import { HALF_H, HALF_W, colorOf } from './batches.js';
+import { colorOf, fieldX, fieldY, sceneX, sceneZ } from './batches.js';
 import { DISSOLVE_SECONDS, DissolvePool } from './dissolve.js';
+import { onScreen, shadowReach } from './drawnView.js';
 import { shown } from './fracture.js';
 import { BIG_MACHINE_RADIUS } from '../effects/EnemyEffects.js';
 import { createAffixViews } from './enemies/affixes.js';
@@ -116,6 +117,10 @@ export { VARIANT_LOOKS };
 // chosen cast through one shadow-only mesh per part (instancedMachines.js).
 export const SHADOW_RADIUS = 520;
 export const SHADOW_CASTERS = 24;
+// How far a machine's build reaches past its radius (its scale), wings and
+// fins included, generously: what decides whether a machine off screen still
+// shows, or casts into view (culled).
+const MACHINE_BOUND = 2;
 // Dense Fog's strength and reach (enemies/rockShader.js).
 export {
   FOG_DIM,
@@ -829,6 +834,8 @@ export class EnemyMirror {
   // distances in arrival order), so the frame sorts nothing new.
   considerCaster(view) {
     if (!view?.casters?.length) return;
+    // culled: its shadow falls nowhere in view (cull)
+    if (view.culled) return;
     const { position } = view.object;
     const d = Math.hypot(position.x - this.shadowX, position.z - this.shadowZ);
     view.shadowDistance = d;
@@ -895,7 +902,7 @@ export class EnemyMirror {
       view.radius = enemy.radius || 12;
       const { object } = view;
       const at = poseOf(enemy);
-      object.position.set(at.x - HALF_W, 0, at.y - HALF_H);
+      object.position.set(sceneX(at.x), 0, sceneZ(at.y));
       const flash = enemy.getHitFlash();
       if (kind === 'asteroid') {
         this.rockViews.updateRock(view, enemy, time, flash);
@@ -906,7 +913,10 @@ export class EnemyMirror {
         warden = view;
       } else if (kind.startsWith('herald')) {
         this.heraldViews.updateHerald(view, enemy, time, flash);
-      } else this.updateMachine(view, enemy, time, flash);
+      } else {
+        this.updateMachine(view, enemy, time, flash);
+        this.cull(view, enemy, at);
+      }
     }
 
     this.sparks = sparks;
@@ -916,6 +926,18 @@ export class EnemyMirror {
     this.rocks.end();
     this.packBatches();
     return warden;
+  }
+
+  // A machine off screen with its shadow (drawnView.js) is not drawn (no
+  // instance, outline or glow; a classic view hidden), but still posed every
+  // frame: back in view it is drawn where it is at once. Never culled: an
+  // Elite with affixes (its affix parts copy its hull's matrix, which a
+  // hidden view leaves as it was), bosses and Heralds (few, large, wide).
+  cull(view, enemy, at) {
+    const r = view.radius * MACHINE_BOUND;
+    view.culled =
+      !enemy.affixes?.length && !onScreen(at.x, at.y, r + shadowReach(r), r);
+    view.object.visible = view.instance || !view.culled;
   }
 
   // update, one view: one the simulation no longer has dies (killed),
@@ -954,6 +976,7 @@ export class EnemyMirror {
   packLive(view) {
     const { rims, glows, instance } = view;
     if (!instance && !rims?.length && !glows?.length) return;
+    if (view.culled) return;
     view.object.updateMatrixWorld();
     if (instance) this.instances.push(view);
     for (let i = 0; i < rims.length; i += 1) {
@@ -1009,6 +1032,13 @@ export class EnemyMirror {
   // breaks have their own pieces: only its final death bursts, bigger, lit.
   die(key, view) {
     this.views.delete(key);
+    // one culled off screen burns all the same, where it is (cull), its
+    // matrix taken now (a culled view's was left as it went)
+    if (view.culled) {
+      view.culled = false;
+      view.object.visible = true;
+      view.object.updateMatrixWorld();
+    }
     // an instanced machine burns as a classic view, where its proxy stands
     if (view.instance) this.setInstanced(view, false);
     if (view.kind === 'asteroid') {
@@ -1028,8 +1058,8 @@ export class EnemyMirror {
     else this.dissolve.start(view, accent, view.radius, null);
     view.shotX = 0;
     view.shotY = 0;
-    const x = view.object.position.x + HALF_W;
-    const y = view.object.position.z + HALF_H;
+    const x = fieldX(view.object.position.x);
+    const y = fieldY(view.object.position.z);
     if (view.kind.startsWith('boss')) {
       this.bursts.spawn(x, y, view.radius, accent, WARDEN_BURST);
       this.bursts.flash(x, y, accent);
@@ -1125,6 +1155,7 @@ export class EnemyMirror {
 
   release(key, view) {
     view.object.visible = false;
+    view.culled = false;
     if (view.phased) this.machineViews.phaseShade(view, 0);
     if (view.telegraph) view.telegraph.group.visible = false;
     if (view.affix) view.affix.group.visible = false;

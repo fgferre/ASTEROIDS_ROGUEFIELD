@@ -23,8 +23,8 @@
 // (its affix parts are its own meshes, and Swift's ghosts copy its hull).
 //
 // The instances spread over the whole field, so their bounds are never
-// right: they are not culled (frustumCulled false, as the rocks); culling
-// comes with the large fields (PLAN.md §4).
+// right: three does not cull them (frustumCulled false, as the rocks); the
+// mirror leaves a machine off screen out of them (EnemyMirror.cull).
 
 import { shown } from './fracture.js';
 import { doubled } from './growBuffer.js';

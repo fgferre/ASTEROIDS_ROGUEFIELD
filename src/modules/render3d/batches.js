@@ -2,6 +2,7 @@
 // one draw call per batch, buffers allocated once and refilled every frame.
 
 import { field } from '../../core/field.js';
+import { onScreen } from './drawnView.js';
 
 // The one mapping from the field to the scene: field (x, y) → world
 // (x − halfWidth, h, y − halfHeight), the scene's origin on the field's
@@ -12,12 +13,6 @@ export const sceneZ = (y) => y - field.halfHeight;
 // And back: world (x, z) → field (x, y).
 export const fieldX = (x) => x + field.halfWidth;
 export const fieldY = (z) => z + field.halfHeight;
-
-// Frozen at import, for enemyMirror.js and enemies/machines.js only, which
-// another front is rewriting now: they move to sceneX/sceneZ next, and these
-// two go.
-export const HALF_W = field.halfWidth;
-export const HALF_H = field.halfHeight;
 
 // Colors are authored in sRGB (palette, simulation); lighting and blending
 // run in linear, and the composer encodes back to sRGB at the end. Three
@@ -116,6 +111,7 @@ export class PointBatch {
   ) {
     const additive = shape === 'glow';
     this.capacity = capacity;
+    this.attenuate = attenuate;
     this.count = 0;
     this.positions = new Float32Array(capacity * 3);
     this.colors = new Float32Array(capacity * 3);
@@ -158,9 +154,13 @@ export class PointBatch {
     this.count = 0;
   }
 
-  /** Logical position, height `h`, rgb array, size (world units or px). */
+  /**
+   * Logical position, height `h`, rgb array, size (world units or px). A
+   * point sized in world units off screen is skipped (drawnView.js).
+   */
   push(x, h, y, rgb, size, alpha, gain = 1) {
     if (this.count >= this.capacity || alpha <= 0.002 || size <= 0) return;
+    if (this.attenuate && !onScreen(x, y, size, h)) return;
     const i = this.count;
     this.positions[i * 3] = sceneX(x);
     this.positions[i * 3 + 1] = h;
@@ -402,6 +402,8 @@ export class RibbonBatch {
     const dy = hy - ty;
     const len = Math.hypot(dx, dy);
     if (len < 0.01) return;
+    // off screen whole, skipped (drawnView.js)
+    if (!onScreen(tx + dx / 2, ty + dy / 2, len / 2 + width, h)) return;
     const ux = dx / len;
     const uy = dy / len;
     const w = width * 0.5;

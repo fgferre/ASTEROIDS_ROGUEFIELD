@@ -10,6 +10,7 @@
 
 import { createAsteroidGeometry } from './asteroidMesh.js';
 import { sceneX, sceneZ } from './batches.js';
+import { onScreen } from './drawnView.js';
 import { SHINE, takeSceneSky } from './hullModel.js';
 
 // proposta 17/10: pool, shape and motion of the chunks.
@@ -193,7 +194,11 @@ export class DebrisChunks {
     if (!(this.axis.lengthSq() > 0)) this.axis.set(0, 1, 0);
     this.quaternion.setFromAxisAngle(this.axis, spin);
     const height = this.lift(p, seed, age);
-    this.position.set(sceneX(p.x), CHUNK_HEIGHT + r + height, sceneZ(p.y));
+    // its climb read first (lift keeps it per life); off screen at that
+    // height it is skipped (drawnView.js; chunks cast no shadow)
+    const up = CHUNK_HEIGHT + r + height;
+    if (!onScreen(p.x, p.y, r, up)) return;
+    this.position.set(sceneX(p.x), up, sceneZ(p.y));
     // a rock chip flattened a little, like a chip off a surface; a plate is
     // already thin
     if (metal) this.scale.set(r, r, r);

@@ -7,7 +7,8 @@ import { PALETTE } from '../../../data/constants/palette.js';
 import { poseOf } from '../../../core/interpolation.js';
 import { createAsteroidGeometry, createSeededRandom } from '../asteroidMesh.js';
 import { bakeRockMaps } from '../bakedMaps.js';
-import { colorOf } from '../batches.js';
+import { colorOf, fieldX, fieldY } from '../batches.js';
+import { onScreen, shadowReach } from '../drawnView.js';
 import { SHINE } from '../hullModel.js';
 import { SPARK_KIND } from '../hitSparks.js';
 import { RockInstances } from '../rockInstances.js';
@@ -24,6 +25,9 @@ const ROCK_DETAIL = 4;
 // Rock geometry is unit-radius with craters cut in; this keeps the visible
 // silhouette close to the collision radius.
 const ROCK_SCALE = 1.08;
+// What a rock's bumps and stretch reach past that radius, generously: what
+// decides whether it shows (or casts into view) when it is off screen.
+const ROCK_BOUND = 1.5;
 // Amber stays amber up to ~1.4 (above that green clips → yellow); bloom
 // starts at ~1.0 (threshold 0.75).
 const CRACK_GLOW = [0, 0.8, 1.15, 1.4];
@@ -459,7 +463,16 @@ export function createRockViews(kit) {
     g[2] = Math.max(0.035 + stage * 0.012, look.width || 0);
     g[3] = flash * 0.6;
     object.updateMatrixWorld();
-    if (!view.hidden) rocks.push(view);
+    if (!view.hidden && rockOnScreen(object, enemy)) rocks.push(view);
+  }
+
+  // Every rock casts (one draw a mesh), so one off screen is drawn while its
+  // shadow can still fall into view (drawnView.js).
+  function rockOnScreen(object, enemy) {
+    const e = object.matrixWorld.elements;
+    const r = (enemy.radius || 12) * ROCK_SCALE * ROCK_BOUND;
+    const top = Math.max(0, e[13] + r);
+    return onScreen(fieldX(e[12]), fieldY(e[14]), r + shadowReach(top), e[13]);
   }
 
   // A rock a Quarry Maw swallowed (its crushedIn) is crushed in the mouth:

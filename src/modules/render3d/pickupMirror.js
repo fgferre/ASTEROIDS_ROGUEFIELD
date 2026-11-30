@@ -8,6 +8,7 @@ import { poseOf } from '../../core/interpolation.js';
 
 import { PICKUP_KINDS, PICKUP_TOKEN } from '../../data/pickups.js';
 import { rgbOf } from './batches.js';
+import { onScreen } from './drawnView.js';
 import { tokenParts } from './fieldTokens.js';
 import { InstanceBatch } from './glowBatch.js';
 import { SHINE } from './hullModel.js';
@@ -59,13 +60,15 @@ export class PickupMirror {
       const p = pickups[i];
       const view = this.kinds[p.kind];
       if (!view) continue;
-      shown += 1;
       const radius = p.radius || PICKUP_TOKEN.radius;
+      const { x, y } = poseOf(p);
+      // off screen, not drawn and no place in the pool (drawnView.js)
+      if (!onScreen(x, y, radius, HOVER)) continue;
+      shown += 1;
       const h = HOVER + 0.6 * Math.sin(p.age * 2.4 + i);
       const yaw = 0.3 * Math.sin(p.age * 0.9 + i);
       const pitch = 0.1 * Math.sin(p.age * 1.7 + i);
       const roll = 0.1 * Math.cos(p.age * 1.3 + i);
-      const { x, y } = poseOf(p);
       view.body.pushPose(x, y, h, yaw, pitch, roll, radius, WHITE, 1);
       const blinking =
         p.lifetime - p.age < PICKUP_TOKEN.blinkTime &&

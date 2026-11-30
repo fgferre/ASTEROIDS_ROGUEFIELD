@@ -52,7 +52,7 @@ describe('ScorchDecals', () => {
     camera.position.set(50, 600, 170);
     camera.lookAt(rock.position);
     const decals = new ScorchDecals(THREE, rock.parent, camera);
-    // the rock's left edge, logical (world x + HALF_W, z + HALF_H); the
+    // the rock's left edge, logical (fieldX(x), fieldY(z)); the
     // direction given (0, 1) is the old aim, and loses to the contact
     expect(decals.hit(view, 0, 1, 0, { x: 50 - 20 + 400, y: -30 + 300 })).toBe(
       true

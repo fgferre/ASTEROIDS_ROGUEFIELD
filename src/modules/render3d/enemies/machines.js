@@ -15,7 +15,7 @@ import {
 } from '../../../content/enemies/caster.js';
 import { getContent } from '../../../content/registry.js';
 import { createSeededRandom } from '../asteroidMesh.js';
-import { HALF_H, HALF_W, colorOf } from '../batches.js';
+import { colorOf, sceneX, sceneZ } from '../batches.js';
 import { rimLoop } from '../rimBatch.js';
 import { BULWARK_LOOK, HUSK_LOOK, WEAVER_LOOK } from './heavyMachines.js';
 import { ramModel, shadeModel } from './lightMachines.js';
@@ -449,7 +449,6 @@ export function createMachineViews(kit, recipeViews) {
     telegraph.shell.scale.setScalar(CASTER_SHELL_PX);
     const { aim, blast, fill, closing, shell } = telegraph;
     telegraph.group.add(fill, aim, blast, closing, shell);
-    telegraph.group.position.set(-HALF_W, 1, -HALF_H);
     telegraph.group.visible = false;
     kit.scene.add(telegraph.group);
     view.accents.push(shellMaterial);
@@ -467,6 +466,9 @@ export function createMachineViews(kit, recipeViews) {
     const t = view.telegraph;
     t.group.visible = Boolean(aim || shell);
     if (!t.group.visible) return;
+    // its rings sit in field coordinates: the group carries the mapping,
+    // read now (a stage may set the field after the view was made)
+    t.group.position.set(sceneX(0), 1, sceneZ(0));
     const accent = kit.accentOf(view);
     const ring = (mesh, at, radius, opacity) => {
       mesh.visible = Boolean(at);
