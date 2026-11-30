@@ -1,11 +1,14 @@
 // Every machine eye, lens and glowing node in one draw (PLAN.md R8.2): an
 // unlit low-poly sphere instanced per glow, its pose from the glow's anchor
 // and its colour (accent × gain, above 1 to bloom) per instance. Repacked
-// every frame; no glow this frame: hidden, no draw. The file also holds the
-// generic InstanceBatch the field's pickups build on.
+// every frame; no glow this frame: hidden, no draw. A full batch doubles its
+// buffers in place (still one draw), so a horde never loses an eye. The file
+// also holds the generic InstanceBatch the field's pickups build on.
 
 import { HALF_H, HALF_W } from './batches.js';
+import { doubled } from './growBuffer.js';
 
+// the starting size; past it the batch doubles (rare)
 export const GLOW_CAP = 256;
 
 /**
@@ -116,10 +119,22 @@ export class GlowBatch extends InstanceBatch {
 
   /**
    * One glow: `matrix` its anchor's world matrix, `color` linear (may pass
-   * 1), `scale` shrinks it about its centre (a burning view's glows). False
-   * when the batch is full.
+   * 1), `scale` shrinks it about its centre (a burning view's glows). A
+   * full batch grows first.
    */
   push(matrix, color, scale = 1) {
-    return this.pushMatrix(matrix, color, scale);
+    if (this.count >= this.capacity) this.grow();
+    this.pushMatrix(matrix, color, scale);
+  }
+
+  // Doubles the instance buffers (growBuffer.js). The old GL buffers are
+  // freed first (mesh dispose; the renderer re-creates what is still in use
+  // on the next draw). The sphere's own buffers are kept.
+  grow() {
+    const { mesh } = this;
+    mesh.dispose();
+    mesh.instanceMatrix = doubled(mesh.instanceMatrix);
+    mesh.instanceColor = doubled(mesh.instanceColor);
+    this.capacity *= 2;
   }
 }

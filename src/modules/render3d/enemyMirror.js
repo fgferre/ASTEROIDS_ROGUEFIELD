@@ -615,6 +615,12 @@ export class EnemyMirror {
     this.pruneDead = (key) => {
       if (!this.views.has(key)) this.dead.delete(key);
     };
+    // per-frame callbacks made once, so a frame allocates none
+    this.sweepView = (view, key) => this.sweep(view, key);
+    this.considerShadow = (view) => this.considerCaster(view);
+    this.shadowNear = [];
+    this.shadowX = 0;
+    this.shadowZ = 0;
     // Sovereign's fall (PLAN.md 24/11): its view kept whole while the
     // ending holds it (keepFallen, render3d/endingScene.js), out of `views`
     // and of the burns.
@@ -780,33 +786,43 @@ export class EnemyMirror {
    * SHADOW_RADIUS. Call after `update`.
    */
   budgetShadows(x, z) {
-    const near = (this.shadowNear ??= []);
-    near.length = 0;
-    const consider = (view) => {
-      if (!view?.casters?.length) return;
-      const { position } = view.object;
-      view.shadowDistance = Math.hypot(position.x - x, position.z - z);
-      view.casters.forEach((mesh) => (mesh.castShadow = false));
-      // a phased Shade or a breaking machine casts none: the depth pass
-      // ignores the burn's shader
-      if (
-        view.shadowDistance <= SHADOW_RADIUS &&
-        !view.phased &&
-        !view.dissolve?.broken
-      ) {
-        near.push(view);
-      }
-    };
-    this.views.forEach(consider);
-    this.dissolve.slots.forEach((slot) => consider(slot.view));
-    near.sort((a, b) => a.shadowDistance - b.shadowDistance);
+    this.shadowNear.length = 0;
+    this.shadowX = x;
+    this.shadowZ = z;
+    this.views.forEach(this.considerShadow);
+    const { slots } = this.dissolve;
+    for (let i = 0; i < slots.length; i += 1)
+      this.considerShadow(slots[i].view);
+    const near = this.shadowNear;
     let left = SHADOW_CASTERS;
     for (let i = 0; i < near.length && left > 0; i += 1) {
       const { casters } = near[i];
       if (casters.length > left) continue;
-      casters.forEach((mesh) => (mesh.castShadow = true));
+      for (let j = 0; j < casters.length; j += 1) casters[j].castShadow = true;
       left -= casters.length;
     }
+  }
+
+  // budgetShadows, one view: its casters off, and the view kept in
+  // `shadowNear`, nearest first, when it may cast. Inserted in place (equal
+  // distances in arrival order), so the frame sorts nothing new.
+  considerCaster(view) {
+    if (!view?.casters?.length) return;
+    const { position } = view.object;
+    const d = Math.hypot(position.x - this.shadowX, position.z - this.shadowZ);
+    view.shadowDistance = d;
+    const { casters } = view;
+    for (let i = 0; i < casters.length; i += 1) casters[i].castShadow = false;
+    // a phased Shade or a breaking machine casts none: the depth pass
+    // ignores the burn's shader
+    if (d > SHADOW_RADIUS || view.phased || view.dissolve?.broken) return;
+    const near = this.shadowNear;
+    let i = near.length;
+    near.push(view);
+    for (; i > 0 && near[i - 1].shadowDistance > d; i -= 1) {
+      near[i] = near[i - 1];
+    }
+    near[i] = view;
   }
 
   /** Quality preset: baked surface maps on or off (one recompile each). */
@@ -871,20 +887,24 @@ export class EnemyMirror {
       } else this.updateMachine(view, enemy, time, flash);
     }
 
-    this.views.forEach((view, key) => {
-      if (view.stamp !== this.frame) {
-        if (this.dead.delete(key)) this.die(key, view);
-        else if (this.rockViews.crush(view, sparks)) {
-          this.views.delete(key);
-          this.pool(view);
-        } else this.release(key, view);
-      }
-    });
+    this.sparks = sparks;
+    this.views.forEach(this.sweepView);
     if (this.dead.size) this.dead.forEach(this.pruneDead);
     this.rockViews.updateBreaks(dt);
     this.rocks.end();
     this.packBatches();
     return warden;
+  }
+
+  // update, one view: one the simulation no longer has dies (killed),
+  // breaks apart (a crushed rock) or goes back to its pool.
+  sweep(view, key) {
+    if (view.stamp === this.frame) return;
+    if (this.dead.delete(key)) this.die(key, view);
+    else if (this.rockViews.crush(view, this.sparks)) {
+      this.views.delete(key);
+      this.pool(view);
+    } else this.release(key, view);
   }
 
   // The live views' outlines and glows, then the glows of the burning ones,

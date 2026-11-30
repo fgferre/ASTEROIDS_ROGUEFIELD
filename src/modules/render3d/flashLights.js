@@ -119,6 +119,8 @@ export class VeinLights {
       this.lights.push(light);
     }
     this.picked = [];
+    // made once, so a frame allocates no callback
+    this.consider = (view) => this.pick(view);
   }
 
   /**
@@ -127,32 +129,43 @@ export class VeinLights {
    * move a light from rock to rock).
    */
   update(views) {
-    const picked = this.picked;
-    picked.length = 0;
-    const rank = (view) => view.look.veinGlow * view.radius;
-    if (this.enabled) {
-      for (const view of views.values()) {
-        if (!view.look?.vein || view.look.veinLight === false) continue;
-        if (view.hidden || !view.object.visible) continue;
-        if (picked.length === VEIN_COUNT) {
-          if (rank(view) <= rank(picked[VEIN_COUNT - 1])) continue;
-          picked.pop();
-        }
-        picked.push(view);
-        picked.sort((a, b) => rank(b) - rank(a));
-      }
-    }
-    this.lights.forEach((light, i) => {
-      const view = picked[i];
+    this.picked.length = 0;
+    if (this.enabled) views.forEach(this.consider);
+    for (let i = 0; i < this.lights.length; i += 1) {
+      const light = this.lights[i];
+      const view = this.picked[i];
       if (!view) {
         light.intensity = 0;
-        return;
+        continue;
       }
       const { position } = view.object;
       light.color.copy(view.rock.vein);
       light.position.set(position.x, view.radius * VEIN_RISE, position.z);
       light.distance = view.radius * VEIN_REACH;
       light.intensity = pointStrength(light, VEIN_PEAK * view.rock.glow[0]);
-    });
+    }
   }
+
+  // update, one view: kept in `picked` (brightest first, equal ranks in
+  // arrival order) when it outranks the dimmest, inserted in place.
+  pick(view) {
+    if (!view.look?.vein || view.look.veinLight === false) return;
+    if (view.hidden || !view.object.visible) return;
+    const picked = this.picked;
+    const rank = veinRank(view);
+    if (picked.length === VEIN_COUNT) {
+      if (rank <= veinRank(picked[VEIN_COUNT - 1])) return;
+      picked.pop();
+    }
+    let i = picked.length;
+    picked.push(view);
+    for (; i > 0 && veinRank(picked[i - 1]) < rank; i -= 1) {
+      picked[i] = picked[i - 1];
+    }
+    picked[i] = view;
+  }
+}
+
+function veinRank(view) {
+  return view.look.veinGlow * view.radius;
 }

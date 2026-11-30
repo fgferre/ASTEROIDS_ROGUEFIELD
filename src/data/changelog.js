@@ -39,6 +39,7 @@ export const NEXT = {
     "The menu's rocks take their surface relief from the game's own bake: the menu used to bake a second set with a seed of its own, for no reason anyone wrote down. Same rocks, same shapes and places; only where the small craters and creases fall on them changed (shown to Felipe side by side, 30/11). One bake less at loading.",
     "The simulation no longer assumes the arena is 800 by 600 and wraps around: outside the 3D drawing, every reader asks one description of the field (its size and its kind of edge), and the HUD's screen size and the camera's view have names of their own. Every value is today's, so nothing plays differently: the reference matches come out byte for byte the same. It is the first step toward stages of any size, with walls or wrapping.",
     "The menu had its own hand-made copies of the game's renderer settings, lights, reflection sky and post-processing chain, and five of the game's optimizations had never reached them. Both now build all of it from one file, and a check fails if a second copy appears anywhere.",
+    "The enemies' glows and outlines were drawn from buffers of a fixed size that dropped, without a word, whatever passed it (256 glows; the outlines of roughly 100 to 200 machines). No fight reaches that today; a horde would. Both now grow when full, the way the rocks' already did, by one shared piece of code, and the enemy loop no longer creates throwaway objects every frame. Tested with 1,000 machines: every glow and outline is there, and the same 24 nearest still cast shadows.",
   ],
 };
 
