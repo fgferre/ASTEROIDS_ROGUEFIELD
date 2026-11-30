@@ -437,6 +437,8 @@ function gameLoop(currentTime) {
 
     if (shouldUpdateGame) {
       const steps = fixedStepper.advance(frameSeconds);
+      // The frame's simulation, apart from its draw ('render').
+      performanceMonitor.startMeasure('simulation');
       // Stop mid-frame when a step pauses the run (level-up, pause): the
       // remaining steps must not depend on how frames were batched.
       for (let i = 0; i < steps && gameSessionService.isRunning(); i += 1) {
@@ -448,6 +450,7 @@ function gameLoop(currentTime) {
         // Renderer3D keeps each step's poses to interpolate between them.
         gameSystemServices.renderer.snapshot?.();
       }
+      performanceMonitor.endMeasure('simulation');
     } else {
       fixedStepper.reset();
       // A quit explosion keeps animating after gameplay has stopped.

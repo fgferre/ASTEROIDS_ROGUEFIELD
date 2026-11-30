@@ -18,7 +18,7 @@ import {
 import { epiloguePath, introPath } from '../../core/cinematics.js';
 import { CAMERA_DIRECTOR } from '../../data/constants/camera.js';
 import { HERALD_KINDS } from '../../data/enemies/herald.js';
-import { IS_DEV } from '../../core/env.js';
+import { publishRendererInfo } from '../../utils/PerformanceMonitor.js';
 import {
   StepInterpolator,
   interpolationDisabledByUrl,
@@ -1154,9 +1154,7 @@ class Renderer3D extends BaseSystem {
     this.stats.drawCalls = t.renderer.info.render.calls;
     this.stats.triangles = t.renderer.info.render.triangles;
     this.stats.frames += 1;
-    if (IS_DEV && this.stats.frames % 30 === 0) {
-      t.canvas.dataset.drawCalls = String(this.stats.drawCalls);
-    }
+    publishRendererInfo(t.canvas, t.renderer);
   }
 }
 

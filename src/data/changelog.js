@@ -40,6 +40,7 @@ export const NEXT = {
     "The simulation no longer assumes the arena is 800 by 600 and wraps around: outside the 3D drawing, every reader asks one description of the field (its size and its kind of edge), and the HUD's screen size and the camera's view have names of their own. Every value is today's, so nothing plays differently: the reference matches come out byte for byte the same. It is the first step toward stages of any size, with walls or wrapping.",
     "The menu had its own hand-made copies of the game's renderer settings, lights, reflection sky and post-processing chain, and five of the game's optimizations had never reached them. Both now build all of it from one file, and a check fails if a second copy appears anywhere.",
     "The enemies' glows and outlines were drawn from buffers of a fixed size that dropped, without a word, whatever passed it (256 glows; the outlines of roughly 100 to 200 machines). No fight reaches that today; a horde would. Both now grow when full, the way the rocks' already did, by one shared piece of code, and the enemy loop no longer creates throwaway objects every frame. Tested with 1,000 machines: every glow and outline is there, and the same 24 nearest still cast shadows.",
+    "A measuring tool for the people who build the game, npm run sonda: loading time, the menu's and a run's frames, memory, and what 1, 30, 100 and 300 enemies cost, the simulation and the drawing timed apart. The game itself only gained two dev-only readings, absent from the published build.",
   ],
 };
 

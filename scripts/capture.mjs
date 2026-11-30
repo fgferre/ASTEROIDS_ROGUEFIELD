@@ -33,16 +33,14 @@
  * the camera's module among the files the page loaded, which a built site
  * bundles away.
  *
- * Playwright comes from the Homebrew @playwright/cli install (not a project
- * dependency; the owner decided against one). Node built-ins only otherwise.
+ * Playwright is found by scripts/playwright.mjs (the Mac's Homebrew
+ * @playwright/cli, else a cloud machine's copy; not a project dependency, the
+ * owner decided against one). Node built-ins only otherwise.
  */
 
-import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-
-const PLAYWRIGHT_PATH =
-  '/opt/homebrew/lib/node_modules/@playwright/cli/node_modules/playwright';
+import { loadChromium } from './playwright.mjs';
 
 const HELP =
   'Uso: node scripts/capture.mjs --url <endereco> [--tamanho 1280x800] [--vista jogo|perto|topo|orbita] [--content <id>] [--espera <s>] [--filme <s>] --saida <arquivo>';
@@ -52,14 +50,7 @@ function fail(message) {
   process.exit(1);
 }
 
-let chromium;
-try {
-  ({ chromium } = createRequire(import.meta.url)(PLAYWRIGHT_PATH));
-} catch {
-  fail(
-    `Playwright nao encontrado. Esta ferramenta espera o @playwright/cli do Homebrew em ${PLAYWRIGHT_PATH} (brew install playwright-cli). Nenhuma outra copia e usada.`
-  );
-}
+const chromium = loadChromium();
 
 const { values: opts } = parseArgs({
   options: {
