@@ -13,7 +13,7 @@
 import { STORY_MS, STORY_SHOT_MS, easeInOut } from '../../core/cinematics.js';
 import { STORY_SKY, buildStorySky } from './story/storySky.js';
 import { buildWakeSteps, setWakeLight } from './travel/wake.js';
-import { drain, runSlice } from '../../core/seededMathRandom.js';
+import { drain } from '../../core/seededMathRandom.js';
 import { buildFieldRocks } from './story/storyRocks.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
@@ -131,12 +131,6 @@ export const LAUNCH = {
   idle: 0.15,
   thrust: 0.6,
 };
-// The frames warm() draws: each shot's middle (t).
-const MIDDLES = STORY_SHOT_MS.map(
-  (ms, i) =>
-    (STORY_SHOT_MS.slice(0, i).reduce((a, b) => a + b, 0) + ms / 2) / STORY_MS
-);
-
 export class StoryScene {
   constructor(t, emit = () => {}) {
     const { THREE } = t;
@@ -157,6 +151,15 @@ export class StoryScene {
     this.origin = new THREE.Vector3();
     this.shipShown = false;
     this.thrust = 0;
+    // Its scene, empty until built: the warm-up's job (warmUp.js) compiles
+    // in its lights.
+    this.scene = new THREE.Scene();
+    // The field's sky, taken at each draw: a restored context rebuilds it
+    // (renderSetup.js watchContextRestore), and a copy taken once kept the
+    // disposed one.
+    this.scene.onBeforeRender = () => {
+      this.scene.environment = t.scene.environment;
+    };
   }
 
   /** Builds the Wake and its stage (about a second): before it plays. */
@@ -167,30 +170,10 @@ export class StoryScene {
     this.building = null;
   }
 
-  /**
-   * The loading screen (Renderer3D.storySlice): about `budgetMs` of the
-   * build, continuing where the last slice stopped; true once built.
-   */
-  buildSlice(seeded, budgetMs) {
-    if (this.built) return true;
-    this.building ??= this.buildSteps();
-    if (!runSlice(seeded, this.building, budgetMs)) return false;
-    this.building = null;
-    return true;
-  }
-
   // The build as a generator: each `yield` a place the page may repaint.
   *buildSteps() {
-    const { THREE, t } = this;
-    const scene = new THREE.Scene();
-    // The field's sky, taken at each draw: a restored context rebuilds it
-    // (renderSetup.js watchContextRestore), and a copy taken once kept the
-    // disposed one.
-    scene.onBeforeRender = () => {
-      scene.environment = t.scene.environment;
-    };
+    const { THREE, scene } = this;
     scene.onBeforeRender();
-    this.scene = scene;
     this.sky = buildStorySky(THREE);
     this.sky.mesh.visible = true;
     scene.add(this.sky.mesh);
@@ -240,29 +223,6 @@ export class StoryScene {
     g.fillStyle = grad;
     g.fillRect(0, 0, 64, 64);
     return new this.THREE.CanvasTexture(canvas);
-  }
-
-  /**
-   * Builds it and draws a frame of each shot through the composer (what a
-   * shot sees is all it compiles and uploads), so nothing is made as it
-   * plays.
-   */
-  warm(camera) {
-    const { t } = this;
-    const shown = t.player.group.visible;
-    this.start();
-    const pass = t.composer.passes[0];
-    const field = pass.scene;
-    pass.scene = this.scene;
-    MIDDLES.forEach((at) => {
-      this.frozenAt = at;
-      this.frame(camera, 0);
-      this.poseShip(t.player, 1, 0);
-      t.composer.render(0);
-    });
-    pass.scene = field;
-    this.stop();
-    t.player.group.visible = shown;
   }
 
   /** Plays it from now; `frozenAt` (dev) holds one t. */

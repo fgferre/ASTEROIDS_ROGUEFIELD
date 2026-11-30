@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AFFIX_IDS } from '../../../src/data/enemies/affixes.js';
 import { ALL_HULLS } from '../../../src/data/shipModels.js';
 import { QUALITY_PRESETS } from '../../../src/core/qualityPresets.js';
+import { runModeFor } from '../../../src/core/runMode.js';
+import { enemiesFor } from '../../../src/data/layers.js';
+import { SECTORS } from '../../../src/data/sectors.js';
 import PlayerSystem from '../../../src/modules/PlayerSystem.js';
 import Renderer3D from '../../../src/modules/render3d/Renderer3D.js';
 import {
@@ -15,10 +18,18 @@ import {
   VARIANT_LOOKS,
   VIEW_KINDS,
 } from '../../../src/modules/render3d/enemyMirror.js';
+import { kindJob } from '../../../src/modules/render3d/enemyWarm.js';
 import { INSTANCED_KINDS } from '../../../src/modules/render3d/instancedMachines.js';
+import {
+  firstSectorKinds,
+  launchMode,
+} from '../../../src/modules/render3d/launchNeeds.js';
 import { PlaceSets } from '../../../src/modules/render3d/places/placeSets.js';
 import { PlayerMirror } from '../../../src/modules/render3d/playerMirror.js';
-import { compileScene } from '../../../src/modules/render3d/warmUp.js';
+import {
+  compileScene,
+  createPreparer,
+} from '../../../src/modules/render3d/warmUp.js';
 import { createEventBusMock } from '../../__helpers__/mocks.js';
 import { createCanvasDocumentStub } from '../../__helpers__/stubs.js';
 import {
@@ -30,13 +41,16 @@ import THREE from '../../../src/modules/render3d/three.js';
 const seeded = (fn) => fn();
 
 // Renderer3D with its WebGL side swapped for a recorder: every material a
-// compile sees is remembered.
-function warmable() {
+// compile sees is remembered. `parallel`: the driver compiles off the main
+// thread (KHR_parallel_shader_compile).
+function warmable({ parallel = false } = {}) {
+  const eventBus = createEventBusMock();
   const player = new PlayerSystem({
     eventBus: createEventBusMock(),
     input: { takeStepFrame: () => ({}) },
   });
   const renderer = new Renderer3D({
+    eventBus,
     player,
     'three-stream': { seeded },
   });
@@ -51,22 +65,26 @@ function warmable() {
   const pass = () => ({ enabled: false });
   const variants = [];
   const shadowMap = { enabled: true };
+  const compile = (root) => {
+    variants.push(`${shadowMap.enabled}/${renderer.three.player.surfaceMaps}`);
+    root.traverse((object) => object.material && compiled.add(object.material));
+  };
   renderer.three = {
+    THREE,
     scene,
     overlay: new THREE.Scene(),
     camera: new THREE.PerspectiveCamera(),
     key: { castShadow: true },
     renderer: {
       shadowMap,
+      extensions: { has: () => parallel },
       setRenderTarget: vi.fn(),
-      compile: (root) => {
-        variants.push(
-          `${shadowMap.enabled}/${renderer.three.player.surfaceMaps}`
-        );
-        root.traverse(
-          (object) => object.material && compiled.add(object.material)
-        );
+      compile,
+      compileAsync: (root) => {
+        compile(root);
+        return Promise.resolve();
       },
+      initTexture: vi.fn(),
       render: vi.fn(),
     },
     composer: { readBuffer: {}, render: vi.fn() },
@@ -80,10 +98,55 @@ function warmable() {
     bloomUrl: true,
     enemies: new EnemyMirror(THREE, scene, seeded, null),
     player: new PlayerMirror(THREE, scene, seeded),
-    backdrop: { places: new PlaceSets(THREE, scene, new THREE.Color()) },
+    backdrop: {
+      places: new PlaceSets(THREE, scene, new THREE.Color()),
+      ring: { object: new THREE.Group(), offset: new THREE.Vector3() },
+    },
   };
-  return { renderer, compiled, batches, variants };
+  renderer.preparer = createPreparer(renderer, renderer.three);
+  renderer.three.backdrop.places.prepareWith(renderer.preparer);
+  // The story, untold here: its freighter is built in slices.
+  const story = {
+    built: false,
+    building: null,
+    scene: new THREE.Scene(),
+    slices: 0,
+    // the Ring and the ship stand in it while it plays
+    borrow: vi.fn(),
+    giveBack: vi.fn(),
+    *buildSteps() {
+      for (; story.slices < 3; story.slices += 1) yield;
+      story.scene.add(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial()));
+      story.built = true;
+    },
+  };
+  renderer.story = story;
+  // The ending waits for the way to the Crucible.
+  renderer.ending = { warm: vi.fn(), warmHome: vi.fn() };
+  return { renderer, compiled, batches, variants, eventBus };
 }
+
+// The loading cover's warm-up, to its end; its progress values.
+async function cover(renderer) {
+  vi.useFakeTimers();
+  const progress = [];
+  const done = renderer.warmUp((value) => progress.push(value));
+  await vi.runAllTimersAsync();
+  await done;
+  vi.useRealTimers();
+  return progress;
+}
+
+// What the first sector of the launch a menu offers by default shows
+// (Renderer3D.offered null, in the campaign's place: a Descent's).
+const OFFERED = (() => {
+  const { common, bosses } = firstSectorKinds(launchMode('campaign', null));
+  return [...common, ...bosses].sort();
+})();
+
+// The kinds pooled ready for a spawn.
+const pooled = (enemies) =>
+  [...enemies.pools.keys()].filter((kind) => enemies.pools.get(kind).length);
 
 describe('Renderer3D.warmUp', () => {
   beforeEach(() => {
@@ -96,32 +159,68 @@ describe('Renderer3D.warmUp', () => {
     cleanupGlobalState();
   });
 
-  it('compiles every view kind, look, hull and burn, then pools the views', async () => {
-    vi.useFakeTimers();
+  it("under the cover builds the hulls, the launch's place and what its first sector shows, and queues the rest", async () => {
+    const { renderer } = warmable({ parallel: true });
+    const { enemies, player } = renderer.three;
+    const rebuild = vi.spyOn(player, 'rebuild');
+    const progress = await cover(renderer);
+    expect(rebuild.mock.calls.map(([, hull]) => hull.id)).toEqual(
+      ALL_HULLS.map((hull) => hull.id)
+    );
+    // a launch pressed the moment the menu shows finds its enemies ready
+    expect(pooled(enemies).sort()).toEqual(OFFERED);
+    // no campaign launch offered: the story waits in the queue
+    expect(renderer.story.built).toBe(false);
+    expect(progress.at(-1)).toBe(1);
+    progress.forEach((value, i) =>
+      expect(value).toBeGreaterThan(i ? progress[i - 1] : 0)
+    );
+    const ids = renderer.preparer.jobs.map((job) => job.id);
+    expect(ids.sort()).toEqual(
+      [
+        ...VIEW_KINDS.filter((kind) => !OFFERED.includes(kind)).map(
+          (kind) => `enemy:${kind}`
+        ),
+        'story',
+        'story:ship-out',
+      ].sort()
+    );
+  });
+
+  it("makes the story ready under the cover when the menu's launch tells it", async () => {
+    const { renderer } = warmable({ parallel: true });
+    // a campaign launch (a new pilot's Quick Launch) tells the story
+    renderer.offerSector('salvage-lanes');
+    await cover(renderer);
+    expect(renderer.story.built).toBe(true);
+    const ids = renderer.preparer.jobs.map((job) => job.id);
+    expect(ids).not.toContain('story');
+    expect(ids).not.toContain('story:ship-out');
+  });
+
+  it('without parallel compiling makes the whole queue ready under the cover', async () => {
+    const { renderer } = warmable({ parallel: false });
+    await cover(renderer);
+    expect(renderer.preparer.jobs).toHaveLength(0);
+    expect(renderer.story.built).toBe(true);
+    expect(pooled(renderer.three.enemies).sort()).toEqual(
+      [...VIEW_KINDS].sort()
+    );
+  });
+
+  it('compiles every view kind, look, hull and burn by the time the queue has drained, then pools the views', async () => {
     const { renderer, compiled, batches } = warmable();
-    const { enemies, player, scene, composer } = renderer.three;
+    const { enemies, scene, composer } = renderer.three;
     const create = vi.spyOn(enemies, 'create');
     const bind = vi.spyOn(enemies, 'bind');
-    const rebuild = vi.spyOn(player, 'rebuild');
-    const progress = [];
-    // The story is untold here: its freighter is made too, in slices.
-    renderer.story = {
-      buildSlice: vi
-        .fn()
-        .mockReturnValueOnce(false)
-        .mockReturnValueOnce(false)
-        .mockReturnValue(true),
-      warm: vi.fn(),
-    };
-    // The ending waits for the way to the Crucible.
-    renderer.ending = { warm: vi.fn(), warmHome: vi.fn() };
-
-    const done = renderer.warmUp((value) => progress.push(value));
-    await vi.runAllTimersAsync();
-    await done;
-    vi.useRealTimers();
-    expect(renderer.story.buildSlice).toHaveBeenCalledTimes(3);
-    expect(renderer.story.warm).toHaveBeenCalledTimes(1);
+    await cover(renderer);
+    renderer.preparer.drain();
+    expect(renderer.preparer.jobs).toHaveLength(0);
+    expect(renderer.story.built).toBe(true);
+    expect(renderer.story.borrow).toHaveBeenCalled();
+    expect(renderer.story.giveBack).toHaveBeenCalledTimes(
+      renderer.story.borrow.mock.calls.length
+    );
     expect(renderer.ending.warm).not.toHaveBeenCalled();
     expect(renderer.ending.warmHome).not.toHaveBeenCalled();
 
@@ -133,12 +232,12 @@ describe('Renderer3D.warmUp', () => {
       .filter(([view]) => view.kind === 'asteroid')
       .map(([, enemy]) => enemy.variant);
     expect(variants.sort()).toEqual(Object.keys(VARIANT_LOOKS).sort());
-    expect(rebuild.mock.calls.map(([, hull]) => hull.id)).toEqual(
-      ALL_HULLS.map((hull) => hull.id)
-    );
 
     // every material the scene holds, and every dissolve twin, was compiled
     scene.traverse((object) => {
+      if (object.material) expect(compiled.has(object.material)).toBe(true);
+    });
+    renderer.story.scene.traverse((object) => {
       if (object.material) expect(compiled.has(object.material)).toBe(true);
     });
     batches.forEach((batch) => expect(compiled.has(batch.material)).toBe(true));
@@ -183,43 +282,141 @@ describe('Renderer3D.warmUp', () => {
       })
     );
     expect(twins).toBeGreaterThan(0);
+    // the stand-ins the twins compiled on are gone, the looks out of the scene
+    scene.traverse((object) =>
+      expect(object.material?.dissolveKey).toBeUndefined()
+    );
     expect(enemies.views.size).toBe(0);
     expect(enemies.dissolve.count).toBe(0);
     expect(composer.render).toHaveBeenCalledTimes(1);
-
-    expect(progress.at(-1)).toBe(1);
-    progress.forEach((value, i) =>
-      expect(value).toBeGreaterThan(i ? progress[i - 1] : 0)
-    );
   });
 
   it("builds only the place of the menu's launch, and keeps the shared place programs compiled", async () => {
-    vi.useFakeTimers();
     const { renderer, compiled } = warmable();
-    renderer.story = { buildSlice: () => true, warm: vi.fn() };
     const { places } = renderer.three.backdrop;
     // Quick Launch's sector (app.js): its journey leaves from the Debris Wake
     renderer.offerSector('salvage-lanes');
-    const done = renderer.warmUp(() => {});
-    await vi.runAllTimersAsync();
-    await done;
-    vi.useRealTimers();
+    await cover(renderer);
     expect([...places.built.keys()]).toEqual(['salvage-lanes']);
-    // the journey's other end waits for its turn in the background
+    // the journey's other end waits for its turn in the background, first
     expect([...places.making.keys()]).toEqual(['debris-wake']);
+    expect(renderer.preparer.jobs[0]).toBe(places.making.get('debris-wake'));
     places.anchors.materials.forEach((material) =>
       expect(compiled.has(material)).toBe(true)
     );
   });
 
+  it("puts a pick's needs first in what the cover left", async () => {
+    const { renderer, eventBus } = warmable({ parallel: true });
+    renderer.offerSector(null, 'descent');
+    await cover(renderer);
+    const ids = () => renderer.preparer.jobs.map((job) => job.id);
+    const needs = (mode) => {
+      const { common, bosses } = firstSectorKinds(mode);
+      return [...common, ...bosses].map((kind) => `enemy:${kind}`);
+    };
+    const descent = needs(launchMode('descent'));
+    descent.forEach((id) => expect(ids()).not.toContain(id));
+    eventBus.emit('sector-picked', { sector: 'wardens-reach' });
+    const reach = needs(launchMode('campaign', 'wardens-reach')).filter(
+      (id) => !descent.includes(id)
+    );
+    expect(reach.length).toBeGreaterThan(0);
+    const enemyIds = ids().filter((id) => id.startsWith('enemy:'));
+    expect(enemyIds.slice(0, reach.length)).toEqual(reach);
+    // its places before them, the story it tells after
+    expect(ids()[0]).toMatch(/^place:/);
+    expect(ids().indexOf('story')).toBe(ids().indexOf(reach.at(-1)) + 1);
+  });
+
+  describe('a launch', () => {
+    const LAUNCHES = {
+      'a campaign start': { sector: SECTORS[0].id },
+      'a later sector': { sector: 'the-crucible' },
+      Descent: {},
+      'the Daily Field': { daily: true },
+      'Boss Rush': { bossRush: true },
+    };
+    Object.entries(LAUNCHES).forEach(([name, start]) => {
+      it(`makes ready what ${name}'s first sector can show before it shows`, async () => {
+        const { renderer, eventBus } = warmable({ parallel: true });
+        await cover(renderer);
+        const mode = runModeFor(start);
+        eventBus.emit('game-started', { mode });
+        const { enemies } = renderer.three;
+        const { common, bosses } = firstSectorKinds(mode);
+        // with what the cover made for the menu's launch
+        expect(pooled(enemies).sort()).toEqual(
+          [...new Set([...OFFERED, ...common, ...bosses])].sort()
+        );
+        // its rocks, its first layers' enemies, its boss
+        const plan = mode.layerPlan(mode.firstLayer, 0);
+        expect(common).toContain('asteroid');
+        plan.roster.forEach(({ role }) =>
+          enemiesFor(role, plan.castLayer ?? mode.firstLayer).forEach(
+            ({ id }) => expect(common).toContain(id)
+          )
+        );
+        expect(bosses.length).toBeGreaterThan(0);
+        // with parallel compiling the rest goes on in play
+        expect(renderer.preparer.jobs.length).toBeGreaterThan(0);
+      });
+    });
+
+    it("brings each boss's minions and what its enemies spawn", () => {
+      // Boss Rush's first Warden is Prime, whose escorts are Drones and Hunters
+      const rush = firstSectorKinds(runModeFor({ bossRush: true }));
+      expect(rush.bosses).toEqual(['boss']);
+      expect(rush.common).toEqual(expect.arrayContaining(['drone', 'hunter']));
+      // a Descent's first chapter: Mites in formation, the Herald of Dust
+      const descent = firstSectorKinds(runModeFor({}));
+      expect(descent.common).toContain('mite');
+      expect(descent.bosses).toEqual(
+        expect.arrayContaining(['herald-dust', 'boss'])
+      );
+      // a Sower lays Tethers (`mine`)
+      const sowers = Object.values(LAUNCHES).find((start) =>
+        firstSectorKinds(runModeFor(start)).common.includes('sower')
+      );
+      if (sowers) {
+        expect(firstSectorKinds(runModeFor(sowers)).common).toContain('mine');
+      }
+    });
+
+    it('without parallel compiling finishes whatever is still in the making', async () => {
+      const { renderer, eventBus } = warmable({ parallel: false });
+      await cover(renderer);
+      // a place the menu asked for after the cover
+      renderer.offerSector('wardens-reach');
+      expect(renderer.preparer.jobs.length).toBeGreaterThan(0);
+      eventBus.emit('game-started', { mode: runModeFor({}) });
+      expect(renderer.preparer.jobs).toHaveLength(0);
+    });
+
+    it('with it, finishes only what its first sector can show', async () => {
+      const { renderer, eventBus } = warmable({ parallel: true });
+      await cover(renderer);
+      const mode = runModeFor({ bossRush: true });
+      eventBus.emit('game-started', { mode });
+      const { common, bosses } = firstSectorKinds(mode);
+      expect(pooled(renderer.three.enemies).sort()).toEqual(
+        [...new Set([...OFFERED, ...common, ...bosses])].sort()
+      );
+      // the rest steps on in play, a little each frame
+      const left = renderer.preparer.jobs.length;
+      expect(left).toBeGreaterThan(0);
+      renderer.preparer.step(0);
+      expect(renderer.preparer.jobs.length).toBeLessThanOrEqual(left);
+    });
+  });
+
   it('a draw that throws gives the views their visibility and the passes back', async () => {
-    vi.useFakeTimers();
     const { renderer } = warmable();
     const { enemies, composer, impactPass } = renderer.three;
-    renderer.story = { buildSlice: () => true, warm: vi.fn() };
     composer.render.mockImplementation(() => {
       throw new Error('draw');
     });
+    vi.useFakeTimers();
     const done = renderer.warmUp(() => {});
     const settled = expect(done).rejects.toThrow('draw');
     await vi.runAllTimersAsync();
@@ -264,12 +461,11 @@ describe('Renderer3D.warmUp', () => {
     const seen = new Set();
     gl.compile = (root) =>
       root.traverse((object) => object.isInstancedMesh && seen.add(object));
-    const compiled = new WeakMap();
     INSTANCED_KINDS.forEach((kind) => {
       expect(VIEW_KINDS).toContain(kind);
-      const [plain, elite] = enemies.warm(kind, () =>
-        compileScene(renderer, compiled)
-      );
+      const job = renderer.preparer.prepare(kindJob(enemies, kind));
+      renderer.preparer.finish(job);
+      const [plain, elite] = enemies.pools.get(kind).slice(-2);
       const body = plain.object.getObjectByProperty('isMesh', true);
       const drawn = [...seen].filter((o) => o.geometry === body.geometry);
       expect(drawn.some((o) => !o.castShadow)).toBe(true);

@@ -191,15 +191,7 @@ export class DissolvePool {
       if (!s.view || s.age > slot.age) slot = s;
     }
     if (slot.view) this.end(slot);
-    const parts = this.partsOf(view);
-    parts.meshes.length = 0;
-    parts.sources.length = 0;
-    parts.lines.length = 0;
-    parts.lineVisible.length = 0;
-    this.collecting = view;
-    view.object.traverse(this.collect);
-    this.collecting = null;
-    const u = parts.uniforms;
+    const u = this.swapIn(view).uniforms;
     u.uDissolve.value = THRESHOLD_FROM;
     u.uDissolveGlow.value = EDGE_GLOW;
     u.uDissolveScale.value = NOISE_CELLS / Math.max(4, radius);
@@ -225,6 +217,33 @@ export class DissolvePool {
     slot.heat = breakUp?.heat || 0;
     u.uBreakHeat.value = BREAK_HEAT * slot.heat;
     this.count += 1;
+  }
+
+  /**
+   * What `view` burns with, without burning it (the warm-up, enemyWarm.js):
+   * each of its meshes' [geometry, material] as a death with `breakUp`
+   * (start's) draws it, its twin on its broken copy; the view is left as it
+   * was and takes no slot (a burn in a fight keeps its own).
+   */
+  burnt(view, radius, breakUp) {
+    const parts = this.swapIn(view);
+    if (breakUp) this.breakUp(view, radius, breakUp);
+    const drawn = parts.meshes.map((mesh) => [mesh.geometry, mesh.material]);
+    this.restore(view);
+    return drawn;
+  }
+
+  // Each of `view`'s meshes takes its twin, its outlines go dark.
+  swapIn(view) {
+    const parts = this.partsOf(view);
+    parts.meshes.length = 0;
+    parts.sources.length = 0;
+    parts.lines.length = 0;
+    parts.lineVisible.length = 0;
+    this.collecting = view;
+    view.object.traverse(this.collect);
+    this.collecting = null;
+    return parts;
   }
 
   // Meshes laid at one parent's origin break together, led by the one with
@@ -374,6 +393,15 @@ export class DissolvePool {
 
   end(slot) {
     const { view } = slot;
+    this.restore(view);
+    view.object.visible = false;
+    slot.view = null;
+    this.count -= 1;
+    this.finish(view);
+  }
+
+  // `view` as it was before swapIn (and a break).
+  restore(view) {
     const parts = view.dissolve;
     for (let i = 0; i < parts.meshes.length; i += 1) {
       parts.meshes[i].material = parts.sources[i];
@@ -389,10 +417,6 @@ export class DissolvePool {
     parts.broken = false;
     parts.uniforms.uExplode.value = 0;
     parts.uniforms.uBreakHeat.value = 0;
-    view.object.visible = false;
-    slot.view = null;
-    this.count -= 1;
-    this.finish(view);
   }
 
   clear() {

@@ -1,13 +1,18 @@
 // The loading screen's warm-up (loadingScreen.js, through Renderer3D.warmUp): the
 // run's part built on the world the menu's opening already draws (sceneSetup.js)
-// and every program a run can draw with compiled before the menu shows, split
-// from Renderer3D.js by subject. `r` is the renderer.
+// and what the menu's launch needs first made ready before the menu shows; the
+// rest queued for the menu's frames (the queue, below), so the cover does not
+// grow with every chapter. Split from Renderer3D.js by subject. `r` is the
+// renderer.
 
 import { QUALITY_PRESETS } from '../../core/qualityPresets.js';
 import { ENDING_SECTOR } from '../../data/story.js';
-import { wantPlaces } from './places/placeSets.js';
+import { placesWanted, wantPlaces } from './places/placeSets.js';
 import { VIEW_KINDS, markShadowCasters } from './enemyMirror.js';
+import { kindJob } from './enemyWarm.js';
+import { firstSectorKinds, launchMode } from './launchNeeds.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
+import { Preparer } from './prepare.js';
 
 // The longest stretch a sliced build (the setup, the story's freighter) runs
 // before the page gets a turn: the loading screen keeps moving (the owner's
@@ -15,15 +20,17 @@ import { SHIP_MIN_CASTER } from './playerMirror.js';
 const SLICE_MS = 50;
 
 /**
- * Loading screen (app.js): builds the scene (maps baked) and compiles every
- * program a run can draw with — each enemy view kind in all its looks and
- * burning, both hulls, the bosses' danger looks, the place the menu's
- * launch flies (the others are prepared as they are wanted:
- * places/placeSets.js wantPlaces), then one frame of everything through the
- * composer (post passes, texture and buffer uploads). One chunk per task, so the
- * bar repaints (a step that returns false is not done: it runs again next
- * task); `onProgress(done)` after each, 0..1. A renderer whose setup failed
- * stops there: the loading screen shows the failure line.
+ * Loading screen (app.js): builds the run's part of the scene (maps baked),
+ * every hull and the place the menu's launch flies (the others are prepared
+ * as they are wanted: places/placeSets.js wantPlaces), one frame of
+ * everything through the composer (post passes, texture and buffer uploads),
+ * then queues every enemy view kind, the bosses' danger looks and the story
+ * (queueWarmUp) and makes ready, of that queue, what the cover owes
+ * (coverJobs). One chunk per task, so the bar repaints (a step that returns
+ * false is not done: it runs again next task); `onProgress(done)` after
+ * each, 0..1, the steps its first half, the queue's jobs the second. A
+ * renderer whose setup failed stops there: the loading screen shows the
+ * failure line.
  */
 export async function warmUp(r, onProgress) {
   // Each step compiles only what it added or changed (keyed below).
@@ -35,28 +42,212 @@ export async function warmUp(r, onProgress) {
   const steps = [
     () => r.setupSlice(SLICE_MS),
     () => r.three.player.warm(r.cachedPlayer, compile),
-    ...VIEW_KINDS.map((kind) => () => r.three.enemies.warm(kind, compile)),
-    () => r.three.enemies.kit.warmLooks(compile),
     () => wantPlaces(r, true),
     () => {
       // the whole scene once more, in every variant: the net under the keys
       compileScene(r);
       drawEverything(r);
     },
-    // The story's freighter (a second): every campaign launch tells it.
-    () => r.story.buildSlice(r.seeded, SLICE_MS),
-    () => r.warmStory(),
+    () => queueWarmUp(r),
   ];
-  // Each step in a task of its own, the first too: the opening's first
+  // Each chunk in a task of its own, the first too: the opening's first
   // frame has just been drawn in this one.
-  for (let i = 0; i < steps.length; ) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    if (r.failed) return;
-    if (steps[i]() !== false) {
-      i += 1;
-      onProgress(i / steps.length);
+  const each = async (count, chunk, from) => {
+    for (let i = 0; i < count; ) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (r.failed) return;
+      if (chunk(i) !== false) {
+        i += 1;
+        onProgress(from + i / count / 2);
+      }
     }
-  }
+  };
+  await each(steps.length, (i) => steps[i](), 0);
+  if (r.failed) return;
+  const jobs = coverJobs(r);
+  await each(jobs.length, (i) => r.preparer.slice(jobs[i], SLICE_MS), 0.5);
+}
+
+// What the cover makes ready of the queue: all the menu's launch shows
+// before its first fight (its first sector's kinds, the story it tells), so
+// a launch pressed the moment the menu shows finds it ready and freezes
+// nothing. Where programs cannot compile off the main thread
+// (Preparer.parallel) the whole queue, those first: there the rest would
+// link in a burst at the launch (launchQueue).
+function coverJobs(r) {
+  const q = r.warmQueue;
+  const first = offeredJobs(r);
+  if (r.preparer.parallel) return first;
+  return [...new Set([...first, ...q.kinds.values(), q.looks, ...q.story])];
+}
+
+// The jobs the menu's launch (r.offered, r.offeredMode:
+// Renderer3D.offerSector) needs before its first fight.
+function offeredJobs(r) {
+  return [
+    ...needsOf(r.warmQueue, launchMode(r.offeredMode, r.offered)),
+    // a campaign launch tells the story
+    ...(r.offered ? r.warmQueue.story : []),
+  ];
+}
+
+/**
+ * The preparer (prepare.js) of renderer `r` once its run's part `t` is
+ * built: the frames draw into the composer's target, in the current preset,
+ * and a job compiles every variant the presets switch to.
+ */
+export function createPreparer(r, t) {
+  return new Preparer({
+    THREE: t.THREE,
+    renderer: t.renderer,
+    target: () => t.composer.readBuffer,
+    scene: t.scene,
+    camera: t.camera,
+    variants: (maps) => presetVariants(r.quality.settings, maps),
+    setVariant: (variant) => {
+      const q = r.quality.settings;
+      setVariant(
+        r,
+        variant ? variant.shadows : q.shadows > 0,
+        variant ? variant.surfaceMaps : q.surfaceMaps
+      );
+    },
+  });
+}
+
+/**
+ * The rest of the warm-up as jobs of `r.preparer` (r.warmQueue): every enemy
+ * view kind (enemyWarm.js), the bosses' danger looks, the story. They run on
+ * the menu's frames (Renderer3D.renderStage), the menu's launch's needs
+ * first (rankQueue); a launch finishes its own (launchQueue). Nothing here
+ * is given back once made.
+ */
+export function queueWarmUp(r) {
+  const { preparer, three: t } = r;
+  const kinds = new Map(
+    VIEW_KINDS.map((kind) => [kind, preparer.prepare(kindJob(t.enemies, kind))])
+  );
+  const looks = preparer.prepare(looksJob(t.enemies.kit));
+  const story = [true, false].map((shown) =>
+    preparer.prepare(storyJob(r, shown))
+  );
+  r.warmQueue = { kinds, looks, story };
+  rankQueue(r);
+}
+
+// The jobs a run in `mode` needs before its first sector shows: its
+// enemies, then its bosses and Heralds, and their danger looks.
+function needsOf(q, mode) {
+  const { common, bosses } = firstSectorKinds(mode);
+  return [...common, ...bosses]
+    .map((kind) => q.kinds.get(kind))
+    .concat(q.looks);
+}
+
+/**
+ * The menu's launch (r.offered, r.offeredMode: Renderer3D.offerSector) first
+ * in the queue: the places it flies to, then what its first sector shows.
+ * Called again as the player picks another.
+ */
+export function rankQueue(r) {
+  if (!r.warmQueue) return;
+  const places = r.three.backdrop.places;
+  const ids = placesWanted({ offered: r.offered });
+  r.preparer.first([
+    ...ids.map((id) => places.making.get(id)).filter(Boolean),
+    ...offeredJobs(r),
+  ]);
+}
+
+/**
+ * A run in `mode` starts ('game-started', under the launch's transition, a
+ * held frame): what its first sector can show is finished now if the menu's
+ * frames have not. The rest goes on in play only where programs compile off
+ * the main thread (KHR_parallel_shader_compile): there a job's compile
+ * costs a fight nothing and its steps fit the frame's budget. Without it a
+ * program links on the main thread when it is compiled or first drawn, the
+ * freeze a fight must never get (a quality step once froze one 150 ms), so
+ * everything left is finished here.
+ */
+export function launchQueue(r, mode) {
+  const q = r.warmQueue;
+  if (!q || !mode) return;
+  needsOf(q, mode).forEach((job) => r.preparer.finish(job));
+  if (!r.preparer.parallel) r.preparer.drain();
+}
+
+/** The story about to play (Renderer3D.playStory): ready now if not yet. */
+export function readyStory(r) {
+  r.warmQueue?.story.forEach((job) => r.preparer.finish(job));
+}
+
+// The bosses' danger looks, worn only on a first attack (telegraph.js
+// spareLooks): in the scene, hidden, until the job has compiled and
+// uploaded them.
+function looksJob(kit) {
+  return {
+    id: 'looks',
+    *build() {
+      const group = kit.spareLooks();
+      group.visible = false;
+      kit.scene.add(group);
+      yield;
+      return group;
+    },
+    objects: (group) => [group],
+    onReady: (group) => group.removeFromParent(),
+  };
+}
+
+// The story's freighter (storyScene.js), built where it stopped if a
+// transition built some of it meanwhile, compiled in its own scene's
+// lights: the Ring and the ship stand in it while it plays (borrow), the
+// ship `shown` or not (its engines light the Ring only while shown: one
+// light fewer in the shots before it leaves the hangar).
+function storyJob(r, shown) {
+  const { story, three: t } = r;
+  return {
+    id: shown ? 'story' : 'story:ship-out',
+    scene: story.scene,
+    // the ship's programs follow the surface maps
+    maps: true,
+    *build() {
+      while (!story.built) {
+        story.building ??= story.buildSteps();
+        if (story.building.next().done) story.building = null;
+        yield;
+      }
+      return story;
+    },
+    objects: () => [
+      story.scene,
+      t.backdrop.ring.object,
+      ...(shown ? [t.player.group] : []),
+    ],
+    // each step with the Ring and the ship in it, as it plays (their
+    // lights key its programs), then back as they were: the menu's Ring
+    // keeps its pose
+    stage: (work) => {
+      const ring = t.backdrop.ring;
+      const { follow } = ring;
+      const offset = ring.offset.clone();
+      const rotation = ring.object.rotation.clone();
+      const scale = ring.object.scale.clone();
+      const ship = t.player.group.visible;
+      story.borrow();
+      t.player.group.visible = shown;
+      try {
+        return work();
+      } finally {
+        t.player.group.visible = ship;
+        story.giveBack();
+        ring.follow = follow;
+        ring.offset.copy(offset);
+        ring.object.rotation.copy(rotation);
+        ring.object.scale.copy(scale);
+      }
+    },
+  };
 }
 
 // Programs for the scene's materials (pooled views included) as the

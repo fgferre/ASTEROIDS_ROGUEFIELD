@@ -134,7 +134,7 @@ export class MachineInstances {
   }
 
   /**
-   * Warm-up (EnemyMirror.warm): the parts `view` draws with made now, so
+   * Warm-up (enemyWarm.js): the parts `view` draws with made now, so
    * their instanced programs compile before play.
    */
   prepare(view) {
@@ -142,7 +142,7 @@ export class MachineInstances {
   }
 
   /**
-   * Dev check (EnemyMirror.warm): `views` of one instanced kind draw mesh by
+   * Dev check (enemyWarm.js): `views` of one instanced kind draw mesh by
    * mesh with the same geometry and material (the Elite's ring left out),
    * or each machine would get instanced meshes of its own, in silence.
    */

@@ -734,58 +734,6 @@ export class EnemyMirror {
     return view;
   }
 
-  /**
-   * Loading-screen warm-up (Renderer3D.warmUp): views of `kind` in every look
-   * a run gives it (each rock variant, machines plain and Elite); `compile`
-   * runs over them as drawn, then burning (dissolve twins in), and the burn's
-   * end pools them, ready for the first spawns.
-   */
-  warm(kind, compile) {
-    const looks =
-      kind === 'asteroid'
-        ? Object.keys(VARIANT_LOOKS)
-        : kind.startsWith('boss') || kind.startsWith('herald')
-          ? [false]
-          : [false, true];
-    const views = looks.map((look, i) => {
-      const view = this.acquire(kind);
-      view.seed = i;
-      this.bind(view, { variant: look });
-      if (look === true) this.affixViews.showAll(view);
-      return view;
-    });
-    const instanced = INSTANCED_KINDS.has(kind);
-    // an instanced kind's views share what they draw (before the plate
-    // below makes one differ, as a fight may)
-    if (instanced && IS_DEV) this.instances.assertShared(views);
-    // the Bulwark's plate as broken: dark, a material only a fight shows
-    views.forEach((view, i) => {
-      if (view.plateMesh && i > 0)
-        view.plateMesh.material = this.kit.darkMaterial;
-    });
-    // an instanced kind's parts in every look (the Elite's ring, the broken
-    // plate), so their programs too
-    if (instanced) views.forEach((view) => this.instances.prepare(view));
-    compile();
-    views.forEach((view) => {
-      if (view.affix) view.affix.group.visible = false;
-    });
-    // a rock does not burn: it breaks (rockBreak.js)
-    views
-      .filter((view) => view.kind !== 'asteroid')
-      .forEach((view) =>
-        this.dissolve.start(
-          view,
-          this.kit.accentOf(view),
-          view.radius || 12,
-          this.breakOf(view)
-        )
-      );
-    compile();
-    this.dissolve.clear();
-    return views;
-  }
-
   kindOf(type, bossKind, heraldKind) {
     if (type === 'boss' && BOSS_VIEW_KINDS.has(`boss-${bossKind}`)) {
       return `boss-${bossKind}`;

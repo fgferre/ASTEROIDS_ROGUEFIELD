@@ -11,8 +11,10 @@
 // (in `scene` once built: the hidden draws need its lights), `scene` and
 // `camera` it will be drawn with (the preparer's own by default), `maps`
 // whether its programs follow the surface maps switch, `seeded` the
-// Math.random stream it is built in (its own by default: ownStream), and
-// `onReady(thing)`. Phases, in order: build, compile (each program variant
+// Math.random stream it is built in (its own by default: ownStream),
+// `stage(work)` (optional) runs each step of it with the scene set as it
+// will be drawn and puts it back (the story's, with the Ring and the ship
+// it borrows: their lights count), and `onReady(thing)`. Phases, in order: build, compile (each program variant
 // the presets can switch to, the current first), textures (one a frame),
 // upload (a hidden draw of a few meshes into a tiny target), ready.
 
@@ -51,20 +53,21 @@ export function ownStream(id) {
   return createSeeded(() => random.float());
 }
 
-// The drawables of `roots` (what renderer.compile prepares a program for).
+// The drawables of `roots` (what renderer.compile prepares a program for),
+// each once (a root may lie under another).
 function drawablesOf(roots) {
-  const list = [];
+  const found = new Set();
   roots.forEach((root) =>
     root.traverse((object) => {
       if (
         object.material &&
         (object.isMesh || object.isPoints || object.isLine || object.isSprite)
       ) {
-        list.push(object);
+        found.add(object);
       }
     })
   );
-  return list;
+  return [...found];
 }
 
 // What renderer.compile walks: only `list` (lights come from the target
@@ -173,9 +176,45 @@ export class Preparer {
   finish(job) {
     if (job.phase !== 'ready' && job.phase !== 'dropped') {
       this.advance(job, Infinity, true);
-      this.leave(job);
     }
+    this.leave(job);
     return job.thing;
+  }
+
+  /**
+   * One phase of `job` at once, its build about `ms` of it: the loading
+   * cover's step (warmUp.js), whose bar repaints between calls. True once
+   * ready.
+   */
+  slice(job, ms) {
+    if (job.phase === 'ready' || job.phase === 'dropped') return true;
+    const until = performance.now() + ms;
+    this.advance(job, until, job.phase !== 'build', true);
+    if (job.phase === 'ready') this.leave(job);
+    return job.phase === 'ready';
+  }
+
+  /** Every job left at once, in order (a held frame), those a job's end
+   * starts too. */
+  drain() {
+    while (this.jobs.length) this.finish(this.jobs[0]);
+  }
+
+  /** `jobs` (those still waiting) to the front, in that order. */
+  first(jobs) {
+    const front = jobs.filter((job) => this.jobs.includes(job));
+    this.jobs = [...front, ...this.jobs.filter((job) => !front.includes(job))];
+  }
+
+  /**
+   * Whether programs compile off the main thread here
+   * (KHR_parallel_shader_compile): without it each one links on the main
+   * thread when it is compiled or first drawn.
+   */
+  get parallel() {
+    return Boolean(
+      this.renderer.extensions?.has('KHR_parallel_shader_compile')
+    );
   }
 
   /** `job` is no longer wanted: nothing more is done for it. */
@@ -190,17 +229,20 @@ export class Preparer {
   }
 
   // `job` on until `until` (performance.now) or a wait on the compiler;
-  // `now` runs everything, blocking.
-  advance(job, until, now = false) {
+  // `now` runs everything, blocking; `once` one phase only.
+  advance(job, until, now = false, once = false) {
     while (job.phase !== 'ready') {
       const phase = job.phase;
-      const done = job.seeded(() => this[phase](job, until, now));
+      const work = () => this[phase](job, until, now);
+      const done = job.seeded(() =>
+        job.spec.stage ? job.spec.stage(work) : work()
+      );
       if (done) {
         job.phase = PHASES[PHASES.indexOf(phase) + 1];
         job.at = 0;
         if (job.phase === 'ready') job.spec.onReady?.(job.thing);
       }
-      if (!now && (!done || performance.now() >= until)) return;
+      if (once || (!now && (!done || performance.now() >= until))) return;
     }
   }
 
@@ -225,8 +267,7 @@ export class Preparer {
   // so the chunks are small.
   compile(job, until, now) {
     const { renderer } = this;
-    const parallel =
-      !now && renderer.extensions?.has('KHR_parallel_shader_compile');
+    const parallel = !now && this.parallel;
     const size = now
       ? Infinity
       : parallel

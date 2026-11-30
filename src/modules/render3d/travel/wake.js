@@ -48,8 +48,8 @@ export function buildWake(THREE) {
   return drain(buildWakeSteps(THREE));
 }
 
-// The same, a generator: each `yield` a place the loading screen may repaint
-// (StoryScene.buildSlice), in the same order, so the same seeded draws.
+// The same, a generator: each `yield` a place the page may repaint (the
+// warm-up's story job, warmUp.js), in the same order, so the same seeded draws.
 export function* buildWakeSteps(THREE) {
   const kit = createKit(THREE, SEED, TILE);
   buildBow(kit);

@@ -47,7 +47,6 @@ import {
 } from './hitSparks.js';
 import { PickupFx } from './pickupFx.js';
 import { ENDING_PLACES, wantPlaces } from './places/placeSets.js';
-import { Preparer } from './prepare.js';
 import { BurnMarks } from './burnMarks.js';
 import { DECAL_KIND, SHIP_DECAL_ID } from './scorchDecals.js';
 import { registerCameraEvents } from './cameraEvents.js';
@@ -79,7 +78,14 @@ import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
 import { buildTravelScene, travelLeg } from './travelScene.js';
-import { presetVariants, setVariant, warmEnding, warmUp } from './warmUp.js';
+import {
+  createPreparer,
+  launchQueue,
+  rankQueue,
+  readyStory,
+  warmEnding,
+  warmUp,
+} from './warmUp.js';
 
 // Point sizes of the star layers are authored for a frame this tall.
 const STAR_FRAME_HEIGHT = 900;
@@ -121,12 +127,15 @@ class Renderer3D extends BaseSystem {
     // The story before the first campaign's journey (storyScene.js).
     this.story = null;
     // What makes the world's pieces ready in the background (prepare.js),
-    // once the run's part is built.
+    // once the run's part is built, and the warm-up's queue of them
+    // (warmUp.js queueWarmUp).
     this.preparer = null;
-    // The sector the menu's launch flies (offerSector) and the run's
-    // (its journey, its layers): the places they may show are kept
-    // (wantPlaces).
+    this.warmQueue = null;
+    // The sector the menu's launch flies and its menu mode (offerSector),
+    // and the run's (its journey, its layers): the places they may show are
+    // kept (wantPlaces).
     this.offered = null;
+    this.offeredMode = 'campaign';
     this.runSector = null;
     this.failed = false;
     this.graphics = readGraphics();
@@ -235,6 +244,10 @@ class Renderer3D extends BaseSystem {
     // its places are prepared while the player decides.
     this.registerEventListener('sector-picked', ({ sector } = {}) =>
       this.offerSector(sector)
+    );
+    // A run starts: what its first sector shows is made ready now if not yet.
+    this.registerEventListener('game-started', ({ mode } = {}) =>
+      launchQueue(this, mode)
     );
     // A Warden crossing the edge on its entrance lights the border there.
     this.registerEventListener('boss-arrival-crossed', (payload) => {
@@ -427,7 +440,7 @@ class Renderer3D extends BaseSystem {
     if (!this.ready()) return false;
     if (!this.startCinematic(holdIntroStart, 1, true, 'story')) return false;
     const freeze = this.cameraRig.cinematicFreeze;
-    if (!this.story.built) this.warmStory();
+    readyStory(this);
     this.story.start(freeze?.kind === 'story' ? freeze.t : null);
     return true;
   }
@@ -443,11 +456,6 @@ class Renderer3D extends BaseSystem {
    */
   endStory() {
     this.story?.stop();
-  }
-
-  // Seeded: three names what the story builds and draws with Math.random.
-  warmStory() {
-    this.seeded(() => this.story.warm(this.three.camera));
   }
 
   /**
@@ -486,13 +494,16 @@ class Renderer3D extends BaseSystem {
   }
 
   /**
-   * The menu offers a launch to sector `sector` (its map's pick, the
-   * victory screen's Next Sector; app.js on the loading screen: Quick
-   * Launch's): its places are prepared while the player decides.
+   * The menu offers a launch to sector `sector` in menu mode `mode` (its
+   * map's pick, the victory screen's Next Sector; app.js on the loading
+   * screen: Quick Launch's): its places, and what its first sector shows,
+   * are prepared first while the player decides.
    */
-  offerSector(sector) {
+  offerSector(sector, mode = 'campaign') {
     this.offered = sectorById(sector)?.id ?? null;
+    this.offeredMode = mode;
     wantPlaces(this);
+    rankQueue(this);
   }
 
   startCinematic(path, durationMs, hold, kind) {
@@ -701,22 +712,7 @@ class Renderer3D extends BaseSystem {
     );
     this.ending = new EndingScene(t, this.eventBus, this.story);
     this.three = t;
-    this.preparer = new Preparer({
-      THREE: t.THREE,
-      renderer: t.renderer,
-      target: () => t.composer.readBuffer,
-      scene: t.scene,
-      camera: t.camera,
-      variants: (maps) => presetVariants(this.quality.settings, maps),
-      setVariant: (variant) => {
-        const q = this.quality.settings;
-        setVariant(
-          this,
-          variant ? variant.shadows : q.shadows > 0,
-          variant ? variant.surfaceMaps : q.surfaceMaps
-        );
-      },
-    });
+    this.preparer = createPreparer(this, t);
     t.backdrop.places.prepareWith(this.preparer);
     this.applyQuality();
   }
@@ -1038,15 +1034,17 @@ class Renderer3D extends BaseSystem {
   renderStage(stage, dt) {
     const t = this.screen();
     if (!t) return;
-    const start = performance.now();
     if (this.stagesDrawn.has(stage)) this.drawStage(t, stage, dt);
     else {
       this.stagesDrawn.add(stage);
       this.seeded(() => this.drawStage(t, stage, dt));
     }
     publishRendererInfo(t.canvas, t.renderer);
-    // the menu's launch's places, while the player decides
-    this.preparer?.step(performance.now() - start);
+    // What is being made ready, while the player decides: a long frame gets
+    // its turn all the same (no fight here to keep the time for, and on a
+    // machine whose every frame is long the queue would never move: all of
+    // it would fall on the launch's held frame).
+    this.preparer?.step();
   }
 
   drawStage(t, stage, dt) {
