@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DataUtils, ShaderLib } from 'three';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   blocked,
   occluderOf,
@@ -10,8 +11,9 @@ import THREE from '../../../src/modules/render3d/three.js';
 const grey = new THREE.Color(0.5, 0.5, 0.5);
 
 // A deck with a tower on it and a lamp beside the tower, settled as a set's
-// layer is: the deck's top corners nearest each spot, as baked.
-function deckWithTower() {
+// layer is (its layer turned `turn` radians about y, its parts `pre`
+// radians before): the deck's top corner nearest each world spot, as baked.
+function deckWithTower({ turn = 0, pre = 0 } = {}) {
   const kit = createPlaceKit(THREE, new THREE.Color(), {});
   kit.defer();
   const hull = kit.parts();
@@ -19,7 +21,10 @@ function deckWithTower() {
   kit.box(hull, grey, [0, -1, 0], [400, 2, 400]);
   kit.box(hull, grey, [0, 30, 0], [20, 60, 20]);
   kit.light(kit.box(lights, grey, [60, 5, 0], 2), { reach: 150, lift: 5 });
+  kit.moved(hull, [0, 0, 0], [0, pre, 0]);
+  kit.moved(lights, [0, 0, 0], [0, pre, 0]);
   const layer = new THREE.Group();
+  layer.rotation.y = turn;
   layer.add(kit.mesh(hull), kit.mesh(lights, 'glow', 'lamps'));
   for (const step of kit.settle()) void step;
   const geometry = layer.children[0].geometry;
@@ -27,12 +32,17 @@ function deckWithTower() {
   const normal = geometry.getAttribute('normal');
   const shade = geometry.getAttribute('aShade');
   const light = geometry.getAttribute('aLightIndex');
+  const spot = new THREE.Vector3();
   return (x, z) => {
+    spot.set(x, 0, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -turn);
     let best = null;
     let distance = Infinity;
     for (let i = 0; i < position.count; i += 1) {
       if (normal.getY(i) < 0.9 || Math.abs(position.getY(i)) > 0.01) continue;
-      const d = Math.hypot(position.getX(i) - x, position.getZ(i) - z);
+      const d = Math.hypot(
+        position.getX(i) - spot.x,
+        position.getZ(i) - spot.z
+      );
       if (d < distance) {
         distance = d;
         best = i;
@@ -43,6 +53,19 @@ function deckWithTower() {
       lamp: light.getX(best) > 0 ? shade.getZ(best) : null,
     };
   };
+}
+
+// The matte program of a fresh kit's `kind` material, patched from three's
+// own chunks (ShaderLib `lib`), and its uniforms.
+function patched(kit, kind, lib) {
+  const material = kit.mesh([], kind, `${kind}-probe`).material;
+  const shader = {
+    uniforms: {},
+    vertexShader: ShaderLib[lib].vertexShader,
+    fragmentShader: ShaderLib[lib].fragmentShader,
+  };
+  material.onBeforeCompile(shader);
+  return shader;
 }
 
 describe('how a place set takes light (places/kit.js recipe)', () => {
@@ -66,5 +89,102 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
     const away = new THREE.Vector2(-key.x, -key.z).normalize();
     expect(at(away.x * 30, away.y * 30).key).toBeLessThan(0.25);
     expect(at(-away.x * 60, -away.y * 60).key).toBeGreaterThan(0.75);
+  });
+
+  it('bakes a layer turned at rest for the star as it stands, as if its parts were turned instead', () => {
+    const turned = deckWithTower({ turn: 0.8 });
+    const pre = deckWithTower({ pre: 0.8 });
+    const key = keyDirection(THREE);
+    const away = new THREE.Vector2(-key.x, -key.z).normalize();
+    expect(turned(away.x * 30, away.y * 30).key).toBeLessThan(0.25);
+    expect(turned(-away.x * 60, -away.y * 60).key).toBeGreaterThan(0.75);
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 8) {
+      [25, 60, 150].forEach((r) => {
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        expect(Math.abs(turned(x, z).key - pre(x, z).key)).toBeLessThan(0.3);
+      });
+    }
+  });
+
+  describe('a frame off its rest', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    // The light table's turn for the one frame of a layer (lighting.js
+    // turnFrames), as the matte reads it, at `ms`.
+    const turnAt = (uniforms, ms) => {
+      vi.spyOn(performance, 'now').mockReturnValue(ms);
+      const table = uniforms.uLights.value;
+      return DataUtils.fromHalfFloat(table.image.data[3 * 4]);
+    };
+
+    function settled() {
+      const kit = createPlaceKit(THREE, new THREE.Color(), {});
+      kit.defer();
+      const hull = kit.parts();
+      kit.box(hull, grey, [0, 0, 0], [100, 2, 100]);
+      const arm = new THREE.Group();
+      arm.add(kit.mesh(hull));
+      const layer = new THREE.Group();
+      layer.rotation.y = 0.4;
+      layer.add(arm);
+      const set = new THREE.Group();
+      set.add(layer);
+      for (const step of kit.settle()) void step;
+      const { uniforms } = patched(kit, 'matte', 'standard');
+      return { set, arm, uniforms };
+    }
+
+    it('keeps the baked star at rest, drops it as a journey turns the set', () => {
+      const { set, uniforms } = settled();
+      set.updateMatrixWorld(true);
+      expect(turnAt(uniforms, 0)).toBe(0);
+      set.rotation.y = 0.6;
+      set.updateMatrixWorld(true);
+      expect(turnAt(uniforms, 10)).toBe(1);
+      set.rotation.y = 0;
+      set.updateMatrixWorld(true);
+      expect(turnAt(uniforms, 20)).toBe(0);
+    });
+
+    it('takes the star live for good once its set spins it, eased in', () => {
+      const { set, arm, uniforms } = settled();
+      arm.rotation.y = 0.001;
+      set.updateMatrixWorld(true);
+      expect(turnAt(uniforms, 1000)).toBeLessThan(0.05);
+      expect(turnAt(uniforms, 1500)).toBeCloseTo(0.5, 2);
+      arm.rotation.y = Math.PI * 2;
+      set.updateMatrixWorld(true);
+      expect(turnAt(uniforms, 9000)).toBe(1);
+    });
+  });
+
+  it("patches every place program from three's own chunks, and fails loudly where one is missing", () => {
+    const kit = createPlaceKit(THREE, new THREE.Color(), {});
+    const matte = patched(kit, 'matte', 'standard');
+    expect(matte.vertexShader).toContain('flat varying vec4 vLightTint');
+    expect(matte.vertexShader).toContain('texelFetch(uLights, ivec2(3,');
+    expect(matte.fragmentShader).toContain('vShade.x * vShade.w');
+    expect(matte.fragmentShader).toContain('placeLamp');
+    expect(matte.fragmentShader).toContain('placeHue * ');
+    expect(patched(kit, 'gem', 'standard').fragmentShader).toContain(
+      'gemFacing'
+    );
+    ['lamp', 'glow'].forEach((kind) =>
+      expect(patched(kit, kind, 'basic').fragmentShader).toContain(
+        'vPlaceUnder'
+      )
+    );
+    const material = kit.mesh([], 'matte', 'broken').material;
+    expect(() =>
+      material.onBeforeCompile({
+        uniforms: {},
+        vertexShader: ShaderLib.standard.vertexShader,
+        fragmentShader: ShaderLib.standard.fragmentShader.replace(
+          '#include <lights_fragment_end>',
+          ''
+        ),
+      })
+    ).toThrow(/lights_fragment_end/);
   });
 });

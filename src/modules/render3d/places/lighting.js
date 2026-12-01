@@ -18,8 +18,12 @@ import { keyDirection } from '../renderSetup.js';
 // thin line. The key is `keyGain` times what it gives the play, the sky's
 // light `ambient` of it, `ambientTint` of the way to the haze's hue, its
 // sheen `sheenOut` where the key is cut off; a lamp's head is `lampSize` of
-// its reach across (its shadows' soft edge). A set turned off its place (a
-// journey's pose) loses its baked star over `turned` of a turn's cosine.
+// its reach across (its shadows' soft edge). The star is baked for each
+// frame (the matte under one parent) as it rests when its set settles; a
+// frame turned off that rest (a journey's pose) loses its baked star as the
+// key, seen from it, moves `turned` of its cosine away, and a frame its set
+// moves inside its layer (a spin, a lock that opens) takes the star live
+// from then on, eased in over `live` seconds, so it never pulses.
 export const SCULPT = {
   grain: 1 / 32,
   edgeCuts: 1,
@@ -37,16 +41,17 @@ export const SCULPT = {
   lampSize: 0.002,
   edge: 0.03,
   turned: 0.02,
+  live: 1,
 };
-// Each bake step's budget in milliseconds (placeSets prepares in steps).
-const SLICE = 4;
 // A lamp on the matte: its light falls off over its reach as
 // (1 - x²)² / (1 + `core` x²), a round pool brightest under the lamp;
 // `diffuse` and `specular` (a glint of `shininess`) of it land on the metal,
 // its brightest never above `peak` (the pool keeps its shape: the whole
 // pool is scaled, never clipped flat); panel lines every `panel` of its
 // reach darken it to `panelDark`; `channels` glow materials may own lights;
-// a lightPoint reaches `reach` of its size unless the set says.
+// a lightPoint reaches `reach` of its size unless the set says; a pool
+// peaks no farther than `far` of its reach (its peak stays above the
+// shader's 0.01 floor there, which would flatten it).
 export const LAMP = {
   core: 24,
   peak: 0.12,
@@ -57,10 +62,12 @@ export const LAMP = {
   panelDark: 0.45,
   channels: 8,
   reach: 14,
+  far: 0.75,
 };
 // What a matte vertex carries for the recipe: [size, bytes (8: a 0..1
 // byte, 32: a float), the value that means "nothing"]. aShade: the key,
-// contact and lamp that reach it; aEdgeLit: how much its face's three edges
+// contact and lamp that reach it, and its frame's row in the light table + 1
+// (a whole byte, not a share: 0 is none); aEdgeLit: how much its face's three edges
 // face the key; aEdge: its distance to them; aPanel: where it lies on its
 // box face; aLightIndex: its light's row in the kit's light table + 1 (0,
 // also what a missing attribute reads, is none).
@@ -99,10 +106,13 @@ export function half(value) {
  * is a few thousand units across: half floats keep it to a unit or two), a
  * row each
  * (their `row`): [at, reach], [aim or a line's half, cone or 2], [tint,
- * channel + where its pool peaks, as a fraction of its reach].
+ * channel + where its pool peaks, as a fraction of its reach]; and in a
+ * fourth column, row `f` for frame `f` of `frames`, how far that frame has
+ * turned off its baked star (turnFrames fills it as the frames move).
  */
-export function lightTable(THREE, lights) {
-  const values = new Float32Array(Math.max(1, lights.length) * 12);
+export function lightTable(THREE, lights, frames = 0) {
+  const rows = Math.max(1, lights.length, frames);
+  const values = new Float32Array(rows * 16);
   lights.forEach((light, row) => {
     light.row = row;
     values.set(
@@ -117,18 +127,18 @@ export function lightTable(THREE, lights) {
         // lift
         light.channel +
           Math.min(
-            0.98,
+            LAMP.far,
             (Number.isFinite(light.standoff) ? light.standoff : light.lift) /
               light.reach
           ),
       ],
-      row * 12
+      row * 16
     );
   });
   const texture = new THREE.DataTexture(
     Uint16Array.from(values, half),
-    3,
-    Math.max(1, lights.length),
+    4,
+    rows,
     THREE.RGBAFormat,
     THREE.HalfFloatType
   );
@@ -136,14 +146,47 @@ export function lightTable(THREE, lights) {
   return texture;
 }
 
-// A generator's time slice: a `yield` once SLICE ms have gone since the last.
-let sliceStart = 0;
-function* pace() {
-  const now = performance.now();
-  if (now - sliceStart > SLICE) {
-    yield;
-    sliceStart = performance.now();
-  }
+/**
+ * Each of `frames` (lightLayers') as far turned off its baked star as it
+ * stands now, into `table`'s fourth column (lightTable): the key seen from
+ * it moved off the baked one (a journey's pose), or — from the moment its
+ * set first moves it inside its layer, eased over SCULPT.live seconds —
+ * fully, for good (a spin would bring the shadows in and out). `now` in ms.
+ */
+// A matrix's turning part (its 3×3), as indices of its elements.
+const TURN = [0, 1, 2, 4, 5, 6, 8, 9, 10];
+export function turnFrames(frames, table, now) {
+  const data = table.image.data;
+  let changed = false;
+  frames.forEach((frame, f) => {
+    const { mesh, root, rest, key, world, inner } = frame;
+    const m = mesh.matrixWorld.elements;
+    const x = m[0] * key[0] + m[4] * key[1] + m[8] * key[2];
+    const y = m[1] * key[0] + m[5] * key[1] + m[9] * key[2];
+    const z = m[2] * key[0] + m[6] * key[1] + m[10] * key[2];
+    const facing =
+      (x * world[0] + y * world[1] + z * world[2]) / (Math.hypot(x, y, z) || 1);
+    if (frame.since === null) {
+      inner.copy(root.matrixWorld).invert().multiply(mesh.matrixWorld);
+      const e = inner.elements;
+      if (TURN.some((i) => Math.abs(e[i] - rest[i]) > 1e-5)) {
+        frame.since = now;
+      }
+    }
+    const live =
+      frame.since === null
+        ? 0
+        : Math.min(1, (now - frame.since) / (SCULPT.live * 1000));
+    const turned = half(
+      Math.max(live, Math.min(1, Math.max(0, (1 - facing) / SCULPT.turned)))
+    );
+    const at = (f * 4 + 3) * 4;
+    if (data[at] !== turned) {
+      data[at] = turned;
+      changed = true;
+    }
+  });
+  if (changed) table.needsUpdate = true;
 }
 
 // A segment from `a` along `d` (t in [t0, t1]) crossing the box min..max.
@@ -323,11 +366,15 @@ function lightAt(light, p, n) {
 }
 
 /**
- * The layers of a held list (kit.defer): for each matte mesh, the layer it
- * stands in (the meshes under one top object), with its lights resolved in
- * the layer's space, the lamps' housings added to its first matte mesh, its
- * matte parts as occluders and the bake's scale; `channels` gathers the glow
- * materials that own lights. A Map from mesh to layer.
+ * The layers of a held list (kit.defer): for each matte mesh, the frame it
+ * stands in (the meshes under one parent, which move together) with its
+ * lights resolved in that frame's space, the lamps' housings added to the
+ * frame's first matte mesh, its matte parts as occluders (a light only lights
+ * and is only blocked by the matte of its own frame) and the bake's scale
+ * (its whole layer's, the meshes under one top object); the key and the up
+ * as the frame rests now, in its own space; `channels` gathers the glow
+ * materials that own lights. `layers`, a Map from mesh to its frame's
+ * layer, and `frames`, what turnFrames follows of each (its row: `frame`).
  */
 export function* lightLayers(THREE, list, channels) {
   const byRoot = new Map();
@@ -338,120 +385,161 @@ export function* lightLayers(THREE, list, channels) {
     byRoot.get(root).push(entry);
   });
   const layers = new Map();
-  const key = keyDirection(THREE).toArray();
+  const frames = [];
+  const world = keyDirection(THREE);
   const rotation = new THREE.Matrix4();
   const v = new THREE.Vector3();
-  for (const entries of byRoot.values()) {
-    const mattes = entries.filter(
-      (e) => e.mesh.material.userData.placeKind === 'matte'
-    );
-    if (!mattes.length) continue;
-    const lights = [];
-    entries.forEach(({ mesh, parts }) => {
-      parts.forEach((part) => {
-        if (!part.light) return;
-        let channel = channels.indexOf(mesh.material);
-        if (channel < 0 && channels.length < LAMP.channels) {
-          channels.push(mesh.material);
-          channel = channels.length - 1;
-        }
-        if (channel < 0) return;
-        const { light } = part;
-        const record = {};
-        light.housing.forEach(({ geometry, color, local }) =>
-          mattes[0].parts.push({
-            geometry,
-            color,
-            matrix: part.matrix.clone().multiply(local),
-            housing: record,
-          })
-        );
-        rotation.extractRotation(part.matrix);
-        const up = v.set(0, 1, 0).applyMatrix4(rotation).toArray();
-        const at = v
-          .setFromMatrixPosition(part.matrix)
-          .toArray()
-          .map((c, k) => c + up[k] * light.lift);
-        lights.push(
-          Object.assign(record, {
-            at,
-            reach: light.reach,
-            aim: v.copy(light.aim).applyMatrix4(rotation).normalize().toArray(),
-            cone: light.cone,
-            half: light.strip
-              ? v
-                  .setFromMatrixColumn(part.matrix, 0)
-                  .setLength(
-                    light.strip === true ? v.length() / 2 : light.strip / 2
-                  )
-                  .toArray()
-              : null,
-            tint: [part.color.r, part.color.g, part.color.b].map(
-              (c) => c * light.strength
-            ),
-            channel,
-            lift: light.lift,
-            standoff: Infinity,
-            blocks: light.blocks,
-            // the occluders near each receiving part (sculpt fills it)
-            near: new Map(),
-          })
-        );
-      });
+  for (const [root, entries] of byRoot) {
+    root.updateMatrixWorld(true);
+    const byFrame = new Map();
+    entries.forEach((entry) => {
+      const parent = entry.mesh.parent ?? entry.mesh;
+      if (!byFrame.has(parent)) byFrame.set(parent, []);
+      byFrame.get(parent).push(entry);
     });
-    const occluders = [];
+    const own = [];
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
-    for (const { parts } of mattes) {
-      for (const part of parts) {
-        const occluder = occluderOf(
-          THREE,
-          part,
-          part.geometry.type === 'BoxGeometry' ? null : placed(part).geometry
-        );
-        occluder.housing = part.housing ?? null;
-        part.occluder = occluder;
-        occluders.push(occluder);
-        for (let k = 0; k < 3; k += 1) {
-          min[k] = Math.min(min[k], occluder.min[k]);
-          max[k] = Math.max(max[k], occluder.max[k]);
+    for (const frameEntries of byFrame.values()) {
+      const mattes = frameEntries.filter(
+        (e) => e.mesh.material.userData.placeKind === 'matte'
+      );
+      if (!mattes.length) continue;
+      const lights = resolveLights(THREE, frameEntries, mattes[0], channels);
+      const occluders = [];
+      for (const { parts } of mattes) {
+        for (const part of parts) {
+          const occluder = occluderOf(
+            THREE,
+            part,
+            part.geometry.type === 'BoxGeometry' ? null : placed(part).geometry
+          );
+          occluder.housing = part.housing ?? null;
+          part.occluder = occluder;
+          occluders.push(occluder);
+          for (let k = 0; k < 3; k += 1) {
+            min[k] = Math.min(min[k], occluder.min[k]);
+            max[k] = Math.max(max[k], occluder.max[k]);
+          }
+          yield;
         }
-        yield* pace();
       }
+      // The emitter's own mount and housing never shadow it.
+      lights.forEach((light) => {
+        light.occluders = light.blocks
+          ? occluders.filter(
+              (o) =>
+                o.housing !== light &&
+                !(
+                  light.at[0] >= o.min[0] - 1e-6 &&
+                  light.at[0] <= o.max[0] + 1e-6 &&
+                  light.at[1] >= o.min[1] - 1e-6 &&
+                  light.at[1] <= o.max[1] + 1e-6 &&
+                  light.at[2] >= o.min[2] - 1e-6 &&
+                  light.at[2] <= o.max[2] + 1e-6
+                )
+            )
+          : [];
+      });
+      // The frame as it rests: the key and the up in its own space.
+      const { mesh } = mattes[0];
+      rotation.extractRotation(mesh.matrixWorld).invert();
+      const frame = {
+        mesh,
+        root,
+        rest: new THREE.Matrix4()
+          .copy(root.matrixWorld)
+          .invert()
+          .multiply(mesh.matrixWorld).elements,
+        key: v.copy(world).applyMatrix4(rotation).normalize().toArray(),
+        world: world.toArray(),
+        inner: new THREE.Matrix4(),
+        since: null,
+      };
+      const layer = {
+        occluders,
+        lights,
+        key: frame.key,
+        up: v.set(0, 1, 0).applyMatrix4(rotation).normalize().toArray(),
+        frame: frames.length,
+      };
+      frames.push(frame);
+      own.push(layer);
+      mattes.forEach((entry) => layers.set(entry.mesh, layer));
     }
-    // The emitter's own mount and housing never shadow it.
-    lights.forEach((light) => {
-      light.occluders = light.blocks
-        ? occluders.filter(
-            (o) =>
-              o.housing !== light &&
-              !(
-                light.at[0] >= o.min[0] - 1e-6 &&
-                light.at[0] <= o.max[0] + 1e-6 &&
-                light.at[1] >= o.min[1] - 1e-6 &&
-                light.at[1] <= o.max[1] + 1e-6 &&
-                light.at[2] >= o.min[2] - 1e-6 &&
-                light.at[2] <= o.max[2] + 1e-6
-              )
-          )
-        : [];
-    });
     const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
     const grain = size * SCULPT.grain;
-    occluders.forEach((o) => {
-      o.caster = o.width >= grain * SCULPT.caster;
+    own.forEach((layer) => {
+      layer.occluders.forEach((o) => {
+        o.caster = o.width >= grain * SCULPT.caster;
+      });
+      layer.casters = layer.occluders.filter((o) => o.caster);
+      layer.grain = grain;
+      layer.keyReach = grain * SCULPT.keyReach;
     });
-    const layer = {
-      occluders,
-      casters: occluders.filter((o) => o.caster),
-      lights,
-      key,
-      grain,
-      keyReach: grain * SCULPT.keyReach,
-    };
-    mattes.forEach(({ mesh }) => layers.set(mesh, layer));
   }
-  return layers;
+  return { layers, frames };
+}
+
+// The lights of one frame's `entries`, in its space, their housings added to
+// its matte entry `matte`.
+function resolveLights(THREE, entries, matte, channels) {
+  const rotation = new THREE.Matrix4();
+  const v = new THREE.Vector3();
+  const lights = [];
+  entries.forEach(({ mesh, parts }) => {
+    parts.forEach((part) => {
+      if (!part.light) return;
+      let channel = channels.indexOf(mesh.material);
+      if (channel < 0 && channels.length < LAMP.channels) {
+        channels.push(mesh.material);
+        channel = channels.length - 1;
+      }
+      if (channel < 0) return;
+      const { light } = part;
+      const record = {};
+      light.housing.forEach(({ geometry, color, local }) =>
+        matte.parts.push({
+          geometry,
+          color,
+          matrix: part.matrix.clone().multiply(local),
+          housing: record,
+        })
+      );
+      rotation.extractRotation(part.matrix);
+      const up = v.set(0, 1, 0).applyMatrix4(rotation).toArray();
+      const at = v
+        .setFromMatrixPosition(part.matrix)
+        .toArray()
+        .map((c, k) => c + up[k] * light.lift);
+      lights.push(
+        Object.assign(record, {
+          at,
+          reach: light.reach,
+          aim: v.copy(light.aim).applyMatrix4(rotation).normalize().toArray(),
+          cone: light.cone,
+          half: light.strip
+            ? v
+                .setFromMatrixColumn(part.matrix, 0)
+                .setLength(
+                  light.strip === true ? v.length() / 2 : light.strip / 2
+                )
+                .toArray()
+            : null,
+          tint: [part.color.r, part.color.g, part.color.b].map(
+            (c) => c * light.strength
+          ),
+          channel,
+          lift: light.lift,
+          standoff: Infinity,
+          blocks: light.blocks,
+          // the occluders near each receiving part (sculpt fills it)
+          near: new Map(),
+        })
+      );
+    });
+  });
+  return lights;
 }
 
 // Offsets of the soft-shadow rays (radians off the key; ×20 lamp sizes).
@@ -533,10 +621,11 @@ const quantum = (p) => p.map((c) => Math.round(c * 100)).join(',');
  * `copy` (a part placed: kit.js placed) of `part`, baked for `layer`
  * (lightLayers): its faces cut finer where the star or its lamp draws an
  * edge across them, each corner carrying what reaches it (SCULPT_ATTRIBUTES).
- * A generator: a `yield` every SLICE ms (placeSets prepares in steps).
+ * A generator: a `yield` after each step, where the driver (prepare.js)
+ * may stop on its own budget.
  */
 export function* sculpt(THREE, copy, part, layer) {
-  const { occluders, casters, lights, key, grain, keyReach } = layer;
+  const { occluders, casters, lights, key, up, grain, keyReach, frame } = layer;
   const pos = copy.geometry.getAttribute('position').array;
   const ownColor = copy.geometry.getAttribute('color')?.array ?? null;
   const ownNormal = copy.geometry.getAttribute('normal').array;
@@ -583,7 +672,9 @@ export function* sculpt(THREE, copy, part, layer) {
       (k) => light.at[k] > lo[k] - r && light.at[k] < hi[k] + r
     );
   });
-  const keyT = normalized(cross(key, [0, 1, 0]));
+  const keyT = normalized(
+    cross(key, Math.abs(key[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])
+  );
   const keyB = cross(keyT, key);
 
   // Real edges: an edge two faces of this part share at a bend, or that only
@@ -809,7 +900,7 @@ export function* sculpt(THREE, copy, part, layer) {
       const w = (face + 2) % 3;
       return [(q[u] + 0.5) * scale[u], (q[w] + 0.5) * scale[w]];
     };
-    const seen = n[1] > 0.3;
+    const seen = n[0] * up[0] + n[1] * up[1] + n[2] * up[2] > 0.3;
     const emit = (p, c, light) => {
       const s = [keyAt(p), contactAt(p), reaches(p, light)];
       const e = edgeAt(p);
@@ -818,7 +909,10 @@ export function* sculpt(THREE, copy, part, layer) {
       out.normal.push(...c.slice(-3));
       if (out.color) out.color.push(...c.slice(0, 3));
       out.aLightIndex.push(light ? light.row + 1 : 0);
-      out.aShade.push(...[s[0], s[1], s[2], 0].map((v) => Math.round(v * 255)));
+      out.aShade.push(
+        ...[s[0], s[1], s[2]].map((v) => Math.round(v * 255)),
+        frame + 1
+      );
       out.aEdgeLit.push(...[...edgeLit[t], 0].map((v) => Math.round(v * 255)));
       out.aEdge.push(...e);
       out.aPanel.push(...panel);
@@ -844,7 +938,7 @@ export function* sculpt(THREE, copy, part, layer) {
           ) {
             return true;
           }
-          yield* pace();
+          yield;
         }
       }
       return false;
@@ -869,7 +963,7 @@ export function* sculpt(THREE, copy, part, layer) {
             (yield* differs(p, longest, light))));
       if (!cut) {
         p.forEach((q, j) => emit(q, c[j], light));
-        yield* pace();
+        yield;
         continue;
       }
       const m = [mid(p[0], p[1]), mid(p[1], p[2]), mid(p[2], p[0])];
@@ -893,7 +987,7 @@ export function* sculpt(THREE, copy, part, layer) {
         ]
       );
     }
-    yield* pace();
+    yield;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -958,7 +1052,7 @@ export function* mergeSculpted(THREE, parts) {
       array.set(geometry.getAttribute(name).array, offset * size)
     );
     offset += count;
-    yield* pace();
+    yield;
   }
   const merged = new THREE.BufferGeometry();
   merged.setAttribute('position', new THREE.BufferAttribute(position, 3));
