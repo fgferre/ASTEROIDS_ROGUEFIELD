@@ -51,12 +51,21 @@
 //    to manage; the faces in reach of a light take it, falling off,
 //    stopping at faces turned away, cut by the plates' own seams and lined
 //    by panel lines, shadowed by what stands in the way.
+//  - frames: the meshes under one parent are one frame, baked in its own
+//    space for the key as that frame rests when the set settles (a layer
+//    turned at rest gets its star right for its turn). A lamp lights, and is
+//    blocked by, only the matte of its own frame; its housing joins that
+//    frame's matte. Posed off its rest (a journey) a frame drops its baked
+//    star as the key, seen from it, moves away; a frame its set moves inside
+//    its layer (the Crucible's arcs, the Warden's disc, the Gate's lock)
+//    takes the star live from its first move, for good, so it never pulses
+//    (lighting.js SCULPT `turned`, `live`).
 //  - limits: one light per triangle (the bake cuts faces where two meet, the
 //    stronger wins); up to `LAMP.channels` glow materials may own lights per
-//    set; every part is taken as convex for its own shadow; a layer posed by
-//    a journey (rotated) keeps its shadows baked for the key as it was;
-//    meshes inside a layer are taken as placed at its origin; a mesh made
-//    at once (not deferred: a set's `detail()`) takes no light.
+//    set, up to 254 frames; every part is taken as convex for its own
+//    shadow; meshes are taken as placed at their parent's origin; a mesh made
+//    at once (not deferred: a set's `detail()`) takes no light and keeps the
+//    key as at rest.
 
 import { field } from '../../../core/field.js';
 import { createSeededRandom } from '../asteroidMesh.js';
@@ -74,6 +83,7 @@ import {
   mergeSculpted,
   placed,
   sculpt,
+  turnFrames,
 } from './lighting.js';
 
 // The hard surfaces' finish is worn metal and stone (hullModel.js SHINE: a
@@ -160,13 +170,17 @@ uniform highp sampler2D uLights;
 ${Object.entries(SCULPT_ATTRIBUTES)
   .map(([name, [size]]) => `attribute ${GLSL_SIZE[size]} ${name};`)
   .join('\n')}
-varying vec4 vLight;
-varying vec4 vLightAim;
-varying vec4 vLightTint;
+flat varying vec4 vLight;
+flat varying vec4 vLightAim;
+flat varying vec4 vLightTint;
 varying vec4 vShade;
 varying vec4 vEdgeA;
 varying vec4 vEdgeB;`;
+// A triangle's light is one row (flat: never a neighbour's, read off an
+// interpolated index). Its reach and the panel places go from the set's
+// units to the view's with the model's scale.
 const MATTE_VERTEX = `
+float placeSize = length(modelMatrix[0].xyz);
 vLight = vec4(0.0);
 vLightAim = vec4(0.0, -1.0, 0.0, -1.0);
 vLightTint = vec4(0.0);
@@ -174,25 +188,29 @@ if (aLightIndex > 0.5) {
   int placeRow = int(aLightIndex - 0.5);
   vec4 placeAt = texelFetch(uLights, ivec2(0, placeRow), 0);
   vec4 placeAimAt = texelFetch(uLights, ivec2(1, placeRow), 0);
-  vLight = vec4((modelViewMatrix * vec4(placeAt.xyz, 1.0)).xyz, placeAt.w);
+  vLight = vec4((modelViewMatrix * vec4(placeAt.xyz, 1.0)).xyz,
+    placeAt.w * placeSize);
   vec3 placeAim = (modelViewMatrix * vec4(placeAimAt.xyz, 0.0)).xyz;
   vLightAim = vec4(placeAimAt.w > 1.5 ? placeAim : normalize(placeAim),
     placeAimAt.w);
   vLightTint = texelFetch(uLights, ivec2(2, placeRow), 0);
 }
-// A set posed off its place (a journey turns it) drops its baked star: the
-// shadows were baked for the key as the set stands in its place.
-float placeTurned = clamp((1.0 - min(normalize(modelMatrix[0].xyz).x,
-  normalize(modelMatrix[1].xyz).y)) / ${f(SCULPT.turned)}, 0.0, 1.0);
+// How far its frame has turned off its baked star (lighting.js
+// turnFrames): the baked shadows, the key's boost and the lit edges go.
+float placeTurned = 0.0;
+int placeFrame = int(aShade.w * 255.0 + 0.5);
+if (placeFrame > 0) {
+  placeTurned = texelFetch(uLights, ivec2(3, placeFrame - 1), 0).x;
+}
 vShade = vec4(mix(aShade.x, 1.0, placeTurned), aShade.yz,
   mix(${f(SCULPT.keyGain)}, 1.0, placeTurned));
-vEdgeA = vec4(aEdge, aPanel.x);
-vEdgeB = vec4(aEdgeLit.xyz, aPanel.y);`;
+vEdgeA = vec4(aEdge, aPanel.x * placeSize);
+vEdgeB = vec4(aEdgeLit.xyz * (1.0 - placeTurned), aPanel.y * placeSize);`;
 const MATTE_FRAGMENT_HEAD = `
 uniform float uLightGain[${LAMP.channels}];
-varying vec4 vLight;
-varying vec4 vLightAim;
-varying vec4 vLightTint;
+flat varying vec4 vLight;
+flat varying vec4 vLightAim;
+flat varying vec4 vLightTint;
 varying vec4 vShade;
 varying vec4 vEdgeA;
 varying vec4 vEdgeB;`;
@@ -270,51 +288,69 @@ if (vLight.w > 0.0) {
 }`;
 const MATTE_SURFACE = `
 gl_FragColor.rgb *= mix(vec3(1.0), placeHue * ${f(SCULPT.shadeLevel)},
-  smoothstep(0.35, 0.0, placeKey) * ${f(SCULPT.shade)});`;
+  (1.0 - smoothstep(0.0, 0.35, placeKey)) * ${f(SCULPT.shade)});`;
 const GEM_SURFACE = `
 gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, vPlaceHaze * ${GEM.haze.toFixed(2)})
   * mix(${GEM.under.toFixed(2)}, 1.0, vPlaceUnder);`;
+
+// `source` with its one `target` replaced by `by`: a target that is not
+// there (three's chunks changed) is an error, never a shader left unpatched.
+function patch(source, target, by) {
+  if (!source.includes(target)) {
+    throw new Error(`place shader: no "${target}" to patch`);
+  }
+  return source.replace(target, by);
+}
 
 function hazed(THREE, material, uniforms, kind) {
   const matte = kind === 'matte';
   material.userData.placeKind = kind;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace(
+    shader.vertexShader = patch(
+      patch(
+        shader.vertexShader,
         '#include <common>',
         `#include <common>${VERTEX_HEAD}${matte ? MATTE_VERTEX_HEAD : ''}`
-      )
-      .replace(
-        '#include <fog_vertex>',
-        `#include <fog_vertex>${VERTEX}${matte ? MATTE_VERTEX : ''}`
-      );
-    let fragment = writeOwnAlpha(THREE, shader.fragmentShader).replace(
+      ),
+      '#include <fog_vertex>',
+      `#include <fog_vertex>${VERTEX}${matte ? MATTE_VERTEX : ''}`
+    );
+    let fragment = patch(
+      writeOwnAlpha(THREE, shader.fragmentShader),
       '#include <common>',
       `#include <common>${FRAGMENT_HEAD}${matte ? MATTE_FRAGMENT_HEAD : ''}`
     );
     if (matte) {
-      fragment = fragment.replace(
+      fragment = patch(
+        fragment,
         '#include <lights_fragment_begin>',
-        THREE.ShaderChunk.lights_fragment_begin.replace(
+        patch(
+          THREE.ShaderChunk.lights_fragment_begin,
           'getDirectionalLightInfo( directionalLight, directLight );',
           MATTE_KEY
         )
       );
     }
-    shader.fragmentShader = fragment
-      .replace(
+    if (kind === 'gem') {
+      fragment = patch(
+        fragment,
         '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>${kind === 'gem' ? GEM_GLOW : ''}`
-      )
-      .replace(
-        '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>${{ gem: GEM_CAP, matte: MATTE_LIGHT }[kind] ?? ''}`
-      )
-      .replace(
-        '#include <fog_fragment>',
-        `#include <fog_fragment>${{ glow: LIGHT, gem: GEM_SURFACE, matte: MATTE_SURFACE + SURFACE }[kind] ?? SURFACE}`
+        `#include <emissivemap_fragment>${GEM_GLOW}`
       );
+    }
+    if (kind === 'gem' || matte) {
+      fragment = patch(
+        fragment,
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>${matte ? MATTE_LIGHT : GEM_CAP}`
+      );
+    }
+    shader.fragmentShader = patch(
+      fragment,
+      '#include <fog_fragment>',
+      `#include <fog_fragment>${{ glow: LIGHT, gem: GEM_SURFACE, matte: MATTE_SURFACE + SURFACE }[kind] ?? SURFACE}`
+    );
   };
   material.customProgramCacheKey = () => `place-${kind}`;
   return material;
@@ -381,6 +417,8 @@ export function createPlaceKit(
   const gains = new Float32Array(LAMP.channels);
   // The kit's lights, a row each (lightTable), once its set has settled.
   let table = lightTable(THREE, []);
+  // Its matte's frames (lightLayers'), each a row of the table.
+  let frames = [];
   const uniforms = {
     uHaze: { value: haze },
     uHazeDepth: { value: hazeDepth },
@@ -388,7 +426,9 @@ export function createPlaceKit(
     uUnder: { value: under },
     uFieldHalf,
     uLights: {
+      // read as a frame draws the set: its frames' turns brought up to date
       get value() {
+        turnFrames(frames, table, performance.now());
         return table;
       },
     },
@@ -558,7 +598,9 @@ export function createPlaceKit(
     *settle() {
       const list = held ?? [];
       held = null;
-      const layers = yield* lightLayers(THREE, list, channels);
+      const found = yield* lightLayers(THREE, list, channels);
+      const { layers } = found;
+      frames = found.frames;
       const lights = [...new Set(layers.values())].flatMap(
         (layer) => layer.lights
       );
@@ -571,7 +613,7 @@ export function createPlaceKit(
             material.placeLights = table;
         });
       };
-      setTable(lightTable(THREE, lights));
+      setTable(lightTable(THREE, lights, frames.length));
       yield;
       for (const { mesh, parts } of list) {
         const layer = layers.get(mesh);
@@ -591,7 +633,7 @@ export function createPlaceKit(
         yield;
       }
       // again, now the bake has found where each pool peaks
-      setTable(lightTable(THREE, lights));
+      setTable(lightTable(THREE, lights, frames.length));
     },
   };
   return kit;
