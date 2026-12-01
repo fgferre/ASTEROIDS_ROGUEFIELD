@@ -76,6 +76,17 @@ const STAR = {
   level: 0.23,
 };
 const LIGHTS = { low: 0.4, high: 1.4 };
+// proposta 30/11 ("com esse olho do diretor de fotografia"): an arc's lamp
+// is a small fixture seated on its deck `seat` of the width in from the
+// middle, its warm pool (`light`) filling its own module, cut by that
+// module's seams; the deck's sides and the keel under it stay dark. A lamp
+// drawn on the module next to the last one lit is not built (its draws are
+// still taken), so no two pools meet.
+const ARC_LAMP = {
+  size: 9,
+  seat: 0.25,
+  light: { reach: 110, lift: 26 },
+};
 // proposta 12/11: the wake past 1 that plates every bare stretch (the
 // Stewardship's own), the new plates' glow (proposta 24/11: brighter, so
 // the answer reads in the ending's wide view), the star's level once
@@ -169,6 +180,7 @@ function arc(kit, hull, lights, plating, { radius, from, to, bare }) {
   const width = 110;
   const thick = 26;
   const step = 70 / radius;
+  let lastLamp = -Infinity;
   for (let a = from; a < to; a += step) {
     const mid = a + step / 2;
     const at = (r, y) => [Math.cos(mid) * r, y, Math.sin(mid) * r];
@@ -211,13 +223,18 @@ function arc(kit, hull, lights, plating, { radius, from, to, bare }) {
     );
     if (random() < 0.22) {
       const side = random() < 0.5 ? -1 : 1;
-      lightPoint(
-        kit,
-        lights,
-        lamp,
-        at(radius + side * width * 0.5, thick * 0.7),
-        9
-      );
+      if (a - lastLamp > step * 1.5) {
+        lastLamp = a;
+        const { size, seat, light } = ARC_LAMP;
+        lightPoint(
+          kit,
+          lights,
+          lamp,
+          at(radius + side * width * seat, thick * 0.5 + size * 0.4),
+          size,
+          light
+        );
+      }
     }
   }
 }
