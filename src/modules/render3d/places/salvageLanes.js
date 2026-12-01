@@ -129,12 +129,22 @@ function freighter(
     const side = random() < 0.5 ? -1 : 1;
     lightPoint(kit, lights, dead, [x, B * 0.04, side * half * 0.98], B * 0.02);
   }
-  lightPoint(kit, lights, amber, [-0.385 * L, B * 0.78, 0], B * 0.025);
+  // The bridge's lamp on its mast: a round pool on the bridge top, the mast
+  // throwing its shadow across it, gone before the bridge's edges.
+  lightPoint(kit, lights, amber, [-0.385 * L, B * 0.78, 0], B * 0.025, {
+    reach: B * 0.6,
+    lift: B * 0.05,
+  });
   // The lane lights, dark until the gate opens: dashes down the spine.
   const go = tone('#9fffe0');
+  // Their light lies along the whole lane, declared once on its middle dash.
+  const dashes = [];
   for (let x = -0.32 * L; x < 0.3 * L; x += L * LANE.every) {
-    kit.box(lane, go, [x, B * 0.09, 0], [L * LANE.dash, 2, B * 0.035]);
+    dashes.push(
+      kit.box(lane, go, [x, B * 0.09, 0], [L * LANE.dash, 2, B * 0.035])
+    );
   }
+  kit.light(dashes[dashes.length >> 1], { reach: B * 0.3, strip: L * 0.64 });
 }
 
 // A freighter's parts, lights and lane lights, placed in a layer.

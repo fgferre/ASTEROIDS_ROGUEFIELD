@@ -13,6 +13,50 @@
 // A part is kept as its geometry and placement and only copied out where
 // its mesh is merged, so a set built in slices (placeSets.js) can hold its
 // merges back (`defer`) and do them a part at a time (`settle`).
+//
+// HOW A SET TAKES LIGHT (the recipe, 30/11: "com esse olho do diretor de
+// fotografia", one recipe for every set). The sector's star leads, the lamps
+// accent; nothing here adds a three.js light, a draw, a pass or a shadow map.
+// It is baked when a set settles (deferred sets only: placeSets.make), per
+// layer (the meshes under one layer object share its space), into vertex
+// attributes of the `matte` mesh, and read by the one `place-matte` program:
+//  - the star: each matte face is cut finer (`SCULPT.grain` of the layer's
+//    size, finer where a shadow edge crosses it) and each corner asks whether
+//    the key (renderSetup keyDirection, fixed) reaches it past the layer's
+//    other matte parts: raised parts throw real shadows. A corner hemmed in by
+//    parts darkens (contact: grooves, the foot of a tower). A face the key
+//    does not reach sinks toward a dark shade of the haze, not toward black;
+//    edges that face the key carry a thin, restrained bright line.
+//  - the lamps: a set DECLARES a light source on a part with
+//    `kit.light(part, { reach, aim, cone, lift, strength, strip, blocks })`
+//    (or through pieces.js lightPoint, which also builds the fixture): the
+//    part is the emitter (its colour is the light's colour, its mesh's
+//    material colour the light's live gain: dim it, switch it off, and the
+//    light on the metal follows); `reach` world units; `aim` [x, y, z] in the
+//    set's frame at declaration (default straight down), `cone` the cosine of
+//    its half angle (default -0.35: the whole half space under it and more);
+//    `lift` how far above the emitter it shines from (default reach/4, so a
+//    lamp sitting on a deck still lays a pool on it); `strip: true` makes it
+//    a line along the part's own x axis (a seam, a crack, a slot of molten
+//    metal), `strip: <length>` a line that long centred on it (a whole row
+//    of dashes declared once, on its middle dash); `blocks: false` lets it
+//    pass through everything; `housing` adds matte parts around it.
+//    Kinds and how to say them: a lamp or beacon is lightPoint (fixture
+//    included); a row of dashes or running lights along a hull, one strip;
+//    a seam or crack, a strip per straight run (crack()'s pieces); a broad
+//    glow (a vent, molten metal) a point with a big reach and a low lift; a
+//    near star is the key's job, not a lamp's.
+//    What blocks it: every matte part of its layer (the parts that hold the
+//    emitter and its own housing never do). What the set gets back: nothing
+//    to manage; the faces in reach of a light take it, falling off,
+//    stopping at faces turned away, cut by the plates' own seams and lined
+//    by panel lines, shadowed by what stands in the way.
+//  - limits: one light per triangle (the bake cuts faces where two meet, the
+//    stronger wins); up to `LAMP.channels` glow materials may own lights per
+//    set; every part is taken as convex for its own shadow; a layer posed by
+//    a journey (rotated) keeps its shadows baked for the key as it was;
+//    meshes inside a layer are taken as placed at its origin; a mesh made
+//    at once (not deferred: a set's `detail()`) takes no light.
 
 import { field } from '../../../core/field.js';
 import { createSeededRandom } from '../asteroidMesh.js';
@@ -20,6 +64,17 @@ import { colorOf } from '../batches.js';
 import { SHINE } from '../hullModel.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { writeOwnAlpha } from '../ownAlpha.js';
+import {
+  GLSL_SIZE,
+  LAMP,
+  SCULPT,
+  SCULPT_ATTRIBUTES,
+  lightLayers,
+  lightTable,
+  mergeSculpted,
+  placed,
+  sculpt,
+} from './lighting.js';
 
 // The hard surfaces' finish is worn metal and stone (hullModel.js SHINE: a
 // set seen under the haze shows no finer shine); a glow loses `glowHaze`
@@ -99,29 +154,166 @@ const GEM_CAP = `
 reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(${GEM.cap[0].toFixed(2)}));
 reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular, vec3(${GEM.cap[1].toFixed(2)}));
 reflectedLight.directDiffuse *= ${GEM.diffuse.toFixed(2)};`;
+const f = (v) => v.toFixed(4);
+const MATTE_VERTEX_HEAD = `
+uniform highp sampler2D uLights;
+${Object.entries(SCULPT_ATTRIBUTES)
+  .map(([name, [size]]) => `attribute ${GLSL_SIZE[size]} ${name};`)
+  .join('\n')}
+varying vec4 vLight;
+varying vec4 vLightAim;
+varying vec4 vLightTint;
+varying vec4 vShade;
+varying vec4 vEdgeA;
+varying vec4 vEdgeB;`;
+const MATTE_VERTEX = `
+vLight = vec4(0.0);
+vLightAim = vec4(0.0, -1.0, 0.0, -1.0);
+vLightTint = vec4(0.0);
+if (aLightIndex > 0.5) {
+  int placeRow = int(aLightIndex - 0.5);
+  vec4 placeAt = texelFetch(uLights, ivec2(0, placeRow), 0);
+  vec4 placeAimAt = texelFetch(uLights, ivec2(1, placeRow), 0);
+  vLight = vec4((modelViewMatrix * vec4(placeAt.xyz, 1.0)).xyz, placeAt.w);
+  vec3 placeAim = (modelViewMatrix * vec4(placeAimAt.xyz, 0.0)).xyz;
+  vLightAim = vec4(placeAimAt.w > 1.5 ? placeAim : normalize(placeAim),
+    placeAimAt.w);
+  vLightTint = texelFetch(uLights, ivec2(2, placeRow), 0);
+}
+// A set posed off its place (a journey turns it) drops its baked star: the
+// shadows were baked for the key as the set stands in its place.
+float placeTurned = clamp((1.0 - min(normalize(modelMatrix[0].xyz).x,
+  normalize(modelMatrix[1].xyz).y)) / ${f(SCULPT.turned)}, 0.0, 1.0);
+vShade = vec4(mix(aShade.x, 1.0, placeTurned), aShade.yz,
+  mix(${f(SCULPT.keyGain)}, 1.0, placeTurned));
+vEdgeA = vec4(aEdge, aPanel.x);
+vEdgeB = vec4(aEdgeLit.xyz, aPanel.y);`;
+const MATTE_FRAGMENT_HEAD = `
+uniform float uLightGain[${LAMP.channels}];
+varying vec4 vLight;
+varying vec4 vLightAim;
+varying vec4 vLightTint;
+varying vec4 vShade;
+varying vec4 vEdgeA;
+varying vec4 vEdgeB;`;
+// The key (directional light 0: renderSetup adds it first and the shadowed
+// light sorts first) reaches a fragment as far as the bake says.
+const MATTE_KEY = `getDirectionalLightInfo( directionalLight, directLight );
+		directLight.color *= UNROLLED_LOOP_INDEX == 0 ? vShade.x * vShade.w : 1.0;`;
+const MATTE_LIGHT = `
+#if NUM_DIR_LIGHTS > 0
+float placeKey = saturate(dot(geometryNormal, directionalLights[0].direction))
+  * vShade.x;
+vec3 placeKeyColor = directionalLights[0].color;
+#else
+float placeKey = 0.0;
+vec3 placeKeyColor = vec3(0.0);
+#endif
+vec3 placeHue = uHaze / max(max(uHaze.r, uHaze.g), max(uHaze.b, 1e-3));
+reflectedLight.indirectDiffuse *= vShade.y * ${f(SCULPT.ambient)}
+  * mix(vec3(1.0), placeHue, ${f(SCULPT.ambientTint)});
+reflectedLight.indirectSpecular *= vShade.y * mix(${f(SCULPT.sheenOut)}, 1.0, vShade.x);
+reflectedLight.directDiffuse *= mix(1.0, vShade.y, 0.5);
+vec3 placeEdgeAt = vEdgeA.xyz / max(fwidth(vEdgeA.xyz), vec3(1e-4));
+vec3 placeEdges = (1.0 - smoothstep(0.3, 1.3, placeEdgeAt)) * vEdgeB.xyz;
+float placeEdge = max(placeEdges.x, max(placeEdges.y, placeEdges.z));
+// no line on a face too small on screen to carry one (a far band of plates
+// would turn pale with them)
+vec3 placeSpan = mix(vEdgeA.xyz, vec3(0.0), step(5e3, vEdgeA.xyz));
+float placeWide = max(placeSpan.x, max(placeSpan.y, placeSpan.z))
+  / max(max(fwidth(vEdgeA.x), max(fwidth(vEdgeA.y), fwidth(vEdgeA.z))), 1e-4);
+placeEdge *= smoothstep(8.0, 20.0, placeWide);
+reflectedLight.directSpecular += placeKeyColor * placeEdge * vShade.x
+  * ${f(SCULPT.edge)};
+if (vLight.w > 0.0) {
+  vec3 placeSource = vLight.xyz;
+  if (vLightAim.w > 1.5) {
+    vec3 placeHalf = vLightAim.xyz;
+    float placeT = clamp(dot(geometryPosition - vLight.xyz, placeHalf)
+      / max(dot(placeHalf, placeHalf), 1e-4), -1.0, 1.0);
+    placeSource = vLight.xyz + placeHalf * placeT;
+  }
+  vec3 placeTo = placeSource - geometryPosition;
+  float placeD = length(placeTo);
+  vec3 placeL = placeTo / max(placeD, 1e-3);
+  float placeX = min(placeD / vLight.w, 1.0);
+  float placeFall = (1.0 - placeX * placeX);
+  placeFall = placeFall * placeFall / (1.0 + ${f(LAMP.core)} * placeX * placeX);
+  // 1 where its pool peaks (the light table's fraction)
+  float placeAt = fract(vLightTint.w);
+  float placeTop = (1.0 - placeAt * placeAt);
+  placeTop = placeTop * placeTop / (1.0 + ${f(LAMP.core)} * placeAt * placeAt);
+  placeFall = min(placeFall / max(placeTop, 0.01), 1.5);
+  float placeCone = vLightAim.w > 1.5 ? 1.0
+    : smoothstep(vLightAim.w, vLightAim.w + 0.25, dot(-placeL, vLightAim.xyz));
+  float placePanel = 1.0;
+  if (vEdgeA.w >= 0.0) {
+    vec2 placeUV = vec2(vEdgeA.w, vEdgeB.w) / (vLight.w * ${f(LAMP.panel)});
+    vec2 placeLine = abs(fract(placeUV + 0.5) - 0.5) / max(fwidth(placeUV), vec2(1e-4));
+    placePanel = mix(${f(LAMP.panelDark)}, 1.0,
+      smoothstep(0.4, 1.4, min(placeLine.x, placeLine.y)));
+  }
+  // the pool's brightest, scaled (never clipped) under LAMP.peak
+  vec3 placePeak = vLightTint.rgb * uLightGain[int(vLightTint.w)]
+    * material.diffuseColor * ${f(LAMP.diffuse)};
+  float placeScale = min(1.0, ${f(LAMP.peak)}
+    / max(max(placePeak.r, placePeak.g), max(placePeak.b, 1e-4)));
+  float placeShape = placeFall * placeCone * vShade.z * placePanel;
+  vec3 placeLamp = vLightTint.rgb * uLightGain[int(vLightTint.w)]
+    * placeScale * placeShape;
+  float placeN = saturate(dot(geometryNormal, placeL));
+  vec3 placeH = normalize(placeL + geometryViewDir);
+  reflectedLight.directDiffuse += placePeak * placeScale * placeShape * placeN;
+  reflectedLight.directSpecular += placeLamp * placeN
+    * pow(saturate(dot(geometryNormal, placeH)), ${f(LAMP.shininess)})
+    * ${f(LAMP.specular)};
+}`;
+const MATTE_SURFACE = `
+gl_FragColor.rgb *= mix(vec3(1.0), placeHue * ${f(SCULPT.shadeLevel)},
+  smoothstep(0.35, 0.0, placeKey) * ${f(SCULPT.shade)});`;
 const GEM_SURFACE = `
 gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, vPlaceHaze * ${GEM.haze.toFixed(2)})
   * mix(${GEM.under.toFixed(2)}, 1.0, vPlaceUnder);`;
 
 function hazed(THREE, material, uniforms, kind) {
+  const matte = kind === 'matte';
+  material.userData.placeKind = kind;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>${VERTEX_HEAD}`)
-      .replace('#include <fog_vertex>', `#include <fog_vertex>${VERTEX}`);
-    shader.fragmentShader = writeOwnAlpha(THREE, shader.fragmentShader)
-      .replace('#include <common>', `#include <common>${FRAGMENT_HEAD}`)
+      .replace(
+        '#include <common>',
+        `#include <common>${VERTEX_HEAD}${matte ? MATTE_VERTEX_HEAD : ''}`
+      )
+      .replace(
+        '#include <fog_vertex>',
+        `#include <fog_vertex>${VERTEX}${matte ? MATTE_VERTEX : ''}`
+      );
+    let fragment = writeOwnAlpha(THREE, shader.fragmentShader).replace(
+      '#include <common>',
+      `#include <common>${FRAGMENT_HEAD}${matte ? MATTE_FRAGMENT_HEAD : ''}`
+    );
+    if (matte) {
+      fragment = fragment.replace(
+        '#include <lights_fragment_begin>',
+        THREE.ShaderChunk.lights_fragment_begin.replace(
+          'getDirectionalLightInfo( directionalLight, directLight );',
+          MATTE_KEY
+        )
+      );
+    }
+    shader.fragmentShader = fragment
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>${kind === 'gem' ? GEM_GLOW : ''}`
       )
       .replace(
         '#include <lights_fragment_end>',
-        `#include <lights_fragment_end>${kind === 'gem' ? GEM_CAP : ''}`
+        `#include <lights_fragment_end>${{ gem: GEM_CAP, matte: MATTE_LIGHT }[kind] ?? ''}`
       )
       .replace(
         '#include <fog_fragment>',
-        `#include <fog_fragment>${{ glow: LIGHT, gem: GEM_SURFACE }[kind] ?? SURFACE}`
+        `#include <fog_fragment>${{ glow: LIGHT, gem: GEM_SURFACE, matte: MATTE_SURFACE + SURFACE }[kind] ?? SURFACE}`
       );
   };
   material.customProgramCacheKey = () => `place-${kind}`;
@@ -183,12 +375,32 @@ export function createPlaceKit(
   haze,
   { hazeDepth = 1300, under = 1, seed = 1 }
 ) {
+  // The glow materials whose emitters light the matte, in channel order:
+  // each one's colour is its lights' live gain.
+  const channels = [];
+  const gains = new Float32Array(LAMP.channels);
+  // The kit's lights, a row each (lightTable), once its set has settled.
+  let table = lightTable(THREE, []);
   const uniforms = {
     uHaze: { value: haze },
     uHazeDepth: { value: hazeDepth },
     uGlowHaze: { value: GLOW_HAZE },
     uUnder: { value: under },
     uFieldHalf,
+    uLights: {
+      get value() {
+        return table;
+      },
+    },
+    uLightGain: {
+      get value() {
+        for (let i = 0; i < channels.length; i += 1) {
+          const { r, g, b } = channels[i].color;
+          gains[i] = Math.max(r, g, b);
+        }
+        return gains;
+      },
+    },
   };
   const materials = new Map();
   // the merges held back (defer), or null: kit.mesh merges at once
@@ -256,6 +468,55 @@ export function createPlaceKit(
       return kit.put(parts, unit.box, color, position, scale, turn);
     },
     /**
+     * Declares `part` (an emitter in a glow mesh, already put) a light
+     * source on its layer's matte (the header's recipe): { reach (world
+     * units, required), aim ([x, y, z] in the set's frame now, default down), cone
+     * (cosine, default -0.35), lift (default reach / 4), strength (1),
+     * strip (true: a line along the part's x axis, as long as the part; a
+     * number: that long, centred on it — one light for a dashed line),
+     * blocks (true), housing
+     * (matte parts placed relative to the emitter: [{ geometry, color,
+     * position, scale, turn }]) }. Returns the part.
+     */
+    light(part, options = {}) {
+      const {
+        reach,
+        aim = [0, -1, 0],
+        cone = -0.35,
+        lift = reach / 4,
+        strength = 1,
+        strip = false,
+        blocks = true,
+        housing = [],
+      } = options;
+      const turn = new THREE.Matrix4().extractRotation(part.matrix).invert();
+      part.light = {
+        reach,
+        aim: new THREE.Vector3().fromArray(aim).normalize().applyMatrix4(turn),
+        cone,
+        lift,
+        strength,
+        strip,
+        blocks,
+        housing: housing.map((piece) => {
+          const own = kit.put(
+            [],
+            piece.geometry,
+            piece.color,
+            piece.position,
+            piece.scale,
+            piece.turn
+          );
+          return {
+            geometry: own.geometry,
+            color: own.color,
+            local: own.matrix,
+          };
+        }),
+      };
+      return part;
+    },
+    /**
      * One static mesh of `parts` in the set's `kind` material; `name` gives
      * it a material of its own (one the set animates).
      */
@@ -264,7 +525,13 @@ export function createPlaceKit(
         materials.set(name, makeMaterial(THREE, kind, uniforms));
       }
       const mesh = new THREE.Mesh(
-        held ? new THREE.BufferGeometry() : merge(THREE, parts.map(placed)),
+        held
+          ? new THREE.BufferGeometry()
+          : merge(
+              THREE,
+              parts.map(placed),
+              materials.get(name).userData.placeKind
+            ),
         materials.get(name)
       );
       // as they are now: a list or a part changed later is not this mesh's
@@ -291,34 +558,62 @@ export function createPlaceKit(
     *settle() {
       const list = held ?? [];
       held = null;
+      const layers = yield* lightLayers(THREE, list, channels);
+      const lights = [...new Set(layers.values())].flatMap(
+        (layer) => layer.lights
+      );
+      // its own key on a material, so placeSets.dispose frees it with them
+      const setTable = (next) => {
+        table.dispose();
+        table = next;
+        materials.forEach((material) => {
+          if (material.userData.placeKind === 'matte')
+            material.placeLights = table;
+        });
+      };
+      setTable(lightTable(THREE, lights));
+      yield;
       for (const { mesh, parts } of list) {
+        const layer = layers.get(mesh);
         const done = [];
         for (const part of parts) {
-          done.push(placed(part));
+          done.push(
+            layer
+              ? yield* sculpt(THREE, placed(part), part, layer)
+              : placed(part)
+          );
           yield;
         }
         mesh.geometry.dispose();
-        mesh.geometry = merge(THREE, done);
+        mesh.geometry = layer
+          ? yield* mergeSculpted(THREE, done)
+          : merge(THREE, done, mesh.material.userData.placeKind);
         yield;
       }
+      // again, now the bake has found where each pool peaks
+      setTable(lightTable(THREE, lights));
     },
   };
   return kit;
 }
 
-// A part (kit.put) as mergeStatic takes it: its own copy, placed.
-function placed({ geometry, matrix, color }) {
-  const copy = (
-    geometry.index ? geometry.toNonIndexed() : geometry.clone()
-  ).applyMatrix4(matrix);
-  return { geometry: copy, color, flat: !copy.userData.smooth };
-}
-
 // mergeStatic, then each part's own vertex colours (a gradient) multiplied
 // into its stretch of the merged colours.
-function merge(THREE, parts) {
+// A matte merge also carries the recipe's attributes (SCULPT_ATTRIBUTES),
+// each part's own or the value that means nothing.
+function merge(THREE, parts, kind) {
   const merged = mergeStatic(THREE, parts);
   const color = merged.getAttribute('color');
+  const total = merged.getAttribute('position').count;
+  const sculpted =
+    kind === 'matte'
+      ? Object.entries(SCULPT_ATTRIBUTES).map(([name, [size, bits, none]]) => ({
+          name,
+          size,
+          none: bits === 8 ? none.map((v) => Math.round(v * 255)) : none,
+          array: new (bits === 8 ? Uint8Array : Float32Array)(total * size),
+        }))
+      : [];
   let offset = 0;
   parts.forEach(({ geometry }) => {
     const own = geometry.getAttribute('color');
@@ -334,8 +629,24 @@ function merge(THREE, parts) {
         );
       }
     }
+    sculpted.forEach(({ name, size, none, array }) => {
+      const baked = geometry.getAttribute(name);
+      for (let i = 0; i < count; i += 1) {
+        for (let k = 0; k < size; k += 1) {
+          array[(offset + i) * size + k] = baked
+            ? baked.array[i * size + k]
+            : none[k];
+        }
+      }
+    });
     offset += count;
   });
+  sculpted.forEach(({ name, size, array }) =>
+    merged.setAttribute(
+      name,
+      new THREE.BufferAttribute(array, size, array instanceof Uint8Array)
+    )
+  );
   return merged;
 }
 

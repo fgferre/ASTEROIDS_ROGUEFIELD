@@ -3,8 +3,9 @@
  * does not write a new Playwright script for each picture.
  *
  *   node scripts/capture.mjs --url <address> [--tamanho 1280x800]
- *     [--vista jogo|perto|topo|orbita] [--content <id>] [--espera <s>]
- *     [--filme <s>] --saida <file>
+ *     [--vista jogo|perto|topo|orbita] [--content <id>] [--setor <id>]
+ *     [--desloca dx,dz] [--recorte x,y,w,h] [--espera <s>] [--filme <s>]
+ *     --saida <file>
  *
  * --url      full page address of a running server; desktop=force and
  *            debugLogging=0 (and content=<id> with --content) are added when
@@ -24,6 +25,20 @@
  *            waits until the game camera stops moving (its opening pull-back).
  * A plain URL shows the menu background, not a run: use --content <id> (a
  * hull, enemy, boss...) to see a ship or enemy in the field.
+ * --setor    a run of this campaign sector (src/content/sectors/<id>.js) at
+ *            the game camera: its head-start cards equipped at once, its rocks
+ *            and spawner cleared, the ship's guns quiet, then paused (the sim
+ *            stops, the 3D keeps drawing): the same frozen frame on any
+ *            server of the game, the untouched one included.
+ * --luta     s: with --setor, the run left to play (its rocks, enemies,
+ *            the ship's guns and orbs) for this many seconds after the
+ *            cards, then shot as it runs, not paused (a fight; the run's
+ *            seed is fixed, so two servers show nearly the same moment).
+ * --desloca  dx,dz: the game camera moved this far (world units) from where
+ *            the game puts it, to frame a part of the place (with --setor).
+ * --recorte  x,y,w,h: only this rectangle of the frame (window pixels),
+ *            drawn at the full window size (the camera's view offset: the
+ *            same frame zoomed, sharp, not a stretched crop).
  * --filme    record this many seconds of the chosen view as a webm video
  *            (MediaRecorder on the game canvas after the settle, no ffmpeg); the sim keeps running and
  *            orbita becomes one slow turn around the subject.
@@ -43,7 +58,7 @@ import { parseArgs } from 'node:util';
 import { loadChromium } from './playwright.mjs';
 
 const HELP =
-  'Uso: node scripts/capture.mjs --url <endereco> [--tamanho 1280x800] [--vista jogo|perto|topo|orbita] [--content <id>] [--espera <s>] [--filme <s>] --saida <arquivo>';
+  'Uso: node scripts/capture.mjs --url <endereco> [--tamanho 1280x800] [--vista jogo|perto|topo|orbita] [--content <id>] [--setor <id>] [--desloca dx,dz] [--recorte x,y,w,h] [--espera <s>] [--filme <s>] --saida <arquivo>';
 
 function fail(message) {
   console.error(message);
@@ -60,6 +75,10 @@ const { values: opts } = parseArgs({
     content: { type: 'string' },
     espera: { type: 'string', default: '4' },
     filme: { type: 'string' },
+    setor: { type: 'string' },
+    luta: { type: 'string' },
+    desloca: { type: 'string' },
+    recorte: { type: 'string' },
     saida: { type: 'string' },
   },
 });
@@ -82,6 +101,18 @@ if (!address.searchParams.has('debugLogging')) {
   address.searchParams.set('debugLogging', '0');
 }
 if (opts.content) address.searchParams.set('content', opts.content);
+// A sector's run starts as a content scene does (the ship held, no level-up)
+// and is turned into that sector's run as it starts (openSector).
+if (opts.setor && !address.searchParams.has('content')) {
+  address.searchParams.set('content', 'hulls/default-hull');
+}
+const numbers = (text, count) => {
+  const list = (text ?? '').split(',').map(Number);
+  return list.length === count && list.every(Number.isFinite) ? list : null;
+};
+const shift = opts.desloca ? numbers(opts.desloca, 2) : [0, 0];
+const crop = opts.recorte ? numbers(opts.recorte, 4) : null;
+if (!shift || (opts.recorte && !crop)) fail(HELP);
 
 // Poses: azimuth and elevation in degrees (azimuth relative to the subject's
 // rotation), distance in subject radii. `null` pose = the game's own camera.
@@ -123,6 +154,16 @@ async function installRig(page) {
     const original = CameraRig.prototype.updateCamera;
     CameraRig.prototype.updateCamera = function (t, player, enemies, ...rest) {
       const result = original.call(this, t, player, enemies, ...rest);
+      const [dx, dz] = window.__shift ?? [0, 0];
+      t.camera.position.x += dx;
+      t.camera.position.z += dz;
+      const crop = window.__crop;
+      if (crop) {
+        t.camera.setViewOffset(innerWidth, innerHeight, ...crop);
+      } else if (t.camera.view?.enabled) {
+        t.camera.clearViewOffset();
+      }
+      window.__three = t;
       window.__cam = t.camera.position.toArray();
       const enemy = (enemies || [])
         .filter((e) => e.type !== 'asteroid' && !e.destroyed)
@@ -177,6 +218,57 @@ async function waitForCamera(page, minimum) {
     last = now;
     if (still >= 2 && Date.now() - start >= minimum - 2000) return;
   }
+}
+
+// Before the page's run starts: the session's next run becomes a run of
+// `sector` (its look, its place, its layers).
+async function prepareSector(page, sector) {
+  await page.evaluate(async (id) => {
+    const find = (name) =>
+      performance
+        .getEntriesByType('resource')
+        .map((entry) => entry.name)
+        .find((url) => url.includes(name));
+    for (let i = 0; i < 200 && !find('/services/GameSessionService.js'); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    const { default: Session } = await import(
+      find('/services/GameSessionService.js')
+    );
+    const start = Session.prototype.startNewRun;
+    Session.prototype.startNewRun = function (options = {}) {
+      window.__session = this;
+      return start.call(this, { ...options, sector: id });
+    };
+  }, sector);
+}
+
+// The sector's run, once started: its head-start cards equipped (Q, "Equip
+// for me"), the field emptied and held, the guns quiet, then paused.
+async function openSector(page, fight) {
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('q');
+    await page.waitForTimeout(700);
+  }
+  if (fight) {
+    await page.waitForTimeout(fight * 1000);
+    return;
+  }
+  const started = await page.evaluate(() => {
+    const services = window.__session?.services;
+    if (!services) return false;
+    const { enemies, combat } = services;
+    enemies.waveManager.update = () => {};
+    enemies.waveManager.updateRockTrickle = () => {};
+    enemies.waveManager.spawnQueue = [];
+    enemies.releaseAllAsteroidsToPool();
+    combat.weapons.handleShooting = () => {};
+    return true;
+  });
+  if (!started) fail('--setor: a corrida do setor nao comecou.');
+  await page.waitForTimeout(5000);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(1200);
 }
 
 async function setPose(page, pose) {
@@ -240,9 +332,18 @@ try {
     performance.setResourceTimingBufferSize(20000)
   );
   await page.goto(address.href, { waitUntil: 'load' });
+  if (opts.setor) await prepareSector(page, opts.setor);
   await page.waitForTimeout(Math.min(settle, 2000));
   await installRig(page);
+  await page.evaluate(
+    ([moved, rectangle]) => {
+      window.__shift = moved;
+      window.__crop = rectangle;
+    },
+    [shift, crop]
+  );
   await waitForCamera(page, settle);
+  if (opts.setor) await openSector(page, Number(opts.luta ?? 0));
   await page.addStyleTag({
     content:
       'body * { visibility: hidden !important } canvas { visibility: visible !important }',
@@ -296,7 +397,7 @@ try {
     });
     writeFileSync(opts.saida, Buffer.from(base64, 'base64'));
   } else {
-    if (opts.vista !== 'jogo') {
+    if (opts.vista !== 'jogo' && !(opts.setor && !opts.luta)) {
       await page.keyboard.press('Escape'); // sim stops, 3D keeps drawing
       await page.waitForTimeout(800);
     }

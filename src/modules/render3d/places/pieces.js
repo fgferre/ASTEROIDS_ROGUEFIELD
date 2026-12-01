@@ -1,6 +1,8 @@
 // Pieces more than one place's set is built from (places/kit.js parts).
+// A lamp is lightPoint: a fixture (kit.js header, "how a set takes light").
 
 import { gradientDisc } from './kit.js';
+import { LAMP } from './lighting.js';
 
 // The cold light in the second chapter's cracks (its three places share it).
 export const SEAM_LIGHT = '#bfeeff';
@@ -62,16 +64,18 @@ export function ringBand(kit, parts, lights, options) {
     const keel = [Math.cos(mid) * r, y - thick * 0.9, Math.sin(mid) * r];
     kit.box(parts, tones[0], keel, [along * 0.7, thick, width * 0.45], turn);
     if (lights && light && Math.floor(mid / step) % lightEvery === 0) {
-      const side = width * 0.5 * (random() < 0.5 ? -1 : 1);
-      kit.box(
+      const side = width * 0.45 * (random() < 0.5 ? -1 : 1);
+      lightPoint(
+        kit,
         lights,
         light,
         [
           Math.cos(mid) * (r + side),
-          y + thick * 0.6,
+          y + thick * 0.55,
           Math.sin(mid) * (r + side),
         ],
-        thick * 0.8
+        thick * 0.8,
+        { reach: width * 1.4, strength: 1.5 }
       );
     }
   }
@@ -153,9 +157,51 @@ export function starGlow(THREE, { limb, falloff, tail, rings, sides }) {
   );
 }
 
-/** A small glowing point (a running light, a beacon) of `size`. */
-export function lightPoint(kit, parts, color, at, size) {
-  return kit.put(parts, kit.unit.octahedron, color, at, size);
+// A lamp fixture's shapes, in units of its size, made once per kit: the
+// lens (the glowing part, on `parts`) and its housing (a dark squat drum
+// under it and a cross of guard bars over it, on its layer's matte). From
+// straight above it reads as a bright round lens quartered by the guard in a
+// dark ring, never as a bare square.
+const FIXTURES = new WeakMap();
+function fixture(kit) {
+  if (!FIXTURES.has(kit)) {
+    const { THREE, tone } = kit;
+    const lens = new THREE.CylinderGeometry(0.62, 0.62, 0.4, 10);
+    lens.translate(0, 0.15, 0);
+    const base = new THREE.CylinderGeometry(1, 1.15, 0.5, 10);
+    const steel = tone('#1c1f23');
+    FIXTURES.set(kit, {
+      lens,
+      housing: [
+        { geometry: base, color: steel, position: [0, -0.15, 0] },
+        {
+          geometry: kit.unit.box,
+          color: steel,
+          position: [0, 0.42, 0],
+          scale: [2.1, 0.14, 0.16],
+        },
+        {
+          geometry: kit.unit.box,
+          color: steel,
+          position: [0, 0.42, 0],
+          scale: [0.16, 0.14, 2.1],
+        },
+      ],
+    });
+  }
+  return FIXTURES.get(kit);
+}
+
+/**
+ * A lamp (a running light, a work light, a beacon) of `size` at `at`: its
+ * lens on `parts` in `color`, its housing on its layer's matte, and its light
+ * on the metal around it (kit.light; `light` overrides reach — default
+ * LAMP.reach sizes —, aim, cone, lift, strength, blocks). Returns the lens.
+ */
+export function lightPoint(kit, parts, color, at, size, light = {}) {
+  const { lens, housing } = fixture(kit);
+  const part = kit.put(parts, lens, color, at, size);
+  return kit.light(part, { reach: size * LAMP.reach, housing, ...light });
 }
 
 /**
