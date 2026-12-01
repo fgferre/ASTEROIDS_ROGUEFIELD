@@ -15,6 +15,13 @@ import { STORY_SKY, buildStorySky } from './story/storySky.js';
 import { buildWakeSteps, setWakeLight } from './travel/wake.js';
 import { drain } from '../../core/seededMathRandom.js';
 import { buildFieldRocks } from './story/storyRocks.js';
+import { Lens } from './story/lens.js';
+import {
+  SIGNAL,
+  buildSignal,
+  lightRocks,
+  playSignal,
+} from './story/storySignal.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
 import { sceneClock } from '../../core/sceneClock.js';
@@ -51,13 +58,14 @@ export const STORY_SHOTS = [
   {
     id: 'signal',
     fov: 40,
+    // A slow pan across the signal (1/12), so its lens's ghosts travel.
     from: [
       [-440, 720, -40],
-      [6000, -420, -300],
+      [6000, -420, 0],
     ],
     to: [
       [-400, 700, -40],
-      [6000, -360, -300],
+      [6000, -360, -600],
     ],
   },
   {
@@ -116,13 +124,6 @@ const RIG = {
 const RING_POSE = { scale: 20, at: [62000, -30000, 22000], tilt: [0, 1.3] };
 // The lens's far plane while it plays (the field's is 20000).
 export const STORY_FAR = 160000;
-// The signal: a point in the Field ahead that pulses every `period` s.
-const SIGNAL = {
-  at: [15000, 150, -1500],
-  color: '#97eaff',
-  size: 900,
-  period: 1.4,
-};
 // The interceptor: where it drops to under the hangar, how far it flies.
 export const LAUNCH = {
   inside: [-160, 0, 0],
@@ -196,33 +197,15 @@ export class StoryScene {
     this.bay = new THREE.PointLight(0xe0edff, 0, 900, POINT_DECAY);
     this.bay.position.copy(this.hangar).add(new THREE.Vector3(120, -60, 0));
     scene.add(this.bay);
-    this.signal = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        color: new THREE.Color(SIGNAL.color),
-        map: this.dot(),
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      })
-    );
-    this.signal.position.set(...SIGNAL.at);
+    this.star = buildSignal(THREE);
+    this.signal = this.star.group;
     scene.add(this.signal);
-    scene.add(buildFieldRocks(THREE));
+    this.rocks = buildFieldRocks(THREE);
+    lightRocks(THREE, this.rocks, this.star);
+    scene.add(this.rocks);
+    // What hides the signal's glare: the Wake and the rocks, both still.
+    this.blockers = Lens.blockersOf(THREE, [this.wake.group, this.rocks]);
     this.built = true;
-  }
-
-  // A soft round spot for the signal (no ring, no cross).
-  dot() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const g = canvas.getContext('2d');
-    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
-    return new this.THREE.CanvasTexture(canvas);
   }
 
   /** Plays it from now; `frozenAt` (dev) holds one t. */
@@ -332,9 +315,7 @@ export class StoryScene {
     ring.object.visible = true;
     ring.material.opacity = 1;
     ring.material.transparent = false;
-    const pulse = 0.5 + 0.5 * Math.cos((time * 2 * Math.PI) / SIGNAL.period);
-    this.signal.scale.setScalar(SIGNAL.size * (0.6 + 0.6 * pulse));
-    this.signal.material.opacity = 0.35 + 0.65 * pulse;
+    playSignal(this.star, time, camera, this.blockers);
     this.bay.intensity =
       shot.id === 'hangar' ? pointStrength(this.bay, 1.4) : 0;
     // The reactors falter from the second shot on: the port engine dies.
