@@ -21,6 +21,15 @@ const SEAM = { half: 360, step: 250, drop: 270, tiers: 3, floor: -1150 };
 const FAN = { shards: 12, grow: 1.2, seed: 31 };
 const VIOLET = { count: 8, crystals: 4, size: 170, seed: 77 };
 const FOOT_GLOW = 0.16;
+// The light the crystals and cracks lay on the stone (kit.js header, "how
+// a set takes light"). A cluster's pool: its reach `terrace` or `floor`
+// times its size (past the fan's own shadow on the stone), shining from
+// `lift` of its reach over its foot, `strength`; a foot nearer a lit one
+// than `apart` of their two reaches stays unlit. A terrace crack's light:
+// a line along each of its pieces, `reach` and `lift` in world units, its
+// `cone` kept narrow so it stays on the crack's lips.
+const POOL = { terrace: 2.2, floor: 1.3, lift: 0.25, strength: 3, apart: 0.35 };
+const LIP = { reach: 200, lift: 1, strength: 1.5 };
 
 export function buildCrystalChoir(THREE, kit) {
   const { tone, random } = kit;
@@ -120,14 +129,16 @@ export function buildCrystalChoir(THREE, kit) {
       else put(crystals, ...shape);
     }
   };
+  const feet = [];
   const cluster = (foot, lean, count, scale, body = ice, draw = random) => {
-    kit.put(
+    const root = kit.put(
       glow,
       halo,
       footGlow.get(body),
       [foot[0], foot[1] + 3, foot[2]],
       [scale * 0.42, 1, scale * 0.5]
     );
+    feet.push({ root, foot, scale });
     fan(foot, lean, scale * FAN.grow, body);
     for (let i = 0; i < count; i += 1) {
       const length0 = scale * (0.45 + draw() * 0.75) * FAN.grow;
@@ -182,12 +193,36 @@ export function buildCrystalChoir(THREE, kit) {
       lilac
     );
   }
+  // Each cluster's light on the stone at its foot, the biggest first; a
+  // foot too near one already lit stays dark (two pools would cut each
+  // other), so the pools keep dark stone between them.
+  const lit = [];
+  feet
+    .sort((a, b) => b.scale - a.scale)
+    .forEach(({ root, foot, scale }) => {
+      const reach = scale * (foot[1] > SEAM.floor ? POOL.terrace : POOL.floor);
+      const near = lit.some(
+        (o) =>
+          Math.hypot(...foot.map((c, k) => c - o.foot[k])) <
+          (o.reach + reach) * POOL.apart
+      );
+      if (near) return;
+      lit.push({ foot, reach });
+      kit.light(root, {
+        reach,
+        lift: reach * POOL.lift,
+        strength: POOL.strength,
+      });
+    });
 
   // proposta 12/11: the crack along the floor, and smaller ones that have
   // climbed onto the terraces. Built along x, then turned along the seam.
   const cracked = kit.parts();
   const gaping = kit.parts();
   const cold = tone(SEAM_LIGHT);
+  // The floor's crack lights nothing of its own: the floor is its clusters'
+  // pools. A terrace crack's light lies on its own lips, a line along each
+  // piece, so it follows the zigzag.
   crack(kit, cracked, gaping, cold, [0, SEAM.floor + 6, 0], {
     length: length * 0.8,
     width: 13,
@@ -199,31 +234,33 @@ export function buildCrystalChoir(THREE, kit) {
     const side = i % 2 === 0 ? -1 : 1;
     const k = 1 + (i % 2);
     const inner = SEAM.half + (SEAM.tiers - 1 - k) * SEAM.step;
-    crack(
-      kit,
-      cracked,
-      gaping,
-      cold,
-      [
-        (i / 7 - 0.5) * length * 0.75,
-        -k * SEAM.drop + 8,
-        side * (inner + 140 + random() * 160),
-      ],
-      { length: 380 + random() * 300, width: 6, jag: 46 }
-    );
+    const at = [
+      (i / 7 - 0.5) * length * 0.75,
+      -k * SEAM.drop + 8,
+      side * (inner + 140 + random() * 160),
+    ];
+    const run = 380 + random() * 300;
+    const from = cracked.length;
+    crack(kit, cracked, gaping, cold, at, { length: run, width: 6, jag: 46 });
+    cracked
+      .slice(from)
+      .forEach((piece) => kit.light(piece, { strip: true, ...LIP }));
   }
+  // Turned along the seam here, not as a group of their own: a light lands
+  // only on the stone that shares its frame (kit.js header, "frames").
+  kit.moved(cracked, [0, 0, 0], [0, Math.PI / 2, 0]);
+  kit.moved(gaping, [0, 0, 0], [0, Math.PI / 2, 0]);
   const cracks = seams(kit, cracked, gaping, 'choir-seams', {
     rest: 0.16,
     open: 1.15,
   });
-  cracks.object.rotation.y = Math.PI / 2;
 
   const object = new THREE.Group();
   object.add(
     kit.mesh(rock),
     kit.mesh(crystals, 'gem'),
     kit.mesh(glow, 'glow'),
-    cracks.object
+    ...cracks.object.children
   );
   object.rotation.set(0, 0.32, 0);
   return {
