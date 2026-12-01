@@ -25,7 +25,8 @@ export function under(depth, dx = 0, dz = 0) {
  * slots over the full turn, each a deck `width` across and `thick` deep with
  * a keel under it; slots inside `gap` ([from, to]) are missing and the ones
  * at its edges hang loose. Every `lightEvery`th slot carries a dead running
- * light (dim) onto `lights`.
+ * light (dim) onto `lights`; `lamp` places it: { side (off the deck's
+ * middle, of `width`), size (of `thick`), and kit.light's options }.
  */
 export function ringBand(kit, parts, lights, options) {
   const {
@@ -39,6 +40,7 @@ export function ringBand(kit, parts, lights, options) {
     tones,
     light,
     lightEvery = 7,
+    lamp: { side: lampSide = 0.45, size: lampSize = 0.8, ...lamp } = {},
   } = options;
   const { random } = kit;
   const step = (Math.PI * 2) / count;
@@ -64,7 +66,7 @@ export function ringBand(kit, parts, lights, options) {
     const keel = [Math.cos(mid) * r, y - thick * 0.9, Math.sin(mid) * r];
     kit.box(parts, tones[0], keel, [along * 0.7, thick, width * 0.45], turn);
     if (lights && light && Math.floor(mid / step) % lightEvery === 0) {
-      const side = width * 0.45 * (random() < 0.5 ? -1 : 1);
+      const side = width * lampSide * (random() < 0.5 ? -1 : 1);
       lightPoint(
         kit,
         lights,
@@ -74,8 +76,8 @@ export function ringBand(kit, parts, lights, options) {
           y + thick * 0.55,
           Math.sin(mid) * (r + side),
         ],
-        thick * 0.8,
-        { reach: width * 1.4, strength: 1.5 }
+        thick * lampSize,
+        { reach: width * 1.4, strength: 1.5, ...lamp }
       );
     }
   }

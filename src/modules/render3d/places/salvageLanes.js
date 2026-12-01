@@ -17,6 +17,12 @@ import { lightPoint, ringBand, under } from './pieces.js';
 const LANE = { every: 0.06, dash: 0.03 };
 const OPEN = { gain: 2.4, lit: 0.9, step: 0.2, rise: 0.35 };
 const BREATH = { breath: 0.2, period: 1.8 };
+// The bridge lamp (shares of the beam): on an arm `out` toward the bow at
+// `high`, shining from `lift` above it, reaching `reach`.
+const LAMP_ARM = { out: 0.3, high: 0.8, lift: 0.45, reach: 2.6 };
+// The Ring's lamps (pieces.js ringBand `lamp`): inboard on their deck, not
+// hanging off its edge, a warm pool round them on its plating (world units).
+const RING_LAMP = { side: 0.12, size: 0.6, reach: 216, lift: 30 };
 
 // One dead freighter along x (bow at +x), `length` long and `beam` across.
 // `torn` (shares of the length) strips the plating off a stretch amidships,
@@ -105,7 +111,12 @@ function freighter(
     [0.09 * L, B * 0.36, B * 0.78]
   );
   kit.box(hull, deck, [-0.38 * L, B * 0.42, 0], [0.06 * L, B * 0.16, B * 0.56]);
-  kit.box(hull, dark, [-0.385 * L, B * 0.62, 0], [B * 0.04, B * 0.3, B * 0.04]);
+  kit.box(
+    hull,
+    dark,
+    [-0.385 * L, B * 0.65, 0],
+    [B * 0.04, B * 0.34, B * 0.18]
+  );
   // The engine block past the stern, four nozzles out of it.
   kit.box(
     hull,
@@ -129,22 +140,36 @@ function freighter(
     const side = random() < 0.5 ? -1 : 1;
     lightPoint(kit, lights, dead, [x, B * 0.04, side * half * 0.98], B * 0.02);
   }
-  // The bridge's lamp on its mast: a round pool on the bridge top, the mast
-  // throwing its shadow across it, gone before the bridge's edges.
-  lightPoint(kit, lights, amber, [-0.385 * L, B * 0.78, 0], B * 0.025, {
-    reach: B * 0.6,
-    lift: B * 0.05,
-  });
+  // The bridge's lamp on an arm off the mast, toward the bow: high enough
+  // that its pool spills off the bridge top over the shoulders onto the
+  // decks around it, the mast's vane and the bridge throwing their shadows
+  // aft across it.
+  kit.box(
+    hull,
+    dark,
+    [-0.385 * L + (B * LAMP_ARM.out) / 2, B * LAMP_ARM.high, 0],
+    [B * LAMP_ARM.out, B * 0.025, B * 0.025]
+  );
+  lightPoint(
+    kit,
+    lights,
+    amber,
+    [-0.385 * L + B * LAMP_ARM.out, B * LAMP_ARM.high, 0],
+    B * 0.025,
+    { reach: B * LAMP_ARM.reach, lift: B * LAMP_ARM.lift }
+  );
   // The lane lights, dark until the gate opens: dashes down the spine.
   const go = tone('#9fffe0');
-  // Their light lies along the whole lane, declared once on its middle dash.
+  // Their light lies along the lane, declared once on one dash; it starts
+  // past the bridge lamp's pool (a face takes one light: a dark lane there
+  // would cut a notch in the amber).
   const dashes = [];
   for (let x = -0.32 * L; x < 0.3 * L; x += L * LANE.every) {
     dashes.push(
       kit.box(lane, go, [x, B * 0.09, 0], [L * LANE.dash, 2, B * 0.035])
     );
   }
-  kit.light(dashes[dashes.length >> 1], { reach: B * 0.3, strip: L * 0.64 });
+  kit.light(dashes[6], { reach: B * 0.3, strip: L * 0.52 });
 }
 
 // A freighter's parts, lights and lane lights, placed in a layer.
@@ -192,6 +217,7 @@ export function buildSalvageLanes(THREE, kit) {
         tones: [tone('#2a3038'), tone('#323a44'), tone('#272c33')],
         light: tone('#ffc27a', 1.2),
         lightEvery: 13,
+        lamp: RING_LAMP,
       });
       parts.hull.push(...kit.moved(band, [1300, 100, 600], [0.9, 0.5, 0.15]));
       parts.lights.push(
