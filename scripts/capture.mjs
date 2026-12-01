@@ -267,6 +267,15 @@ async function openSector(page, fight) {
   });
   if (!started) fail('--setor: a corrida do setor nao comecou.');
   await page.waitForTimeout(5000);
+  // the place shown plain at the sector's start has its bake in (up to 30
+  // s): --espera passes before the sector, so it never waited for it
+  await page
+    .waitForFunction(
+      () => !window.__three?.backdrop.places.baking?.size,
+      null,
+      { timeout: 30000 }
+    )
+    .catch(() => fail('--setor: o cenario nao terminou de assar em 30 s.'));
   await page.keyboard.press('Escape');
   await page.waitForTimeout(1200);
 }

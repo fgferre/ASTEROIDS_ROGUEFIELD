@@ -30,6 +30,34 @@ const FOOT_GLOW = 0.16;
 // `cone` kept narrow so it stays on the crack's lips.
 const POOL = { terrace: 2.2, floor: 1.3, lift: 0.25, strength: 3, apart: 0.35 };
 const LIP = { reach: 200, lift: 1, strength: 1.5 };
+// What the stone is made of (1/12, "texturas, materiais, detalhes"): the
+// 'stone' family, `slab` set units a tile on the walls and floor, `scree` on
+// the loose rock; each tier its own few tones, top to bottom (a block takes
+// one by the draw that picked its tone before); the loose rock's own draw
+// (`seed`), so nothing that stood before moves: `foot` pieces per unit of a
+// cluster's size round each foot, on its halo's faint rim, the first a
+// `boulder` (that share of the cluster's size, at most that big), on the
+// floor only in the strip `floor` (set units off the seam's middle);
+// `crack` the chance of a piece beside each run of a terrace crack, clear
+// of it opened; a raised `shelf` on some top-tier blocks (`rise` high, set
+// back from the edge) and a fallen block on the middle tier at each side,
+// both out of every lit foot's bright pool (`pool` of its reach).
+const STONE = { slab: 360, scree: 70 };
+const TIER_TONES = [
+  ['#2b3035', '#34393e', '#262b30', '#3d4044'],
+  ['#1f252b', '#272d33', '#1b2026', '#2e3236'],
+  ['#15191e', '#1b2025', '#13171b', '#202429'],
+];
+const SCREE = {
+  seed: 913,
+  foot: 0.02,
+  boulder: [0.2, 110],
+  floor: [200, 290],
+  crack: 0.5,
+  shelf: 0.5,
+  rise: 50,
+  pool: 0.5,
+};
 
 export function buildCrystalChoir(THREE, kit) {
   const { tone, random } = kit;
@@ -37,12 +65,9 @@ export function buildCrystalChoir(THREE, kit) {
   const glow = kit.parts();
   const crystals = kit.parts();
   const later = [];
-  const walls = [
-    tone('#20252b'),
-    tone('#262c33'),
-    tone('#1b1f24'),
-    tone('#2b3239'),
-  ];
+  const tiers = TIER_TONES.map((row) => row.map((css) => tone(css)));
+  const floorTone = tone('#1b1f24');
+  const frost = tone('#3d4a56');
   const seamGlow = tone('#8fe4ff', 0.42);
   const ice = tone('#00b4f0', 0.55);
   const violet = tone('#7a4cff', 0.6);
@@ -58,6 +83,8 @@ export function buildCrystalChoir(THREE, kit) {
   // The walls, terrace by terrace, broken into blocks along the seam.
   const length = 3600;
   const block = 320;
+  const blocks = [];
+  kit.surface('stone', { tile: STONE.slab });
   [-1, 1].forEach((side) => {
     for (let k = 0; k < SEAM.tiers; k += 1) {
       const inner = SEAM.half + (SEAM.tiers - 1 - k) * SEAM.step;
@@ -67,23 +94,29 @@ export function buildCrystalChoir(THREE, kit) {
         const edge = inner - jut;
         const outer = 2300;
         const height = 220 + random() * 60;
+        const color = tiers[k][Math.floor(random() * 4)];
+        const lift = random() * 20;
         kit.box(
           rock,
-          walls[Math.floor(random() * walls.length)],
-          [
-            (side * (edge + outer)) / 2,
-            top - height / 2 + random() * 20,
-            z + block / 2,
-          ],
+          color,
+          [(side * (edge + outer)) / 2, top - height / 2 + lift, z + block / 2],
           [outer - edge, height, block - 18]
         );
+        blocks.push({
+          side,
+          k,
+          edge,
+          top: top + lift,
+          z0: z + 9,
+          z1: z + block - 9,
+        });
       }
     }
   });
   // The seam's floor.
   kit.box(
     rock,
-    walls[2],
+    floorTone,
     [0, SEAM.floor - 40, 0],
     [SEAM.half * 2 + 200, 80, length]
   );
@@ -255,6 +288,8 @@ export function buildCrystalChoir(THREE, kit) {
     open: 1.15,
   });
 
+  scree(kit, rock, { blocks, feet, lit, cracked, tiers, frost });
+
   const object = new THREE.Group();
   object.add(
     kit.mesh(rock),
@@ -274,4 +309,185 @@ export function buildCrystalChoir(THREE, kit) {
     },
     update: cracks.give,
   };
+}
+
+// The loose rock (1/12): rubble round each cluster's foot, some fallen
+// down the step below it; a piece here and there beside a terrace crack,
+// clear of it opened; a raised shelf set back on some top-tier blocks and a
+// fallen block on the middle tier at each side, clear of every crack and
+// bright pool. All of it matte rock in the walls' mesh, from a draw of its
+// own.
+function scree(kit, rock, { blocks, feet, lit, cracked, tiers, frost }) {
+  const { unit } = kit;
+  const draw = createSeededRandom(SCREE.seed);
+  const wedge = unit.drum(3);
+  // The cracks as segments, each with the half width it opens to.
+  const lines = cracked.map(({ matrix }) => {
+    const e = matrix.elements;
+    const run = Math.hypot(e[0], e[1], e[2]);
+    return {
+      x: e[12],
+      y: e[13],
+      z: e[14],
+      dx: e[0] / run,
+      dz: e[2] / run,
+      half: run / 2,
+      open: Math.hypot(e[8], e[9], e[10]) * 2.5,
+    };
+  });
+  const offCrack = (x, z, margin) =>
+    lines.every((l) => {
+      const reach = l.half + l.open + margin;
+      if (Math.abs(x - l.x) > reach || Math.abs(z - l.z) > reach) return true;
+      const along = Math.max(
+        -l.half,
+        Math.min(l.half, (x - l.x) * l.dx + (z - l.z) * l.dz)
+      );
+      return (
+        Math.hypot(x - l.x - along * l.dx, z - l.z - along * l.dz) >
+        l.open + margin
+      );
+    });
+  const offHalo = (x, z, grow = 0.8) =>
+    feet.every(
+      ({ foot, scale }) =>
+        ((x - foot[0]) / (scale * 0.42)) ** 2 +
+          ((z - foot[2]) / (scale * 0.5)) ** 2 >
+        grow * grow
+    );
+  // Out of every lit foot's bright pool, `pool` of its reach (a big part
+  // there would cut it).
+  const offPools = (x, y, z, margin) =>
+    lit.every(
+      ({ foot, reach }) =>
+        Math.hypot(x - foot[0], y - foot[1], z - foot[2]) >
+        reach * SCREE.pool + margin
+    );
+  // The stone's top under (x, z): the highest block there, or the floor's
+  // strip between the seam's glow and the foot of the lowest step (a stone
+  // on the glow itself would read as a black hole).
+  const topAt = (x, z, margin) => {
+    let best = null;
+    blocks.forEach((b) => {
+      if (Math.sign(x) !== b.side || Math.abs(x) < b.edge + margin) return;
+      if (z < b.z0 + margin || z > b.z1 - margin) return;
+      if (!best || b.top > best.top) best = b;
+    });
+    if (best) return best.top;
+    const off = Math.abs(x);
+    return off > SCREE.floor[0] && off < SCREE.floor[1] - margin
+      ? SEAM.floor
+      : null;
+  };
+  const piece = (x, z, size, color, below = Infinity) => {
+    const y = topAt(x, z, size * 0.6);
+    if (y === null || y > below) return false;
+    const roll = draw();
+    const flat = 0.7 + draw() * 0.45;
+    const turn = [
+      (draw() - 0.5) * 0.9,
+      draw() * Math.PI * 2,
+      (draw() - 0.5) * 0.9,
+    ];
+    const across = size * (0.7 + draw() * 0.5);
+    if (roll < 0.45) {
+      kit.put(
+        rock,
+        unit.rock,
+        color,
+        [x, y + size * flat * 0.15, z],
+        [size * 0.55, size * flat * 0.55, across * 0.55],
+        turn
+      );
+    } else if (roll < 0.8) {
+      kit.box(
+        rock,
+        color,
+        [x, y + size * flat * 0.3, z],
+        [size, size * flat, across],
+        turn
+      );
+    } else {
+      kit.put(
+        rock,
+        wedge,
+        color,
+        [x, y + size * flat * 0.3, z],
+        [size * 0.6, across, size * flat * 0.6],
+        [Math.PI / 2, turn[1], turn[2]]
+      );
+    }
+    return true;
+  };
+
+  kit.surface('stone', { tile: STONE.scree });
+  feet.forEach(({ foot, scale }) => {
+    const count = Math.round(scale * SCREE.foot);
+    // On the floor, in the shade of the steps against the seam's glow, a
+    // big stone reads as a hole: only small scree there.
+    const floor = foot[1] <= SEAM.floor;
+    const rim = floor ? 0.6 : 0.8;
+    let put = floor ? 1 : 0;
+    for (let tries = 0; put < count && tries < count * 8; tries += 1) {
+      const angle = draw() * Math.PI * 2;
+      const r = rim + draw() ** 1.5 * 0.8;
+      const x = foot[0] + Math.cos(angle) * scale * 0.42 * r;
+      const z = foot[2] + Math.sin(angle) * scale * 0.5 * r;
+      // the first a boulder big enough to cast, the rest scree
+      const size = put
+        ? Math.min(floor ? 40 : 80, scale * (0.07 + draw() * 0.08) * (2 - r))
+        : Math.min(SCREE.boulder[1], scale * SCREE.boulder[0]);
+      if (!offHalo(x, z, rim) || !offCrack(x, z, size)) continue;
+      const near = r < 1.2 ? frost : tiers[0][Math.floor(draw() * 4)];
+      if (piece(x, z, size, floor ? frost : near, foot[1] + 25)) put += 1;
+    }
+  });
+  lines.forEach((l) => {
+    if (l.y < SEAM.floor + 50 || draw() > SCREE.crack) return;
+    const side = draw() < 0.5 ? -1 : 1;
+    const size = 22 + draw() * 20;
+    const off = l.open + size + draw() * 30;
+    const along = (draw() - 0.5) * l.half;
+    const x = l.x + along * l.dx - side * off * l.dz;
+    const z = l.z + along * l.dz + side * off * l.dx;
+    if (offCrack(x, z, size * 0.7) && offHalo(x, z))
+      piece(x, z, size, tiers[0][Math.floor(draw() * 4)]);
+  });
+
+  kit.surface('stone', { tile: STONE.slab });
+  blocks.forEach((b) => {
+    if (b.k !== 0 || draw() > SCREE.shelf) return;
+    const back = b.edge + 130 + draw() * 120;
+    const mid = (b.z0 + b.z1) / 2;
+    const rise = SCREE.rise * (0.7 + draw() * 0.6);
+    if (!offPools(b.side * back, b.top, mid, 0)) return;
+    kit.box(
+      rock,
+      tiers[0][Math.floor(draw() * 4)],
+      [
+        (b.side * (back + 2300)) / 2,
+        b.top + rise / 2,
+        mid + (draw() - 0.5) * 20,
+      ],
+      [2300 - back, rise, b.z1 - b.z0 - 30 - draw() * 40]
+    );
+  });
+  [-1, 1].forEach((side) => {
+    const inner = SEAM.half + SEAM.step;
+    for (let tries = 0; tries < 30; tries += 1) {
+      const x = side * (inner + 60 + draw() * 80);
+      const z = (draw() - 0.5) * 3000;
+      if (!offHalo(x, z, 1.6) || !offCrack(x, z, 120)) continue;
+      const y = topAt(x, z, 60);
+      if (y === null || y > -SEAM.drop + 25 || !offPools(x, y, z, 80)) continue;
+      kit.box(
+        rock,
+        tiers[0][Math.floor(draw() * 4)],
+        [x, y + 30, z],
+        [150, 80, 110],
+        [0.18 + draw() * 0.15, draw() * Math.PI, side * (0.2 + draw() * 0.15)]
+      );
+      break;
+    }
+  });
 }
