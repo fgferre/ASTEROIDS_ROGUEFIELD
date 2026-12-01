@@ -755,8 +755,11 @@ export function createPlaceKit(
     /**
      * The merges held back, as a generator: a `yield` after each part
      * placed and each mesh merged; kit.mesh merges at once again after.
+     * `swap(mesh, geometry)`, if given, takes each baked geometry instead of
+     * the mesh (placeSets.make, bakeLater), and `settled` eases the light on
+     * once it is in.
      */
-    *settle() {
+    *settle(swap = null) {
       const list = held ?? [];
       held = null;
       // what a plain set shows stays plain until the whole bake is on
@@ -799,15 +802,23 @@ export function createPlaceKit(
           );
           yield;
         }
-        mesh.geometry.dispose();
-        mesh.geometry = layer
+        const baked = layer
           ? yield* mergeSculpted(THREE, done)
           : merge(THREE, done, mesh.material.userData.placeKind);
+        if (swap) swap(mesh, baked);
+        else {
+          mesh.geometry.dispose();
+          mesh.geometry = baked;
+        }
         yield;
       }
       // again, now the bake has found where each pool peaks
       setTable(lightTable(THREE, lights, frames.length));
       surface = maps;
+      if (!swap) kit.settled();
+    },
+    /** The baked light eased on from now (over SETTLE_MS). */
+    settled() {
       settledAt = performance.now();
     },
     /**

@@ -299,14 +299,11 @@ describe('Renderer3D.warmUp', () => {
     renderer.offerSector('salvage-lanes');
     await cover(renderer);
     expect([...places.built.keys()]).toEqual(['salvage-lanes']);
-    // shown plain at once, its bake first in the background; the journey's
-    // other end waits for its turn after it
-    expect([...places.making.keys()].sort()).toEqual([
-      'debris-wake',
-      'salvage-lanes',
-    ]);
-    expect(renderer.preparer.jobs[0]).toBe(places.making.get('salvage-lanes'));
-    expect(renderer.preparer.jobs[1]).toBe(places.making.get('debris-wake'));
+    // shown plain at once, baked under the cover (bakeLater, coverJobs)
+    expect(places.baking.size).toBe(0);
+    // the journey's other end waits for its turn in the background, first
+    expect([...places.making.keys()]).toEqual(['debris-wake']);
+    expect(renderer.preparer.jobs[0]).toBe(places.making.get('debris-wake'));
     places.anchors.materials.forEach((material) =>
       expect(compiled.has(material)).toBe(true)
     );

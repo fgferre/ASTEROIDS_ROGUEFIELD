@@ -166,6 +166,8 @@ export class PlaceSets {
     // The sets being made whose plain geometry is done (make): what `need`
     // shows at once while their bake goes on.
     this.plain = new Map();
+    // The bakes of sets shown plain (bakeLater): id → its job.
+    this.baking = new Map();
     this.preparer = null;
   }
 
@@ -194,8 +196,9 @@ export class PlaceSets {
   /**
    * Set `id` ready now, made at once if it was not (a held frame, under the
    * transition that needs it); null for no such place. With a preparer only
-   * its plain geometry is made at once: its bake goes on in the background
-   * and eases its light on (kit.settle), never one long frame.
+   * its plain geometry is made at once (with every program and upload it
+   * needs, as any ready set): its bake follows as a job of its own
+   * (bakeLater), never one long frame.
    */
   need(id) {
     if (!PLACE_SETS[id]) return null;
@@ -203,10 +206,12 @@ export class PlaceSets {
       if (!this.making.has(id)) this.start(id);
       const job = this.making.get(id);
       if (this.preparer) {
+        // its plain geometry, then compiled and uploaded at once as any
+        // set is (every program it will draw with: the bake adds none)
         while (!this.plain.has(id) && !this.preparer.slice(job, 4));
-        if (!this.built.has(id)) this.show(this.plain.get(id));
-        // its bake next: it shows
-        this.preparer.first([job]);
+        const plain = this.plain.get(id);
+        if (plain) plain.later = true;
+        this.preparer.finish(job);
       } else this.ready(job.seeded(() => drain(job.spec.build())));
     }
     return this.built.get(id);
@@ -355,24 +360,83 @@ export class PlaceSets {
     set.object.visible = false;
     this.object.add(set.object);
     this.plain.set(id, set);
-    yield;
-    yield* kit.settle();
+    set.kit = kit;
+    // each baked geometry into its mesh, or a hidden twin once `need` has
+    // shown the set plain (bakeLater)
+    set.bake = kit.settle((mesh, geometry) => {
+      if (set.twin) set.twin(mesh, geometry);
+      else {
+        mesh.geometry.dispose();
+        mesh.geometry = geometry;
+      }
+    });
+    // needed at once (`need`): the rest of the bake goes on in bakeLater
+    for (let step = set.bake.next(); !step.done; step = set.bake.next()) {
+      if (set.later) return set;
+      yield;
+    }
+    kit.settled();
     return set;
   }
 
   ready(set) {
     this.making.delete(set.id);
     this.plain.delete(set.id);
-    if (this.built.has(set.id)) this.apply();
-    else this.show(set);
-  }
-
-  // `set` listed and shown where wanted (ready, or plain at once: need).
-  show(set) {
     this.built.set(set.id, set);
     this.list.push(set);
     this.showDetail(set);
     this.apply();
+    if (set.later) this.bakeLater(set);
+  }
+
+  /**
+   * The bake of `set`, shown plain (`need`), as a job of its own at the end
+   * of the queue (the loading cover makes it ready among its own: warmUp.js
+   * coverJobs): its baked geometry built into hidden twins of its meshes
+   * (same materials: no program compiles), uploaded in the loader's slices,
+   * then swapped in and its light eased on (kit.settle, kit.settled).
+   */
+  bakeLater(set) {
+    set.later = false;
+    const twins = [];
+    set.twin = (mesh, geometry) => {
+      const twin = new this.THREE.Mesh(geometry, mesh.material);
+      twin.matrixAutoUpdate = false;
+      twin.matrix.copy(mesh.matrix);
+      twin.renderOrder = mesh.renderOrder;
+      twin.visible = false;
+      mesh.parent.add(twin);
+      twins.push([mesh, twin]);
+    };
+    const done = () => {
+      this.baking.delete(set.id);
+      set.twin = null;
+      twins.forEach(([mesh, twin]) => {
+        mesh.geometry.dispose();
+        mesh.geometry = twin.geometry;
+        twin.removeFromParent();
+      });
+      set.kit.settled();
+    };
+    if (!this.preparer) {
+      drain(set.bake);
+      done();
+      return;
+    }
+    this.baking.set(
+      set.id,
+      this.preparer.prepare({
+        id: `place:${set.id}:bake`,
+        seeded: ownStream(`place:${set.id}:bake`),
+        build: function* bake() {
+          yield* set.bake;
+          return set;
+        },
+        objects: () => twins.map(([, twin]) => twin),
+        scene: this.scene,
+        onReady: done,
+      })
+    );
   }
 
   /**
@@ -384,6 +448,9 @@ export class PlaceSets {
     const job = this.making.get(id);
     this.making.delete(id);
     if (job) this.preparer?.drop(job);
+    const bake = this.baking.get(id);
+    this.baking.delete(id);
+    if (bake) this.preparer?.drop(bake);
     const set = this.built.get(id) ?? this.plain.get(id) ?? job?.thing;
     this.plain.delete(id);
     if (!set) return;

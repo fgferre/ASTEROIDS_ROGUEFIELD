@@ -68,15 +68,18 @@ export async function warmUp(r, onProgress) {
   await each(jobs.length, (i) => r.preparer.slice(jobs[i], SLICE_MS), 0.5);
 }
 
-// What the cover makes ready of the queue: all the menu's launch shows
-// before its first fight (its first sector's kinds, the story it tells), so
+// What the cover makes ready of the queue: the bake of the place it shows,
+// and all the menu's launch shows before its first fight (its first sector's kinds, the story it tells), so
 // a launch pressed the moment the menu shows finds it ready and freezes
 // nothing. Where programs cannot compile off the main thread
 // (Preparer.parallel) the whole queue, those first: there the rest would
 // link in a burst at the launch (launchQueue).
 function coverJobs(r) {
   const q = r.warmQueue;
-  const first = offeredJobs(r);
+  // the bake of a place the cover showed plain (placeSets.bakeLater), so
+  // the menu opens on it baked
+  const bakes = [...(r.three?.backdrop.places.baking.values() ?? [])];
+  const first = [...bakes, ...offeredJobs(r)];
   if (r.preparer.parallel) return first;
   return [...new Set([...first, ...q.kinds.values(), q.looks, ...q.story])];
 }

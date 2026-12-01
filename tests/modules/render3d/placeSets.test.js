@@ -162,26 +162,35 @@ describe('place sets built on demand', () => {
     Object.entries(added).forEach(([id, keys]) => expect(keys, id).toEqual([]));
   });
 
-  it('shows a set needed at once plain, and lays its baked light on in the background', () => {
-    const { places, frames } = rendererWithPlaces();
+  it('shows a set needed at once plain and ready, and bakes it after in its own job, swapped in whole', () => {
+    const { places } = rendererWithPlaces();
     const set = places.need('salvage-lanes');
-    const matte = () => {
-      let found = null;
+    const mattes = () => {
+      const found = [];
       set.object.traverse((o) => {
-        if (!found && o.isMesh && o.material.userData.placeKind === 'matte') {
-          found = o;
-        }
+        if (o.isMesh && o.material.userData.placeKind === 'matte')
+          found.push(o);
       });
       return found;
     };
-    const shade = () => new Set(matte().geometry.getAttribute('aShade').array);
+    const shade = (mesh) => new Set(mesh.geometry.getAttribute('aShade').array);
+    const [matte] = mattes();
+    const plainCount = mattes().length;
     expect(places.built.get('salvage-lanes')).toBe(set);
-    expect(places.making.has('salvage-lanes')).toBe(true);
-    expect([...shade()].sort((a, b) => a - b)).toEqual([0, 255]);
-    frames(200000);
     expect(places.making.has('salvage-lanes')).toBe(false);
-    expect(places.list.filter((s) => s === set)).toHaveLength(1);
-    expect(shade().size).toBeGreaterThan(10);
+    expect([...shade(matte)].sort((a, b) => a - b)).toEqual([0, 255]);
+    const bake = places.baking.get('salvage-lanes');
+    // behind what was queued before it, never in front
+    expect(places.preparer.jobs.at(-1)).toBe(bake);
+    for (let i = 0; i < 200000 && places.baking.size; i += 1) {
+      places.preparer.step(0);
+    }
+    expect(places.baking.size).toBe(0);
+    // the same meshes (their materials, so their programs), the baked
+    // geometry in them, no twin left behind
+    expect(mattes()).toHaveLength(plainCount);
+    expect(mattes()[0]).toBe(matte);
+    expect(shade(matte).size).toBeGreaterThan(10);
   });
 
   it('wants the launch, its journey, the run, the next sector and the ending', () => {
