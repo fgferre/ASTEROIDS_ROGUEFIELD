@@ -519,6 +519,8 @@ class Renderer3D extends BaseSystem {
     if (this.failed || !this.camera.isEnabled() || this.reducedMotion) {
       return false;
     }
+    // the menu's stage hands the world back now, not over what the scene poses
+    this.enterStage(null);
     this.cameraRig.startCinematic(path, durationMs, hold, kind);
     return true;
   }

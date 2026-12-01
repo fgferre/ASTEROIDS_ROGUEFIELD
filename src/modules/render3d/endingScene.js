@@ -183,7 +183,9 @@ export class EndingScene {
       ...t.debris.plates,
     ]);
     const add = (value) => {
-      if (value?.isObject3D) keep.add(value);
+      // not `isObject3D`: the parts hold the game's THREE, which in dev
+      // throws on a name it lacks (three.js)
+      if (value instanceof t.THREE.Object3D) keep.add(value);
       else if (Array.isArray(value)) value.forEach(add);
       else if (value?.constructor === Object) Object.values(value).forEach(add);
     };
