@@ -21,6 +21,7 @@
 // them.
 
 import { WAKE_PLATING, bakeWakeHullSteps } from '../travel/wakeSurface.js';
+import { bakeStoneSteps } from './stoneSurface.js';
 
 // Worn plating seen from far above (Salvage Lanes, 30/11): the Wake's bake
 // with fewer, larger plates per tile, seams and hatch frames `line` times
@@ -52,11 +53,20 @@ const PLATING_LOOK = {
   over: true,
   finishMap: false,
 };
+// Dark rock (Crystal Choir, 1/12): strata, fractures, a few veins
+// (stoneSurface.js), its relief the strata's ledges. A tile carries six to
+// eight strata: about 400–600 set units on a slab, about twice a rock's
+// width on a loose rock, so neither shows one giant band.
 export const SURFACES = {
   plating: {
     bake: (THREE) => bakeWakeHullSteps(THREE, 0x51a9, 256, PLATING_LOOK),
     relief: 0.5,
     calm: 0.4,
+  },
+  stone: {
+    bake: (THREE) => bakeStoneSteps(THREE, 0x5703, 256),
+    relief: 0.8,
+    calm: 0.35,
   },
 };
 
