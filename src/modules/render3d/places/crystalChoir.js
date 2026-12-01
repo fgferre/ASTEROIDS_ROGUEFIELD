@@ -8,7 +8,14 @@
 
 import { createSeededRandom } from '../asteroidMesh.js';
 import { gradientDisc } from './kit.js';
-import { SEAM_LIGHT, crack, crystal, seams, under } from './pieces.js';
+import {
+  SEAM_LIGHT,
+  crack,
+  crystal,
+  rock as lump,
+  seams,
+  under,
+} from './pieces.js';
 
 // proposta 12/11: the seam's half-width at the top, each terrace's step
 // across and down, its floor's depth (local units).
@@ -34,8 +41,9 @@ const LIP = { reach: 200, lift: 1, strength: 1.5 };
 // 'stone' family, `slab` set units a tile on the walls and floor, `scree` on
 // the loose rock; each tier its own few tones, top to bottom (a block takes
 // one by the draw that picked its tone before); the loose rock's own draw
-// (`seed`), so nothing that stood before moves: `foot` pieces per unit of a
-// cluster's size round each foot, on its halo's faint rim, the first a
+// (`seed`), so nothing that stood before moves: each piece the game's rock
+// shape (pieces.js rock; its few big facets from `facets` across), `foot`
+// pieces per unit of a cluster's size round each foot, on its halo's faint rim, the first a
 // `boulder` (that share of the cluster's size, at most that big), on the
 // floor only pieces up to `small` and only in the strip `floor` (set units
 // off the seam's middle); `crack` the chance of a piece beside each run of
@@ -59,6 +67,7 @@ const SCREE = {
   rise: 50,
   pool: 0.5,
   small: 40,
+  facets: 12,
   spots: 75,
 };
 
@@ -323,9 +332,8 @@ export function buildCrystalChoir(THREE, kit) {
 // crack, halo and lit foot's bright pool. All of it matte rock in the
 // walls' mesh, from a draw of its own.
 function scree(kit, rock, { blocks, feet, lit, cracked, tiers, frost }) {
-  const { unit } = kit;
   const draw = createSeededRandom(SCREE.seed);
-  const wedge = unit.drum(3);
+  let shape = 0;
   // The cracks as segments, each with the half width it opens to.
   const lines = cracked.map(({ matrix }) => {
     const e = matrix.elements;
@@ -401,7 +409,8 @@ function scree(kit, rock, { blocks, feet, lit, cracked, tiers, frost }) {
   const piece = (x, z, size, color, below = Infinity) => {
     const y = topAt(x, z, size);
     if (y === null || y > below) return false;
-    const roll = draw();
+    // the old pick of rock, block or wedge, still drawn: nothing after moves
+    draw();
     const flat = 0.7 + draw() * 0.45;
     const turn = [
       (draw() - 0.5) * 0.9,
@@ -409,33 +418,17 @@ function scree(kit, rock, { blocks, feet, lit, cracked, tiers, frost }) {
       (draw() - 0.5) * 0.9,
     ];
     const across = size * (0.7 + draw() * 0.5);
-    if (roll < 0.45) {
-      kit.put(
-        rock,
-        unit.rock,
-        color,
-        [x, y + size * flat * 0.15, z],
-        [size * 0.55, size * flat * 0.55, across * 0.55],
-        turn
-      );
-    } else if (roll < 0.8) {
-      kit.box(
-        rock,
-        color,
-        [x, y + size * flat * 0.3, z],
-        [size, size * flat, across],
-        turn
-      );
-    } else {
-      kit.put(
-        rock,
-        wedge,
-        color,
-        [x, y + size * flat * 0.3, z],
-        [size * 0.6, across, size * flat * 0.6],
-        [Math.PI / 2, turn[1], turn[2]]
-      );
-    }
+    // the game's rock shape (1/12: the blocks and wedges read as bricks),
+    // as big as the block was, a little sunk into the stone
+    lump(
+      kit,
+      rock,
+      color,
+      [x, y + size * flat * 0.2, z],
+      [size * 0.55, size * flat * 0.5, across * 0.55],
+      turn,
+      { shape: (shape += 1), detail: size < SCREE.facets ? 0 : 1 }
+    );
     return true;
   };
 

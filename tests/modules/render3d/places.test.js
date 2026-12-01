@@ -11,6 +11,7 @@ import {
   crystal,
   hatch,
   ringBand,
+  rock,
 } from '../../../src/modules/render3d/places/pieces.js';
 import { buildWake } from '../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../src/modules/render3d/travel/wakeRig.js';
@@ -124,6 +125,33 @@ describe('place backdrop sets', () => {
   it('colours a crystal from its foot to its point with no gaps', () => {
     const colors = crystal(THREE, 300, 27, 6, 0.08).getAttribute('color').array;
     expect(colors.every(Number.isFinite)).toBe(true);
+  });
+
+  it("makes a scenery rock from the game's own rock shape: one geometry per seed, the same every time, a few big facets", () => {
+    const kit = createPlaceKit(THREE, new THREE.Color(), {});
+    const parts = kit.parts();
+    const tone = kit.tone('#302b2f');
+    rock(kit, parts, tone, [0, 0, 0], 10, [0, 1, 0], { shape: 3 });
+    rock(kit, parts, tone, [50, 0, 0], 20, [1, 0, 0], { shape: 3 });
+    rock(kit, parts, tone, [0, 0, 50], 10, null, { shape: 5 });
+    rock(kit, parts, tone, [0, 0, 90], 4, null, { shape: 3, detail: 0 });
+    const [a, b, c, chip] = parts.map((part) => part.geometry);
+    expect(b).toBe(a);
+    expect(c).not.toBe(a);
+    expect(chip).not.toBe(a);
+    const corners = (g) => Array.from(g.getAttribute('position').array);
+    expect(corners(c)).not.toEqual(corners(a));
+    // another set asking for the same seed gets the same shape
+    const other = createPlaceKit(THREE, new THREE.Color(), { seed: 9 });
+    expect(
+      rock(other, [], tone, [0, 0, 0], 1, null, { shape: 3 }).geometry
+    ).toBe(a);
+    const triangles = (g) => (g.index ?? g.getAttribute('position')).count / 3;
+    expect(triangles(a)).toBeLessThanOrEqual(80);
+    expect(triangles(chip)).toBeLessThanOrEqual(20);
+    // it fills the unit ball the icosahedron it replaces did
+    a.computeBoundingSphere();
+    expect(a.boundingSphere.radius).toBeCloseTo(1, 2);
   });
 
   it("lays only small scree on the Crystal Choir's floor, whatever the set's seed", () => {

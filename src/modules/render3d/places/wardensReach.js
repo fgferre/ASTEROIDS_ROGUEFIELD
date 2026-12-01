@@ -11,6 +11,7 @@ import { ringMaterial } from '../ring/ringMaterial.js';
 import { ringParts } from '../ring/ringParts.js';
 import { RING } from '../ring/ringShape.js';
 import { gradientDisc } from './kit.js';
+import { rock } from './pieces.js';
 
 // proposta 12/11: the gap between the two ends (Ring units of arc), the
 // modules of the far end shown, and the disc (radius, turn per second).
@@ -26,10 +27,13 @@ const DISC_WAKE = { spin: 6, gain: 2.2, color: '#d8d0ff' };
 // broad bands that wind across the disc (`band` set units a turn, `edge`
 // of the band's swing to the darker basalt or the paler dust), each kind a
 // pair of tones, all darker and duller than the play's rocks. From a draw of
-// its own (`seed`), so no rock that stood before moves: every rock at least
-// `host` across is a boulder, one or two more `lumps` (share of its size)
-// grown into it, and `gather` chips (octahedra `chip` across) lie round it,
-// thickest near it, out to `reach` of its size.
+// its own (`seed`), so no rock that stood before moves. Each rock is the
+// game's own rock shape (pieces.js rock): its few big facets from `facets`
+// across, the cheapest under it. Every rock at least `host` across is a
+// boulder, one or two more `lumps` (share of its size) grown into it, sunk
+// to `grown` of its size off its middle so the whole reads as one broken
+// mass, and `gather` chips (octahedra `chip` across) lie round it, thickest
+// near it, out to `reach` of its size.
 const ROCK = {
   seed: 1931,
   tiles: [
@@ -45,15 +49,17 @@ const ROCK = {
     ['#302b2f', '#2d292b'],
     ['#5e5559', '#5a5252'],
   ],
+  facets: 12,
   host: 24,
   lumps: [0.5, 0.75],
+  grown: [0.3, 0.5],
   gather: 5,
   chip: [1.5, 5],
   reach: [1.4, 3.6],
 };
-// The seven boxes are wreckage torn from the Ring: a bent hull plate on its
-// ribs, or a length of truss with a broken chord, plain dark paint (no
-// stone), within the old box's 64 by 40.
+// The seven boxes are wreckage torn from the Ring: a hull plate bent up
+// along a tear, on its ribs, plain dark paint (no stone), within the old
+// box's 64 by 40.
 const WRECK = { hull: '#37353a', frame: '#242328' };
 
 // The far end: the torn end's first modules mirrored across the middle of
@@ -116,19 +122,21 @@ function rockKinds(kit) {
     ];
   };
   const turn = () => [draw() * 6, draw() * 6, draw() * 6];
+  let shape = 0;
   const boulder = (parts, host) => {
     const lumps = draw() < 0.5 ? 1 : 2;
     for (let i = 0; i < lumps; i += 1) {
       const s =
         host.size * (ROCK.lumps[0] + draw() * (ROCK.lumps[1] - ROCK.lumps[0]));
       tileFor(s);
-      kit.put(
+      rock(
+        kit,
         parts,
-        kit.unit.rock,
         tone(host.kind),
-        near(host, 0.55, 0.85, 0.4),
+        near(host, ...ROCK.grown, 0.3),
         [s, s * (0.6 + draw() * 0.4), s * (0.7 + draw() * 0.5)],
-        turn()
+        turn(),
+        { shape: (shape += 1) }
       );
     }
     tileFor(ROCK.chip[1]);
@@ -148,9 +156,9 @@ function rockKinds(kit) {
 }
 
 // One of the seven wrecks in its own frame (kit.moved puts it where its box
-// stood): even ones a hull plate bent up along a tear, on two ribs, one
-// torn off short; odd ones a length of truss, two chords and their braces,
-// one chord broken and bent. Plain paint.
+// stood): a hull plate bent up along a tear, on two ribs, one torn off
+// short; the odd ones a smaller, flatter piece of the same plate on one rib
+// (1/12: the truss read as a box with sticks). Plain paint.
 function wreck(kit, i) {
   const parts = [];
   const hull = kit.tone(WRECK.hull);
@@ -164,14 +172,9 @@ function wreck(kit, i) {
     box(frame, [16, 1, -11], [28, 6, 5], [0, 0, 0.38]);
     box(frame, [-43, -4, 14], [12, 5, 5], [0, 0.6, 0]);
   } else {
-    box(frame, [0, 0, -14], [64, 5, 5]);
-    box(frame, [-10, 0, 14], [44, 5, 5]);
-    box(frame, [21, 2, 18], [22, 5, 5], [0, -0.35, 0.2]);
-    [-26, 0, 26].forEach((x) => box(frame, [x, 0, 0], [5, 4, 28]));
-    [-13, 13].forEach((x, k) =>
-      box(frame, [x, 0, 0], [5, 4, 36], [0, k ? 0.62 : -0.62, 0])
-    );
-    box(hull, [-12, 3, 0], [22, 2, 24], [0.1, 0.2, 0]);
+    box(hull, [-8, 0, 0], [40, 3, 30], [0, 0.1, 0]);
+    box(hull, [19, 3, 2], [18, 3, 24], [0, 0.1, 0.3]);
+    box(frame, [-6, -4, 4], [48, 5, 5], [0, 0.1, 0]);
   }
   parts.forEach((part) => {
     part.tile = 0;
@@ -208,13 +211,14 @@ export function buildWardensReach(THREE, kit) {
     ];
     const kind = stone.kindAt(at);
     stone.tileFor(size);
-    kit.put(
+    rock(
+      kit,
       rubble,
-      kit.unit.rock,
       stone.tone(kind),
       at,
       [size, size * (0.5 + random() * 0.5), size * (0.6 + random() * 0.6)],
-      [random() * 6, random() * 6, random() * 6]
+      [random() * 6, random() * 6, random() * 6],
+      { shape: i, detail: size < ROCK.facets ? 0 : 1 }
     );
     if (size >= ROCK.host) hosts.push({ at, size, kind });
   }

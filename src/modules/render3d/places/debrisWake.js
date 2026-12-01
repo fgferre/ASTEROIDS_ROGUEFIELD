@@ -315,19 +315,9 @@ function piece(kit, shades, kind, size, mark, glow, dress, lit) {
       dress && dress.level > 0 && dress.fit() < DRESS.tornShare[2 - dress.level]
         ? size * DRESS.torn
         : 0;
-    // a lit mark's plate in two: plain paint as far as its light reaches
-    // (MARK_LIGHT `reach` round the band), the plating past it
-    const cut = lit
-      ? Math.max(-d / 2, d / 2 - size * (0.14 + MARK_LIGHT.reach + 0.02))
-      : -d / 2 + torn;
-    if (cut > -d / 2 + torn) {
-      kit.box(
-        out,
-        body,
-        [0, 0, (cut - d / 2 + torn) / 2],
-        [size, size * 0.05, cut + d / 2 - torn]
-      );
-    }
+    // a lit mark's plate whole, in plain paint (1/12: split, plain by the
+    // band and plated past it, it read as a patched panel)
+    const cut = -d / 2 + torn;
     const plate = kit.box(
       out,
       body,

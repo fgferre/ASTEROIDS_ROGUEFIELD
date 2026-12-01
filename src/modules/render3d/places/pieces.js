@@ -1,6 +1,7 @@
 // Pieces more than one place's set is built from (places/kit.js parts).
 // A lamp is lightPoint: a fixture (kit.js header, "how a set takes light").
 
+import { createAsteroidGeometry } from '../asteroidMesh.js';
 import { gradientDisc } from './kit.js';
 import { LAMP } from './lighting.js';
 
@@ -633,4 +634,40 @@ export function hazardBand(kit, parts, at, [w, d], options) {
       );
     }
   });
+}
+
+// A scenery rock's shapes (1/12): the game's own rock (asteroidMesh.js)
+// from these seeds, picked by eye for a clear lump with no deep pit, at
+// `detail` 1 (80 triangles: a few big facets) or 0 (20: a chip too small
+// to show its form), recentred and sized to the unit ball the icosahedron
+// it replaces filled. Made once per seed and detail, shared by every set.
+const ROCK_SEEDS = [1, 7, 13, 16];
+const rockShapes = new Map();
+function rockShape(THREE, shape, detail) {
+  const seed = ROCK_SEEDS[shape % ROCK_SEEDS.length];
+  const key = `${seed}:${detail}`;
+  if (!rockShapes.has(key)) {
+    const geometry = createAsteroidGeometry(THREE, seed, { detail });
+    geometry.computeBoundingBox();
+    const middle = geometry.boundingBox.getCenter(new THREE.Vector3());
+    geometry.translate(-middle.x, -middle.y, -middle.z);
+    geometry.computeBoundingSphere();
+    const k = 1 / geometry.boundingSphere.radius;
+    geometry.scale(k, k, k);
+    geometry.computeBoundingSphere();
+    rockShapes.set(key, geometry);
+  }
+  return rockShapes.get(key);
+}
+
+/**
+ * A loose rock, an irregular lump in the game's own rock shape: `shape`
+ * (any whole number) picks one of a few (ROCK_SEEDS), `detail` 1 or 0;
+ * `color`, `at`, `scale` and `turn` as kit.put takes them. A matte part
+ * like any other: it wears the set's surface. Returns the part.
+ */
+export function rock(kit, parts, color, at, scale, turn, options = {}) {
+  const { shape = 0, detail = 1 } = options;
+  const geometry = rockShape(kit.THREE, shape, detail);
+  return kit.put(parts, geometry, color, at, scale, turn);
 }
