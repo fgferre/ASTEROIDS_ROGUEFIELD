@@ -37,7 +37,10 @@ function* buildKind(mirror, kind) {
     view.seed = i;
     mirror.bind(view, { variant: look });
     if (look === true) mirror.affixViews.showAll(view);
+    // hidden as a release leaves a view (EnemyMirror.release): until the
+    // job is ready no frame may draw, and link, what it has not compiled
     view.object.visible = false;
+    if (view.telegraph) view.telegraph.group.visible = false;
     if (view.affix) view.affix.group.visible = false;
     views.push(view);
     yield;

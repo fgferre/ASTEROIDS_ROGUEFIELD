@@ -534,6 +534,25 @@ describe('Renderer3D.warmUp', () => {
     });
   });
 
+  it('leaves nothing of a view kind a frame could draw before its job is ready', () => {
+    const { renderer } = warmable();
+    const { enemies, scene } = renderer.three;
+    // a frame links the program of whatever it draws: a part shown before
+    // the job compiled it (an Interdictor's field) was linked in a fight
+    const shown = (object) => {
+      for (let o = object; o?.visible; o = o.parent)
+        if (o === scene) return true;
+      return false;
+    };
+    VIEW_KINDS.forEach((kind) => {
+      const job = renderer.preparer.prepare(kindJob(enemies, kind));
+      renderer.preparer.slice(job, Infinity);
+      expect(job.phase, kind).toBe('compile');
+      expect(job.objects.filter(shown), kind).toEqual([]);
+      renderer.preparer.finish(job);
+    });
+  });
+
   it('a compile that throws leaves the current preset on', () => {
     const { renderer } = warmable();
     const { renderer: gl, key, player } = renderer.three;

@@ -112,6 +112,7 @@ export function createPreparer(r, t) {
         variant ? variant.surfaceMaps : q.surfaceMaps
       );
     },
+    canvas: t.canvas,
   });
 }
 
