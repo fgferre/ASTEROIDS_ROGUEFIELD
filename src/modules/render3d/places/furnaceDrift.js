@@ -8,6 +8,20 @@
 import { gradientDisc } from './kit.js';
 import { SEAM_LIGHT, crack, seams, starGlow, under } from './pieces.js';
 
+// Its light is heat, not lamps (kit.js header, "how a set takes light"): a
+// grille of vents a broad warm pool on the plates and rails round it, a
+// stack's mouth one on its cap and grille; the rest is the star's and the
+// dark's. The cracks light nothing: every one crosses a vent's pool, and a
+// thin line beside a broad pool splits the plates into hard blocks (one light
+// per face).
+const LIGHT = {
+  vent: { reach: 700, lift: 120, strength: 5 },
+  mouth: { reach: 5, lift: 0.9, strength: 3 }, // reach and lift of its radius
+};
+// The Ring's face leans this way (parts moved, not the layer turned: a turned
+// layer loses its baked star past lighting.js SCULPT.turned).
+const FACE_TURN = [0, -0.32, 0.04];
+
 export function buildFurnaceDrift(THREE, kit) {
   const { tone, random } = kit;
 
@@ -34,6 +48,9 @@ export function buildFurnaceDrift(THREE, kit) {
   const plates = [tone('#120e0c'), tone('#16110e'), tone('#0f0c0a')];
   const rib = tone('#1c1511');
   const heat = tone('#ff7a28', 0.55);
+  // the band's grilles dimmer than the stacks' mouths: they lie across the
+  // play, beside the orbs and the shots
+  const grille = tone('#ff7a28', 0.35);
   const seg = 260;
   for (let x = -4000; x < 4000; x += seg) {
     const n = Math.round(x / seg);
@@ -47,9 +64,17 @@ export function buildFurnaceDrift(THREE, kit) {
       kit.box(band, rib, [x - seg / 2, 50, 0], [40, 110, 520]);
       kit.box(band, rib, [x - seg / 2, -90, 0], [70, 140, 200]);
     }
-    if (n % 3 === 1 && random() < 0.75) {
+    // every third segment, on both sides of the middle (n % 3 is negative
+    // left of it)
+    if ((n + 300) % 3 === 1 && random() < 0.75) {
       for (let k = 0; k < 4; k += 1) {
-        kit.box(vents, heat, [x - 54 + k * 36, 27, 0], [12, 3, 150]);
+        const bar = kit.box(
+          vents,
+          grille,
+          [x - 54 + k * 36, 27, 0],
+          [12, 3, 150]
+        );
+        if (k === 1) kit.light(bar, LIGHT.vent);
       }
     }
   }
@@ -68,6 +93,9 @@ export function buildFurnaceDrift(THREE, kit) {
       { length: 420 + random() * 380, width: 6, jag: 38 }
     );
   }
+  [band, vents, cracked, gaping].forEach((parts) =>
+    kit.moved(parts, [0, 0, 0], FACE_TURN)
+  );
   const cracks = seams(kit, cracked, gaping, 'furnace-seams', {
     rest: 0.14,
     open: 1.6,
@@ -101,7 +129,7 @@ export function buildFurnaceDrift(THREE, kit) {
     [-0.5, 0, 0.5].forEach((k) =>
       kit.box(stacks, stack[0], [x + k * r, y + 14, z], [r * 0.12, 10, r * 1.8])
     );
-    kit.put(
+    const mouth = kit.put(
       mouths,
       gradientDisc(THREE, (k) => (k < 0.7 ? 0.8 : 0.8 - (k - 0.7) * 2.6), {
         rings: 4,
@@ -112,11 +140,15 @@ export function buildFurnaceDrift(THREE, kit) {
       [x, y + 11, z],
       r * 0.95
     );
+    kit.light(mouth, {
+      ...LIGHT.mouth,
+      reach: r * LIGHT.mouth.reach,
+      lift: r * LIGHT.mouth.lift,
+    });
   });
 
   const face = new THREE.Group();
   face.add(kit.mesh(band), kit.mesh(vents, 'glow'), cracks.object);
-  face.rotation.set(0, -0.32, 0.04);
   const near = new THREE.Group();
   near.add(kit.mesh(stacks), kit.mesh(mouths, 'glow'));
   return {
