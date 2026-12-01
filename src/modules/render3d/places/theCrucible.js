@@ -13,9 +13,10 @@
 // (crucibleSlip.js) is built on one arc on the loading screen (`slip()`,
 // endingTwin.js warm).
 
+import { createSeededRandom } from '../asteroidMesh.js';
 import { bakeStarMap } from '../bakedMaps.js';
-import { buildSlip } from './crucibleSlip.js';
-import { lightPoint, under } from './pieces.js';
+import { SLIP, buildSlip } from './crucibleSlip.js';
+import { hatch, hazardBand, lightPoint, under, vent } from './pieces.js';
 
 // proposta 12/11: the arcs (radius, height over the star, tilt, the stretch built and the
 // stretch still bare, radians) in two groups turning at `spin` rad/s; the
@@ -98,6 +99,39 @@ const SEVERED_STAR = 0.45;
 const FORGET = 1;
 // The arc the last image's slip is built on (crucibleSlip.js).
 const SLIP_ARC = 1;
+// What the arcs are made of (1/12, Salvage Lanes' level): the Wake's worn
+// plating (surfaces.js), a repeat `tile` of a deck's width. Over the bright
+// star the arcs read as dark shapes, so their detail is value: runs of
+// `run` modules (fewest, most) painted one zone each — dark, mid, a lighter
+// worn grey, now and then a `painted` run in faded oxide or ochre — each
+// module's own shade a step off its run's (`jitter`); on a share `trim` of
+// the runs a worn lighter coaming along both deck edges; the plating's ends
+// at a bare stretch marked with a faded hazard band; a hatch or a vent on a
+// few modules away from the lamps; the bare stretches' frames bolted to
+// their rails with darker plates and braced to them by knees. A lit module
+// keeps the paint it had and wears nothing, and its neighbours carry
+// nothing raised but a flat hazard band. The slip's stretch of its arc
+// (from its lamps' lead to past the cradle, `clear` rad of margin) stays
+// bare of parts, painted only.
+const DRESS = {
+  tile: 1.1,
+  run: [6, 15],
+  zones: ['#141210', '#35302b', '#6a6356'],
+  painted: ['#5e2f24', '#544729'],
+  paintedShare: 0.2,
+  jitter: [1, 1.06, 0.94],
+  trim: 0.3,
+  knee: 30,
+  coaming: '#5b5347',
+  hazard: '#6e4a2a',
+  stripe: '#1b1c1e',
+  bay: '#14120f',
+  lid: '#4a453d',
+  pad: '#27241f',
+  hatch: 0.07,
+  vent: 0.06,
+  clear: 0.2,
+};
 
 const STAR_VERTEX = `
 varying vec2 vAt;
@@ -170,23 +204,150 @@ function star(THREE, kit) {
   return mesh;
 }
 
+// The modules of an arc in order, each { a, mid, bare } or, built, its
+// deck's shade (`pick`) and its lamp's side (`lamp`, 0: none), drawn from
+// kit.random in the order the set always drew them.
+function modulesOf(kit, { from, to, bare }, step) {
+  const { random } = kit;
+  const modules = [];
+  let lastLamp = -Infinity;
+  for (let a = from; a < to; a += step) {
+    const mid = a + step / 2;
+    if (mid > bare[0] && mid < bare[1]) {
+      modules.push({ a, mid, bare: true });
+      continue;
+    }
+    const pick = Math.floor(random() * 3);
+    let lamp = 0;
+    if (random() < 0.22) {
+      const side = random() < 0.5 ? -1 : 1;
+      if (a - lastLamp > step * 1.5) {
+        lastLamp = a;
+        lamp = side;
+      }
+    }
+    modules.push({ a, mid, pick, lamp });
+  }
+  return modules;
+}
+
+// Each built module's run (DRESS): its zone's paint and whether it wears
+// the coaming; a bare stretch ends a run.
+function liveryOf(kit, modules, fit) {
+  const { tone } = kit;
+  const zones = DRESS.zones.map((css) => tone(css));
+  const painted = DRESS.painted.map((css) => tone(css));
+  let left = 0;
+  let run = null;
+  return modules.map((module) => {
+    if (module.bare) {
+      left = 0;
+      return null;
+    }
+    if (left <= 0) {
+      const [few, most] = DRESS.run;
+      left = few + Math.floor(fit() * (most - few + 1));
+      const paint =
+        fit() < DRESS.paintedShare
+          ? painted[Math.floor(fit() * painted.length)]
+          : zones[Math.floor(fit() * zones.length)];
+      run = { paint, trim: fit() < DRESS.trim };
+    }
+    left -= 1;
+    return run;
+  });
+}
+
+// A bare stretch's frame dressed (in the module's frame, x along the arc):
+// a darker bolted plate where it crosses each rail, and a knee (`knee`
+// long) from it to the rail, on alternate sides.
+function frameDress(kit, own, color, { along, thick, width }, k) {
+  const pad = kit.tone(DRESS.pad);
+  [-1, 1].forEach((side) => {
+    kit.box(
+      own,
+      pad,
+      [0, thick * 1.2 + 2, (side * width) / 2],
+      [along * 0.28, 4, 18]
+    ).whole = true;
+  });
+  const side = k % 2 ? 1 : -1;
+  const reach = DRESS.knee / Math.SQRT2;
+  kit.box(
+    own,
+    color,
+    [along * 0.09 + reach / 2, thick, side * (width / 2 - 4 - reach / 2)],
+    [DRESS.knee, 9, 8],
+    [0, -Math.atan2(side, 1), 0]
+  ).whole = true;
+}
+
+// A built module's deck dressed (its frame, deck top at y = thick / 2):
+// the run's coaming, a hazard band at the end that meets a bare stretch,
+// a hatch or a vent on a few modules away from any lamp.
+function deckDress(kit, own, run, { along, thick, width }, place, fit) {
+  const { tone } = kit;
+  const top = thick / 2;
+  const { lit, near, toBare } = place;
+  if (lit) return;
+  if (run.trim && !near) {
+    [-1, 1].forEach((side) =>
+      kit.box(
+        own,
+        tone(DRESS.coaming),
+        [0, top + 1.5, side * width * 0.455],
+        [along * 0.95, 3, width * 0.09]
+      )
+    );
+    own.forEach((part) => (part.whole = true));
+  }
+  if (toBare) {
+    hazardBand(kit, own, [toBare * along * 0.3, top, 0], [width * 0.8, 15], {
+      color: tone(DRESS.hazard),
+      dark: tone(DRESS.stripe),
+      turn: Math.PI / 2,
+    });
+    return;
+  }
+  const roll = fit();
+  const z = (fit() < 0.5 ? -1 : 1) * width * 0.2;
+  if (near) return;
+  if (roll < DRESS.hatch) {
+    hatch(kit, own, [0, top, z], [along * 0.38, width * 0.3], {
+      color: tone(DRESS.bay),
+      lid: tone(DRESS.lid),
+    });
+  } else if (roll < DRESS.hatch + DRESS.vent) {
+    vent(kit, own, [0, top, z], [along * 0.42, width * 0.24], {
+      color: tone(DRESS.lid),
+      dark: tone(DRESS.bay),
+    });
+  }
+}
+
 // One arc of modules round the star's axis: built decks with a keel, and
 // in its bare stretch only the frames and two rails, waiting for plates.
-function arc(kit, hull, lights, plating, { radius, from, to, bare }) {
-  const { tone, random } = kit;
+function arc(kit, hull, lights, plating, spec) {
+  const { tone } = kit;
+  const { radius } = spec;
   const decks = [tone('#3a3630'), tone('#423d36'), tone('#35312c')];
   const frame = tone('#4a443b');
   const lamp = tone('#ffd890', 1);
   const width = 110;
   const thick = 26;
   const step = 70 / radius;
-  let lastLamp = -Infinity;
-  for (let a = from; a < to; a += step) {
-    const mid = a + step / 2;
+  const along = radius * step;
+  const size = { along, thick, width };
+  kit.surface('plating', { tile: width * DRESS.tile });
+  const fit = createSeededRandom(radius);
+  const modules = modulesOf(kit, spec, step);
+  const livery = liveryOf(kit, modules, fit);
+  modules.forEach((module, i) => {
+    const { mid } = module;
     const at = (r, y) => [Math.cos(mid) * r, y, Math.sin(mid) * r];
     const turn = [0, -(mid + Math.PI / 2), 0];
-    const along = radius * step;
-    if (mid > bare[0] && mid < bare[1]) {
+    const own = kit.parts();
+    if (module.bare) {
       kit.box(
         hull,
         frame,
@@ -205,11 +366,17 @@ function arc(kit, hull, lights, plating, { radius, from, to, bare }) {
       );
       // the deck this frame waits for, laid in light by the Stewardship
       kit.box(plating, lamp, at(radius, 0), [along * 0.95, thick, width], turn);
-      continue;
+      frameDress(kit, own, frame, size, i);
+      hull.push(...kit.moved(own, at(radius, 0), turn));
+      return;
     }
+    const run = livery[i];
+    const lit = module.lamp !== 0;
     kit.box(
       hull,
-      decks[Math.floor(random() * 3)],
+      lit
+        ? decks[module.pick]
+        : run.paint.clone().multiplyScalar(DRESS.jitter[module.pick]),
       at(radius, 0),
       [along * 0.95, thick, width],
       turn
@@ -221,22 +388,39 @@ function arc(kit, hull, lights, plating, { radius, from, to, bare }) {
       [along * 0.7, thick, width * 0.45],
       turn
     );
-    if (random() < 0.22) {
-      const side = random() < 0.5 ? -1 : 1;
-      if (a - lastLamp > step * 1.5) {
-        lastLamp = a;
-        const { size, seat, light } = ARC_LAMP;
-        lightPoint(
-          kit,
-          lights,
-          lamp,
-          at(radius + side * width * seat, thick * 0.5 + size * 0.4),
-          size,
-          light
-        );
-      }
+    const before = modules[i - 1];
+    const after = modules[i + 1];
+    const bySlip =
+      spec === ARCS[SLIP_ARC] &&
+      mid > SLIP.angle - SLIP.lead - DRESS.clear &&
+      mid < SLIP.angle + DRESS.clear;
+    if (!bySlip)
+      deckDress(
+        kit,
+        own,
+        run,
+        size,
+        {
+          lit,
+          near: Boolean(before?.lamp || after?.lamp),
+          // which end meets a bare stretch (+1: the module after), 0: none
+          toBare: after?.bare ? 1 : before?.bare ? -1 : 0,
+        },
+        fit
+      );
+    hull.push(...kit.moved(own, at(radius, 0), turn));
+    if (lit) {
+      const { size: lampSize, seat, light } = ARC_LAMP;
+      lightPoint(
+        kit,
+        lights,
+        lamp,
+        at(radius + module.lamp * width * seat, thick * 0.5 + lampSize * 0.4),
+        lampSize,
+        light
+      );
     }
-  }
+  });
 }
 
 export function buildTheCrucible(THREE, kit) {
@@ -266,6 +450,8 @@ export function buildTheCrucible(THREE, kit) {
     );
     return group;
   });
+  // the slip, put later on this kit, keeps its plain paint
+  kit.surface('plating', { tile: 0 });
   const object = new THREE.Group();
   object.add(sun, ...groups);
   const lights = kit.materials.get('crucible-lights');

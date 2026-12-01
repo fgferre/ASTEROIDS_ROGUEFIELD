@@ -8,6 +8,7 @@
 // Mother stops, the line is still: the welding dies and the work lights go
 // out down the yard.
 
+import { createSeededRandom } from '../asteroidMesh.js';
 import { lightPoint, under } from './pieces.js';
 
 // proposta 12/11: the chassis (length, beam), its frames, and the slips'
@@ -68,20 +69,104 @@ const LIT = {
   weld: { reach: 60, lift: 0, strength: 0.025, housing: [] },
   transfer: { reach: 42, lift: 3, cone: 0, strength: 0.2 },
 };
+// What the yard is made of (1/12, Salvage Lanes' level): the worn plating
+// (surfaces.js) at `tile` of the beam a repeat on its broad parts (plates,
+// keel, piles, decks), its thin bars in plain paint. The rails are lattice
+// girders: an outer chord `span` of the beam outboard and `drop` below the
+// rail, diagonals `bar` thick every `panel` of the rail. The hull
+// is hung in primer by runs of bays, the bay at the work front bare steel,
+// the one behind it scorched by the welding.
+const DRESS = { tile: 0.4, span: 0.1, drop: 0.05, bar: 0.032, panel: 1 / 10 };
+// The paint, inside the yard's narrow dark range: faded primer reds (mid,
+// worn pale, dark), bare new steel, its older dulled strakes, weld scorch, a dark grating, the
+// girders' lattice a shade under the rails, a faded
+// hazard ochre on the moving machinery.
+const PAINT = {
+  primer: ['#5a2e25', '#704033', '#34201b'],
+  bare: '#5c5f57',
+  rim: '#40433e',
+  scorch: '#2b2420',
+  grating: '#2c2e2a',
+  lattice: '#1f211e',
+  hazard: '#5c4226',
+  block: '#262724',
+};
+// Each slip's own dressing, nearest first, so the five seen do not repeat:
+// its primer runs bay by bay from the stern (`runs`: indexes into
+// PAINT.primer), plates `loose` on the ribs past the plating, the side its
+// crane's trolley stands (`trolley`), the sides a plate pile stands at the
+// stern (`piles`) and whether a scaffold stage runs beside the work front.
+// The most nearly finished hull (the fourth seen) is where the eye rests: it
+// carries the most, in the palest primer; the dressing thins away from it.
+const SLIP_DRESS = [
+  { runs: [], loose: 0, trolley: 1, piles: [], scaffold: false },
+  { runs: [], loose: 0, trolley: -1, piles: [], scaffold: false },
+  { runs: [], loose: 3, trolley: 1, piles: [-1], scaffold: false },
+  {
+    runs: [2, 2, 0, 0, 2],
+    loose: 4,
+    trolley: -1,
+    piles: [1],
+    scaffold: true,
+  },
+  {
+    runs: [2, 2, 0, 1, 1, 1, 1, 1, 1, 0, 1, 1],
+    loose: 3,
+    trolley: 1,
+    piles: [-1, 1],
+    scaffold: true,
+  },
+  { runs: [], loose: 0, trolley: -1, piles: [], scaffold: false },
+];
+
+// A part too small for a shadow edge to show across it: kept whole by the
+// bake (pieces.js `fitted`).
+function whole(part) {
+  part.whole = true;
+  return part;
+}
+
+// A pile of plates waiting to be hung, on a skid at `at` (slip frame),
+// turned `turn` about y: a few plates, each a little smaller, a little
+// askew.
+function platePile(kit, parts, at, turn, colors, fit) {
+  const B = BEAM;
+  const own = kit.parts();
+  kit.box(own, kit.tone(PAINT.block), [0, 0, 0], [B * 0.4, B * 0.04, B * 0.3]);
+  const count = 3 + Math.floor(fit() * 2);
+  for (let i = 0; i < count; i += 1) {
+    kit.box(
+      own,
+      colors[Math.floor(fit() * colors.length)],
+      [(fit() - 0.5) * B * 0.04, B * (0.035 + i * 0.03), 0],
+      [B * (0.36 - i * 0.03), B * 0.025, B * (0.26 - i * 0.02)],
+      [0, (fit() - 0.5) * 0.25, 0]
+    );
+  }
+  own.forEach(whole);
+  parts.push(...kit.moved(own, at, [0, turn, 0]));
+}
 
 // One chassis on its slip, bow at +x, the deck edges at y = 0, built as far
 // as `progress` says, in its gantry cradle with the crane at the work front.
-function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
+function slip(kit, frame, lights, welds, progress, dress, fit) {
+  const { ribs, stringers, plating } = progress;
   const { tone } = kit;
   const L = LENGTH;
   const B = BEAM;
   const steel = tone('#62665a');
   const edge = tone('#73776a');
   const keelTone = tone('#4c5048');
-  const plate = tone('#5c3a2c');
+  const primer = PAINT.primer.map((c) => tone(c));
+  const bare = tone(PAINT.bare);
+  const scorch = tone(PAINT.scorch);
   const cradle = tone('#373a35');
   const work = tone('#ff8a3a', 1.3);
   const weld = tone('#ffcf9a', 2);
+  // the worn plating on the broad parts, plain paint on the thin bars
+  const tiled = (on) =>
+    kit.surface('plating', { tile: on ? B * DRESS.tile : 0 });
+  tiled(true);
   // The plan: a blunt stern, a full body, a long taper to a pointed bow.
   const half = (s) =>
     (B / 2) * Math.min(1, s < 0.6 ? 0.78 + s * 0.6 : (1 - s) / 0.4) ** 0.8;
@@ -103,6 +188,38 @@ function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
     [B * 0.06, B * 0.5, B * 0.08]
   );
   const bay = L / FRAMES;
+  // The plating's paint bay by bay: the slip's primer runs between strakes
+  // of bare steel along the deck edges (`k` the hoop's first and last), the
+  // bay at the work front bare steel, the one behind it scorched.
+  const plated = Math.min(FRAMES - 1, Math.ceil(plating * FRAMES - 0.5));
+  const rim = tone(PAINT.rim);
+  const plateTone = (f, k) => {
+    if (f === plated - 1) return bare;
+    if (f === plated - 2) return scorch;
+    if (k === 0 || k === HOOP - 1) return rim;
+    return primer[dress.runs[f] ?? 0];
+  };
+  // A few plates hung loose on the ribs ahead of the plating, askew.
+  const ribbed = Math.ceil(ribs * FRAMES - 0.5);
+  for (let i = 0; i < dress.loose && ribbed > plated; i += 1) {
+    const f = plated + Math.floor(fit() * Math.min(5, ribbed - plated));
+    const k = 1 + Math.floor(fit() * (HOOP - 2));
+    const s = (f + 0.5) / FRAMES;
+    const p0 = Math.PI * (1 + k / HOOP);
+    const p1 = Math.PI * (1 + (k + 1) / HOOP);
+    const z0 = Math.cos(p0) * half(s);
+    const y0 = Math.sin(p0) * depth(s);
+    const z1 = Math.cos(p1) * half(s);
+    const y1 = Math.sin(p1) * depth(s);
+    kit.box(
+      frame,
+      fit() < 0.5 ? bare : primer[0],
+      [xOf(s) + bay * (fit() - 0.5) * 0.3, (y0 + y1) * 0.53, (z0 + z1) * 0.53],
+      [bay * 0.8, B * 0.025, Math.hypot(z1 - z0, y1 - y0) * 0.9],
+      [Math.atan2(-(y1 - y0), z1 - z0), (fit() - 0.5) * 0.5, 0]
+    );
+  }
+  tiled(false);
   for (let f = 0; f < FRAMES; f += 1) {
     const s = (f + 0.5) / FRAMES;
     const x = xOf(s);
@@ -131,13 +248,15 @@ function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
       // The shell plating, laid outside the frames bay by bay from the stern.
       if (s < plating && f < FRAMES - 1) {
         const out = 1.06;
+        tiled(true);
         kit.box(
           frame,
-          plate,
+          plateTone(f, k),
           [x + bay / 2, mid[1] * out, mid[2] * out],
           [bay * 1.01, B * 0.02, len * 1.02],
           [tilt, 0, 0]
         );
+        tiled(false);
       }
     }
   }
@@ -190,6 +309,81 @@ function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
         [B * 0.08, B * 0.8, B * 0.08]
       );
     });
+    // The rail as a lattice girder: an outer chord, diagonals between them
+    // and a post at each end, on its outboard side (the lamps lean inboard).
+    const out = side * (reach + B * DRESS.span);
+    const low = top - B * DRESS.drop;
+    const bar = B * DRESS.bar;
+    const z = (side * reach + out) / 2;
+    const lattice = tone(PAINT.lattice);
+    whole(kit.box(frame, lattice, [0, low, out], [L * 1.12, bar, bar]));
+    const panels = Math.round(1.12 / DRESS.panel);
+    const panel = (L * 1.12) / panels;
+    for (let i = 0; i < panels; i += 1) {
+      const x = (i / panels - 0.5) * L * 1.12;
+      if (i === 0 || i === panels - 1) {
+        whole(
+          kit.box(
+            frame,
+            lattice,
+            [(i ? 0.5 : -0.5) * L * 1.12, (top + low) / 2, z],
+            [bar, bar, B * DRESS.span]
+          )
+        );
+      }
+      const flip = i % 2 ? 1 : -1;
+      whole(
+        kit.box(
+          frame,
+          lattice,
+          [x + panel / 2, (top + low) / 2, z],
+          [Math.hypot(panel, B * DRESS.span), bar * 0.9, bar * 0.9],
+          [0, flip * Math.atan2(B * DRESS.span, panel), 0]
+        )
+      );
+    }
+    // A landing on the stern tower's top, outboard of the girder, a faded
+    // hazard trim on its outer edge and a ladder flight down from it (none
+    // at the bow: the yard's upper edge stays as it was against the play).
+    [-0.52].forEach((t) => {
+      const pad = out + side * B * 0.14;
+      tiled(true);
+      kit.box(
+        frame,
+        tone(PAINT.grating),
+        [t * L, low - B * 0.02, pad],
+        [B * 0.3, B * 0.03, B * 0.2]
+      );
+      tiled(false);
+      whole(
+        kit.box(
+          frame,
+          tone(PAINT.hazard),
+          [t * L, low - B * 0.005, pad + side * B * 0.09],
+          [B * 0.3, B * 0.02, B * 0.03]
+        )
+      );
+      const ladder = t * L - Math.sign(t) * B * 0.3;
+      whole(
+        kit.box(
+          frame,
+          cradle,
+          [ladder, low - B * 0.12, pad],
+          [B * 0.3, B * 0.02, B * 0.08],
+          [0, 0, Math.sign(t) * 0.5]
+        )
+      );
+    });
+    // The crane's end truck gripping this rail, no higher than its top (the
+    // tower lamps' pools lie along it).
+    whole(
+      kit.box(
+        frame,
+        cradle,
+        [at, top - B * 0.01, side * reach],
+        [B * 0.24, B * 0.07, B * 0.15]
+      )
+    );
     TOWERS.forEach((t) =>
       lightPoint(
         kit,
@@ -210,6 +404,78 @@ function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
     [B * 0.12, B * 0.07, reach * 2.1]
   );
   lightPoint(kit, lights, work, [at, top + B * 0.12, 0], 7, LIT.crane);
+  // Its trolley, parked off the lamp along the beam, in faded hazard ochre,
+  // the hook block hanging under it on its falls.
+  const tz = dress.trolley * reach * 0.55;
+  whole(
+    kit.box(
+      frame,
+      tone(PAINT.hazard),
+      [at, top + B * 0.12, tz],
+      [B * 0.2, B * 0.07, B * 0.18]
+    )
+  );
+  whole(
+    kit.box(
+      frame,
+      tone(PAINT.block),
+      [at + B * 0.06, top + B * 0.165, tz],
+      [B * 0.07, B * 0.03, B * 0.12]
+    )
+  );
+  whole(
+    kit.box(
+      frame,
+      cradle,
+      [at - B * 0.13, top - B * 0.12, tz],
+      [B * 0.03, B * 0.4, B * 0.03]
+    )
+  );
+  whole(
+    kit.box(
+      frame,
+      tone(PAINT.block),
+      [at - B * 0.13, top - B * 0.34, tz],
+      [B * 0.1, B * 0.08, B * 0.1]
+    )
+  );
+  // A scaffold stage along the hull's port side at the work front, its
+  // ledgers across it each frame.
+  if (dress.scaffold) {
+    const s = Math.min(front, 0.97);
+    const z = -(half(s) + B * 0.14);
+    tiled(true);
+    kit.box(
+      frame,
+      tone(PAINT.grating),
+      [at - bay, -B * 0.04, z],
+      [bay * 3, B * 0.025, B * 0.11]
+    );
+    tiled(false);
+    for (let i = -1; i <= 1; i += 1) {
+      whole(
+        kit.box(
+          frame,
+          cradle,
+          [at - bay + i * bay, -B * 0.02, z],
+          [B * 0.035, B * 0.035, B * 0.18]
+        )
+      );
+    }
+  }
+  // Plate piles waiting by the stern.
+  tiled(true);
+  dress.piles.forEach((side) =>
+    platePile(
+      kit,
+      frame,
+      [-L * 0.4 - fit() * L * 0.06, -B * 0.32, side * B * 0.62],
+      (fit() - 0.5) * 0.4,
+      [primer[2], primer[0], rim],
+      fit
+    )
+  );
+  tiled(false);
   [-0.6, 0.15, 0.5].forEach((z, i) =>
     lightPoint(
       kit,
@@ -231,7 +497,7 @@ export function buildAssemblyGraveyard(THREE, kit) {
     const f = kit.parts();
     const l = kit.parts();
     const w = kit.parts();
-    slip(kit, f, l, w, progress);
+    slip(kit, f, l, w, progress, SLIP_DRESS[i], createSeededRandom(4100 + i));
     const at = STEP.map((d) => d * (i - MID));
     frame.push(...kit.moved(f, at));
     lights.push(...kit.moved(l, at));
