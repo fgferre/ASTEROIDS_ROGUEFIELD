@@ -137,6 +137,34 @@ describe('prepare: a piece of the world made ready in the background', () => {
     expect(job.iterator).not.toBe(null);
   });
 
+  it('gives a job owed to the screen a growing turn of every frame, long ones too, once past its grace', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const owed = preparer.prepare({ ...spec(scene, 400, time), owed: true });
+    const other = preparer.prepare(spec(scene, 400, time));
+    const turn = () => {
+      const from = performance.now();
+      preparer.step(PREPARE.longMs);
+      return performance.now() - from;
+    };
+    // within its grace it waits as any job: no time on a long frame
+    expect(turn()).toBe(0);
+    time.tick(PREPARE.owedGraceMs);
+    expect(turn()).toBe(PREPARE.budgetMs);
+    // a second later (the turns' own ms on top): owedRampMs more, to a step
+    time.tick(1000);
+    const grown = turn() - PREPARE.budgetMs - PREPARE.owedRampMs;
+    expect(grown).toBeGreaterThanOrEqual(0);
+    expect(grown).toBeLessThanOrEqual(1);
+    time.tick(60000);
+    expect(turn()).toBe(PREPARE.owedMaxMs);
+    expect(owed.phase).toBe('build');
+    // the rest keeps the long frame's rule
+    expect(other.iterator).toBe(null);
+  });
+
   it('compiles a little at a time without parallel compiling, the current variant last', () => {
     const time = clock();
     const { gl } = rendererDouble(time);

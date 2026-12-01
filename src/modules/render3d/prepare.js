@@ -14,7 +14,8 @@
 // Math.random stream it is built in (its own by default: ownStream),
 // `stage(work)` (optional) runs each step of it with the scene set as it
 // will be drawn and puts it back (the story's, with the Ring and the ship
-// it borrows: their lights count), and `onReady(thing)`. Phases, in order:
+// it borrows: their lights count), `owed` (optional) whether it is owed to
+// what the screen shows now (step), and `onReady(thing)`. Phases, in order:
 // build, compile (each program variant the presets can switch to, one at a
 // time, the current last), textures (one a frame),
 // upload (a hidden draw of a few meshes into a tiny target), ready.
@@ -27,10 +28,19 @@ import { createSeeded } from '../../core/seededMathRandom.js';
 // than the next place does). The rest is how much one step does: objects
 // compiled at once (a few without parallel compiling, where each one
 // links on the main thread at its first draw), textures uploaded, meshes
-// drawn hidden.
+// drawn hidden. A job owed to the screen (a set shown plain) still
+// unready after owedGraceMs gets a turn of its own on every frame, a long
+// one too, which grows owedRampMs a second up to owedMaxMs: on a machine
+// three times slower or more its work outgrows a 3 ms share (a 6x slower
+// CPU left one set plain over a minute), and what shows plain must take its
+// light in bounded time. A faster machine finishes it inside the grace and
+// never pays the turn.
 export const PREPARE = Object.freeze({
   budgetMs: 3,
   longMs: 12,
+  owedGraceMs: 10000,
+  owedRampMs: 4,
+  owedMaxMs: 14,
   compileChunk: 24,
   compileChunkBlocking: 2,
   texturesPerFrame: 1,
@@ -144,6 +154,7 @@ export class Preparer {
       at: 0,
       pending: 0,
       textures: [],
+      since: performance.now(),
     };
     this.jobs.push(job);
     return job;
@@ -157,9 +168,11 @@ export class Preparer {
   /**
    * The frame's turn (Renderer3D, after the frame is drawn): about
    * PREPARE.budgetMs of the jobs' work, in the order they came; none when
-   * this frame took `frameMs` ≥ PREPARE.longMs.
+   * this frame took `frameMs` ≥ PREPARE.longMs. Before it, the turn of an
+   * owed job past its grace (see PREPARE).
    */
   step(frameMs = 0) {
+    this.owe();
     if (frameMs >= PREPARE.longMs || this.jobs.length === 0) return;
     const until = performance.now() + PREPARE.budgetMs;
     for (let i = 0; i < this.jobs.length && performance.now() < until; ) {
@@ -167,6 +180,25 @@ export class Preparer {
       this.advance(job, until);
       if (job.phase === 'ready') this.jobs.splice(i, 1);
       else i += 1;
+    }
+  }
+
+  // Each owed job past PREPARE.owedGraceMs on, PREPARE.budgetMs and
+  // owedRampMs more each second after it, up to owedMaxMs.
+  owe() {
+    for (let i = 0; i < this.jobs.length; ) {
+      const job = this.jobs[i];
+      const now = performance.now();
+      const late = now - job.since - PREPARE.owedGraceMs;
+      if (job.spec.owed && late >= 0) {
+        const ms = PREPARE.budgetMs + (late / 1000) * PREPARE.owedRampMs;
+        this.advance(job, now + Math.min(ms, PREPARE.owedMaxMs));
+        if (job.phase === 'ready') {
+          this.jobs.splice(i, 1);
+          continue;
+        }
+      }
+      i += 1;
     }
   }
 

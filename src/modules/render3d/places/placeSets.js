@@ -434,6 +434,8 @@ export class PlaceSets {
         },
         objects: () => twins.map(([, twin]) => twin),
         scene: this.scene,
+        // it shows plain meanwhile: bounded however slow the frames
+        owed: true,
         onReady: done,
       })
     );
