@@ -9,7 +9,7 @@
 
 import { createSeededRandom } from '../asteroidMesh.js';
 import { gradientDisc } from './kit.js';
-import { SEAM_LIGHT, crack, seams, under } from './pieces.js';
+import { SEAM_LIGHT, crack, rock, seams, under } from './pieces.js';
 
 // proposta 12/11: the ribs' arc (centre height, radius, angles from wall
 // to wall through the bottom), their count, spacing and section; the wall
@@ -43,41 +43,25 @@ const STEP = {
 // 'stone' family, `tile` set units a repeat, every segment laid with its
 // strata's normal across the rib (`segment`), so the bands run along the
 // curve; `scree` on the loose rock. Each rib its own stone, whole (`pick`:
-// 0 dark, 1 mid, 2 ashen), flange and step one value, its stratum a little
-// lighter, the rim lighter still.
+// 0 dark, 1 mid, 2 ashen), flange and step one value, the rim lighter, its
+// loose rock between.
 const STONE = { tile: 360, scree: 70 };
 const RIB_STONE = {
   flange: ['#2f2720', '#3e342c', '#4a3e33'],
-  ledge: ['#342b24', '#433830', '#504338'],
+  loose: ['#342b24', '#433830', '#504338'],
   rim: ['#463a2f', '#554739', '#625242'],
   pick: [1, 2, 0, 1, 2, 0, 1, 2],
 };
-// The wear (its own draw, `seed`): along each step's top a harder stratum
-// `height` high, `front` back from the rim, `width` across, wandering
-// slowly, a `jog` at most between segments; on it, in `run`s of a few
-// segments, a thinner one (`share` of its width), `ore` of those runs a seam
-// of rusty ore; a rim broken off on `notch` of the segments, `keep` of it
-// left; `clusters` of rubble a rib, `pieces` each, `size` across.
+// The wear (its own draw, `seed`): a rim broken off on `notch` of the
+// segments, `keep` of it left; `clusters` of rubble a rib at the step's
+// brink, `pieces` each, `size` across; a loose stone under `facets` across
+// takes the rock's small shape.
 const WEAR = {
   seed: 0xdc0e,
-  ledge: {
-    front: 18,
-    width: [50, 110],
-    jog: 6,
-    height: 12,
-    upper: {
-      start: 0.15,
-      run: [3, 7],
-      share: [0.45, 0.65],
-      back: 8,
-      height: 10,
-      ore: 0.35,
-    },
-  },
   notch: 0.1,
   keep: [0.35, 0.6],
   rubble: { clusters: 5, pieces: [3, 6], size: [12, 30] },
-  ore: '#4e3522',
+  facets: 24,
 };
 
 export function buildDenseCore(THREE, kit) {
@@ -87,8 +71,7 @@ export function buildDenseCore(THREE, kit) {
   const ribTones = [tone('#332c25'), tone('#2d2721'), tone('#38302a')];
   const flangeTones = RIB_STONE.flange.map((css) => tone(css));
   const rimTones = RIB_STONE.rim.map((css) => tone(css));
-  const ledgeTones = RIB_STONE.ledge.map((css) => tone(css));
-  const oreTone = tone(WEAR.ore);
+  const looseTones = RIB_STONE.loose.map((css) => tone(css));
   const plateTones = [tone('#211c18'), tone('#1c1815'), tone('#251f1a')];
   const ember = tone('#ff9a3a', 0.4);
   const DEG = Math.PI / 180;
@@ -212,112 +195,81 @@ export function buildDenseCore(THREE, kit) {
   );
 
   // The rock's wear (1/12), from a draw of its own so nothing that stood
-  // before moves: a harder stratum along each step's top, its edge eroded
-  // back and forth; a rim broken off here and there; rubble at the foot of
-  // the stratum and under each break. None of it near a lit ember (a raised
-  // part there would take from its pool).
+  // before moves: a rim broken off here and there, its cut ends crumbled
+  // and its pieces fallen below; rubble at the step's brink. Every loose
+  // piece the game's rock shape (pieces.js rock). None of it near a lit
+  // ember (a raised part there would take from its pool).
   const draw = createSeededRandom(WEAR.seed);
   const stepTop = rTop - STEP.height;
-  // A loose stone `size` across resting at radius `r` on the arc at `a`.
-  const piece = (color, a, r, z, size) => {
-    const flat = 0.5 + draw() * 0.3;
-    const scale = [size, size * flat, size * (0.7 + draw() * 0.5)];
-    const turn = [
-      (draw() - 0.5) * 0.4,
-      draw() * Math.PI * 2,
-      along(a) + (draw() - 0.5) * 0.4,
-    ];
-    if (draw() < 0.8)
-      kit.put(
-        frame,
-        kit.unit.rock,
-        color,
-        [...arc(a, r), z],
-        scale.map((s) => s * 0.55),
-        turn
-      );
-    else kit.box(frame, color, [...arc(a, r), z], scale, turn);
+  // A loose stone `size` across, the game's rock shape, resting (a little
+  // sunk) on the face at radius `r` of the arc at `a`.
+  let shape = 0;
+  const stone = (color, a, r, z, size) => {
+    const flat = 0.55 + draw() * 0.3;
+    rock(
+      kit,
+      frame,
+      color,
+      [...arc(a, r - size * flat * 0.3), z],
+      [size * 0.5, size * flat * 0.5, size * (0.35 + draw() * 0.25)],
+      [(draw() - 0.5) * 0.5, draw() * Math.PI * 2, along(a)],
+      { shape: (shape += 1), detail: size < WEAR.facets ? 0 : 1 }
+    );
   };
   ribs.forEach((rib, i) => {
     const near = (j) =>
       rib.lit.has(j - 1) || rib.lit.has(j) || rib.lit.has(j + 1);
-    const phase = [draw(), draw()].map((p) => p * Math.PI * 2);
-    const ledgeTone = ledgeTones[RIB_STONE.pick[i]];
-    const { width: span, height, front: back, upper } = WEAR.ledge;
-    const front = rib.z + bevelEnd + back;
-    const feet = [];
-    let run = 0;
-    let seam = ledgeTone;
+    const looseTone = looseTones[RIB_STONE.pick[i]];
+    // the breaks: what is left of the rim at one end, its cut crumbled,
+    // its pieces fallen on the flange below
     rib.parts.forEach(({ a, rim }, j) => {
-      const width =
-        span[0] +
-        (span[1] - span[0]) *
-          (0.5 +
-            0.3 * Math.sin(j * 0.45 + phase[0]) +
-            0.08 * Math.sin(j * 1.3 + phase[1])) +
-        (draw() - 0.5) * WEAR.ledge.jog;
-      segment(
-        ledgeTone,
-        [...arc(a, stepTop - height / 2), front + width / 2],
-        [da * stepTop * 1.01, height, width],
-        a
-      );
-      feet.push(front + width);
-      // a thinner stratum on it, in runs of a few segments
-      if (run === 0 && draw() < upper.start) {
-        run = upper.run[0] + Math.floor(draw() * (upper.run[1] - upper.run[0]));
-        seam = draw() < upper.ore ? oreTone : ledgeTone;
-      }
-      if (run > 0) {
-        run -= 1;
-        const top =
-          width * (upper.share[0] + draw() * (upper.share[1] - upper.share[0]));
-        segment(
-          seam,
-          [
-            ...arc(a, stepTop - height - upper.height / 2),
-            front + upper.back + top / 2,
-          ],
-          [da * (stepTop - height) * 1.01, upper.height, top],
-          a
-        );
-      }
       if (near(j) || draw() > WEAR.notch) return;
-      // the break: what is left of the rim at one end, its rubble below
       frame.splice(frame.indexOf(rim), 1);
       const keep = WEAR.keep[0] + draw() * (WEAR.keep[1] - WEAR.keep[0]);
       const side = draw() < 0.5 ? -1 : 1;
+      kit.surface('stone', { tile: STONE.tile });
       rimPiece(rib.rimTone, a + (side * (1 - keep) * da) / 2, rib.z, keep);
       kit.surface('stone', { tile: STONE.scree });
-      for (let k = 0; k < 2; k += 1) {
-        const size = 16 + draw() * 16;
-        piece(
-          rib.flangeTone,
-          a - (side * (keep + draw() * (1 - keep)) * da) / 2,
-          rTop - size * 0.25,
-          rib.z + (-RIBS.flange / 2 + bevelEnd) / 2 + (draw() - 0.5) * 40,
+      const zRim =
+        rib.z +
+        (-RIBS.flange / 2 + bevelEnd) / 2 +
+        (Math.sin(tilt) * STEP.bevel) / 2;
+      [a + side * da * (0.5 - keep), a - (side * da) / 2].forEach((end, k) =>
+        stone(
+          rib.rimTone,
+          end,
+          rimRadius + 6,
+          zRim + (draw() - 0.5) * 20,
+          k ? 30 : 44
+        )
+      );
+      for (let k = 0; k < 3; k += 1) {
+        const size = 14 + draw() * 20;
+        stone(
+          rib.rimTone,
+          a - (side * da) / 2 + side * (0.15 + draw() * 0.7) * (1 - keep) * da,
+          rTop,
+          rib.z - RIBS.flange / 2 + size * 0.6 + draw() * 50,
           size
         );
       }
-      kit.surface('stone', { tile: STONE.tile });
     });
+    // rubble gathered at the step's brink
     kit.surface('stone', { tile: STONE.scree });
     for (let c = 0; c < WEAR.rubble.clusters; c += 1) {
       const j = Math.floor(draw() * segments);
       if (near(j)) continue;
+      const at = a0 + (j + 0.2 + draw() * 0.6) * da;
       const [p0, p1] = WEAR.rubble.pieces;
       const count = p0 + Math.floor(draw() * (p1 - p0 + 1));
       for (let k = 0; k < count; k += 1) {
         const [s0, s1] = WEAR.rubble.size;
         const size = s0 + draw() ** 2 * (s1 - s0);
-        piece(
-          ledgeTone,
-          a0 + (j + 0.5 + (draw() - 0.5) * 0.8) * da,
-          stepTop - size * 0.25,
-          Math.min(
-            feet[j] + size * (0.7 + draw() * 1.6),
-            rib.z + STEP.end - size * 0.7
-          ),
+        stone(
+          looseTone,
+          at + ((draw() - 0.5) * 110) / stepTop,
+          stepTop,
+          rib.z + STEP.end - size * (0.6 + draw() * 2.5),
           size
         );
       }
