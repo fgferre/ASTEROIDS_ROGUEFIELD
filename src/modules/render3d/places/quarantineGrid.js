@@ -44,6 +44,20 @@ const LATTICES = [
   { depth: 1700, spacing: 520, lines: [9, 7], follow: 0.5 },
 ];
 const PULSE = { period: 2.6, low: 0.45 };
+// Each beacon's light on the metal (kit.js header, "how a set takes
+// light"): a small fixture (`size` per lattice, far smaller than an orb) on
+// its node whose amber warms the node and fades along each rod, `reach` of
+// its lattice's spacing (beacons stand on every other node, so two pools
+// meet only at the dark node between them, where both are near nothing),
+// shining from `lift` of its reach above the lens. `strength` per lattice keeps the pool under the
+// recipe's cap (LAMP.peak) at the pulse's top, so the light on the metal
+// pulses with the beacon, and the deeper lattice lies quieter.
+const BEACON = {
+  size: [5, 4],
+  reach: 0.8,
+  lift: 0.35,
+  strength: [0.085, 0.055],
+};
 // proposta 12/11: the open boundary — each lattice's beacons out and its
 // fall done over `span` of the wake (the beacons out in its first half),
 // the farther `step` later; it sinks
@@ -189,6 +203,12 @@ function lattice(kit, beams, beacons, { spacing, lines: [nx, nz] }, level) {
   const amber = tone('#ff9030', 1.5 - level * 0.4);
   const sx = ((nx - 1) * spacing) / 2;
   const sz = ((nz - 1) * spacing) / 2;
+  const reach = spacing * BEACON.reach;
+  const light = {
+    reach,
+    lift: reach * BEACON.lift,
+    strength: BEACON.strength[level],
+  };
   for (let i = 0; i < nx; i += 1) {
     kit.box(beams, steel, [i * spacing - sx, 0, 0], [5, 5, sz * 2 + spacing]);
   }
@@ -201,7 +221,14 @@ function lattice(kit, beams, beacons, { spacing, lines: [nx, nz] }, level) {
       kit.box(beams, node, at, [26, 18, 26], [0, Math.PI / 4, 0]);
       kit.put(beams, kit.unit.drum(6), steel, [at[0], -40, at[2]], [5, 80, 5]);
       if ((i + j) % 2 === 0 && random() < 0.8) {
-        lightPoint(kit, beacons, amber, [at[0], 12, at[2]], 4);
+        lightPoint(
+          kit,
+          beacons,
+          amber,
+          [at[0], 12, at[2]],
+          BEACON.size[level],
+          light
+        );
       }
     }
   }
