@@ -35,6 +35,13 @@ const MARKS = {
   peak: 1.25,
 };
 const DARK = { out: 0.1, step: 0.2, fade: 0.25, flash: 2.6 };
+// The Ring's running lights as small fixtures near the deck's middle, each
+// laying a tight cool pool on the plating round it (ringBand `lamp`).
+const RING_LAMP = { side: 0.15, size: 0.55, reach: 95, lift: 18 };
+// A lit mark on a near panel tints its own plate a little round the band
+// (a line light following the mark's gain), `reach` and `lift` of the
+// piece's size.
+const MARK_LIGHT = { reach: 0.3, lift: 0.05 };
 
 // One wreck piece in its own frame, `size` across: a torn panel (plate, a
 // lighter rim along one edge, ribs under it), a truss (two rails, braces) or
@@ -146,6 +153,7 @@ export function buildDebrisWake(THREE, kit) {
     tones: ringTones,
     light: tone('#a8c4ff', 0.7),
     lightEvery: 9,
+    lamp: RING_LAMP,
   });
   const along = (RING.radius * Math.PI * 2) / 96;
   for (let i = 0; i < 7; i += 1) {
@@ -180,8 +188,14 @@ export function buildDebrisWake(THREE, kit) {
   );
 
   // The wreck, at three depths: dark, quiet, edges a shade lighter so the
-  // shapes read; the marks a cold pale blue, far from the orbs' gold.
-  const shades = [tone('#2a2f37'), tone('#1c1f25'), tone('#4b5361')];
+  // shapes read, the nearest with the most contrast between its plate and
+  // its rim and ribs, the deepest darker and bluer; the marks a cold pale
+  // blue, far from the orbs' gold.
+  const shadesOf = [
+    ['#30353e', '#1a1d23', '#566072'],
+    ['#2a2f37', '#1c1f25', '#4b5361'],
+    ['#252a34', '#1b1e25', '#434b5a'],
+  ].map((layer) => layer.map((css) => tone(css)));
   const markTone = tone('#a9c6ff');
   const kinds = ['panel', 'panel', 'truss', 'panel', 'module'];
   const marks = [];
@@ -198,7 +212,14 @@ export function buildDebrisWake(THREE, kit) {
       const turn = [random() * 6, random() * 6, random() * 6];
       const mark = i % MARKS.every === 1 ? kit.parts() : null;
       const kind = kinds[(i + n) % kinds.length];
-      const out = piece(kit, shades, kind, size, mark, markTone);
+      const out = piece(kit, shadesOf[n], kind, size, mark, markTone);
+      if (mark && n === 0 && kind === 'panel') {
+        kit.light(mark[0], {
+          reach: size * MARK_LIGHT.reach,
+          lift: size * MARK_LIGHT.lift,
+          strip: true,
+        });
+      }
       wreck.push(...kit.moved(out, at, turn));
       if (mark) {
         const across = at[0] / spread[0] + 0.5;
