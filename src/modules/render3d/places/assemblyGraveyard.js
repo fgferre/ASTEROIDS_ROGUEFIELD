@@ -40,6 +40,34 @@ const STILL = {
   workFrom: 0.15,
   workOut: 0.75,
 };
+// The tower lamps' places along each slip, as a share of its length.
+const TOWERS = [-0.52, 0, 0.52];
+// How the yard takes its lamps' light (kit.js header, the recipe), world
+// units. Each slip is lit at its work front and dark between: the star comes
+// from the upper left, so there the right-hand tower lamp (`across`) is a spot
+// leaning in over the hull, its reach past the keel so the pool holds across
+// keel and ribs and its cone gives it an edge; the left-hand one (`beside`)
+// lays a pool on its own rail; the crane's shines from high over its beam (a
+// spot on the keel, the beam's shadow across it); a weld (no fixture) has a
+// short reach of its own. Every other tower lamp (`rail`) and the transfer
+// rail's lamps keep a small pool on their rail. Each `strength` sets its pool's
+// brightest just at the lamps' cap (lighting.js LAMP.peak) on the cradle's
+// dark steel, so the pools go out with the work lights (STILL) instead of
+// staying lit under dead lamps.
+const LIT = {
+  across: {
+    reach: 300,
+    lift: 4,
+    aim: [0, -0.9, -1],
+    cone: 0.75,
+    strength: 0.11,
+  },
+  beside: { reach: 140, lift: 10, strength: 0.11 },
+  rail: { reach: 120, lift: 10, strength: 0.11 },
+  crane: { reach: 360, lift: 30, cone: 0.6, strength: 0.11 },
+  weld: { reach: 60, lift: 0, strength: 0.025, housing: [] },
+  transfer: { reach: 42, lift: 3, cone: 0, strength: 0.2 },
+};
 
 // One chassis on its slip, bow at +x, the deck edges at y = 0, built as far
 // as `progress` says, in its gantry cradle with the crane at the work front.
@@ -142,6 +170,11 @@ function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
   // a work light on each tower top.
   const reach = B * 0.82;
   const top = B * 0.32;
+  const front = plating || stringers || ribs;
+  const at = xOf(Math.min(front, 0.97));
+  const hero = TOWERS.reduce((a, b) =>
+    Math.abs(b * L - at) < Math.abs(a * L - at) ? b : a
+  );
   [-1, 1].forEach((side) => {
     kit.box(
       frame,
@@ -157,28 +190,34 @@ function slip(kit, frame, lights, welds, { ribs, stringers, plating }) {
         [B * 0.08, B * 0.8, B * 0.08]
       );
     });
-    [-0.52, 0, 0.52].forEach((t) =>
-      lightPoint(kit, lights, work, [t * L, top + B * 0.06, side * reach], 6)
+    TOWERS.forEach((t) =>
+      lightPoint(
+        kit,
+        lights,
+        work,
+        [t * L, top + B * 0.06, side * reach],
+        6,
+        t !== hero ? LIT.rail : side > 0 ? LIT.across : LIT.beside
+      )
     );
   });
   // The travelling crane, parked over the work front, its lights on and the
   // welding under it.
-  const front = plating || stringers || ribs;
-  const at = xOf(Math.min(front, 0.97));
   kit.box(
     frame,
     cradle,
     [at, top + B * 0.06, 0],
     [B * 0.12, B * 0.07, reach * 2.1]
   );
-  lightPoint(kit, lights, work, [at, top + B * 0.12, 0], 7);
+  lightPoint(kit, lights, work, [at, top + B * 0.12, 0], 7, LIT.crane);
   [-0.6, 0.15, 0.5].forEach((z, i) =>
     lightPoint(
       kit,
       welds,
       weld,
       [at - bay * 0.4, -B * (0.15 + 0.12 * i), z * half(Math.min(front, 0.97))],
-      4
+      4,
+      LIT.weld
     )
   );
 }
@@ -219,7 +258,8 @@ export function buildAssemblyGraveyard(THREE, kit) {
       stern.map(
         (v, k) => v + STEP[k] * (i - MID) + (k === 1 ? BEAM * 0.06 : 0)
       ),
-      5
+      5,
+      LIT.transfer
     );
   }
   const yard = [frame, lights, welds].map((parts) =>
