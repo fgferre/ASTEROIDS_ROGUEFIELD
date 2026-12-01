@@ -77,7 +77,8 @@
 //    every face, in its own axes, `tile` set units a repeat (call it again
 //    before parts of another size); the paint is the part's colour, the
 //    bare steel and rust the map's. A set that never calls it is drawn as
-//    before. A new family (stone, worn copper) is a bake and a name there.
+//    before. A new family (stone, worn copper) is a bake and a name there;
+//    one with a `grain` ('stone') lays its bands as planes through the part.
 //  - parts: pieces.js's fittings (panels, hatch, vent, pipeRun, deckBox,
 //    cargoFrame, ribCage, antenna, hazardBand; ringBand's `dress`) are
 //    matte parts like any other, so the bake shades, edges and shadows them;
@@ -104,7 +105,7 @@ import {
   sculpt,
   turnFrames,
 } from './lighting.js';
-import { neutralSurface, reliefOf, surfaceMaps } from './surfaces.js';
+import { layOf, neutralSurface, reliefOf, surfaceMaps } from './surfaces.js';
 
 // The hard surfaces' finish is worn metal and stone (hullModel.js SHINE: a
 // set seen under the haze shows no finer shine); a glow loses `glowHaze`
@@ -538,10 +539,12 @@ export function createPlaceKit(
   let table = lightTable(THREE, []);
   // Its matte's frames (lightLayers'), each a row of the table.
   let frames = [];
-  // Its surface family (kit.surface), the tile parts put now are laid at,
-  // and the maps its matte wears (neutral until the family is baked).
+  // Its surface family (kit.surface), the tile parts put now are laid at
+  // (`lay`: with the family's grain, surfaces.js layOf), and the maps its
+  // matte wears (neutral until the family is baked).
   let family = null;
   let tile = 0;
+  let lay = 0;
   let surface = neutralSurface(THREE);
   const surfaceOn = new THREE.Vector3();
   // When its bake last laid its light on (kit.settle): it eases in over
@@ -637,7 +640,7 @@ export function createPlaceKit(
           ? size.set(scale, scale, scale)
           : size.fromArray(scale)
       );
-      const part = { geometry, matrix: matrix.clone(), color, tile };
+      const part = { geometry, matrix: matrix.clone(), color, tile: lay };
       parts.push(part);
       return part;
     },
@@ -650,6 +653,7 @@ export function createPlaceKit(
     surface(name, options = {}) {
       family = name;
       tile = options.tile ?? tile;
+      lay = layOf(name, tile);
     },
     /**
      * Moves every part of `parts` (already placed) by `turn` then

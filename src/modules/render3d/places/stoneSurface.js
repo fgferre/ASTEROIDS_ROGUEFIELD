@@ -14,57 +14,36 @@
 // added reads where a darker band does not); a slow mottle along them; a
 // few dark fractures crossing them; sparse thin veins on the diagonal. No
 // speckle. Every feature wraps on both axes. Then the whole is balanced so
-// a part keeps the mean of its plain colour.
+// a part painted the sets' dark slate (linear luminance `SLATE` or darker)
+// keeps the mean of its plain colour (its luminance; a channel within 5%,
+// the map's added light a neutral grey). A lighter part keeps less: the matte
+// dims what the map adds on paint lighter than slate (kit.js BARE_PAINT),
+// so it comes out a little darker on average (about 0.9 of its plain colour
+// at the Crystal Choir's top tier), never lighter.
 // A generator: a `yield` every SLICE texels or so.
 
 import { createSeededRandom } from '../asteroidMesh.js';
-
-const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const smoothstep = (a, b, x) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
-const wrap = (i, n) => ((i % n) + n) % n;
-const mix = (a, b, t) => a + (b - a) * t;
-const toLinear = (c) =>
-  c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-const toSrgb = (x) =>
-  x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055;
+import {
+  clamp01,
+  latticeSteps,
+  mix,
+  smoothstep,
+  toLinear,
+  toSrgb,
+  wrap,
+} from '../travel/wakeSurface.js';
 
 // How many texels a slice of the bake works before it yields (the loader's
 // few milliseconds a frame).
 const SLICE = 4096;
-
-// Periodic value noise in 0..1 over (u, v) in [0, 1): `cells`² seeded
-// lattice points, wrapped (few enough to need no slices of their own).
-function lattice(random, cells) {
-  const grid = Float32Array.from({ length: cells * cells }, () => random());
-  return (u, v) => {
-    const x = u * cells;
-    const y = v * cells;
-    const x0 = Math.floor(x);
-    const y0 = Math.floor(y);
-    const sx = smoothstep(0, 1, x - x0);
-    const sy = smoothstep(0, 1, y - y0);
-    const i0 = wrap(x0, cells);
-    const i1 = wrap(x0 + 1, cells);
-    const j0 = wrap(y0, cells) * cells;
-    const j1 = wrap(y0 + 1, cells) * cells;
-    return mix(
-      mix(grid[i0 + j0], grid[i1 + j0], sx),
-      mix(grid[i0 + j1], grid[i1 + j1], sx),
-      sy
-    );
-  };
-}
 
 // What shows where the rock's own colour is gone (sRGB): paler stone on a
 // light stratum, the fresh rock of a stratum's chipped edge, a mineral vein.
 const PALE = [0.21, 0.215, 0.225];
 const CHIP = [0.34, 0.345, 0.355];
 const VEIN = [0.46, 0.5, 0.54];
-// The plain colour (linear luminance: the sets' dark slate) a part keeps the
-// mean of.
+// The plain colour (linear luminance: the sets' dark slate) the bake is
+// balanced on.
 const SLATE = 0.018;
 
 // The rock's proportions, per tile: `bands` strata (fewest, most), none
@@ -120,6 +99,9 @@ export function* bakeStoneSteps(THREE, seed, size = 256, look = STONE) {
     starts.push(edge);
     edge += (w / sum) * size;
   });
+  // the map's own border in the middle of the widest stratum, not on an edge
+  const widest = weights.indexOf(Math.max(...weights));
+  const shift = starts[widest] + ((weights[widest] / sum) * size) / 2;
   const values = [];
   for (let i = 0; i < count; i += 1) {
     let b = random() * 2 - 1;
@@ -128,11 +110,11 @@ export function* bakeStoneSteps(THREE, seed, size = 256, look = STONE) {
     values.push(Math.max(-1, Math.min(1, b)));
   }
   const levels = values.map(() => random());
-  const warp = lattice(random, 3);
-  const bend = lattice(random, 4);
-  const mottle = lattice(random, 3);
-  const slow = lattice(random, 6);
-  const chipped = lattice(random, 12);
+  const warp = yield* latticeSteps(random, 3);
+  const bend = yield* latticeSteps(random, 4);
+  const mottle = yield* latticeSteps(random, 3);
+  const slow = yield* latticeSteps(random, 6);
+  const chipped = yield* latticeSteps(random, 12);
   yield;
 
   const value = new Float32Array(n);
@@ -144,7 +126,10 @@ export function* bakeStoneSteps(THREE, seed, size = 256, look = STONE) {
     for (let x = 0; x < size; x += 1) {
       const u = x / size;
       const at = wrap(
-        x + (warp(u, v) - 0.5) * 2 * look.warp + (bend(u, v) - 0.5) * look.warp,
+        x +
+          shift +
+          (warp(u, v) - 0.5) * 2 * look.warp +
+          (bend(u, v) - 0.5) * look.warp,
         size
       );
       let k = count - 1;
@@ -240,33 +225,39 @@ export function* bakeStoneSteps(THREE, seed, size = 256, look = STONE) {
   const pale = PALE.map(toLinear);
   const fresh = CHIP.map(toLinear);
   const mineral = VEIN.map(toLinear);
-  const lum = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
   let total = 0;
   let added = 0;
+  // one texel's alpha and colour, built in place (no allocation a texel)
+  let a = 1;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  const over = (w, colour) => {
+    a *= 1 - w;
+    r = r * (1 - w) + w * colour[0];
+    g = g * (1 - w) + w * colour[1];
+    b = b * (1 - w) + w * colour[2];
+  };
   for (let y = 0; y < size; y += 1) {
     if (y % rows === 0) yield;
     for (let x = 0; x < size; x += 1) {
       const i = x + y * size;
       const tone = Math.max(-1.2, Math.min(1.2, value[i]));
-      let a = 1;
-      const c = [0, 0, 0];
-      const over = (w, colour) => {
-        a *= 1 - w;
-        for (let k = 0; k < 3; k += 1) c[k] = c[k] * (1 - w) + w * colour[k];
-      };
+      a = 1;
+      r = 0;
+      g = 0;
+      b = 0;
       if (tone < 0) a *= 1 + tone * look.dark;
       else over(tone * look.light, pale);
       over(lip[i] * look.chip, fresh);
       over(vein[i] * look.vein, mineral);
       const dark = 1 - crack[i] * 0.75;
-      a *= dark;
-      for (let k = 0; k < 3; k += 1) c[k] *= dark;
-      keep[i] = a;
-      shown[i * 3] = c[0];
-      shown[i * 3 + 1] = c[1];
-      shown[i * 3 + 2] = c[2];
-      total += a;
-      added += lum(c);
+      keep[i] = a * dark;
+      shown[i * 3] = r * dark;
+      shown[i * 3 + 1] = g * dark;
+      shown[i * 3 + 2] = b * dark;
+      total += a * dark;
+      added += (r * 0.2126 + g * 0.7152 + b * 0.0722) * dark;
       height[i] += lip[i] * 0.6 - crack[i] * 1.5;
     }
   }

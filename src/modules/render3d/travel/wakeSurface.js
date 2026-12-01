@@ -14,13 +14,13 @@ import { createSeededRandom } from '../asteroidMesh.js';
 import { patchShine } from '../hullModel.js';
 import { addRimLight } from '../rimLight.js';
 
-const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const smoothstep = (a, b, x) => {
+export const clamp01 = (x) => Math.max(0, Math.min(1, x));
+export const smoothstep = (a, b, x) => {
   const t = clamp01((x - a) / (b - a));
   return t * t * (3 - 2 * t);
 };
-const wrap = (i, n) => ((i % n) + n) % n;
-const mix = (a, b, t) => a + (b - a) * t;
+export const wrap = (i, n) => ((i % n) + n) % n;
+export const mix = (a, b, t) => a + (b - a) * t;
 
 // How many values a slice of a bake computes before it yields (the
 // loader's few milliseconds a frame).
@@ -34,7 +34,7 @@ function done(steps) {
 
 // Periodic value noise in 0..1 over (u, v) in [0, 1): `cells`² seeded
 // lattice points, wrapped; a `yield` every SLICE of them.
-function* latticeSteps(random, cells) {
+export function* latticeSteps(random, cells) {
   const grid = new Float32Array(cells * cells);
   for (let i = 0; i < grid.length; i += 1) {
     grid[i] = random();
@@ -208,9 +208,9 @@ function chip(s, i, noise, edge, rustAt, level) {
 }
 
 // sRGB ↔ linear light, for an over-dark-paint sheet (finish `over`).
-const toLinear = (c) =>
+export const toLinear = (c) =>
   c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-const toSrgb = (x) =>
+export const toSrgb = (x) =>
   x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055;
 
 // The three textures of a painted sheet, a `yield` every few rows; `bare`
