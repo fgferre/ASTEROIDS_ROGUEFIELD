@@ -5,6 +5,7 @@
 // them (SCULPT_ATTRIBUTES), read by kit.js's `place-matte` program.
 
 import { keyDirection } from '../renderSetup.js';
+import { laySurface } from './surfaces.js';
 
 // The star on the matte (kit.js header): `grain` the finest even cut of a
 // face seen from above, as a share of its layer's size (shadow edges are cut
@@ -70,21 +71,25 @@ export const LAMP = {
 // (a whole byte, not a share: 0 is none); aEdgeLit: how much its face's three edges
 // face the key; aEdge: its distance to them; aPanel: where it lies on its
 // box face; aLightIndex: its light's row in the kit's light table + 1 (0,
-// also what a missing attribute reads, is none).
+// also what a missing attribute reads, is none); aSurface: where it lies on
+// its set's surface maps (surfaces.js laySurface).
 export const SCULPT_ATTRIBUTES = {
   aShade: [4, 8, [1, 1, 0, 0]],
   aEdgeLit: [4, 8, [0, 0, 0, 0]],
   aEdge: [3, 32, [1e4, 1e4, 1e4]],
   aPanel: [2, 32, [-1, -1]],
   aLightIndex: [1, 32, [0]],
+  aSurface: [2, 32, [0, 0]],
 };
 export const GLSL_SIZE = ['float', 'float', 'vec2', 'vec3', 'vec4'];
 
-// A part (kit.put) as mergeStatic takes it: its own copy, placed.
-export function placed({ geometry, matrix, color }) {
+// A part (kit.put) as mergeStatic takes it: its own copy, placed, its
+// surface laid (surfaces.js) when its set gave it a tile.
+export function placed({ geometry, matrix, color, tile }) {
   const copy = (
     geometry.index ? geometry.toNonIndexed() : geometry.clone()
   ).applyMatrix4(matrix);
+  if (tile) laySurface(copy, matrix, tile);
   return { geometry: copy, color, flat: !copy.userData.smooth };
 }
 
@@ -489,6 +494,7 @@ function resolveLights(THREE, entries, matte, channels) {
           geometry,
           color,
           matrix: part.matrix.clone().multiply(local),
+          tile: part.tile,
           housing: record,
         })
       );
@@ -614,6 +620,7 @@ export function* sculpt(THREE, copy, part, layer) {
   const { occluders, casters, lights, key, up, grain, keyReach, frame } = layer;
   const pos = copy.geometry.getAttribute('position').array;
   const ownColor = copy.geometry.getAttribute('color')?.array ?? null;
+  const ownSurface = copy.geometry.getAttribute('aSurface')?.array ?? null;
   const ownNormal = copy.geometry.getAttribute('normal').array;
   const box = part.geometry.type === 'BoxGeometry';
   const inverse = box ? part.matrix.clone().invert().elements : null;
@@ -717,6 +724,7 @@ export function* sculpt(THREE, copy, part, layer) {
     aEdge: [],
     aPanel: [],
     aLightIndex: [],
+    aSurface: [],
   };
   const memo = new Map();
   for (let t = 0; t < tris; t += 1) {
@@ -726,15 +734,24 @@ export function* sculpt(THREE, copy, part, layer) {
       pos[o + j * 3 + 1],
       pos[o + j * 3 + 2],
     ]);
-    // Each corner's own colour (if any) and normal, carried as one list.
+    // Each corner's surface place, own colour (if any) and normal, carried
+    // as one list (all affine across the face: a cut's midpoints are exact).
     const colors = [0, 1, 2].map((j) => {
       const at = o + j * 3;
+      const v = (t * 3 + j) * 2;
       const normal = copy.flat
         ? normals[t]
         : [ownNormal[at], ownNormal[at + 1], ownNormal[at + 2]];
+      const surface = ownSurface ? [ownSurface[v], ownSurface[v + 1]] : [0, 0];
       return ownColor
-        ? [ownColor[at], ownColor[at + 1], ownColor[at + 2], ...normal]
-        : normal;
+        ? [
+            ...surface,
+            ownColor[at],
+            ownColor[at + 1],
+            ownColor[at + 2],
+            ...normal,
+          ]
+        : [...surface, ...normal];
     });
     const n = normals[t];
     const area =
@@ -893,7 +910,8 @@ export function* sculpt(THREE, copy, part, layer) {
       const panel = panelAt(p);
       out.position.push(...p);
       out.normal.push(...c.slice(-3));
-      if (out.color) out.color.push(...c.slice(0, 3));
+      if (out.color) out.color.push(...c.slice(2, 5));
+      out.aSurface.push(c[0], c[1]);
       out.aLightIndex.push(light ? light.row + 1 : 0);
       out.aShade.push(
         ...[s[0], s[1], s[2]].map((v) => Math.round(v * 255)),

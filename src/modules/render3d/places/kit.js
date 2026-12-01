@@ -68,6 +68,23 @@
 //    shadow; meshes are taken as placed at their parent's origin; a mesh made
 //    at once (not deferred: a set's `detail()`, the Crucible's slip) takes
 //    no light and no cast shadow.
+//
+// WHAT A SET IS MADE OF (30/11: "texturas, materiais, detalhes"). Three
+// moves, on top of the light, none of them a draw, a pass or a program:
+//  - surface: `kit.surface(family, { tile })` dresses the set's matte in a
+//    family of baked maps (surfaces.js SURFACES: 'plating', worn paint over
+//    steel, the Wake's bake): each part put after it carries the maps on
+//    every face, in its own axes, `tile` set units a repeat (call it again
+//    before parts of another size); the paint is the part's colour, the
+//    bare steel and rust the map's. A set that never calls it is drawn as
+//    before. A new family (stone, worn copper) is a bake and a name there.
+//  - parts: pieces.js's fittings (panels, hatch, vent, pipeRun, deckBox,
+//    cargoFrame, ribCage, antenna, hazardBand; ringBand's `dress`) are
+//    matte parts like any other, so the bake shades, edges and shadows them;
+//    give them a random stream of the set's own, not kit.random.
+//  - paint: a few aged colours in the parts' colours (faded hazard orange,
+//    dull container reds, darker bays, lighter worn trims), kept in the
+//    set's narrow dark range.
 
 import { field } from '../../../core/field.js';
 import { createSeededRandom } from '../asteroidMesh.js';
@@ -87,6 +104,7 @@ import {
   sculpt,
   turnFrames,
 } from './lighting.js';
+import { neutralSurface, surfaceMaps } from './surfaces.js';
 
 // The hard surfaces' finish is worn metal and stone (hullModel.js SHINE: a
 // set seen under the haze shows no finer shine); a glow loses `glowHaze`
@@ -177,7 +195,8 @@ flat varying vec4 vLightAim;
 flat varying vec4 vLightTint;
 varying vec4 vShade;
 varying vec4 vEdgeA;
-varying vec4 vEdgeB;`;
+varying vec4 vEdgeB;
+varying vec2 vSurface;`;
 // A triangle's light is one row (flat: never a neighbour's, read off an
 // interpolated index). Its reach and the panel places go from the set's
 // units to the view's with the model's scale.
@@ -208,15 +227,59 @@ if (placeFrame > 0) {
 }
 vShade = vec4(mix(aShade.x, 1.0, placeTurned), aShade.yz, 0.0);
 vEdgeA = vec4(aEdge, aPanel.x * placeSize);
-vEdgeB = vec4(aEdgeLit.xyz * (1.0 - placeTurned), aPanel.y * placeSize);`;
+vEdgeB = vec4(aEdgeLit.xyz * (1.0 - placeTurned), aPanel.y * placeSize);
+vSurface = aSurface;`;
 const MATTE_FRAGMENT_HEAD = `
 uniform float uLightGain[${LAMP.channels}];
+uniform sampler2D uSurfaceMap;
+uniform sampler2D uSurfaceNormal;
+uniform vec2 uSurface;
 flat varying vec4 vLight;
 flat varying vec4 vLightAim;
 flat varying vec4 vLightTint;
 varying vec4 vShade;
 varying vec4 vEdgeA;
-varying vec4 vEdgeB;`;
+varying vec4 vEdgeB;
+varying vec2 vSurface;
+// A face's frame on its surface maps, from how they run across the screen
+// (three's getTangentFrame, for maps this program reads itself).
+mat3 placeSurfaceFrame(vec3 at, vec3 n, vec2 uv) {
+  vec3 q0 = dFdx(at);
+  vec3 q1 = dFdy(at);
+  vec2 st0 = dFdx(uv);
+  vec2 st1 = dFdy(uv);
+  vec3 q1perp = cross(q1, n);
+  vec3 q0perp = cross(n, q0);
+  vec3 t = q1perp * st0.x + q0perp * st1.x;
+  vec3 b = q1perp * st0.y + q0perp * st1.y;
+  float det = max(dot(t, t), dot(b, b));
+  float scale = det == 0.0 ? 0.0 : inversesqrt(det);
+  return mat3(t * scale, b * scale, n);
+}`;
+// The set's surface (surfaces.js): the paint `placePaint` (the vertex
+// colour) as much as the map's alpha keeps of it, and the bare steel's own
+// colour the map adds where it is gone — dimmed on a part painted darker
+// than `BARE_PAINT` (linear luminance: the sets' steel grey), so a dark bay
+// or the void under torn plating stays dark; its relief on the normal. A
+// set with no family (uSurface.x 0) skips both: exactly the matte it was.
+const BARE_PAINT = 0.018;
+const MATTE_PAINT = `
+#include <color_fragment>
+vec3 placePaint = diffuseColor.rgb;
+if (uSurface.x > 0.5) {
+  vec4 placeTexel = texture2D(uSurfaceMap, vSurface);
+  float placeBare = min(1.0,
+    dot(placePaint, vec3(0.2126, 0.7152, 0.0722)) / ${f(BARE_PAINT)});
+  diffuseColor.rgb = placePaint * placeTexel.a + placeTexel.rgb * placeBare;
+}`;
+const MATTE_RELIEF = `
+#include <normal_fragment_maps>
+if (uSurface.y > 0.0) {
+  vec3 placeBump = texture2D(uSurfaceNormal, vSurface).xyz * 2.0 - 1.0;
+  placeBump.xy *= uSurface.y;
+  normal = normalize(placeSurfaceFrame(-vViewPosition, normal, vSurface)
+    * placeBump);
+}`;
 // The key (directional light 0: renderSetup adds it first and the shadowed
 // light sorts first) reaches a fragment as far as the bake says.
 const MATTE_KEY = `getDirectionalLightInfo( directionalLight, directLight );
@@ -274,11 +337,15 @@ if (vLight.w > 0.0) {
     placePanel = mix(${f(LAMP.panelDark)}, 1.0,
       smoothstep(0.4, 1.4, min(placeLine.x, placeLine.y)));
   }
-  // the pool's brightest, scaled (never clipped) under LAMP.peak
+  // the pool's brightest, scaled (never clipped) under LAMP.peak, judged on
+  // the paint alone: the surface's texels keep their shading in the pool
   vec3 placePeak = vLightTint.rgb * uLightGain[int(vLightTint.w)]
     * material.diffuseColor * ${f(LAMP.diffuse)};
+  vec3 placeBase = placePaint * (1.0 - metalnessFactor);
+  vec3 placeCap = vLightTint.rgb * uLightGain[int(vLightTint.w)]
+    * placeBase * ${f(LAMP.diffuse)};
   float placeScale = min(1.0, ${f(LAMP.peak)}
-    / max(max(placePeak.r, placePeak.g), max(placePeak.b, 1e-4)));
+    / max(max(placeCap.r, placeCap.g), max(placeCap.b, 1e-4)));
   float placeShape = placeFall * placeCone * vShade.z * placePanel;
   vec3 placeLamp = vLightTint.rgb * uLightGain[int(vLightTint.w)]
     * placeScale * placeShape;
@@ -325,6 +392,11 @@ function hazed(THREE, material, uniforms, kind) {
       `#include <common>${FRAGMENT_HEAD}${matte ? MATTE_FRAGMENT_HEAD : ''}`
     );
     if (matte) {
+      fragment = patch(
+        patch(fragment, '#include <color_fragment>', MATTE_PAINT),
+        '#include <normal_fragment_maps>',
+        MATTE_RELIEF
+      );
       fragment = patch(
         fragment,
         '#include <lights_fragment_begin>',
@@ -422,6 +494,12 @@ export function createPlaceKit(
   let table = lightTable(THREE, []);
   // Its matte's frames (lightLayers'), each a row of the table.
   let frames = [];
+  // Its surface family (kit.surface), the tile parts put now are laid at,
+  // and the maps its matte wears (neutral until the family is baked).
+  let family = null;
+  let tile = 0;
+  let surface = neutralSurface(THREE);
+  const surfaceOn = new THREE.Vector2();
   const uniforms = {
     uHaze: { value: haze },
     uHazeDepth: { value: hazeDepth },
@@ -433,6 +511,21 @@ export function createPlaceKit(
       get value() {
         turnFrames(frames, table, performance.now());
         return table;
+      },
+    },
+    uSurfaceMap: {
+      get value() {
+        return surface.map;
+      },
+    },
+    uSurfaceNormal: {
+      get value() {
+        return surface.normalMap;
+      },
+    },
+    uSurface: {
+      get value() {
+        return surfaceOn.set(surface.on, surface.relief);
       },
     },
     uLightGain: {
@@ -489,9 +582,19 @@ export function createPlaceKit(
           ? size.set(scale, scale, scale)
           : size.fromArray(scale)
       );
-      const part = { geometry, matrix: matrix.clone(), color };
+      const part = { geometry, matrix: matrix.clone(), color, tile };
       parts.push(part);
       return part;
+    },
+    /**
+     * The set's hard surfaces made of `name` (surfaces.js SURFACES: its
+     * maps, baked as the set settles), the parts put from here on laid at
+     * `tile` set units a repeat (call it again before parts of another
+     * size). A set that never calls it keeps the plain matte.
+     */
+    surface(name, options = {}) {
+      family = name;
+      tile = options.tile ?? tile;
     },
     /**
      * Moves every part of `parts` (already placed) by `turn` then
@@ -601,6 +704,7 @@ export function createPlaceKit(
     *settle() {
       const list = held ?? [];
       held = null;
+      if (family) surface = yield* surfaceMaps(THREE, family);
       const found = yield* lightLayers(THREE, list, channels);
       const { layers } = found;
       frames = found.frames;

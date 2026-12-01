@@ -1,0 +1,143 @@
+// What a place set's hard surfaces are made of (kit.js `surface`): a
+// family of baked maps the one `place-matte` program wears — the Wake's
+// plating bake (travel/wakeSurface.js, from code, no image files) in its
+// over-dark-paint form: a colour map whose alpha is the share of the part's
+// own vertex colour (its paint) left, shaded, and whose colour is the bare
+// steel's or rust's own light where the paint is gone; and a normal map for
+// its relief. Baked once per family, shared by every set that chose it. A
+// set that chose none wears the neutral maps (all paint, no relief) and the
+// program skips them: it looks exactly as it did before families.
+// The maps lie on each face in the face's own plane, in the part's own axes
+// (kit.put's turn), `tile` set units per repeat, at an offset of the part's
+// own (from where it stands, not from the set's random stream), so the
+// plates of neighbouring parts never line up like tiles.
+//
+// A new family is a bake and a name here: { bake(THREE) generator → { map,
+// normalMap } (over-dark-paint), relief (the normal map's strength) }.
+
+import { WAKE_PLATING, bakeWakeHullSteps } from '../travel/wakeSurface.js';
+
+// Worn plating seen from far above (Salvage Lanes, 30/11): the Wake's bake
+// with fewer, larger plates per tile, seams and hatch frames `line` times
+// wider so they hold at play size, no stencils (white letters would be the
+// brightest thing under the fight), wear gathered at the seams, its bare
+// steel and rust `bare` as bright (a little over the dark paint: worn
+// edges, not specks) and its shade lifted `level` so the paint keeps its
+// mean. 256²: a tile is half a freighter's beam, a texel about half a
+// pixel at play size on the nearest one; a bigger map would only feed
+// mipmaps nobody sees.
+const PLATING_LOOK = {
+  ...WAKE_PLATING,
+  plates: [6, 2.2],
+  line: 7,
+  labels: 0,
+  chip: 0.75,
+  wear: 2,
+  mottle: 0.3,
+  patches: 0.35,
+  scratches: 10,
+  runs: 10,
+  runWidth: 3,
+  bare: 0.8,
+  level: 1.15,
+  strength: 1.2,
+  over: true,
+};
+export const SURFACES = {
+  plating: {
+    bake: (THREE) => bakeWakeHullSteps(THREE, 0x51a9, 256, PLATING_LOOK),
+    relief: 0.5,
+  },
+};
+
+const baked = new Map();
+let neutral = null;
+
+// A 1×1 texture of one RGBA texel.
+function texel(THREE, rgba, srgb) {
+  const texture = new THREE.DataTexture(
+    new Uint8Array(rgba),
+    1,
+    1,
+    THREE.RGBAFormat
+  );
+  if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** The maps of no family: all paint, flat, no relief. */
+export function neutralSurface(THREE) {
+  neutral ??= {
+    map: texel(THREE, [0, 0, 0, 255], true),
+    normalMap: texel(THREE, [128, 128, 255, 255], false),
+    relief: 0,
+    on: 0,
+  };
+  return neutral;
+}
+
+/**
+ * The maps of `family` (SURFACES), baked the first time a set asks (a
+ * generator: a `yield` between the bake's slices), then kept for every set.
+ */
+export function* surfaceMaps(THREE, family) {
+  if (!baked.has(family)) {
+    const { bake, relief } = SURFACES[family];
+    const { map, normalMap } = yield* bake(THREE);
+    baked.set(family, { map, normalMap, relief, on: 1 });
+  }
+  return baked.get(family);
+}
+
+// Where a part stands, as two shares in [0, 1): its maps' offset.
+function offsetOf(e) {
+  let h = 2166136261;
+  for (const c of [e[12], e[13], e[14]]) {
+    h ^= Math.round(c * 8) | 0;
+    h = Math.imul(h, 16777619);
+  }
+  const a = (h >>> 0) / 4294967296;
+  const b = (Math.imul(h ^ (h >>> 15), 2246822507) >>> 0) / 4294967296;
+  return [a, b];
+}
+
+/**
+ * The surface coordinates (`aSurface`) of `geometry`, a part already placed
+ * by `matrix` (non-indexed): each face laid in its own plane along the
+ * part's own axes, `tile` units a repeat (kit.js `surface`).
+ */
+export function laySurface(geometry, matrix, tile) {
+  const position = geometry.getAttribute('position');
+  const pos = position.array;
+  const e = matrix.elements;
+  const axes = [0, 4, 8].map((o) => {
+    const l = Math.hypot(e[o], e[o + 1], e[o + 2]) || 1;
+    return [e[o] / l, e[o + 1] / l, e[o + 2] / l];
+  });
+  const [su, sv] = offsetOf(e);
+  const out = new Float32Array((pos.length / 3) * 2);
+  const dot = (a, x, y, z) => a[0] * x + a[1] * y + a[2] * z;
+  for (let o = 0; o < pos.length; o += 9) {
+    const ax = pos[o + 3] - pos[o];
+    const ay = pos[o + 4] - pos[o + 1];
+    const az = pos[o + 5] - pos[o + 2];
+    const bx = pos[o + 6] - pos[o];
+    const by = pos[o + 7] - pos[o + 1];
+    const bz = pos[o + 8] - pos[o + 2];
+    const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+    const along = axes.map((a) => Math.abs(dot(a, n[0], n[1], n[2])));
+    const k = along.indexOf(Math.max(...along));
+    const u = axes[(k + 1) % 3];
+    const v = axes[(k + 2) % 3];
+    for (let j = 0; j < 3; j += 1) {
+      const x = pos[o + j * 3] - e[12];
+      const y = pos[o + j * 3 + 1] - e[13];
+      const z = pos[o + j * 3 + 2] - e[14];
+      out[(o / 3 + j) * 2] = dot(u, x, y, z) / tile + su;
+      out[(o / 3 + j) * 2 + 1] = dot(v, x, y, z) / tile + sv;
+    }
+  }
+  geometry.setAttribute('aSurface', new position.constructor(out, 2));
+  return geometry;
+}

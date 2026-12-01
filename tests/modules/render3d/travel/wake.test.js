@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   WAKE_LENGTH,
@@ -78,6 +79,15 @@ describe('the Wake', () => {
     };
     const first = bake();
     const again = bake();
+    // the Wake's own plating, byte for byte as before the places' sets
+    // shared its bake (their look is another argument, 30/11)
+    const hash = createHash('sha256');
+    ['map', 'normalMap', 'finishMap'].forEach((name) =>
+      hash.update(first.maps[name].image.data)
+    );
+    expect(hash.digest('hex')).toBe(
+      'f2dfdf118850536efedc286fc9512468370417a0ee61e1312ae660d18d6092fc'
+    );
     expect(first.slices).toBeGreaterThan(10);
     ['map', 'normalMap', 'finishMap'].forEach((name) => {
       const { data } = first.maps[name].image;

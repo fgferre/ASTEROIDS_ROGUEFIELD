@@ -177,6 +177,58 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
     });
   });
 
+  it("lays a set's surface on each face in the part's own axes, through the bake's cuts, and leaves a set without one as it was", () => {
+    const bake = (surface) => {
+      const kit = createPlaceKit(THREE, new THREE.Color(), {});
+      kit.defer();
+      if (surface) kit.surface('plating', { tile: 50 });
+      const hull = kit.parts();
+      kit.box(hull, grey, [0, -1, 0], [400, 2, 400], [0, 0.5, 0]);
+      kit.box(hull, grey, [0, 30, 0], [20, 60, 20]);
+      const layer = new THREE.Group();
+      layer.add(kit.mesh(hull));
+      for (const step of kit.settle()) void step;
+      return { kit, geometry: layer.children[0].geometry };
+    };
+    const { kit, geometry } = bake(true);
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const surface = geometry.getAttribute('aSurface');
+    // the deck's top, cut finer round the tower's shadow: across it its
+    // surface runs along the deck's own turned axes, a tile every 50 units
+    const along = new THREE.Vector3(1, 0, 0).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      0.5
+    );
+    const across = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      0.5
+    );
+    const offsets = [];
+    const p = new THREE.Vector3();
+    for (let i = 0; i < position.count; i += 1) {
+      if (normal.getY(i) < 0.9 || Math.abs(position.getY(i)) > 0.01) continue;
+      p.fromBufferAttribute(position, i);
+      offsets.push([
+        surface.getX(i) - p.dot(across) / 50,
+        surface.getY(i) - p.dot(along) / 50,
+      ]);
+    }
+    expect(offsets.length).toBeGreaterThan(12);
+    offsets.forEach(([u, v]) => {
+      expect(u).toBeCloseTo(offsets[0][0], 4);
+      expect(v).toBeCloseTo(offsets[0][1], 4);
+    });
+    const { uniforms } = patched(kit, 'matte', 'standard');
+    expect(uniforms.uSurface.value.x).toBe(1);
+    expect(uniforms.uSurfaceMap.value.image.width).toBe(256);
+    const plain = bake(false);
+    const shader = patched(plain.kit, 'matte', 'standard');
+    expect(shader.uniforms.uSurface.value.toArray()).toEqual([0, 0]);
+    expect(shader.fragmentShader).toContain('if (uSurface.x > 0.5)');
+    expect(shader.fragmentShader).toContain('if (uSurface.y > 0.0)');
+  });
+
   it("patches every place program from three's own chunks, and fails loudly where one is missing", () => {
     const kit = createPlaceKit(THREE, new THREE.Color(), {});
     const matte = patched(kit, 'matte', 'standard');

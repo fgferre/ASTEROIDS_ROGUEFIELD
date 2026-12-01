@@ -191,8 +191,25 @@ function chip(s, i, noise, edge, rustAt, level) {
   s.height[i] -= gone * 0.1;
 }
 
-// The three textures of a painted sheet.
-function finish(THREE, s, { strength, tile }) {
+// sRGB ↔ linear light, for an over-dark-paint sheet (finish `over`).
+const toLinear = (c) =>
+  c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+const toSrgb = (x) =>
+  x <= 0.0031308 ? x * 12.92 : 1.055 * x ** (1 / 2.4) - 0.055;
+
+// The three textures of a painted sheet, a `yield` every few rows; `bare`
+// scales the bare surfaces' colour and `level` the whole shade (a plating's
+// look, below). `over` writes its colour map for dark paint instead (the
+// places' sets, places/surfaces.js): alpha the share of the paint left,
+// shaded, and the colour the bare surface's own light where the paint is
+// gone (rust where a run stains it), both in linear light, so a texel half
+// chipped and the mipmaps blend paint and steel as light does (the Wake's
+// alpha mix rims every chip on a dark paint with a pale line).
+function* finishSteps(
+  THREE,
+  s,
+  { strength, tile, bare = 1, level = 1, over = false }
+) {
   const { size } = s;
   const color = new Uint8Array(size * size * 4);
   const normal = new Uint8Array(size * size * 4);
@@ -205,18 +222,30 @@ function finish(THREE, s, { strength, tile }) {
             Math.max(0, Math.min(size - 1, y)) * size
         ];
   for (let y = 0; y < size; y += 1) {
+    if (y % 32 === 0) yield;
     for (let x = 0; x < size; x += 1) {
       const i = x + y * size;
       const p = i * 4;
       const paint = s.paint[i];
-      const shade = clamp01(s.shade[i]);
-      for (let c = 0; c < 3; c += 1) {
-        const painted = mix(1, RUN[c], s.stain[i]);
-        color[p + c] = Math.round(
-          255 * clamp01(mix(s.bare[i * 3 + c], painted, paint) * shade)
-        );
+      const shade = clamp01(s.shade[i] * level);
+      if (over) {
+        const kept = paint * (1 - s.stain[i] * 0.5);
+        for (let c = 0; c < 3; c += 1) {
+          const own = mix(s.bare[i * 3 + c], RUST[c], s.stain[i] * paint);
+          color[p + c] = Math.round(
+            255 * toSrgb((1 - kept) * toLinear(clamp01(own * bare)) * shade)
+          );
+        }
+        color[p + 3] = Math.round(255 * kept * shade);
+      } else {
+        for (let c = 0; c < 3; c += 1) {
+          const painted = mix(1, RUN[c], s.stain[i]);
+          color[p + c] = Math.round(
+            255 * clamp01(mix(s.bare[i * 3 + c] * bare, painted, paint) * shade)
+          );
+        }
+        color[p + 3] = Math.round(255 * paint);
       }
-      color[p + 3] = Math.round(255 * paint);
       const dx = (at(x + 1, y) - at(x - 1, y)) * 0.5;
       const dy = (at(x, y + 1) - at(x, y - 1)) * 0.5;
       const nx = -dx * strength;
@@ -252,6 +281,13 @@ function finish(THREE, s, { strength, tile }) {
     finishMap: texture(finishMap, false),
   };
 }
+// finishSteps at once.
+function finish(THREE, s, options) {
+  const steps = finishSteps(THREE, s, options);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
 
 // The tile split into plates of mixed sizes (texel rectangles).
 function plates(random, size, min, max) {
@@ -279,37 +315,81 @@ function plates(random, size, min, max) {
   return out;
 }
 
+// The Wake's plating as it is baked (bakeWakeHullSteps' `look`): plates
+// from 1/`plates[0]` to 1/`plates[1]` of the tile; `line` times the seams',
+// hatch frames' and louvre slats' width; `labels` the share of plates
+// stencilled; each plate up to `mottle` darker than the next; chips start
+// at `chip`, `wear` times as deep from the seams;
+// `patches` wears broad patches through in the worst-worn zones;
+// `scratches` and `runs` (broad dirt) over it all, `runWidth` times as wide;
+// `bare`, `level` and `over` as finishSteps() takes them; `strength` the
+// relief's.
+export const WAKE_PLATING = Object.freeze({
+  plates: [11, 2.6],
+  line: 1,
+  labels: 0.42,
+  chip: 0.745,
+  wear: 1,
+  scratches: 18,
+  runs: 16,
+  runWidth: 1,
+  bare: 1,
+  level: 1,
+  strength: 2,
+  over: false,
+  mottle: 0,
+  patches: 0,
+});
+
 /**
  * Hull plating, tileable: plates of mixed sizes with fine seams, a few
  * access hatches, louvres and stencilled labels; paint chipped to steel and
  * rust along the seams, scratches, dirt run down from the seams. A generator:
- * a `yield` every few plates and between the last passes.
+ * a `yield` every few plates and between the last passes. `look` (the
+ * Wake's, WAKE_PLATING, unless given) sets its proportions and wear: the
+ * places' sets bake theirs coarser and darker (places/surfaces.js).
  */
-export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
+export function* bakeWakeHullSteps(
+  THREE,
+  seed,
+  size = 1024,
+  look = WAKE_PLATING
+) {
   const random = createSeededRandom(seed);
   const s = sheet(size);
   const k = size / 1024;
+  const kl = k * look.line;
   const coarse = fbm(random, 28, 4);
+  yield;
   const fine = fbm(random, 72, 3);
+  yield;
   // Flaked, not dotted: ragged edges on the chips.
   const chips = (u, v) => coarse(u, v) * 0.62 + fine(u, v) * 0.38;
   const rustAt = fbm(random, 9, 3);
   const blotch = fbm(random, 5, 3);
   // Where the paint has had a hard life: chips gather there.
   const worn = fbm(random, 4, 2);
+  yield;
   const grain = fbm(random, 96, 2);
-  const list = plates(random, size, size / 11, size / 2.6);
+  yield;
+  const list = plates(
+    random,
+    size,
+    size / look.plates[0],
+    size / look.plates[1]
+  );
   for (const plate of list) {
     yield;
     const { x0, y0, x1, y1, w, h } = plate;
-    const tone = 0.88 + random() * 0.12;
+    const tone =
+      (0.88 + random() * 0.12) * (look.mottle ? 1 - look.mottle * random() : 1);
     const roll = random();
     const kind =
       roll < 0.14 && w > 90 * k && h > 70 * k
         ? 'hatch'
         : roll < 0.24 && w > 80 * k && h > 60 * k
           ? 'louvre'
-          : roll < 0.42
+          : roll < look.labels
             ? 'label'
             : 'plain';
     const inset = Math.round((8 + random() * 10) * k);
@@ -325,7 +405,7 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
         y + 0.5 - y0,
         y1 - y - 0.5
       );
-      const seam = 1 - smoothstep(0.5 * k, 1.7 * k, d);
+      const seam = 1 - smoothstep(0.5 * kl, 1.7 * kl, d);
       // A pressed edge: the plate dips a little toward its seam.
       let height = -seam + 0.04 * smoothstep(0, 16 * k, d);
       let shade = tone * (1 - seam * 0.45);
@@ -336,7 +416,7 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
           y + 0.5 - y0 - inset,
           y1 - inset - y - 0.5
         );
-        const frame = 1 - smoothstep(0.5 * k, 1.8 * k, Math.abs(di));
+        const frame = 1 - smoothstep(0.5 * kl, 1.8 * kl, Math.abs(di));
         height -= frame * 0.7;
         shade *= 1 - frame * 0.5;
         if (di > 0) {
@@ -361,7 +441,7 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
         y >= ly &&
         y < ly + lh
       ) {
-        const slat = ((y - ly) % (7 * k)) / (7 * k);
+        const slat = ((y - ly) % (7 * kl)) / (7 * kl);
         height += slat * 0.6 - 0.5;
         shade *= 0.45 + slat * 0.5;
       }
@@ -375,9 +455,9 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
         s,
         i,
         chips(u, v),
-        edge * (0.07 + zone * 0.15) + zone * 0.07,
+        (edge * (0.07 + zone * 0.15) + zone * 0.07) * look.wear,
         rustAt(u, v),
-        0.745
+        look.chip
       );
     });
     if (kind === 'label') {
@@ -401,7 +481,7 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
         x0 + random() * w,
         y0 + 1,
         (40 + random() * 200) * k,
-        (1.5 + random() * 5) * k,
+        (1.5 + random() * 5) * k * look.runWidth,
         rusty ? 0.14 + random() * 0.14 : 0.2 + random() * 0.32,
         true,
         rusty ? 0.5 + random() * 0.4 : 0
@@ -410,18 +490,18 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
   }
   yield;
   // Broad, soft dirt down the whole plating.
-  for (let n = 0; n < 16; n += 1) {
+  for (let n = 0; n < look.runs; n += 1) {
     streak(
       s,
       random() * size,
       random() * size,
       (220 + random() * 320) * k,
-      (14 + random() * 28) * k,
+      (14 + random() * 28) * k * look.runWidth,
       0.1 + random() * 0.14,
       true
     );
   }
-  for (let n = 0; n < 18; n += 1) {
+  for (let n = 0; n < look.scratches; n += 1) {
     scratch(
       s,
       random() * size,
@@ -437,9 +517,27 @@ export function* bakeWakeHullSteps(THREE, seed, size = 1024) {
     const v = Math.floor(i / size) / size;
     s.shade[i] *= (0.76 + blotch(u, v) * 0.3) * (0.95 + grain(u, v) * 0.1);
     s.height[i] += (grain(u, v) - 0.5) * 0.05;
+    // broad patches worn through where the paint had its hardest life
+    if (look.patches) {
+      const zone = smoothstep(0.5, 0.72, worn(u, v));
+      chip(
+        s,
+        i,
+        chips(u, v),
+        zone * look.patches,
+        rustAt(u, v) + 0.15,
+        look.chip
+      );
+    }
   }
   yield;
-  return finish(THREE, s, { strength: 2 * k, tile: true });
+  return yield* finishSteps(THREE, s, {
+    strength: look.strength * k,
+    tile: true,
+    bare: look.bare,
+    level: look.level,
+    over: look.over,
+  });
 }
 
 // Where a container's faces sit in its texture (u0, v0, u1, v1).

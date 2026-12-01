@@ -7,7 +7,11 @@ import { buildCrystalChoir } from '../../../src/modules/render3d/places/crystalC
 import { buildTheCrucible } from '../../../src/modules/render3d/places/theCrucible.js';
 import { PLACE_SETS } from '../../../src/modules/render3d/places/index.js';
 import { createPlaceKit } from '../../../src/modules/render3d/places/kit.js';
-import { crystal } from '../../../src/modules/render3d/places/pieces.js';
+import {
+  crystal,
+  hatch,
+  ringBand,
+} from '../../../src/modules/render3d/places/pieces.js';
 import { buildWake } from '../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../src/modules/render3d/travel/wakeRig.js';
 import { ShaderLib } from 'three';
@@ -77,6 +81,44 @@ describe('place backdrop sets', () => {
     backdrop.places.setDetail(false);
     expect(meshes()).toBe(plain + 1);
     choir.fine.forEach((part) => expect(part.visible).toBe(false));
+  });
+
+  it("fits the Ring's modules out on their decks, moved with them, the set's own stream left in its order", () => {
+    const band = (dress) => {
+      const kit = createPlaceKit(THREE, new THREE.Color(), { seed: 3 });
+      const parts = kit.parts();
+      const tone = kit.tone('#2a3038');
+      ringBand(kit, parts, null, {
+        radius: 1000,
+        count: 40,
+        width: 100,
+        thick: 20,
+        gap: [1, 1.4],
+        tones: [tone],
+        dress:
+          dress &&
+          ((own, [along, thick, wide]) =>
+            hatch(kit, own, [0, thick / 2, 0], [along * 0.3, wide * 0.2], {
+              color: tone,
+              lid: tone,
+            })),
+      });
+      return { parts, next: kit.random() };
+    };
+    const plain = band(false);
+    const dressed = band(true);
+    expect(dressed.next).toBe(plain.next);
+    const decks = plain.parts.filter((_, i) => i % 2 === 0);
+    // each module's deck, then its keel, then its hatch's three parts
+    const at = new THREE.Vector3();
+    decks.forEach((deck, k) => {
+      const lid = dressed.parts[k * 5 + 3];
+      expect(dressed.parts[k * 5].matrix.equals(deck.matrix)).toBe(true);
+      at.setFromMatrixPosition(lid.matrix);
+      at.applyMatrix4(deck.matrix.clone().invert());
+      expect(at.x).toBeCloseTo(0, 3);
+      expect(at.y).toBeGreaterThan(0.5);
+    });
   });
 
   it('colours a crystal from its foot to its point with no gaps', () => {

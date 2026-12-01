@@ -27,6 +27,10 @@ export function under(depth, dx = 0, dz = 0) {
  * at its edges hang loose. Every `lightEvery`th slot carries a dead running
  * light (dim) onto `lights`; `lamp` places it: { side (off the deck's
  * middle, of `width`), size (of `thick`), and kit.light's options }.
+ * `dress(own, size, lit)`, if given, fits each module out (the fittings
+ * below): parts put on `own` in the module's frame (x along the Ring, z
+ * across it, its deck's top at y = thick / 2; `size` its [along, thick,
+ * across]; `lit` whether its lamp stands on it), moved with it.
  */
 export function ringBand(kit, parts, lights, options) {
   const {
@@ -41,6 +45,7 @@ export function ringBand(kit, parts, lights, options) {
     light,
     lightEvery = 7,
     lamp: { side: lampSide = 0.45, size: lampSize = 0.8, ...lamp } = {},
+    dress = null,
   } = options;
   const { random } = kit;
   const step = (Math.PI * 2) / count;
@@ -65,7 +70,15 @@ export function ringBand(kit, parts, lights, options) {
     kit.box(parts, tone, at, [along * 0.94, thick, width], turn);
     const keel = [Math.cos(mid) * r, y - thick * 0.9, Math.sin(mid) * r];
     kit.box(parts, tones[0], keel, [along * 0.7, thick, width * 0.45], turn);
-    if (lights && light && Math.floor(mid / step) % lightEvery === 0) {
+    const lit = Boolean(
+      lights && light && Math.floor(mid / step) % lightEvery === 0
+    );
+    if (dress) {
+      const own = kit.parts();
+      dress(own, [along * 0.94, thick, width], lit);
+      parts.push(...kit.moved(own, at, turn));
+    }
+    if (lit) {
       const side = width * lampSide * (random() < 0.5 ? -1 : 1);
       lightPoint(
         kit,
@@ -280,4 +293,336 @@ export function crystal(THREE, length, radius, sides = 6, foot = 0.25) {
   geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   return geometry;
+}
+
+// The fittings (30/11, "texturas, materiais, detalhes"): the small things a
+// derelict's decks are dressed with, merged into its layer's matte like any
+// part, so the bake gives each its contact shade, its lit edge and, where it
+// is wide enough, its shadow; worn by the set's surface (kit.surface). Each
+// stands in the caller's frame: `at` the middle of its foot on the surface
+// it stands on (y up), `turn` radians about y, sizes in the caller's units,
+// its paint a colour (a part's vertex colour). The ones that scatter draw
+// from `random`: pass a dressing stream of the set's own, so adding them
+// leaves the order of the set's main stream (kit.random) as it was.
+
+// Parts made in a fitting's own frame, then moved to `at`, turned `turn`.
+function fitted(kit, parts, at, turn, make) {
+  const own = kit.parts();
+  make(own);
+  parts.push(...kit.moved(own, at, [0, turn, 0]));
+  return parts;
+}
+
+/**
+ * A `w` × `d` stretch of deck broken into panels of mixed sizes (along x,
+ * across z): most raised a little (`lift` of their shorter side, unevenly),
+ * a share `bays` sunk dark, a few left flush. `colors`: { plate: [...],
+ * bay }.
+ */
+export function panels(kit, parts, at, [w, d], options) {
+  const {
+    colors,
+    lift = 0.05,
+    bays = 0.15,
+    smallest = 0.22,
+    turn = 0,
+    random = kit.random,
+  } = options;
+  const least = Math.max(w, d) * smallest;
+  return fitted(kit, parts, at, turn, (own) => {
+    const panel = (x0, z0, x1, z1, depth) => {
+      const sw = x1 - x0;
+      const sd = z1 - z0;
+      if (
+        depth < 4 &&
+        Math.max(sw, sd) > least * 2 &&
+        !(depth > 1 && random() < 0.25)
+      ) {
+        const t = 0.32 + random() * 0.36;
+        if (sw > sd) {
+          panel(x0, z0, x0 + sw * t, z1, depth + 1);
+          panel(x0 + sw * t, z0, x1, z1, depth + 1);
+        } else {
+          panel(x0, z0, x1, z0 + sd * t, depth + 1);
+          panel(x0, z0 + sd * t, x1, z1, depth + 1);
+        }
+        return;
+      }
+      const short = Math.min(sw, sd);
+      const gap = short * 0.08;
+      const middle = [(x0 + x1) / 2, 0, (z0 + z1) / 2];
+      const roll = random();
+      if (roll < bays) {
+        middle[1] = short * 0.005;
+        kit.box(own, colors.bay, middle, [sw - gap, short * 0.01, sd - gap]);
+        return;
+      }
+      if (roll < bays + 0.12) return;
+      const h = short * lift * (0.5 + random());
+      middle[1] = h / 2;
+      const plate = colors.plate[Math.floor(random() * colors.plate.length)];
+      kit.box(own, plate, middle, [sw - gap, h, sd - gap]);
+    };
+    panel(-w / 2, -d / 2, w / 2, d / 2, 0);
+  });
+}
+
+/**
+ * An access hatch `w` × `d`: a raised frame, its lid a step proud of it in
+ * `lid` (lighter: it catches the light), a hinge bar along one side.
+ */
+export function hatch(kit, parts, at, [w, d], { color, lid, turn = 0 }) {
+  const h = Math.min(w, d) * 0.1;
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, color, [0, h / 2, 0], [w, h, d]);
+    kit.box(own, lid, [0, h * 1.2, 0], [w * 0.74, h * 0.6, d * 0.74]);
+    kit.box(own, color, [0, h * 1.3, -d * 0.42], [w * 0.5, h * 0.8, d * 0.1]);
+  });
+}
+
+/**
+ * A vent grille `w` × `d`: a dark well in a low frame, `slats` bars across
+ * it (along x).
+ */
+export function vent(kit, parts, at, [w, d], options) {
+  const { color, dark, turn = 0 } = options;
+  const slats = options.slats ?? Math.max(3, Math.round(d / (w * 0.2)));
+  const h = Math.min(w, d) * 0.08;
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, dark, [0, h / 2, 0], [w, h, d]);
+    const pitch = (d * 0.84) / slats;
+    for (let i = 0; i < slats; i += 1) {
+      const z = -d * 0.42 + pitch * (i + 0.5);
+      kit.box(own, color, [0, h * 1.1, z], [w * 0.86, h * 0.5, pitch * 0.42]);
+    }
+  });
+}
+
+/**
+ * A pipe run through `points` ([x, y, z] in the caller's frame), square in
+ * section (from above a pipe is a line and its shade), `radius` thick, a
+ * collar at each bend and a flange every `flange` of its length (none: 0).
+ */
+export function pipeRun(kit, parts, points, radius, options) {
+  const { color, collar = color, flange = 0 } = options;
+  for (let i = 0; i + 1 < points.length; i += 1) {
+    const [a, b] = [points[i], points[i + 1]];
+    const dx = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const dz = b[2] - a[2];
+    const flat = Math.hypot(dx, dz);
+    const length = Math.hypot(flat, dy);
+    const turn = [0, -Math.atan2(dz, dx), Math.atan2(dy, flat)];
+    const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    kit.box(parts, color, middle, [length, radius * 2, radius * 2], turn);
+    if (flange > 0) {
+      const count = Math.floor(length / flange);
+      for (let k = 1; k <= count; k += 1) {
+        const s = k / (count + 1);
+        kit.box(
+          parts,
+          collar,
+          [a[0] + dx * s, a[1] + dy * s, a[2] + dz * s],
+          [radius * 0.9, radius * 2.7, radius * 2.7],
+          turn
+        );
+      }
+    }
+    if (i > 0) kit.box(parts, collar, a, radius * 3.2, turn);
+  }
+  return parts;
+}
+
+/**
+ * A deck box (a locker, a winch housing, a junction box) `w` × `h` × `d`:
+ * its body, a lid inset on it, a smaller box at one end.
+ */
+export function deckBox(kit, parts, at, [w, h, d], { color, lid, turn = 0 }) {
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, color, [0, h / 2, 0], [w, h, d]);
+    kit.box(own, lid, [0, h * 1.04, 0], [w * 0.8, h * 0.08, d * 0.76]);
+    kit.box(own, color, [w * 0.56, h * 0.3, 0], [w * 0.14, h * 0.6, d * 0.5]);
+  });
+}
+
+/**
+ * A cargo frame on a deck: `cols` × `rows` cells of `cell` ([along x, high,
+ * across z]), a dark floor, posts at the corners and rails along the rows,
+ * a container in a cell where `random` passes `fill`, in one of `colors`
+ * (a few crooked, as left).
+ */
+export function cargoFrame(kit, parts, at, options) {
+  const {
+    cols,
+    rows,
+    cell: [cw, ch, cd],
+    frame,
+    floor,
+    colors,
+    fill = 0.6,
+    turn = 0,
+    random = kit.random,
+  } = options;
+  const w = cols * cw;
+  const d = rows * cd;
+  const post = Math.min(cw, cd) * 0.08;
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, floor, [0, ch * 0.03, 0], [w, ch * 0.06, d]);
+    for (let j = 0; j <= rows; j += 1) {
+      const z = -d / 2 + j * cd;
+      kit.box(own, frame, [0, ch * 1.02, z], [w, post, post]);
+      for (let i = 0; i <= cols; i += 1) {
+        kit.box(own, frame, [-w / 2 + i * cw, ch * 0.52, z], [post, ch, post]);
+      }
+    }
+    for (let j = 0; j < rows; j += 1) {
+      for (let i = 0; i < cols; i += 1) {
+        if (random() > fill) continue;
+        const color = colors[Math.floor(random() * colors.length)];
+        const skew = random() < 0.2 ? (random() - 0.5) * 0.3 : 0;
+        kit.box(
+          own,
+          color,
+          [-w / 2 + (i + 0.5) * cw, ch * 0.46, -d / 2 + (j + 0.5) * cd],
+          [cw * 0.9, ch * 0.8, cd * 0.82],
+          [0, skew, 0]
+        );
+      }
+    }
+  });
+}
+
+/**
+ * A torn-open stretch `length` (along x) × `width` (across z), `depth`
+ * deep: the hull's ribs every `step` across it, standing from its floor to
+ * its deck, some snapped short on one side; stringers along it, broken off;
+ * the plating's torn edges at either end, bent in.
+ */
+export function ribCage(kit, parts, at, [length, width, depth], options) {
+  const {
+    color,
+    floor,
+    edge = color,
+    step,
+    turn = 0,
+    random = kit.random,
+  } = options;
+  const bar = step * 0.18;
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, floor, [0, -depth, 0], [length, bar * 0.6, width * 0.9]);
+    const count = Math.max(2, Math.round(length / step));
+    for (let i = 0; i <= count; i += 1) {
+      const x = -length / 2 + (i / count) * length;
+      const snapped = random() < 0.35 ? (random() < 0.5 ? -1 : 1) : 0;
+      const reach = snapped ? 0.3 + random() * 0.4 : 1;
+      // the deck beam across, short where it snapped
+      const span = width * reach;
+      const from = snapped ? snapped * (width / 2 - span / 2) : 0;
+      kit.box(own, color, [x, -bar / 2, from], [bar, bar, span]);
+      // the frames down each side to the floor
+      [-1, 1].forEach((side) =>
+        kit.box(
+          own,
+          color,
+          [x, -depth / 2, (side * width) / 2],
+          [bar, depth, bar]
+        )
+      );
+      if (snapped) {
+        kit.box(
+          own,
+          color,
+          [x, -bar - random() * depth * 0.3, from + snapped * -span * 0.5],
+          [bar, bar, width * 0.12],
+          [random() - 0.5, 0, 0]
+        );
+      }
+    }
+    [-0.25, 0.25].forEach((z) => {
+      const gone = 0.25 + random() * 0.5;
+      const end = random() < 0.5 ? -1 : 1;
+      const run = length * (1 - gone);
+      kit.box(
+        own,
+        color,
+        [(end * (length - run)) / 2, -depth * 0.45, z * width],
+        [run, bar * 0.8, bar * 0.8]
+      );
+    });
+    // torn plating at both ends, bent down into the gap
+    [-1, 1].forEach((end) => {
+      for (let z = -width / 2; z < width / 2; ) {
+        const piece = width * (0.1 + random() * 0.16);
+        const reach = step * (0.3 + random() * 0.9);
+        kit.box(
+          own,
+          edge,
+          [end * (length / 2 - reach / 2), -reach * 0.15, z + piece / 2],
+          [reach, bar * 0.5, piece * 0.94],
+          [0, 0, end * (0.15 + random() * 0.35)]
+        );
+        z += piece;
+      }
+    });
+  });
+}
+
+/**
+ * An antenna stub `height` tall: a mast and a crossbar; `broken` snaps it
+ * part way, the top hanging off at an angle.
+ */
+export function antenna(kit, parts, at, height, options) {
+  const { color, broken = false, turn = 0, random = kit.random } = options;
+  const t = height * 0.05;
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, color, [0, t, 0], [t * 6, t * 2, t * 6]);
+    const stand = broken ? height * (0.35 + random() * 0.3) : height;
+    kit.box(own, color, [0, stand / 2, 0], [t, stand, t]);
+    if (!broken) {
+      kit.box(
+        own,
+        color,
+        [0, height * 0.8, 0],
+        [height * 0.4, t * 0.8, t * 0.8]
+      );
+      return;
+    }
+    const rest = height - stand;
+    const lean = 0.6 + random() * 0.8;
+    kit.box(
+      own,
+      color,
+      [Math.sin(lean) * rest * 0.5, stand + Math.cos(lean) * rest * 0.5, 0],
+      [t * 0.9, rest, t * 0.9],
+      [0, 0, -lean]
+    );
+  });
+}
+
+/**
+ * A hazard band `w` × `d` painted on a surface (a hair proud of it): a
+ * band of `color` crossed by `stripes` slanted dark bars inside it.
+ */
+export function hazardBand(kit, parts, at, [w, d], options) {
+  const {
+    color,
+    dark,
+    stripes = Math.max(2, Math.round(w / d)),
+    turn = 0,
+  } = options;
+  const h = d * 0.04;
+  return fitted(kit, parts, at, turn, (own) => {
+    kit.box(own, color, [0, h / 2, 0], [w, h, d]);
+    const span = w - d;
+    for (let i = 0; i < stripes; i += 1) {
+      const x = stripes > 1 ? -span / 2 + (i / (stripes - 1)) * span : 0;
+      kit.box(
+        own,
+        dark,
+        [x, h * 1.1, 0],
+        [d * 0.28, h * 0.4, d * 1.1],
+        [0, Math.PI / 4, 0]
+      );
+    }
+  });
 }
