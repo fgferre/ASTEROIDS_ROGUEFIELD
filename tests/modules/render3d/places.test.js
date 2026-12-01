@@ -126,6 +126,30 @@ describe('place backdrop sets', () => {
     expect(colors.every(Number.isFinite)).toBe(true);
   });
 
+  it("lays only small scree on the Crystal Choir's floor, whatever the set's seed", () => {
+    [15, 3, 41, 77].forEach((seed) => {
+      const kit = createPlaceKit(THREE, new THREE.Color(), { seed });
+      const lists = [];
+      const parts = kit.parts;
+      kit.parts = () => {
+        const list = parts();
+        lists.push(list);
+        return list;
+      };
+      buildCrystalChoir(THREE, kit);
+      const size = new THREE.Vector3();
+      const at = new THREE.Vector3();
+      lists[0].forEach(({ matrix }) => {
+        at.setFromMatrixPosition(matrix);
+        size.setFromMatrixScale(matrix);
+        // the floor's top is at -1150; the floor itself is the one part
+        // reaching under it
+        if (at.y > -1150 && at.y < -1100)
+          expect(Math.max(size.x, size.y, size.z)).toBeLessThanOrEqual(48);
+      });
+    });
+  });
+
   it('dims a set under the field as it is, not under a fixed 800×600', () => {
     const kit = createPlaceKit(THREE, new THREE.Color(), { under: 0.6 });
     buildCrystalChoir(THREE, kit);

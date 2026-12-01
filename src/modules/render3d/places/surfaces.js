@@ -14,13 +14,16 @@
 //
 // A new family is a bake and a name here: { bake(THREE) generator → { map,
 // normalMap } (over-dark-paint), relief (the normal map's strength), calm
-// (how much of its contrast it drops under the arena) }.
+// (how much of its contrast it drops under the arena), and for a material
+// in layers a `grain`: the normal of its layers in the part's own axes,
+// which every face of the part then takes its u along (laySurface) }.
 // A family's maps stay baked in memory for the life of the page (about half
 // a megabyte each); their copies on the GPU go with the set that uploaded
 // them (placeSets.dispose) and upload again with the next set that wears
 // them.
 
 import { WAKE_PLATING, bakeWakeHullSteps } from '../travel/wakeSurface.js';
+import { bakeStoneSteps } from './stoneSurface.js';
 
 // Worn plating seen from far above (Salvage Lanes, 30/11): the Wake's bake
 // with fewer, larger plates per tile, seams and hatch frames `line` times
@@ -52,11 +55,27 @@ const PLATING_LOOK = {
   over: true,
   finishMap: false,
 };
+// Dark rock (Crystal Choir, 1/12): strata, fractures, a few veins
+// (stoneSurface.js), its relief the strata's ledges; a part painted the
+// sets' slate or darker keeps its plain mean, a lighter one comes out a
+// little darker. Its strata are planes through each part, dipping `grain`
+// (in the part's own axes: tilted off its up, so a top seen from above is
+// crossed by bands, not one stratum), so a band runs on round a block's
+// edges and a rock's own turn is its own dip. A tile carries six to eight
+// strata along the grain; on a top they stretch about twice. Measured
+// (Crystal Choir): 360 set units on slabs 250–1500 wide; 70 on loose rock
+// 10–100 across, so a piece shows one to three bands.
 export const SURFACES = {
   plating: {
     bake: (THREE) => bakeWakeHullSteps(THREE, 0x51a9, 256, PLATING_LOOK),
     relief: 0.5,
     calm: 0.4,
+  },
+  stone: {
+    bake: (THREE) => bakeStoneSteps(THREE, 0x5703, 256),
+    relief: 0.8,
+    calm: 0.35,
+    grain: [0.5, 1, 0.25],
   },
 };
 
@@ -123,11 +142,35 @@ function offsetOf(e) {
 }
 
 /**
- * The surface coordinates (`aSurface`) of `geometry`, a part already placed
- * by `matrix` (non-indexed): each face laid in its own plane along the
- * part's own axes, `tile` units a repeat (kit.js `surface`).
+ * How the parts put now with `family` at `tile` are laid (kit.js keeps it
+ * on each part): the tile, or for a family with a grain { tile, grain }.
  */
-export function laySurface(geometry, matrix, tile) {
+export function layOf(family, tile) {
+  const { grain } = SURFACES[family];
+  return grain && tile ? { tile, grain } : tile;
+}
+
+const unit = (a) => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const cross = (a, b) => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+/**
+ * The surface coordinates (`aSurface`) of `geometry`, a part already placed
+ * by `matrix` (non-indexed), `tile` units a repeat (kit.js `surface`; `lay`
+ * is layOf's): each face laid in its own plane along the part's own axes;
+ * with a grain, u along the grain on every face (the strata planes through
+ * the part, so a band runs on round its edges) and v along whichever of two
+ * axes across the grain lies more in the face (a face parallel to the
+ * strata is one stratum, its v still running).
+ */
+export function laySurface(geometry, matrix, lay) {
+  const { tile, grain } = typeof lay === 'number' ? { tile: lay } : lay;
   const position = geometry.getAttribute('position');
   const pos = position.array;
   const e = matrix.elements;
@@ -138,6 +181,17 @@ export function laySurface(geometry, matrix, tile) {
   const [su, sv] = offsetOf(e);
   const out = new Float32Array((pos.length / 3) * 2);
   const dot = (a, x, y, z) => a[0] * x + a[1] * y + a[2] * z;
+  const strata =
+    grain &&
+    unit(
+      [0, 1, 2].map((c) => axes.reduce((t, a, i) => t + a[c] * grain[i], 0))
+    );
+  let across = null;
+  if (strata) {
+    const side = Math.abs(dot(strata, ...axes[0])) < 0.9 ? axes[0] : axes[2];
+    const first = unit(cross(strata, side));
+    across = [first, cross(strata, first)];
+  }
   for (let o = 0; o < pos.length; o += 9) {
     const ax = pos[o + 3] - pos[o];
     const ay = pos[o + 4] - pos[o + 1];
@@ -146,10 +200,20 @@ export function laySurface(geometry, matrix, tile) {
     const by = pos[o + 7] - pos[o + 1];
     const bz = pos[o + 8] - pos[o + 2];
     const n = [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
-    const along = axes.map((a) => Math.abs(dot(a, n[0], n[1], n[2])));
-    const k = along.indexOf(Math.max(...along));
-    const u = axes[(k + 1) % 3];
-    const v = axes[(k + 2) % 3];
+    let u;
+    let v;
+    if (strata) {
+      u = strata;
+      v =
+        Math.abs(dot(across[0], ...n)) <= Math.abs(dot(across[1], ...n))
+          ? across[0]
+          : across[1];
+    } else {
+      const along = axes.map((a) => Math.abs(dot(a, n[0], n[1], n[2])));
+      const k = along.indexOf(Math.max(...along));
+      u = axes[(k + 1) % 3];
+      v = axes[(k + 2) % 3];
+    }
     for (let j = 0; j < 3; j += 1) {
       const x = pos[o + j * 3] - e[12];
       const y = pos[o + j * 3 + 1] - e[13];

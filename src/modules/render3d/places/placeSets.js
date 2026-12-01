@@ -390,8 +390,8 @@ export class PlaceSets {
   }
 
   /**
-   * The bake of `set`, shown plain (`need`), as a job of its own at the end
-   * of the queue (the loading cover makes it ready among its own: warmUp.js
+   * The bake of `set`, shown plain (`need`), as a job of its own, queued
+   * before the sets still being made (the loading cover makes it ready among its own: warmUp.js
    * coverJobs): its baked geometry built into hidden twins of its meshes
    * (same materials: no program compiles), uploaded in the loader's slices,
    * then swapped in and its light eased on (kit.settle, kit.settled).
@@ -436,6 +436,13 @@ export class PlaceSets {
         scene: this.scene,
         onReady: done,
       })
+    );
+    // ahead of the sets still being made (none shows yet: the next
+    // sector's whole build and bake kept this one plain 5-7 s longer),
+    // behind the rest (the warm-up's programs before a set's light)
+    const making = [...this.making.values()];
+    this.preparer.first(
+      this.preparer.jobs.filter((job) => !making.includes(job))
     );
   }
 

@@ -180,7 +180,7 @@ describe('place sets built on demand', () => {
     expect(places.making.has('salvage-lanes')).toBe(false);
     expect([...shade(matte)].sort((a, b) => a - b)).toEqual([0, 255]);
     const bake = places.baking.get('salvage-lanes');
-    // behind what was queued before it, never in front
+    // behind what was queued before it (no set was being made here)
     expect(places.preparer.jobs.at(-1)).toBe(bake);
     for (let i = 0; i < 200000 && places.baking.size; i += 1) {
       places.preparer.step(0);
@@ -191,6 +191,27 @@ describe('place sets built on demand', () => {
     expect(mattes()).toHaveLength(plainCount);
     expect(mattes()[0]).toBe(matte);
     expect(shade(matte).size).toBeGreaterThan(10);
+  });
+
+  it("bakes a set shown plain before the next sector's set is made, after the warm-up", () => {
+    const { places, playSector } = rendererWithPlaces();
+    const warm = places.preparer.prepare({
+      id: 'warm',
+      *build() {
+        yield;
+        return null;
+      },
+      objects: () => [],
+    });
+    // no journey made it: shown plain at once, the next one queued first
+    playSector('debris-wake');
+    const next = places.making.get('salvage-lanes');
+    const bake = places.baking.get('debris-wake');
+    expect(places.preparer.jobs).toEqual([warm, bake, next]);
+    for (let i = 0; i < 200000 && places.baking.size; i += 1) {
+      places.preparer.step(0);
+    }
+    expect(places.built.has('salvage-lanes')).toBe(false);
   });
 
   it('wants the launch, its journey, the run, the next sector and the ending', () => {
