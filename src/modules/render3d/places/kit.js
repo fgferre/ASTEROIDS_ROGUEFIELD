@@ -104,7 +104,7 @@ import {
   sculpt,
   turnFrames,
 } from './lighting.js';
-import { neutralSurface, surfaceMaps } from './surfaces.js';
+import { neutralSurface, reliefOf, surfaceMaps } from './surfaces.js';
 
 // The hard surfaces' finish is worn metal and stone (hullModel.js SHINE: a
 // set seen under the haze shows no finer shine); a glow loses `glowHaze`
@@ -133,6 +133,8 @@ const GEM = {
   under: 0.42,
 };
 const GLOW_HAZE = 0.55;
+// How long a set shown plain takes to ease its baked light on (ms).
+const SETTLE_MS = 600;
 // The soft edge (inside, outside), in world units, over which the arena's
 // dimming fades, and the field's half extents as they are when a frame
 // uploads them (core/field.js: a stage may fly a field of another size).
@@ -187,6 +189,7 @@ reflectedLight.directDiffuse *= ${GEM.diffuse.toFixed(2)};`;
 const f = (v) => v.toFixed(4);
 const MATTE_VERTEX_HEAD = `
 uniform highp sampler2D uLights;
+uniform float uSettle;
 ${Object.entries(SCULPT_ATTRIBUTES)
   .map(([name, [size]]) => `attribute ${GLSL_SIZE[size]} ${name};`)
   .join('\n')}
@@ -196,7 +199,8 @@ flat varying vec4 vLightTint;
 varying vec4 vShade;
 varying vec4 vEdgeA;
 varying vec4 vEdgeB;
-varying vec2 vSurface;`;
+varying vec2 vSurface;
+varying float vPlaceIn;`;
 // A triangle's light is one row (flat: never a neighbour's, read off an
 // interpolated index). Its reach and the panel places go from the set's
 // units to the view's with the model's scale.
@@ -228,12 +232,19 @@ if (placeFrame > 0) {
 vShade = vec4(mix(aShade.x, 1.0, placeTurned), aShade.yz, 0.0);
 vEdgeA = vec4(aEdge, aPanel.x * placeSize);
 vEdgeB = vec4(aEdgeLit.xyz * (1.0 - placeTurned), aPanel.y * placeSize);
-vSurface = aSurface;`;
+vSurface = aSurface;
+vPlaceIn = placeIn.x * placeIn.y;
+// a set shown plain while its bake ran eases its baked light in (kit.settle)
+if (uSettle < 1.0) {
+  vShade = mix(vec4(1.0, 1.0, 0.0, 0.0), vShade, uSettle);
+  vEdgeB.xyz *= uSettle;
+}`;
 const MATTE_FRAGMENT_HEAD = `
 uniform float uLightGain[${LAMP.channels}];
 uniform sampler2D uSurfaceMap;
 uniform sampler2D uSurfaceNormal;
-uniform vec2 uSurface;
+uniform vec3 uSurface;
+uniform float uSettle;
 flat varying vec4 vLight;
 flat varying vec4 vLightAim;
 flat varying vec4 vLightTint;
@@ -241,6 +252,7 @@ varying vec4 vShade;
 varying vec4 vEdgeA;
 varying vec4 vEdgeB;
 varying vec2 vSurface;
+varying float vPlaceIn;
 // A face's frame on its surface maps, from how they run across the screen
 // (three's getTangentFrame, for maps this program reads itself).
 mat3 placeSurfaceFrame(vec3 at, vec3 n, vec2 uv) {
@@ -260,23 +272,55 @@ mat3 placeSurfaceFrame(vec3 at, vec3 n, vec2 uv) {
 // colour) as much as the map's alpha keeps of it, and the bare steel's own
 // colour the map adds where it is gone — dimmed on a part painted darker
 // than `BARE_PAINT` (linear luminance: the sets' steel grey), so a dark bay
-// or the void under torn plating stays dark; its relief on the normal. A
-// set with no family (uSurface.x 0) skips both: exactly the matte it was.
+// or the void under torn plating stays dark. Then wear where hands and
+// water put it, from what the bake already carries: `WEAR.edge` of the way
+// to worn steel (its paint `WEAR.lift` times as light, never under
+// `WEAR.steel`) in a band a pixel or two wide along each part's real edges
+// (aEdge, as the lit edges: none on a face too small to carry it), and
+// grime pooled where parts hem a corner in (the bake's contact), darkening
+// it toward `WEAR.grime`. Under the arena (vPlaceIn) all of it calms
+// uSurface.z of the way to the map's own mean, so the play reads over it.
+// Its relief on the normal, calmed alike. A set with no family (uSurface.x
+// 0) skips it all: exactly the matte it was.
 const BARE_PAINT = 0.018;
+const WEAR = {
+  edge: 0.6,
+  lift: 1.9,
+  steel: 0.045,
+  grime: [0.5, 0.38, 0.3],
+  pool: 0.7,
+};
 const MATTE_PAINT = `
 #include <color_fragment>
 vec3 placePaint = diffuseColor.rgb;
-if (uSurface.x > 0.5) {
-  vec4 placeTexel = texture2D(uSurfaceMap, vSurface);
+if (uSurface.x > 0.5 && vSurface.x > -1e3) {
+  float placeCalm = uSurface.z * vPlaceIn;
+  vec4 placeTexel = mix(texture2D(uSurfaceMap, vSurface),
+    textureLod(uSurfaceMap, vSurface, 12.0), placeCalm);
   float placeBare = min(1.0,
     dot(placePaint, vec3(0.2126, 0.7152, 0.0722)) / ${f(BARE_PAINT)});
   diffuseColor.rgb = placePaint * placeTexel.a + placeTexel.rgb * placeBare;
+  float placeNear = min(vEdgeA.x, min(vEdgeA.y, vEdgeA.z));
+  vec3 placeSpans = mix(vEdgeA.xyz, vec3(0.0), step(5e3, vEdgeA.xyz));
+  float placeFace = max(placeSpans.x, max(placeSpans.y, placeSpans.z))
+    / max(fwidth(placeNear), 1e-4);
+  float placeWorn = (1.0 - smoothstep(0.6, 2.2,
+      placeNear / max(fwidth(placeNear), 1e-4)))
+    * step(placeNear, 5e3) * smoothstep(8.0, 20.0, placeFace);
+  diffuseColor.rgb = mix(diffuseColor.rgb,
+    max(placePaint * ${f(WEAR.lift)}, vec3(${f(WEAR.steel)})),
+    placeWorn * ${f(WEAR.edge)} * (1.0 - placeCalm));
+  float placePool = clamp((1.0 - vShade.y) / ${f(1 - SCULPT.contact)}, 0.0, 1.0);
+  diffuseColor.rgb *= mix(vec3(1.0),
+    vec3(${WEAR.grime.map(f).join(', ')}),
+    placePool * ${f(WEAR.pool)} * (1.0 - placeCalm));
+  if (uSettle < 1.0) diffuseColor.rgb = mix(placePaint, diffuseColor.rgb, uSettle);
 }`;
 const MATTE_RELIEF = `
 #include <normal_fragment_maps>
-if (uSurface.y > 0.0) {
+if (uSurface.y > 0.0 && vSurface.x > -1e3) {
   vec3 placeBump = texture2D(uSurfaceNormal, vSurface).xyz * 2.0 - 1.0;
-  placeBump.xy *= uSurface.y;
+  placeBump.xy *= uSurface.y * (1.0 - uSurface.z * vPlaceIn) * uSettle;
   normal = normalize(placeSurfaceFrame(-vViewPosition, normal, vSurface)
     * placeBump);
 }`;
@@ -338,12 +382,12 @@ if (vLight.w > 0.0) {
       smoothstep(0.4, 1.4, min(placeLine.x, placeLine.y)));
   }
   // the pool's brightest, scaled (never clipped) under LAMP.peak, judged on
-  // the paint alone: the surface's texels keep their shading in the pool
+  // the paint alone (material.diffuseColor where a set wears no surface):
+  // the surface's texels keep their shading in the pool
   vec3 placePeak = vLightTint.rgb * uLightGain[int(vLightTint.w)]
     * material.diffuseColor * ${f(LAMP.diffuse)};
-  vec3 placeBase = placePaint * (1.0 - metalnessFactor);
   vec3 placeCap = vLightTint.rgb * uLightGain[int(vLightTint.w)]
-    * placeBase * ${f(LAMP.diffuse)};
+    * placePaint * ${f(LAMP.diffuse)};
   float placeScale = min(1.0, ${f(LAMP.peak)}
     / max(max(placeCap.r, placeCap.g), max(placeCap.b, 1e-4)));
   float placeShape = placeFall * placeCone * vShade.z * placePanel;
@@ -499,7 +543,10 @@ export function createPlaceKit(
   let family = null;
   let tile = 0;
   let surface = neutralSurface(THREE);
-  const surfaceOn = new THREE.Vector2();
+  const surfaceOn = new THREE.Vector3();
+  // When its bake last laid its light on (kit.settle): it eases in over
+  // SETTLE_MS from then, never before it is done.
+  let settledAt = -Infinity;
   const uniforms = {
     uHaze: { value: haze },
     uHazeDepth: { value: hazeDepth },
@@ -523,9 +570,17 @@ export function createPlaceKit(
         return surface.normalMap;
       },
     },
+    uSettle: {
+      get value() {
+        return Math.min(
+          1,
+          Math.max(0, (performance.now() - settledAt) / SETTLE_MS)
+        );
+      },
+    },
     uSurface: {
       get value() {
-        return surfaceOn.set(surface.on, surface.relief);
+        return surfaceOn.set(surface.on, reliefOf(surface), surface.calm);
       },
     },
     uLightGain: {
@@ -704,7 +759,18 @@ export function createPlaceKit(
     *settle() {
       const list = held ?? [];
       held = null;
-      if (family) surface = yield* surfaceMaps(THREE, family);
+      // what a plain set shows stays plain until the whole bake is on
+      settledAt = Infinity;
+      const maps = family ? yield* surfaceMaps(THREE, family) : surface;
+      // own keys of the matte, so the loader uploads them in its textures
+      // phase and placeSets.dispose frees them with the set
+      if (family) {
+        materials.forEach((material) => {
+          if (material.userData.placeKind !== 'matte') return;
+          material.placeSurfaceMap = maps.map;
+          material.placeSurfaceNormal = maps.normalMap;
+        });
+      }
       const found = yield* lightLayers(THREE, list, channels);
       const { layers } = found;
       frames = found.frames;
@@ -741,6 +807,26 @@ export function createPlaceKit(
       }
       // again, now the bake has found where each pool peaks
       setTable(lightTable(THREE, lights, frames.length));
+      surface = maps;
+      settledAt = performance.now();
+    },
+    /**
+     * The merges held back, done plain at once (a generator: a `yield`
+     * after each part): no light, no surface, as the sets drew before the
+     * bake. The set shows so while `settle` bakes on in the background and
+     * swaps the baked geometry in, its light eased on.
+     */
+    *plain() {
+      for (const { mesh, parts } of held ?? []) {
+        const done = [];
+        for (const part of parts) {
+          done.push(placed(part));
+          yield;
+        }
+        mesh.geometry.dispose();
+        mesh.geometry = merge(THREE, done, mesh.material.userData.placeKind);
+        yield;
+      }
     },
   };
   return kit;

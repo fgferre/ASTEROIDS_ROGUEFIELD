@@ -13,45 +13,64 @@
 // plates of neighbouring parts never line up like tiles.
 //
 // A new family is a bake and a name here: { bake(THREE) generator → { map,
-// normalMap } (over-dark-paint), relief (the normal map's strength) }.
+// normalMap } (over-dark-paint), relief (the normal map's strength), calm
+// (how much of its contrast it drops under the arena) }.
+// A family's maps stay baked in memory for the life of the page (about half
+// a megabyte each); their copies on the GPU go with the set that uploaded
+// them (placeSets.dispose) and upload again with the next set that wears
+// them.
 
 import { WAKE_PLATING, bakeWakeHullSteps } from '../travel/wakeSurface.js';
 
 // Worn plating seen from far above (Salvage Lanes, 30/11): the Wake's bake
 // with fewer, larger plates per tile, seams and hatch frames `line` times
 // wider so they hold at play size, no stencils (white letters would be the
-// brightest thing under the fight), wear gathered at the seams, its bare
-// steel and rust `bare` as bright (a little over the dark paint: worn
-// edges, not specks) and its shade lifted `level` so the paint keeps its
-// mean. 256²: a tile is half a freighter's beam, a texel about half a
+// brightest thing under the fight), wear where water and hands put it —
+// chipped and rusted along the seams and run down from them, the plates
+// between left mostly clean (`zones` low) — its bare steel and rust `bare`
+// as bright (a little over the dark paint: worn edges, not specks), its
+// plates a little mottled and its shade lifted `level` so the paint keeps
+// its mean. 256²: a tile is half a freighter's beam, a texel about half a
 // pixel at play size on the nearest one; a bigger map would only feed
-// mipmaps nobody sees.
+// mipmaps nobody sees. Under the arena the surface calms `calm` of the way
+// to its own mean (kit.js), so the play reads over it.
 const PLATING_LOOK = {
   ...WAKE_PLATING,
   plates: [6, 2.2],
   line: 7,
   labels: 0,
-  chip: 0.75,
-  wear: 2,
-  mottle: 0.3,
-  patches: 0.35,
-  scratches: 10,
+  chip: 0.76,
+  wear: 1.6,
+  zones: 0.25,
+  mottle: 0.15,
+  scratches: 6,
   runs: 10,
   runWidth: 3,
   bare: 0.8,
   level: 1.15,
   strength: 1.2,
   over: true,
+  finishMap: false,
 };
 export const SURFACES = {
   plating: {
     bake: (THREE) => bakeWakeHullSteps(THREE, 0x51a9, 256, PLATING_LOOK),
     relief: 0.5,
+    calm: 0.4,
   },
 };
 
 const baked = new Map();
 let neutral = null;
+// Whether the sets' surfaces show their relief: off on the lowest preset
+// (placeSets.setDetail), which keeps the colour map (paint, wear, rust: what
+// reads at play size) and skips the normal map's fetch and frame.
+let relief = true;
+export function setSurfaceRelief(on) {
+  relief = on;
+}
+/** A family's relief as the matte takes it now. */
+export const reliefOf = (maps) => (relief ? maps.relief : 0);
 
 // A 1×1 texture of one RGBA texel.
 function texel(THREE, rgba, srgb) {
@@ -72,6 +91,7 @@ export function neutralSurface(THREE) {
     map: texel(THREE, [0, 0, 0, 255], true),
     normalMap: texel(THREE, [128, 128, 255, 255], false),
     relief: 0,
+    calm: 0,
     on: 0,
   };
   return neutral;
@@ -83,9 +103,9 @@ export function neutralSurface(THREE) {
  */
 export function* surfaceMaps(THREE, family) {
   if (!baked.has(family)) {
-    const { bake, relief } = SURFACES[family];
+    const { bake, relief, calm } = SURFACES[family];
     const { map, normalMap } = yield* bake(THREE);
-    baked.set(family, { map, normalMap, relief, on: 1 });
+    baked.set(family, { map, normalMap, relief, calm, on: 1 });
   }
   return baked.get(family);
 }

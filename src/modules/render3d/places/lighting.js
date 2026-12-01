@@ -72,14 +72,15 @@ export const LAMP = {
 // face the key; aEdge: its distance to them; aPanel: where it lies on its
 // box face; aLightIndex: its light's row in the kit's light table + 1 (0,
 // also what a missing attribute reads, is none); aSurface: where it lies on
-// its set's surface maps (surfaces.js laySurface).
+// its set's surface maps (surfaces.js laySurface; -1e4: none, a part put
+// before its set chose a surface, which keeps its plain paint).
 export const SCULPT_ATTRIBUTES = {
   aShade: [4, 8, [1, 1, 0, 0]],
   aEdgeLit: [4, 8, [0, 0, 0, 0]],
   aEdge: [3, 32, [1e4, 1e4, 1e4]],
   aPanel: [2, 32, [-1, -1]],
   aLightIndex: [1, 32, [0]],
-  aSurface: [2, 32, [0, 0]],
+  aSurface: [2, 32, [-1e4, -1e4]],
 };
 export const GLSL_SIZE = ['float', 'float', 'vec2', 'vec3', 'vec4'];
 
@@ -612,7 +613,8 @@ const quantum = (p) => p.map((c) => Math.round(c * 100)).join(',');
 /**
  * `copy` (a part placed: kit.js placed) of `part`, baked for `layer`
  * (lightLayers): its faces cut finer where the star or its lamp draws an
- * edge across them, each corner carrying what reaches it (SCULPT_ATTRIBUTES).
+ * edge across them (never a `whole` part's: pieces.js fittings), each
+ * corner carrying what reaches it (SCULPT_ATTRIBUTES).
  * A generator: a `yield` after each step, where the driver (prepare.js)
  * may stop on its own budget.
  */
@@ -742,7 +744,9 @@ export function* sculpt(THREE, copy, part, layer) {
       const normal = copy.flat
         ? normals[t]
         : [ownNormal[at], ownNormal[at + 1], ownNormal[at + 2]];
-      const surface = ownSurface ? [ownSurface[v], ownSurface[v + 1]] : [0, 0];
+      const surface = ownSurface
+        ? [ownSurface[v], ownSurface[v + 1]]
+        : SCULPT_ATTRIBUTES.aSurface[2];
       return ownColor
         ? [
             ...surface,
@@ -961,6 +965,7 @@ export function* sculpt(THREE, copy, part, layer) {
       const reaching = lightsOn(p);
       const light = reaching[0] ?? null;
       const cut =
+        !part.whole &&
         seen &&
         ((reaching.length > 1 && longest > grain) ||
           (longest > grain / 2 ** SCULPT.edgeCuts &&

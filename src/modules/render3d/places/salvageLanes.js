@@ -16,7 +16,6 @@ import {
   hatch,
   hazardBand,
   lightPoint,
-  panels,
   pipeRun,
   ribCage,
   ringBand,
@@ -41,19 +40,49 @@ const RING_LAMP = { side: 0.12, size: 0.6, reach: 216, lift: 30 };
 // of a Ring module's width.
 const TILE = { beam: 0.5, ring: 0.6 };
 // The dressing's paint (30/11, his "plain, sem profundidade"): a few aged
-// colours, restrained under the haze — steel plates a shade either side of
-// the deck, dark bays, faded hazard orange, dull container reds.
+// colours, restrained under the haze — dark bays, faded hazard orange,
+// containers in dull red, faded blue and dirty yellow.
 const PAINT = {
   plates: ['#2b2e32', '#24272b', '#303337'],
-  bay: '#121416',
-  trim: '#383b3f',
-  pipe: '#2e3135',
-  collar: '#3b3e42',
-  lid: '#36393d',
+  bay: '#0f1113',
+  pipe: '#34373b',
+  collar: '#41444a',
+  lid: '#3a3d41',
   hazard: '#6e4a2a',
   stripe: '#1b1c1e',
-  crates: ['#4d2723', '#45302a', '#383d3b', '#2f3a40'],
+  crates: ['#4a2622', '#28394a', '#4c4326', '#3e2420'],
 };
+// Each freighter's livery, read from the game camera with squinted eyes
+// (31/11): a few big zones, each its own value — its `bow` plating, its
+// deckhouse (`house`), its bay `covers` (raised, lighter than the deck),
+// one `band` of covers in faded colour (which row, its colour) — and the
+// bays left `open` ([side, row] of the covers gone, containers in them).
+const LIVERY = [
+  {
+    bow: '#3b2b1e',
+    house: '#4c4d4a',
+    covers: '#303337',
+    band: [2, '#2f3d46'],
+    open: [
+      [1, 0],
+      [-1, 1],
+    ],
+  },
+  {
+    bow: '#3d4043',
+    house: '#4a4a46',
+    covers: '#2e3135',
+    band: [0, '#4a3422'],
+    open: [[-1, 2]],
+  },
+  {
+    bow: '#2e3b44',
+    house: '#48494a',
+    covers: '#303337',
+    band: [1, '#40261f'],
+    open: [[1, 0]],
+  },
+];
 
 // One dead freighter along x (bow at +x), `length` long and `beam` across.
 // `torn` (shares of the length) strips the plating off a stretch amidships,
@@ -64,7 +93,8 @@ function freighter(
   lights,
   lane,
   { length: L, beam: B, torn = null },
-  fit
+  fit,
+  livery
 ) {
   const { THREE, tone, random } = kit;
   kit.surface('plating', { tile: B * TILE.beam });
@@ -74,6 +104,12 @@ function freighter(
   const dead = tone('#8fe0d0', 0.55);
   const amber = tone('#ffb460', 0.9);
   const half = B / 2;
+  const paint = {
+    bow: tone(livery.bow),
+    house: tone(livery.house),
+    covers: tone(livery.covers),
+    band: tone(livery.band[1]),
+  };
   // The hull from above: a flat stern, straight sides, a long taper to a
   // blunt point.
   const plan = [
@@ -113,7 +149,7 @@ function freighter(
     }
     kit.box(
       hull,
-      steel[i % 3],
+      mid > 0.2 * L ? paint.bow : steel[i % 3],
       [mid, -B * 0.02, 0],
       [x1 - x0, B * 0.08, w * 1.86]
     );
@@ -128,7 +164,8 @@ function freighter(
         color: steel[0],
         floor: tone(PAINT.bay),
         edge: steel[2],
-        step: B * 0.2,
+        step: B * 0.24,
+        bar: 0.3,
         random: fit,
       }
     );
@@ -136,21 +173,23 @@ function freighter(
   // A raised spine and two long covered cargo bays either side of it; the
   // spine, a girder, still spans the tear (the lane's lights run on it).
   kit.box(hull, deck, [-0.02 * L, B * 0.05, 0], [L * 0.62, B * 0.07, B * 0.12]);
-  // One bay stands open (its cover gone, its containers left in their
-  // frame); the others' covers are dressed (bays()).
+  // Some bays stand open (their covers gone, containers left in their
+  // frames); the other covers are raised plates, one row in faded colour.
   [-1, 1].forEach((side) => {
-    for (let x = -0.28 * L; x < 0.2 * L; x += 0.17 * L) {
-      if (tornAt(x + 0.08 * L)) continue;
-      const at = [x + 0.08 * L, B * 0.06, side * half * 0.5];
-      if (side === 1 && x === -0.28 * L) {
+    for (let row = 0; row < 3; row += 1) {
+      const x = (-0.2 + row * 0.17) * L;
+      if (tornAt(x)) continue;
+      const at = [x, B * 0.06, side * half * 0.5];
+      if (livery.open.some(([s, r]) => s === side && r === row)) {
         openBay(kit, hull, at, [0.15 * L, half * 0.62], B, fit);
         continue;
       }
-      kit.box(hull, steel[1], at, [0.15 * L, B * 0.1, half * 0.62]);
+      const color = livery.band[0] === row ? paint.band : paint.covers;
+      kit.box(hull, color, at, [0.15 * L, B * 0.1, half * 0.62]);
       coverTop(
         kit,
         hull,
-        [at[0], B * 0.11, at[2]],
+        [x, B * 0.11, at[2]],
         [0.15 * L, half * 0.62],
         B,
         fit
@@ -160,11 +199,16 @@ function freighter(
   // The bridge: a stepped tower over the stern, a mast on top.
   kit.box(
     hull,
-    steel[2],
+    paint.house,
     [-0.37 * L, B * 0.18, 0],
     [0.09 * L, B * 0.36, B * 0.78]
   );
-  kit.box(hull, deck, [-0.38 * L, B * 0.42, 0], [0.06 * L, B * 0.16, B * 0.56]);
+  kit.box(
+    hull,
+    paint.house,
+    [-0.38 * L, B * 0.42, 0],
+    [0.06 * L, B * 0.16, B * 0.56]
+  );
   kit.box(
     hull,
     dark,
@@ -253,8 +297,8 @@ function paintOf(kit) {
 }
 
 // A cargo bay with its cover gone: a dark floor, a coaming round it, the
-// containers left in their frame. `at` the cover's middle, `size` its
-// [along, across].
+// containers left in their frame, big enough to read as boxes from the game
+// camera. `at` the cover's middle, `size` its [along, across].
 function openBay(kit, hull, at, [len, wide], B, fit) {
   const p = paintOf(kit);
   const [x, , z] = at;
@@ -264,50 +308,44 @@ function openBay(kit, hull, at, [len, wide], B, fit) {
   [-1, 1].forEach((end) => {
     kit.box(
       hull,
-      p.plates[1],
+      p.pipe,
       [x, (deck + rim) / 2, z + (end * wide) / 2],
-      [len, rim - deck, B * 0.018]
-    );
+      [len, rim - deck, B * 0.02]
+    ).whole = true;
     kit.box(
       hull,
-      p.plates[1],
+      p.pipe,
       [x + (end * len) / 2, (deck + rim) / 2, z],
-      [B * 0.018, rim - deck, wide]
-    );
+      [B * 0.02, rim - deck, wide]
+    ).whole = true;
   });
   cargoFrame(kit, hull, [x, deck + B * 0.008, z], {
-    cols: 4,
+    cols: 3,
     rows: 2,
-    cell: [len / 4, B * 0.07, wide / 2],
+    cell: [len / 3, B * 0.09, wide / 2],
     frame: p.pipe,
     floor: p.bay,
     colors: p.crates,
-    fill: 0.6,
+    fill: 0.8,
     random: fit,
-  });
-  hazardBand(kit, hull, [x - len / 2, rim, z], [wide * 0.9, B * 0.022], {
-    color: p.hazard,
-    dark: p.stripe,
-    turn: Math.PI / 2,
   });
 }
 
-// A bay cover's top (`at` its middle, `size` its [along, across]): raised
-// panels and a dark bay or two, some with a vent or a hatch, a faded hazard
-// band at one end on a few.
+// A bay cover's top (`at` its middle, `size` its [along, across]): one
+// raised plate inset on it (kept whole by the bake, as the fittings are),
+// and on some a hatch or a faded hazard band at one end.
 function coverTop(kit, hull, at, [len, wide], B, fit) {
   const p = paintOf(kit);
-  const banded = fit() < 0.45;
+  const roll = fit();
   const end = fit() < 0.5 ? -1 : 1;
-  const band = banded ? len * 0.1 : 0;
-  panels(
-    kit,
+  const band = roll < 0.35 ? len * 0.12 : 0;
+  kit.box(
     hull,
-    [at[0] - (end * band) / 2, at[1], at[2]],
-    [(len - band) * 0.94, wide * 0.88],
-    { colors: { plate: p.plates, bay: p.bay }, lift: 0.04, random: fit }
-  );
-  if (banded) {
+    p.lid,
+    [at[0] - (end * band) / 2, at[1] + B * 0.006, at[2]],
+    [(len - band) * 0.86, B * 0.012, wide * 0.7]
+  ).whole = true;
+  if (band) {
     hazardBand(
       kit,
       hull,
@@ -315,34 +353,27 @@ function coverTop(kit, hull, at, [len, wide], B, fit) {
       [wide * 0.86, band * 0.7],
       { color: p.hazard, dark: p.stripe, turn: Math.PI / 2 }
     );
-  }
-  const roll = fit();
-  const spot = [at[0] + (fit() - 0.5) * len * 0.5, at[1] + B * 0.008, at[2]];
-  if (roll < 0.35) {
-    vent(kit, hull, spot, [B * 0.07, B * 0.11], { color: p.pipe, dark: p.bay });
-  } else if (roll < 0.65) {
-    hatch(kit, hull, spot, [B * 0.1, B * 0.1], {
-      color: p.plates[1],
+  } else if (roll > 0.7) {
+    hatch(kit, hull, [at[0], at[1] + B * 0.012, at[2]], [B * 0.12, B * 0.12], {
+      color: p.pipe,
       lid: p.lid,
     });
   }
 }
 
-// The small things on a freighter's decks, bridge and engine block: pipe
-// runs along the spine and the deck edges, a trim of worn steel along each
-// edge, the bow's deck broken into panels with hatches, vents, a winch and
-// broken antennas, the bridge's tiers fitted out under the lamp, vents and a
-// hazard band on the engine block.
+// The things on a freighter's decks, few and big enough to read from the
+// game camera: pipe runs along the spine turning out onto the bow, and
+// along the deck's edges (broken off where the hull is torn), blisters off
+// its sides, a pipe from the bridge to the engines, hatches, a winch and
+// broken antennas on the bow, the bridge's tiers fitted out under the lamp,
+// vents and a hazard band on the engine block.
 function fittings(kit, hull, L, B, fit, gap) {
   const p = paintOf(kit);
   const deck = B * 0.02;
-  const r = B * 0.011;
-  const pipe = { color: p.pipe, collar: p.collar, flange: L * 0.05 };
+  const r = B * 0.02;
+  const pipe = { color: p.pipe, collar: p.collar, flange: L * 0.12 };
   [-1, 1].forEach((side) => {
-    // along the spine, turning out onto the bow deck, and along the deck's
-    // edge, with its worn trim: each broken off where the hull is torn
     const spine = spans(-0.31 * L, 0.21 * L, gap);
-    const edge = spans(-0.3 * L, 0.2 * L, gap);
     spine.forEach(([x0, x1], k) =>
       pipeRun(
         kit,
@@ -352,8 +383,8 @@ function fittings(kit, hull, L, B, fit, gap) {
           [x1, deck + r, side * B * 0.075],
           ...(k === spine.length - 1
             ? [
-                [0.25 * L, deck + r, side * B * 0.16],
-                [0.34 * L, deck + r, side * B * 0.16],
+                [0.25 * L, deck + r, side * B * 0.17],
+                [0.34 * L, deck + r, side * B * 0.17],
               ]
             : []),
         ],
@@ -361,32 +392,25 @@ function fittings(kit, hull, L, B, fit, gap) {
         pipe
       )
     );
-    edge.forEach(([x0, x1], k) => {
+    const edge = spans(-0.3 * L, 0.2 * L, gap);
+    edge.forEach(([x0, x1], k) =>
       pipeRun(
         kit,
         hull,
         [
-          [x0, deck + r, side * B * 0.432],
-          [x1, deck + r, side * B * 0.432],
+          [x0, deck + r * 0.7, side * B * 0.435],
+          [x1, deck + r * 0.7, side * B * 0.435],
           ...(k === edge.length - 1
-            ? [[0.235 * L, deck + r, side * B * 0.37]]
+            ? [[0.235 * L, deck + r * 0.7, side * B * 0.37]]
             : []),
         ],
-        r * 0.8,
+        r * 0.7,
         pipe
-      );
-    });
-    spans(-0.5 * L, 0.42 * L, gap).forEach(([x0, x1]) =>
-      kit.box(
-        hull,
-        p.trim,
-        [(x0 + x1) / 2, deck + B * 0.005, side * B * 0.458],
-        [x1 - x0, B * 0.012, B * 0.014]
       )
     );
     // blisters off the hull's side (tanks, sponsons, a boat deck), so its
     // edge is never one straight line
-    for (let x = -0.32 * L; x < 0.18 * L; x += L * (0.05 + fit() * 0.05)) {
+    for (let x = -0.32 * L; x < 0.18 * L; x += L * (0.06 + fit() * 0.06)) {
       if (fit() < 0.35) continue;
       const out = B * (0.03 + fit() * 0.04);
       const high = B * (0.04 + fit() * 0.05);
@@ -398,10 +422,9 @@ function fittings(kit, hull, L, B, fit, gap) {
           deck - high / 2 + B * 0.01,
           side * (B * 0.465 + out / 2 - B * 0.01),
         ],
-        [L * (0.015 + fit() * 0.035), high, out]
-      );
+        [L * (0.02 + fit() * 0.035), high, out]
+      ).whole = true;
     }
-    // the stern deck: a pipe from the bridge to the engines, a hatch
     pipeRun(
       kit,
       hull,
@@ -414,16 +437,11 @@ function fittings(kit, hull, L, B, fit, gap) {
       r,
       pipe
     );
-    hatch(kit, hull, [-0.3 * L, deck, side * B * 0.25], [0.03 * L, B * 0.16], {
-      color: p.plates[1],
+    hatch(kit, hull, [0.3 * L, deck, side * B * 0.14], [B * 0.18, B * 0.18], {
+      color: p.bay,
       lid: p.lid,
     });
-    // the bow
-    vent(kit, hull, [0.27 * L, deck, side * B * 0.3], [B * 0.07, B * 0.1], {
-      color: p.pipe,
-      dark: p.bay,
-    });
-    antenna(kit, hull, [0.425 * L, deck, side * B * 0.05], B * 0.16, {
+    antenna(kit, hull, [0.425 * L, deck, side * B * 0.05], B * 0.18, {
       color: p.pipe,
       broken: side > 0,
       random: fit,
@@ -441,10 +459,7 @@ function fittings(kit, hull, L, B, fit, gap) {
       hull,
       [-0.363 * L, B * 0.36, side * B * 0.335],
       [B * 0.08, B * 0.07],
-      {
-        color: p.pipe,
-        dark: p.bay,
-      }
+      { color: p.pipe, dark: p.bay }
     );
     // its upper tier, round the mast
     vent(
@@ -452,21 +467,14 @@ function fittings(kit, hull, L, B, fit, gap) {
       hull,
       [-0.365 * L, B * 0.5, side * B * 0.18],
       [B * 0.06, B * 0.1],
-      {
-        color: p.pipe,
-        dark: p.bay,
-      }
+      { color: p.pipe, dark: p.bay }
     );
     antenna(
       kit,
       hull,
       [-0.4 * L, B * 0.5, side * B * 0.21],
       B * (side > 0 ? 0.16 : 0.24),
-      {
-        color: p.pipe,
-        broken: side < 0,
-        random: fit,
-      }
+      { color: p.pipe, broken: side < 0, random: fit }
     );
     // the engine block's top
     vent(
@@ -474,38 +482,19 @@ function fittings(kit, hull, L, B, fit, gap) {
       hull,
       [-0.52 * L, B * 0.12, side * B * 0.26],
       [B * 0.2, B * 0.14],
-      {
-        color: p.pipe,
-        dark: p.bay,
-      }
+      { color: p.pipe, dark: p.bay }
     );
   });
-  // the bow deck's middle: a band across where the bays end, panels, a
-  // hatch, a winch
-  hazardBand(kit, hull, [0.228 * L, deck, 0], [B * 0.62, B * 0.035], {
+  // a band across the deck where the bays end, a winch on the bow
+  hazardBand(kit, hull, [0.228 * L, deck, 0], [B * 0.62, B * 0.04], {
     color: p.hazard,
     dark: p.stripe,
     turn: Math.PI / 2,
   });
-  panels(kit, hull, [0.305 * L, deck, 0], [0.09 * L, B * 0.42], {
-    colors: { plate: p.plates, bay: p.bay },
-    lift: 0.05,
-    random: fit,
-  });
-  hatch(kit, hull, [0.375 * L, deck, 0], [B * 0.12, B * 0.12], {
-    color: p.plates[1],
+  deckBox(kit, hull, [0.39 * L, deck, 0], [B * 0.1, B * 0.06, B * 0.08], {
+    color: p.plates[0],
     lid: p.lid,
   });
-  deckBox(
-    kit,
-    hull,
-    [0.405 * L, deck, -B * 0.1],
-    [B * 0.08, B * 0.05, B * 0.06],
-    {
-      color: p.plates[0],
-      lid: p.lid,
-    }
-  );
   // the lower tier's front, under the lamp: a vent and a hatch
   vent(kit, hull, [-0.3375 * L, B * 0.36, -B * 0.2], [B * 0.1, B * 0.14], {
     color: p.pipe,
@@ -537,47 +526,39 @@ function fittings(kit, hull, L, B, fit, gap) {
   );
 }
 
-// A Ring module fitted out (ringBand `dress`): worn trim along its edges, a
-// raised plate down its middle (beside the lamp where it has one), now and
-// then a vent, a hatch, a faded hazard band or two containers.
+// A Ring module fitted out (ringBand `dress`): about two in three get one
+// thing — a raised plate down its middle (beside the lamp where it has
+// one), a vent, a hatch, a faded hazard band or two containers.
 function ringModule(kit, fit) {
   const p = paintOf(kit);
   return (own, [along, thick, wide], lit) => {
     const top = thick / 2;
-    [-1, 1].forEach((side) =>
-      kit.box(
-        own,
-        p.trim,
-        [0, top + thick * 0.06, side * wide * 0.45],
-        [along * 0.98, thick * 0.12, wide * 0.05]
-      )
-    );
     const roll = fit();
     const z = lit ? wide * 0.28 : 0;
-    if (roll < 0.55) {
+    if (roll < 0.3) {
       kit.box(
         own,
         p.plates[Math.floor(fit() * 3)],
         [0, top + thick * 0.06, z],
-        [along * 0.8, thick * 0.12, wide * 0.26]
+        [along * 0.8, thick * 0.12, wide * 0.3]
       );
-    } else if (roll < 0.7) {
+    } else if (roll < 0.4) {
       vent(kit, own, [0, top, z], [along * 0.4, wide * 0.22], {
         color: p.pipe,
         dark: p.bay,
       });
-    } else if (roll < 0.82) {
+    } else if (roll < 0.48) {
       hatch(kit, own, [0, top, z], [along * 0.36, wide * 0.24], {
         color: p.plates[1],
         lid: p.lid,
       });
-    } else if (roll < 0.9) {
+    } else if (roll < 0.56) {
       hazardBand(kit, own, [0, top, -z], [wide * 0.6, along * 0.2], {
         color: p.hazard,
         dark: p.stripe,
         turn: Math.PI / 2,
       });
-    } else {
+    } else if (roll < 0.64) {
       [-0.2, 0.2].forEach((dx) =>
         kit.box(
           own,
@@ -591,11 +572,11 @@ function ringModule(kit, fit) {
 }
 
 // A freighter's parts, lights and lane lights, placed in a layer.
-function placed(kit, { hull, lights, lane }, at, turn, shape) {
+function placed(kit, { hull, lights, lane }, at, turn, shape, livery) {
   const h = kit.parts();
   const l = kit.parts();
   const g = kit.parts();
-  freighter(kit, h, l, g, shape, createSeededRandom(shape.length));
+  freighter(kit, h, l, g, shape, createSeededRandom(shape.length), livery);
   hull.push(...kit.moved(h, at, [0.06, turn, 0.04]));
   lights.push(...kit.moved(l, at, [0.06, turn, 0.04]));
   lane.push(...kit.moved(g, at, [0.06, turn, 0.04]));
@@ -620,10 +601,17 @@ export function buildSalvageLanes(THREE, kit) {
     // The farthest freighter and, past it, the Ring: nearer than from the
     // wake, a broad arc.
     layer(3000, 0.75, 2, (parts) => {
-      placed(kit, parts, [-700, 0, -500], 0.4, {
-        length: 2900,
-        beam: 380,
-      });
+      placed(
+        kit,
+        parts,
+        [-700, 0, -500],
+        0.4,
+        {
+          length: 2900,
+          beam: 380,
+        },
+        LIVERY[2]
+      );
       const band = kit.parts();
       const bandLights = kit.parts();
       kit.surface('plating', { tile: 120 * TILE.ring });
@@ -645,17 +633,31 @@ export function buildSalvageLanes(THREE, kit) {
       );
     }),
     layer(1800, 0.5, 1, (parts) =>
-      placed(kit, parts, [450, 0, -150], 0.36, {
-        length: 2100,
-        beam: 280,
-        torn: [0.4, 0.62],
-      })
+      placed(
+        kit,
+        parts,
+        [450, 0, -150],
+        0.36,
+        {
+          length: 2100,
+          beam: 280,
+          torn: [0.4, 0.62],
+        },
+        LIVERY[1]
+      )
     ),
     layer(1000, 0.3, 0, (parts) =>
-      placed(kit, parts, [-420, 0, 330], 0.44, {
-        length: 1400,
-        beam: 190,
-      })
+      placed(
+        kit,
+        parts,
+        [-420, 0, 330],
+        0.44,
+        {
+          length: 1400,
+          beam: 190,
+        },
+        LIVERY[0]
+      )
     ),
   ];
   const running = [0, 1, 2].map((n) => kit.materials.get(`running-${n}`));

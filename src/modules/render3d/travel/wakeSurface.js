@@ -22,10 +22,24 @@ const smoothstep = (a, b, x) => {
 const wrap = (i, n) => ((i % n) + n) % n;
 const mix = (a, b, t) => a + (b - a) * t;
 
+// How many values a slice of a bake computes before it yields (the
+// loader's few milliseconds a frame).
+const SLICE = 8192;
+// A generator run to its end at once: its value.
+function done(steps) {
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+}
+
 // Periodic value noise in 0..1 over (u, v) in [0, 1): `cells`² seeded
-// lattice points, wrapped.
-function lattice(random, cells) {
-  const grid = Float32Array.from({ length: cells * cells }, () => random());
+// lattice points, wrapped; a `yield` every SLICE of them.
+function* latticeSteps(random, cells) {
+  const grid = new Float32Array(cells * cells);
+  for (let i = 0; i < grid.length; i += 1) {
+    grid[i] = random();
+    if (i % SLICE === SLICE - 1) yield;
+  }
   return (u, v) => {
     const x = u * cells;
     const y = v * cells;
@@ -46,10 +60,11 @@ function lattice(random, cells) {
     );
   };
 }
-function fbm(random, cells, octaves) {
-  const layers = Array.from({ length: octaves }, (_, o) =>
-    lattice(random, cells << o)
-  );
+function* fbmSteps(random, cells, octaves) {
+  const layers = [];
+  for (let o = 0; o < octaves; o += 1) {
+    layers.push(yield* latticeSteps(random, cells << o));
+  }
   return (u, v) => {
     let sum = 0;
     let amp = 0.5;
@@ -62,6 +77,7 @@ function fbm(random, cells, octaves) {
     return sum / total;
   };
 }
+const fbm = (random, cells, octaves) => done(fbmSteps(random, cells, octaves));
 
 // Bare surfaces under the paint (sRGB, 0..1).
 const STEEL = [0.3, 0.31, 0.33];
@@ -208,12 +224,12 @@ const toSrgb = (x) =>
 function* finishSteps(
   THREE,
   s,
-  { strength, tile, bare = 1, level = 1, over = false }
+  { strength, tile, bare = 1, level = 1, over = false, finishMap: rough = true }
 ) {
   const { size } = s;
   const color = new Uint8Array(size * size * 4);
   const normal = new Uint8Array(size * size * 4);
-  const finishMap = new Uint8Array(size * size * 4);
+  const finishMap = rough ? new Uint8Array(size * size * 4) : null;
   const at = tile
     ? (x, y) => s.height[wrap(x, size) + wrap(y, size) * size]
     : (x, y) =>
@@ -222,7 +238,7 @@ function* finishSteps(
             Math.max(0, Math.min(size - 1, y)) * size
         ];
   for (let y = 0; y < size; y += 1) {
-    if (y % 32 === 0) yield;
+    if (y % Math.max(1, Math.floor(SLICE / size)) === 0) yield;
     for (let x = 0; x < size; x += 1) {
       const i = x + y * size;
       const p = i * 4;
@@ -255,13 +271,15 @@ function* finishSteps(
       normal[p + 1] = Math.round(255 * (ny * inv * 0.5 + 0.5));
       normal[p + 2] = Math.round(255 * (inv * 0.5 + 0.5));
       normal[p + 3] = 255;
-      // Satin paint; bare steel gleams, rust and dirt do not.
-      const bareRough = mix(0.38, 0.9, s.rust[i]);
-      const rough = mix(bareRough, 0.6, paint) + s.dirt[i] * 0.5;
-      const metal = mix(mix(0.8, 0.2, s.rust[i]), 0.1, paint);
-      finishMap[p + 1] = Math.round(255 * clamp01(rough));
-      finishMap[p + 2] = Math.round(255 * clamp01(metal));
-      finishMap[p + 3] = 255;
+      if (rough) {
+        // Satin paint; bare steel gleams, rust and dirt do not.
+        const bareRough = mix(0.38, 0.9, s.rust[i]);
+        const rough = mix(bareRough, 0.6, paint) + s.dirt[i] * 0.5;
+        const metal = mix(mix(0.8, 0.2, s.rust[i]), 0.1, paint);
+        finishMap[p + 1] = Math.round(255 * clamp01(rough));
+        finishMap[p + 2] = Math.round(255 * clamp01(metal));
+        finishMap[p + 3] = 255;
+      }
     }
   }
   const texture = (data, srgb) => {
@@ -278,15 +296,12 @@ function* finishSteps(
   return {
     map: texture(color, true),
     normalMap: texture(normal, false),
-    finishMap: texture(finishMap, false),
+    finishMap: rough ? texture(finishMap, false) : null,
   };
 }
 // finishSteps at once.
 function finish(THREE, s, options) {
-  const steps = finishSteps(THREE, s, options);
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  return step.value;
+  return done(finishSteps(THREE, s, options));
 }
 
 // The tile split into plates of mixed sizes (texel rectangles).
@@ -320,10 +335,10 @@ function plates(random, size, min, max) {
 // hatch frames' and louvre slats' width; `labels` the share of plates
 // stencilled; each plate up to `mottle` darker than the next; chips start
 // at `chip`, `wear` times as deep from the seams;
-// `patches` wears broad patches through in the worst-worn zones;
+// `zones` scales the wear of the worst-worn zones away from the seams;
 // `scratches` and `runs` (broad dirt) over it all, `runWidth` times as wide;
-// `bare`, `level` and `over` as finishSteps() takes them; `strength` the
-// relief's.
+// `bare`, `level`, `over` and `finishMap` (false: none baked) as
+// finishSteps() takes them; `strength` the relief's.
 export const WAKE_PLATING = Object.freeze({
   plates: [11, 2.6],
   line: 1,
@@ -337,8 +352,9 @@ export const WAKE_PLATING = Object.freeze({
   level: 1,
   strength: 2,
   over: false,
+  finishMap: true,
   mottle: 0,
-  patches: 0,
+  zones: 1,
 });
 
 /**
@@ -359,19 +375,15 @@ export function* bakeWakeHullSteps(
   const s = sheet(size);
   const k = size / 1024;
   const kl = k * look.line;
-  const coarse = fbm(random, 28, 4);
-  yield;
-  const fine = fbm(random, 72, 3);
-  yield;
+  const coarse = yield* fbmSteps(random, 28, 4);
+  const fine = yield* fbmSteps(random, 72, 3);
   // Flaked, not dotted: ragged edges on the chips.
   const chips = (u, v) => coarse(u, v) * 0.62 + fine(u, v) * 0.38;
-  const rustAt = fbm(random, 9, 3);
-  const blotch = fbm(random, 5, 3);
+  const rustAt = yield* fbmSteps(random, 9, 3);
+  const blotch = yield* fbmSteps(random, 5, 3);
   // Where the paint has had a hard life: chips gather there.
-  const worn = fbm(random, 4, 2);
-  yield;
-  const grain = fbm(random, 96, 2);
-  yield;
+  const worn = yield* fbmSteps(random, 4, 2);
+  const grain = yield* fbmSteps(random, 96, 2);
   const list = plates(
     random,
     size,
@@ -449,13 +461,13 @@ export function* bakeWakeHullSteps(
       s.shade[i] = shade;
       const u = x / size;
       const v = y / size;
-      const edge = 1 - smoothstep(1 * k, 14 * k, d);
+      const edge = 1 - smoothstep(1 * kl, 14 * kl, d);
       const zone = smoothstep(0.48, 0.7, worn(u, v));
       chip(
         s,
         i,
         chips(u, v),
-        (edge * (0.07 + zone * 0.15) + zone * 0.07) * look.wear,
+        (edge * (0.07 + zone * 0.15) + zone * 0.07 * look.zones) * look.wear,
         rustAt(u, v),
         look.chip
       );
@@ -512,23 +524,11 @@ export function* bakeWakeHullSteps(
     );
   }
   for (let i = 0; i < size * size; i += 1) {
-    if (i % (size * 64) === 0) yield;
+    if (i % Math.min(size * 64, SLICE) === 0) yield;
     const u = (i % size) / size;
     const v = Math.floor(i / size) / size;
     s.shade[i] *= (0.76 + blotch(u, v) * 0.3) * (0.95 + grain(u, v) * 0.1);
     s.height[i] += (grain(u, v) - 0.5) * 0.05;
-    // broad patches worn through where the paint had its hardest life
-    if (look.patches) {
-      const zone = smoothstep(0.5, 0.72, worn(u, v));
-      chip(
-        s,
-        i,
-        chips(u, v),
-        zone * look.patches,
-        rustAt(u, v) + 0.15,
-        look.chip
-      );
-    }
   }
   yield;
   return yield* finishSteps(THREE, s, {
@@ -537,6 +537,7 @@ export function* bakeWakeHullSteps(
     bare: look.bare,
     level: look.level,
     over: look.over,
+    finishMap: look.finishMap,
   });
 }
 

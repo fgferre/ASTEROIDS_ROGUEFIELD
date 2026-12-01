@@ -6,7 +6,10 @@ import {
   setWakeLight,
 } from '../../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../../src/modules/render3d/travel/wakeRig.js';
-import { bakeWakeHullSteps } from '../../../../src/modules/render3d/travel/wakeSurface.js';
+import {
+  bakeWakeCargo,
+  bakeWakeHullSteps,
+} from '../../../../src/modules/render3d/travel/wakeSurface.js';
 import THREE from '../../../../src/modules/render3d/three.js';
 
 describe('the Wake', () => {
@@ -66,7 +69,7 @@ describe('the Wake', () => {
     );
   });
 
-  it('bakes its plating in slices, the same maps for the same seed (the loading screen)', () => {
+  it('bakes its plating in slices, the same maps for the same seed (the loading screen), its plating and containers byte for byte as before the places shared the bake', () => {
     const bake = () => {
       const steps = bakeWakeHullSteps(THREE, 7, 128);
       let slices = 0;
@@ -87,6 +90,14 @@ describe('the Wake', () => {
     );
     expect(hash.digest('hex')).toBe(
       'f2dfdf118850536efedc286fc9512468370417a0ee61e1312ae660d18d6092fc'
+    );
+    const cargo = bakeWakeCargo(THREE, 7, 128);
+    const crates = createHash('sha256');
+    ['map', 'normalMap', 'finishMap'].forEach((name) =>
+      crates.update(cargo[name].image.data)
+    );
+    expect(crates.digest('hex')).toBe(
+      'ede837c0b24620fe1d6ad3017167e1b6a29e152a6be20b4c8a55a86a13d117c2'
     );
     expect(first.slices).toBeGreaterThan(10);
     ['map', 'normalMap', 'finishMap'].forEach((name) => {

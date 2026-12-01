@@ -305,10 +305,13 @@ export function crystal(THREE, length, radius, sides = 6, foot = 0.25) {
 // from `random`: pass a dressing stream of the set's own, so adding them
 // leaves the order of the set's main stream (kit.random) as it was.
 
-// Parts made in a fitting's own frame, then moved to `at`, turned `turn`.
+// Parts made in a fitting's own frame, then moved to `at`, turned `turn`,
+// kept whole by the bake (lighting.js sculpt `whole`: a fitting is too small
+// for a shadow edge across it to show; cutting it only costs corners).
 function fitted(kit, parts, at, turn, make) {
   const own = kit.parts();
   make(own);
+  own.forEach((part) => (part.whole = true));
   parts.push(...kit.moved(own, at, [0, turn, 0]));
   return parts;
 }
@@ -405,6 +408,7 @@ export function vent(kit, parts, at, [w, d], options) {
  */
 export function pipeRun(kit, parts, points, radius, options) {
   const { color, collar = color, flange = 0 } = options;
+  const own = kit.parts();
   for (let i = 0; i + 1 < points.length; i += 1) {
     const [a, b] = [points[i], points[i + 1]];
     const dx = b[0] - a[0];
@@ -414,13 +418,13 @@ export function pipeRun(kit, parts, points, radius, options) {
     const length = Math.hypot(flat, dy);
     const turn = [0, -Math.atan2(dz, dx), Math.atan2(dy, flat)];
     const middle = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-    kit.box(parts, color, middle, [length, radius * 2, radius * 2], turn);
+    kit.box(own, color, middle, [length, radius * 2, radius * 2], turn);
     if (flange > 0) {
       const count = Math.floor(length / flange);
       for (let k = 1; k <= count; k += 1) {
         const s = k / (count + 1);
         kit.box(
-          parts,
+          own,
           collar,
           [a[0] + dx * s, a[1] + dy * s, a[2] + dz * s],
           [radius * 0.9, radius * 2.7, radius * 2.7],
@@ -428,8 +432,10 @@ export function pipeRun(kit, parts, points, radius, options) {
         );
       }
     }
-    if (i > 0) kit.box(parts, collar, a, radius * 3.2, turn);
+    if (i > 0) kit.box(own, collar, a, radius * 3.2, turn);
   }
+  own.forEach((part) => (part.whole = true));
+  parts.push(...own);
   return parts;
 }
 
@@ -496,7 +502,8 @@ export function cargoFrame(kit, parts, at, options) {
  * A torn-open stretch `length` (along x) × `width` (across z), `depth`
  * deep: the hull's ribs every `step` across it, standing from its floor to
  * its deck, some snapped short on one side; stringers along it, broken off;
- * the plating's torn edges at either end, bent in.
+ * the plating's torn edges at either end, bent in. `bar` the ribs' width,
+ * a share of `step`.
  */
 export function ribCage(kit, parts, at, [length, width, depth], options) {
   const {
@@ -504,10 +511,11 @@ export function ribCage(kit, parts, at, [length, width, depth], options) {
     floor,
     edge = color,
     step,
+    bar: share = 0.18,
     turn = 0,
     random = kit.random,
   } = options;
-  const bar = step * 0.18;
+  const bar = step * share;
   return fitted(kit, parts, at, turn, (own) => {
     kit.box(own, floor, [0, -depth, 0], [length, bar * 0.6, width * 0.9]);
     const count = Math.max(2, Math.round(length / step));

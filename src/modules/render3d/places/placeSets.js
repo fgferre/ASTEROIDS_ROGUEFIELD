@@ -23,6 +23,7 @@ import { releaseSceneSky, takeSceneSky } from '../hullModel.js';
 import { ownStream } from '../prepare.js';
 import { travelLeg } from '../travelScene.js';
 import { createPlaceKit } from './kit.js';
+import { setSurfaceRelief } from './surfaces.js';
 import { PLACE_SETS } from './index.js';
 
 const placeOf = (sector) => sectorById(sector)?.look?.backdrop ?? null;
@@ -162,6 +163,9 @@ export class PlaceSets {
     // The sets being made (id → its job), and who makes them in the
     // background (Renderer3D's prepare.js; none: `need` makes one at once).
     this.making = new Map();
+    // The sets being made whose plain geometry is done (make): what `need`
+    // shows at once while their bake goes on.
+    this.plain = new Map();
     this.preparer = null;
   }
 
@@ -189,15 +193,21 @@ export class PlaceSets {
 
   /**
    * Set `id` ready now, made at once if it was not (a held frame, under the
-   * transition that needs it); null for no such place.
+   * transition that needs it); null for no such place. With a preparer only
+   * its plain geometry is made at once: its bake goes on in the background
+   * and eases its light on (kit.settle), never one long frame.
    */
   need(id) {
     if (!PLACE_SETS[id]) return null;
     if (!this.built.has(id)) {
       if (!this.making.has(id)) this.start(id);
       const job = this.making.get(id);
-      if (this.preparer) this.preparer.finish(job);
-      else this.ready(job.seeded(() => drain(job.spec.build())));
+      if (this.preparer) {
+        while (!this.plain.has(id) && !this.preparer.slice(job, 4));
+        if (!this.built.has(id)) this.show(this.plain.get(id));
+        // its bake next: it shows
+        this.preparer.first([job]);
+      } else this.ready(job.seeded(() => drain(job.spec.build())));
     }
     return this.built.get(id);
   }
@@ -300,9 +310,13 @@ export class PlaceSets {
     }
   }
 
-  /** The quality preset's `placeDetail`: a set's finer parts, built on first use. */
+  /**
+   * The quality preset's `placeDetail`: a set's finer parts, built on first
+   * use, and the relief of its surface (surfaces.js).
+   */
   setDetail(on) {
     this.detail = on;
+    setSurfaceRelief(on);
     this.list.forEach((set) => this.showDetail(set));
   }
 
@@ -316,7 +330,8 @@ export class PlaceSets {
 
   /**
    * Set `id` as a generator (prepare.js): built with its merges held back,
-   * then merged a part a step, added to the scene hidden; `ready` lists it.
+   * merged plain a part a step and added to the scene hidden (from there
+   * `need` may show it), then baked a part a step; `ready` lists it.
    */
   *make(id) {
     const { build, hazeDepth, under, seed } = PLACE_SETS[id];
@@ -328,7 +343,7 @@ export class PlaceSets {
     kit.defer();
     const set = { id, ...build(this.THREE, kit) };
     yield;
-    yield* kit.settle();
+    yield* kit.plain();
     set.materials = [...kit.materials.values()];
     takeSceneSky(this.scene, set.materials);
     set.object = new this.THREE.Group();
@@ -339,11 +354,21 @@ export class PlaceSets {
     });
     set.object.visible = false;
     this.object.add(set.object);
+    this.plain.set(id, set);
+    yield;
+    yield* kit.settle();
     return set;
   }
 
   ready(set) {
     this.making.delete(set.id);
+    this.plain.delete(set.id);
+    if (this.built.has(set.id)) this.apply();
+    else this.show(set);
+  }
+
+  // `set` listed and shown where wanted (ready, or plain at once: need).
+  show(set) {
     this.built.set(set.id, set);
     this.list.push(set);
     this.showDetail(set);
@@ -359,7 +384,8 @@ export class PlaceSets {
     const job = this.making.get(id);
     this.making.delete(id);
     if (job) this.preparer?.drop(job);
-    const set = this.built.get(id) ?? job?.thing;
+    const set = this.built.get(id) ?? this.plain.get(id) ?? job?.thing;
+    this.plain.delete(id);
     if (!set) return;
     this.built.delete(id);
     const at = this.list.indexOf(set);

@@ -162,6 +162,28 @@ describe('place sets built on demand', () => {
     Object.entries(added).forEach(([id, keys]) => expect(keys, id).toEqual([]));
   });
 
+  it('shows a set needed at once plain, and lays its baked light on in the background', () => {
+    const { places, frames } = rendererWithPlaces();
+    const set = places.need('salvage-lanes');
+    const matte = () => {
+      let found = null;
+      set.object.traverse((o) => {
+        if (!found && o.isMesh && o.material.userData.placeKind === 'matte') {
+          found = o;
+        }
+      });
+      return found;
+    };
+    const shade = () => new Set(matte().geometry.getAttribute('aShade').array);
+    expect(places.built.get('salvage-lanes')).toBe(set);
+    expect(places.making.has('salvage-lanes')).toBe(true);
+    expect([...shade()].sort((a, b) => a - b)).toEqual([0, 255]);
+    frames(200000);
+    expect(places.making.has('salvage-lanes')).toBe(false);
+    expect(places.list.filter((s) => s === set)).toHaveLength(1);
+    expect(shade().size).toBeGreaterThan(10);
+  });
+
   it('wants the launch, its journey, the run, the next sector and the ending', () => {
     expect(placesWanted({ offered: 'debris-wake' })).toEqual(['debris-wake']);
     // a journey has both its ends

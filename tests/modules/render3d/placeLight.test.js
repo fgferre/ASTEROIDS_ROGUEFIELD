@@ -181,8 +181,10 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
     const bake = (surface) => {
       const kit = createPlaceKit(THREE, new THREE.Color(), {});
       kit.defer();
-      if (surface) kit.surface('plating', { tile: 50 });
       const hull = kit.parts();
+      // put before the set chose its surface: it keeps its plain paint
+      kit.box(hull, grey, [150, 3, 150], [10, 6, 10]);
+      if (surface) kit.surface('plating', { tile: 50 });
       kit.box(hull, grey, [0, -1, 0], [400, 2, 400], [0, 0.5, 0]);
       kit.box(hull, grey, [0, 30, 0], [20, 60, 20]);
       const layer = new THREE.Group();
@@ -215,6 +217,14 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
       ]);
     }
     expect(offsets.length).toBeGreaterThan(12);
+    let early = 0;
+    for (let i = 0; i < position.count; i += 1) {
+      if (position.getY(i) > 5.9 && Math.abs(position.getX(i) - 150) < 6) {
+        expect(surface.getX(i)).toBe(-1e4);
+        early += 1;
+      }
+    }
+    expect(early).toBeGreaterThan(0);
     offsets.forEach(([u, v]) => {
       expect(u).toBeCloseTo(offsets[0][0], 4);
       expect(v).toBeCloseTo(offsets[0][1], 4);
@@ -224,9 +234,21 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
     expect(uniforms.uSurfaceMap.value.image.width).toBe(256);
     const plain = bake(false);
     const shader = patched(plain.kit, 'matte', 'standard');
-    expect(shader.uniforms.uSurface.value.toArray()).toEqual([0, 0]);
-    expect(shader.fragmentShader).toContain('if (uSurface.x > 0.5)');
-    expect(shader.fragmentShader).toContain('if (uSurface.y > 0.0)');
+    expect(shader.uniforms.uSurface.value.toArray()).toEqual([0, 0, 0]);
+    expect(shader.fragmentShader).toContain(
+      'if (uSurface.x > 0.5 && vSurface.x > -1e3)'
+    );
+    expect(shader.fragmentShader).toContain(
+      'if (uSurface.y > 0.0 && vSurface.x > -1e3)'
+    );
+    // and a lamp's pool capped on what it was capped on before surfaces:
+    // the paint, which is three's material.diffuseColor (no metalness in it)
+    const cap = shader.fragmentShader.match(/vec3 placeCap = ([^;]*);/)[1];
+    const peak = shader.fragmentShader.match(/vec3 placePeak = ([^;]*);/)[1];
+    expect(cap).toBe(peak.replace('material.diffuseColor', 'placePaint'));
+    expect(shader.fragmentShader).toContain(
+      'vec3 placePaint = diffuseColor.rgb;'
+    );
   });
 
   it("patches every place program from three's own chunks, and fails loudly where one is missing", () => {
