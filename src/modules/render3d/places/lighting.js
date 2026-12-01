@@ -88,24 +88,10 @@ export function placed({ geometry, matrix, color }) {
   return { geometry: copy, color, flat: !copy.userData.smooth };
 }
 
-// `value` as a half float's bits (rounded toward zero; no NaN here).
-const halfView = new DataView(new ArrayBuffer(4));
-export function half(value) {
-  halfView.setFloat32(0, value);
-  const bits = halfView.getUint32(0);
-  const sign = (bits >>> 16) & 0x8000;
-  const exponent = ((bits >>> 23) & 0xff) - 112;
-  const mantissa = (bits >>> 13) & 0x3ff;
-  if (exponent <= 0) return sign;
-  if (exponent >= 31) return sign | 0x7bff;
-  return sign | (exponent << 10) | mantissa;
-}
-
 /**
- * `lights` (lightLayers') as a half-float texture the matte reads (a place
- * is a few thousand units across: half floats keep it to a unit or two), a
- * row each
- * (their `row`): [at, reach], [aim or a line's half, cone or 2], [tint,
+ * `lights` (lightLayers') as a float texture the matte reads (a place is a
+ * few thousand units across: half floats would move a far pool a unit or
+ * more off its bake), a row each (their `row`): [at, reach], [aim or a line's half, cone or 2], [tint,
  * channel + where its pool peaks, as a fraction of its reach]; and in a
  * fourth column, row `f` for frame `f` of `frames`, how far that frame has
  * turned off its baked star (turnFrames fills it as the frames move).
@@ -136,11 +122,11 @@ export function lightTable(THREE, lights, frames = 0) {
     );
   });
   const texture = new THREE.DataTexture(
-    Uint16Array.from(values, half),
+    values,
     4,
     rows,
     THREE.RGBAFormat,
-    THREE.HalfFloatType
+    THREE.FloatType
   );
   texture.needsUpdate = true;
   return texture;
@@ -177,7 +163,7 @@ export function turnFrames(frames, table, now) {
       frame.since === null
         ? 0
         : Math.min(1, (now - frame.since) / (SCULPT.live * 1000));
-    const turned = half(
+    const turned = Math.fround(
       Math.max(live, Math.min(1, Math.max(0, (1 - facing) / SCULPT.turned)))
     );
     const at = (f * 4 + 3) * 4;

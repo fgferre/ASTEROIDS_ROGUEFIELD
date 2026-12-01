@@ -59,13 +59,15 @@
 //    star as the key, seen from it, moves away; a frame its set moves inside
 //    its layer (the Crucible's arcs, the Warden's disc, the Gate's lock)
 //    takes the star live from its first move, for good, so it never pulses
-//    (lighting.js SCULPT `turned`, `live`).
+//    (lighting.js SCULPT `turned`, `live`). Live, a frame loses only its cast
+//    shadows and lit edges: the key's strength and the shade stay its
+//    baked neighbours'.
 //  - limits: one light per triangle (the bake cuts faces where two meet, the
 //    stronger wins); up to `LAMP.channels` glow materials may own lights per
 //    set, up to 254 frames; every part is taken as convex for its own
 //    shadow; meshes are taken as placed at their parent's origin; a mesh made
-//    at once (not deferred: a set's `detail()`) takes no light and keeps the
-//    key as at rest.
+//    at once (not deferred: a set's `detail()`, the Crucible's slip) takes
+//    no light and no cast shadow.
 
 import { field } from '../../../core/field.js';
 import { createSeededRandom } from '../asteroidMesh.js';
@@ -196,14 +198,15 @@ if (aLightIndex > 0.5) {
   vLightTint = texelFetch(uLights, ivec2(2, placeRow), 0);
 }
 // How far its frame has turned off its baked star (lighting.js
-// turnFrames): the baked shadows, the key's boost and the lit edges go.
+// turnFrames): what depends on the star's baked direction goes (its cast
+// shadow, the lit edges); its strength, the ambient and the shadow-side sink
+// stay, so a live part keeps its baked neighbour's tone.
 float placeTurned = 0.0;
 int placeFrame = int(aShade.w * 255.0 + 0.5);
 if (placeFrame > 0) {
   placeTurned = texelFetch(uLights, ivec2(3, placeFrame - 1), 0).x;
 }
-vShade = vec4(mix(aShade.x, 1.0, placeTurned), aShade.yz,
-  mix(${f(SCULPT.keyGain)}, 1.0, placeTurned));
+vShade = vec4(mix(aShade.x, 1.0, placeTurned), aShade.yz, 0.0);
 vEdgeA = vec4(aEdge, aPanel.x * placeSize);
 vEdgeB = vec4(aEdgeLit.xyz * (1.0 - placeTurned), aPanel.y * placeSize);`;
 const MATTE_FRAGMENT_HEAD = `
@@ -217,7 +220,7 @@ varying vec4 vEdgeB;`;
 // The key (directional light 0: renderSetup adds it first and the shadowed
 // light sorts first) reaches a fragment as far as the bake says.
 const MATTE_KEY = `getDirectionalLightInfo( directionalLight, directLight );
-		directLight.color *= UNROLLED_LOOP_INDEX == 0 ? vShade.x * vShade.w : 1.0;`;
+		directLight.color *= UNROLLED_LOOP_INDEX == 0 ? vShade.x * ${f(SCULPT.keyGain)} : 1.0;`;
 const MATTE_LIGHT = `
 #if NUM_DIR_LIGHTS > 0
 float placeKey = saturate(dot(geometryNormal, directionalLights[0].direction))
