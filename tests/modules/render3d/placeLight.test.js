@@ -1,7 +1,8 @@
-import { DataUtils, ShaderLib } from 'three';
+import { ShaderLib } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   blocked,
+  lightTable,
   occluderOf,
 } from '../../../src/modules/render3d/places/lighting.js';
 import { createPlaceKit } from '../../../src/modules/render3d/places/kit.js';
@@ -69,6 +70,23 @@ function patched(kit, kind, lib) {
 }
 
 describe('how a place set takes light (places/kit.js recipe)', () => {
+  it('keeps a far lamp where the bake put it (a float table, not half floats)', () => {
+    const lamp = {
+      at: [3001.3, -42.7, -2999.9],
+      reach: 140,
+      aim: [0, -1, 0],
+      cone: -0.35,
+      half: null,
+      tint: [1, 0.5, 0.2],
+      channel: 2,
+      lift: 35,
+      standoff: Infinity,
+    };
+    const { data } = lightTable(THREE, [lamp]).image;
+    lamp.at.forEach((c, k) => expect(data[k]).toBeCloseTo(c, 3));
+    expect(Math.floor(data[11])).toBe(2);
+  });
+
   it('blocks a segment that crosses a part, not one leaving from inside it', () => {
     const kit = createPlaceKit(THREE, new THREE.Color(), {});
     const box = occluderOf(
@@ -115,7 +133,7 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
     const turnAt = (uniforms, ms) => {
       vi.spyOn(performance, 'now').mockReturnValue(ms);
       const table = uniforms.uLights.value;
-      return DataUtils.fromHalfFloat(table.image.data[3 * 4]);
+      return table.image.data[3 * 4];
     };
 
     function settled() {
@@ -164,7 +182,7 @@ describe('how a place set takes light (places/kit.js recipe)', () => {
     const matte = patched(kit, 'matte', 'standard');
     expect(matte.vertexShader).toContain('flat varying vec4 vLightTint');
     expect(matte.vertexShader).toContain('texelFetch(uLights, ivec2(3,');
-    expect(matte.fragmentShader).toContain('vShade.x * vShade.w');
+    expect(matte.fragmentShader).toContain('vShade.x * 1.5000');
     expect(matte.fragmentShader).toContain('placeLamp');
     expect(matte.fragmentShader).toContain('placeHue * ');
     expect(patched(kit, 'gem', 'standard').fragmentShader).toContain(
