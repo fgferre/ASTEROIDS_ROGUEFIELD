@@ -17,6 +17,19 @@ const GATE = { at: [520, 330], radius: 300 };
 // the shaft and guides `flare` times brighter, the turn done by `turned`
 // of the wake and the flare starting at `from`.
 const OPEN = { turn: Math.PI / 8, flare: 2.6, turned: 0.7, from: 0.25 };
+// The light on the metal (kit.js header, "how a set takes light"): the rim
+// lamps are floods turned out over the approach (`out` of the way from down
+// to level), so each lays a pool on the rim's outer half and past its edge
+// onto the plates at its foot, the inner half left to the cyan lip; the
+// deepest shaft ring lights the shaft's wall above it, fading up to the lip.
+const LIGHT = {
+  out: 0.8,
+  lamp: { reach: 440, lift: 70, strength: 0.8, cone: 0.26 },
+  shaft: { reach: 220, lift: 0, strength: 3, strip: true },
+};
+// The plates sink darker away from the gate, so the eye rests on it: their
+// full tone within `from` of its centre, `low` of it past `to`.
+const DIM = { from: 450, to: 1200, low: 0.25 };
 
 export function buildPrimeGate(THREE, kit) {
   const { tone, random } = kit;
@@ -39,8 +52,15 @@ export function buildPrimeGate(THREE, kit) {
   const guide = tone('#9fe8ff', 0.6);
 
   const [cw, cz] = WALL.cell;
-  const nearGate = (x, z) =>
-    Math.hypot(x - GATE.at[0], z - GATE.at[1]) < GATE.radius * 1.55;
+  const fromGate = (x, z) => Math.hypot(x - GATE.at[0], z - GATE.at[1]);
+  const nearGate = (x, z) => fromGate(x, z) < GATE.radius * 1.55;
+  const dim = (x, z) => {
+    const k = Math.min(
+      1,
+      Math.max(0, (fromGate(x, z) - DIM.from) / (DIM.to - DIM.from))
+    );
+    return 1 - (1 - DIM.low) * k * k * (3 - 2 * k);
+  };
   for (let x = WALL.x[0]; x < WALL.x[1]; x += cw) {
     for (let z = WALL.z[0] + 60; z < WALL.z[1]; z += cz) {
       const cx = x + cw / 2;
@@ -50,7 +70,11 @@ export function buildPrimeGate(THREE, kit) {
       const h = deep ? 10 : 18 + random() * 22;
       kit.box(
         wall,
-        deep ? recess : plates[Math.floor(random() * plates.length)],
+        deep
+          ? recess
+          : plates[Math.floor(random() * plates.length)]
+              .clone()
+              .multiplyScalar(dim(cx, cz0)),
         [cx, h / 2 - (deep ? 14 : 0), cz0],
         [cw - 12, h, cz - 12]
       );
@@ -119,22 +143,27 @@ export function buildPrimeGate(THREE, kit) {
       tangent
     );
     // Rings of light down the shaft, brighter the deeper: lit from inside.
-    [-50, -120, -190].forEach((y, d) =>
-      kit.box(
+    [-50, -120, -190].forEach((y, d) => {
+      const ring = kit.box(
         open,
         shaft.clone().multiplyScalar(0.35 + d * 0.3),
         at(1.0, y),
         [len * r, 4, 8],
         tangent
-      )
-    );
+      );
+      if (d === 2) kit.light(ring, LIGHT.shaft);
+    });
     const corner = (i / sides) * Math.PI * 2;
     lightPoint(
       kit,
       frameLit,
       lamp,
       [gx + Math.cos(corner) * r * 1.42, 128, gz + Math.sin(corner) * r * 1.42],
-      12
+      12,
+      {
+        ...LIGHT.lamp,
+        aim: [Math.cos(corner) * LIGHT.out, -1, Math.sin(corner) * LIGHT.out],
+      }
     );
     if (i % 2 === 0) {
       kit.box(frame, rib, at(1.75, 30), [r * 0.62, 50, 60], [0, -a, 0]);
@@ -174,13 +203,15 @@ export function buildPrimeGate(THREE, kit) {
     );
   }
 
-  // The frame turns about the gate's centre.
+  // The frame turns about the gate's centre. Its parts keep their place on
+  // the wall (the light is baked from where the parts are, kit.js header),
+  // and two groups carry the turn about the centre.
   const lock = new THREE.Group();
   lock.position.set(gx, 0, gz);
-  lock.add(
-    kit.mesh(kit.moved(frame, [-gx, 0, -gz])),
-    kit.mesh(kit.moved(frameLit, [-gx, 0, -gz]), 'glow')
-  );
+  const pivot = new THREE.Group();
+  pivot.position.set(-gx, 0, -gz);
+  pivot.add(kit.mesh(frame), kit.mesh(frameLit, 'glow'));
+  lock.add(pivot);
   const object = new THREE.Group();
   object.add(
     kit.mesh(wall),
