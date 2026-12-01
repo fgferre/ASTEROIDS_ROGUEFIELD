@@ -1,158 +1,143 @@
 // src/modules/render3d/story/storyRocks.js
 //
-// The Field's edge in the story scene (storyScene.js): rocks adrift on the
-// dust sea ahead of the Wake, round the signal. Three faceted stones cut
-// from the game's own rock (asteroidMesh.js), one instanced draw each, all
-// on one material, laid out by a seeded draw, and a few big ones nearer the
-// Wake. The Wake's rig lights them as it lights the hull; in their own
-// shader (hazeRocks) the side turned from the low star takes the sky's
-// violet and the far ones melt into the horizon's colour.
+// The Field's edge in the story scene (storyScene.js): the game's own
+// asteroids (enemies/rocks.js: its shapes, its views, its stone material and
+// surface maps), drawn instanced in the story's scene (rockInstances.js) and
+// lit by the Wake's rig. The near ones are the game's iron kind: in this
+// light (the low star behind the eye, a pale key ahead, the dust sea's
+// violet below, no sky to reflect) a plain rock takes the star and the key
+// on both sides and reads flat, while the iron's sheen gives a warm lit
+// side, a dark body and violet under it. Two planes: a few near rocks big
+// enough to show their craters, and far groups low on the horizon, hazed.
+// They tumble slowly, on the story's own clock.
 
-import { createAsteroidGeometry, createSeededRandom } from '../asteroidMesh.js';
-import { STORY_SKY } from './storySky.js';
+import { createSeededRandom } from '../asteroidMesh.js';
+import { RockInstances } from '../rockInstances.js';
 
-// proposta 18/11: how many, where (a box ahead of the Wake, world units
-// about it: x from..to, z half-width, y about the sea's top), how big.
-// 01/12: the stones' seeds and each one's share of the field; `near`: the
-// big ones nearer the Wake ([x, y, z, size], placed clear of the signal and
-// the hull in every shot); `shade`: how much of the sky's violet the side
-// away from the star takes; `haze`: the horizon's colour reaches 63% this
-// far from the eye (world units).
+// 01/12: placed as seen from `eye` (the deck the signal and Ring shots look
+// out from, world units about the Wake): `az` degrees to starboard of the
+// bow, `el` degrees above level, `d` away. `near`: [az, el, d, radius,
+// shape seed], the game's iron kind, its finish (`nearFinish`: roughness,
+// metalness) a little duller: the game's own reads wet at this size. Placed
+// by hand: the Ring shot's in its lower right corner, leaving the frame, the
+// signal shot's at its left, clear of the signal, its streak, the hull and
+// the Ring's ends in every shot (the reactors shot sees them beside or
+// behind the stern). `far`: groups of `count` round
+// [az, el] (`spread` degrees about it) below the signal's streak and away
+// from the Ring's broken ends, `d` away, radii in `size`, their colour
+// lifted violet toward the horizon's haze by `haze` ([colour, gain] × the
+// game's rock: at a few pixels a rock's colour is its haze). `tumble`:
+// radians a second.
 export const FIELD_ROCKS = {
-  count: 90,
-  x: [9000, 40000],
-  z: 14000,
-  y: [-2100, 200],
-  size: [50, 420],
-  color: '#3a3136',
-  stones: [3.7, 11.2, 27.9],
-  share: [0.5, 0.3],
+  eye: [-420, 700, -40],
   near: [
-    [7000, -100, 4200, 430],
-    [6000, 200, -3000, 300],
-    [8500, -1300, -5200, 560],
-    [14000, -500, 9000, 520],
+    [43, -12.5, 8000, 470, 5],
+    [30, -7.5, 15000, 420, 1],
+    [22, -9, 12000, 380, 4],
+    [-22, -4, 6500, 250, 2],
   ],
-  shade: 0.5,
-  haze: 60000,
+  nearKind: 'iron',
+  nearFinish: [0.6, 0.4],
+  far: {
+    groups: [
+      { at: [-24, -3.6], count: 7 },
+      { at: [6, -3.4], count: 6 },
+      { at: [24, -3.2], count: 7 },
+    ],
+    spread: [3, 0.5],
+    d: [32000, 40000],
+    size: [160, 360],
+    haze: ['#b8a0ff', 2],
+  },
+  tumble: [0.02, 0.07],
 };
 
-// A stone of `seed`, faceted: each face its own normal.
-function stone(THREE, seed) {
-  const round = createAsteroidGeometry(THREE, seed, { detail: 2 });
-  const geometry = round.toNonIndexed();
-  round.dispose();
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 /**
- * The rocks: the first stone's InstancedMesh, the others its children, on
- * one material (one program).
+ * The rocks of the game's `rockViews` laid in a group of their own: `group`
+ * goes into the story's scene; `turn(seconds)` tumbles them that far on.
  */
-export function buildFieldRocks(THREE) {
+export function buildFieldRocks(THREE, rockViews) {
+  const { rocks: world, rockFamilies } = rockViews;
+  const group = new THREE.Group();
+  const shapes = world.meshes.stone
+    .slice(0, world.fixed)
+    .map((mesh) => mesh.geometry);
+  const rocks = new RockInstances(THREE, group, shapes, {
+    stone: rockFamilies.stone,
+  });
+  // Far outside the rig's shadow: a shadow pass of their own is draws for
+  // nothing.
+  rocks.meshes.stone.forEach((mesh) => {
+    mesh.castShadow = false;
+  });
   const random = createSeededRandom(1811.7);
-  const pick = createSeededRandom(412.3);
-  const { count, x, z, y, size, stones, share, near } = FIELD_ROCKS;
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const e = new THREE.Euler();
-  const at = new THREE.Vector3();
-  const s = new THREE.Vector3();
-  // Each rock's stone and matrix: the field's draw in its old order, so
-  // every rock keeps its place, then the near ones.
-  const laid = stones.map(() => []);
-  const kind = () => {
-    const u = pick();
-    if (u < share[0]) return 0;
-    return u < share[0] + share[1] ? 1 : 2;
+  const between = ([a, b]) => a + (b - a) * random();
+  const eye = new THREE.Vector3(...FIELD_ROCKS.eye);
+  const toward = (az, el, d) => {
+    const a = THREE.MathUtils.degToRad(az);
+    const e = THREE.MathUtils.degToRad(el);
+    return new THREE.Vector3(
+      Math.cos(e) * Math.cos(a),
+      Math.sin(e),
+      Math.cos(e) * Math.sin(a)
+    )
+      .multiplyScalar(d)
+      .add(eye);
   };
-  for (let i = 0; i < count; i += 1) {
-    at.set(
-      x[0] + (x[1] - x[0]) * random(),
-      y[0] + (y[1] - y[0]) * random(),
-      (random() * 2 - 1) * z
-    );
-    const r = size[0] + (size[1] - size[0]) * random() ** 2;
-    s.set(r * (0.8 + 0.5 * random()), r * (0.7 + 0.4 * random()), r);
-    q.setFromEuler(e.set(random() * 6.3, random() * 6.3, random() * 6.3));
-    laid[kind()].push(m.compose(at, q, s).clone());
-  }
-  near.forEach(([nx, ny, nz, r], i) => {
-    s.set(r * (0.9 + 0.3 * pick()), r * (0.65 + 0.2 * pick()), r);
-    q.setFromEuler(e.set(pick() * 6.3, pick() * 6.3, pick() * 6.3));
-    laid[i % stones.length].push(m.compose(at.set(nx, ny, nz), q, s).clone());
-  });
-  const material = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(FIELD_ROCKS.color),
-    roughness: 0.92,
-    metalness: 0.05,
-  });
-  const meshes = stones.map((seed, k) => {
-    const mesh = new THREE.InstancedMesh(
-      stone(THREE, seed),
-      material,
-      laid[k].length
-    );
-    laid[k].forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    mesh.frustumCulled = false;
-    return mesh;
-  });
-  const rocks = meshes[0];
-  rocks.add(...meshes.slice(1));
-  return rocks;
-}
-
-/**
- * The sky's light on the rocks, in their shader after `lightRocks` (the
- * signal's tint, storySignal.js), on its uniforms' update: the side away
- * from the star takes the sky's violet, and the far ones melt into the
- * horizon's colour, warm toward the star as the sky is.
- */
-export function hazeRocks(THREE, rocks) {
-  const sun = new THREE.Vector3(...STORY_SKY.sun).normalize();
-  const uniforms = {
-    rockSun: { value: new THREE.Vector3() },
-    rockShade: {
-      value: new THREE.Color(STORY_SKY.high).multiplyScalar(FIELD_ROCKS.shade),
-    },
-    rockHorizon: { value: new THREE.Color(STORY_SKY.horizon) },
-    rockWarm: { value: new THREE.Color(STORY_SKY.warm) },
+  const laid = [];
+  const lay = (at, r, seed, variant, tint = null) => {
+    const view = rockViews.createRock();
+    view.seed = seed;
+    rockViews.bindRock(view, { id: `story-rock-${laid.length}`, variant });
+    if (tint) view.rock.base.multiply(tint);
+    const { object } = view;
+    object.position.copy(at);
+    // round as the game draws them: a stretched rock read as a box
+    object.scale.setScalar(r);
+    object.rotation.set(random() * 6.3, random() * 6.3, random() * 6.3);
+    laid.push({
+      view,
+      rest: object.quaternion.clone(),
+      axis: new THREE.Vector3(
+        random() - 0.5,
+        random() - 0.5,
+        random() - 0.5
+      ).normalize(),
+      rate: between(FIELD_ROCKS.tumble) * (random() < 0.5 ? -1 : 1),
+    });
   };
-  const signal = rocks.onBeforeRender;
-  const update = function (renderer, scene, camera, ...rest) {
-    signal.call(rocks, renderer, scene, camera, ...rest);
-    uniforms.rockSun.value
-      .copy(sun)
-      .transformDirection(camera.matrixWorldInverse);
-  };
-  rocks.traverse((mesh) => {
-    mesh.onBeforeRender = update;
+  FIELD_ROCKS.near.forEach(([az, el, d, r, seed]) => {
+    lay(toward(az, el, d), r, seed, FIELD_ROCKS.nearKind);
+    laid.at(-1).view.rock.surface.splice(0, 2, ...FIELD_ROCKS.nearFinish);
   });
-  const { material } = rocks;
-  const tint = material.onBeforeCompile;
-  material.onBeforeCompile = (shader, renderer) => {
-    tint(shader, renderer);
-    Object.assign(shader.uniforms, uniforms);
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        'void main() {',
-        'uniform vec3 rockSun;\nuniform vec3 rockShade;\nuniform vec3 rockHorizon;\nuniform vec3 rockWarm;\nvoid main() {'
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * rockShade
-          * (0.5 - 0.5 * dot(normal, rockSun));`
-      )
-      .replace(
-        '#include <fog_fragment>',
-        `#include <fog_fragment>
-        vec3 rockLook = normalize(-vViewPosition);
-        vec3 rockSky = mix(rockHorizon, rockWarm,
-          pow(max(dot(rockLook, rockSun), 0.0), 6.0));
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, rockSky,
-          1.0 - exp(-length(vViewPosition) / ${FIELD_ROCKS.haze.toFixed(1)}));`
+  const far = FIELD_ROCKS.far;
+  const haze = new THREE.Color(far.haze[0]).multiplyScalar(far.haze[1]);
+  far.groups.forEach(({ at: [az, el], count }) => {
+    for (let n = 0; n < count; n += 1) {
+      const a = random() * Math.PI * 2;
+      const u = random();
+      const at = toward(
+        az + Math.cos(a) * u * far.spread[0],
+        el + Math.sin(a) * u * far.spread[1],
+        between(far.d)
       );
+      const r = far.size[0] + (far.size[1] - far.size[0]) * random() ** 2;
+      lay(at, r, Math.floor(random() * 100000), 'common', haze);
+    }
+  });
+  const spin = new THREE.Quaternion();
+  const turn = (seconds) => {
+    rocks.begin();
+    laid.forEach(({ view, rest, axis, rate }) => {
+      const { object } = view;
+      object.quaternion
+        .copy(rest)
+        .multiply(spin.setFromAxisAngle(axis, rate * seconds));
+      object.updateMatrixWorld();
+      rocks.push(view);
+    });
+    rocks.end();
   };
+  turn(0);
+  return { group, turn };
 }

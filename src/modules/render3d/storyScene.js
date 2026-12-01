@@ -14,14 +14,9 @@ import { STORY_MS, STORY_SHOT_MS, easeInOut } from '../../core/cinematics.js';
 import { STORY_SKY, SUN_LENS, buildStorySky } from './story/storySky.js';
 import { buildWakeSteps, setWakeLight } from './travel/wake.js';
 import { drain } from '../../core/seededMathRandom.js';
-import { buildFieldRocks, hazeRocks } from './story/storyRocks.js';
+import { buildFieldRocks } from './story/storyRocks.js';
 import { Lens } from './story/lens.js';
-import {
-  SIGNAL,
-  buildSignal,
-  lightRocks,
-  playSignal,
-} from './story/storySignal.js';
+import { SIGNAL, buildSignal, playSignal } from './story/storySignal.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
 import { sceneClock } from '../../core/sceneClock.js';
@@ -209,12 +204,12 @@ export class StoryScene {
     this.star = buildSignal(THREE);
     this.signal = this.star.group;
     scene.add(this.signal);
-    this.rocks = buildFieldRocks(THREE);
-    lightRocks(THREE, this.rocks, this.star);
-    hazeRocks(THREE, this.rocks);
-    scene.add(this.rocks);
-    // What hides the signal's glare: the Wake and the rocks, both still.
-    this.blockers = Lens.blockersOf(THREE, [this.wake.group, this.rocks]);
+    // The game's own asteroids (story/storyRocks.js).
+    this.rocks = buildFieldRocks(THREE, this.t.rockViews);
+    scene.add(this.rocks.group);
+    // What hides the signal's glare: the Wake and the rocks (they only
+    // turn about their centres).
+    this.blockers = Lens.blockersOf(THREE, [this.wake.group, this.rocks.group]);
     // The low star's own lens, in the first shot only (hidden till then:
     // the ending draws this scene without frame()).
     this.sunLens = new Lens(THREE, SUN_LENS.pieces);
@@ -367,6 +362,7 @@ export class StoryScene {
     ring.material.opacity = 1;
     ring.material.transparent = false;
     this.hazeRing();
+    this.rocks.turn((t * STORY_MS) / 1000);
     playSignal(this.star, time, camera, this.blockers);
     if (shot.id === 'wake') {
       this.sunAt

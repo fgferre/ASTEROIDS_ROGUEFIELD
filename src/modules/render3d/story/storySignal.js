@@ -20,10 +20,6 @@ export const SIGNAL = {
   between: 2400,
   turn: 0.21,
   period: 1.4,
-  // The rocks it reaches (world units) and the tint on their side facing
-  // it at the pulse's peak.
-  reach: 5000,
-  glow: 0.6,
 };
 
 /** The pulse (0..1): 1 on each whole period, when its sound plays. */
@@ -111,44 +107,7 @@ export function buildSignal(THREE) {
   const lens = new Lens(THREE);
   group.add(core, cross, between, lens.group);
   const point = group.position.clone();
-  return { group, core, cross, between, lens, point, glow: { value: 0 } };
-}
-
-/**
- * The rocks near the star catch a little of it on the side facing it: a
- * tint added in their shader (no light), none while the star is hidden
- * (the ending reuses the rocks: endingHome.js).
- */
-export function lightRocks(THREE, rocks, star) {
-  const at = new THREE.Vector3(...SIGNAL.at);
-  const where = { value: new THREE.Vector3() };
-  const glow = { value: 0 };
-  const tint = { value: new THREE.Color(SIGNAL.color) };
-  rocks.onBeforeRender = (renderer, scene, camera) => {
-    where.value.copy(at).applyMatrix4(camera.matrixWorldInverse);
-    glow.value = star.group.visible ? star.glow.value : 0;
-  };
-  rocks.material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, {
-      starWhere: where,
-      starGlow: glow,
-      starTint: tint,
-    });
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        'void main() {',
-        'uniform vec3 starWhere;\nuniform float starGlow;\nuniform vec3 starTint;\nvoid main() {'
-      )
-      .replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        vec3 toStar = starWhere + vViewPosition;
-        float starFar = length(toStar);
-        float starNear = max(1.0 - starFar / ${SIGNAL.reach.toFixed(1)}, 0.0);
-        totalEmissiveRadiance += starTint * starGlow * starNear * starNear
-          * max(dot(normal, toStar / starFar), 0.0);`
-      );
-  };
+  return { group, core, cross, between, lens, point };
 }
 
 /**
@@ -165,7 +124,6 @@ export function playSignal(star, time, camera, blockers) {
   const b = twinkle(time, 2.3);
   star.between.scale.setScalar(SIGNAL.between * (0.6 + 0.4 * pulse) * b);
   star.between.material.opacity = (0.4 + 0.6 * pulse) * b * 0.8;
-  star.glow.value = SIGNAL.glow * (0.5 + 0.5 * pulse);
   camera.updateMatrixWorld();
   star.lens.place(camera, star.point, (0.45 + 0.55 * pulse) * a, blockers);
 }
