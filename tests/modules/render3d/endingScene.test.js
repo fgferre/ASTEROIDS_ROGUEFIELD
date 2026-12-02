@@ -98,6 +98,8 @@ function kit() {
     },
     composer: { readBuffer: {} },
     backdrop: {
+      // as the real one holds it (in dev a name it lacks throws)
+      THREE,
       ring,
       places,
       structures,

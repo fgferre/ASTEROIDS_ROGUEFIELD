@@ -306,6 +306,30 @@ describe('prepare: a piece of the world made ready in the background', () => {
     expect(order.slice(-2)).toEqual(['lights', 'draw']);
   });
 
+  it("leaves no variant's lights set up for the next frame", () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    const scene = new THREE.Scene();
+    const { preparer, setVariant } = preparerOn(gl, scene);
+    // the shadow pass keys its depth programs on the lights last set up,
+    // before the frame sets its own: a variant's would link a twin
+    let on = 'current';
+    let lights = 'current';
+    setVariant.mockImplementation((variant) => {
+      on = variant && variant !== VARIANTS.at(-1) ? 'other' : 'current';
+    });
+    const compile = gl.compile.getMockImplementation();
+    gl.compile.mockImplementation((...args) => {
+      lights = on;
+      compile(...args);
+    });
+    const job = preparer.prepare(spec(scene));
+    while (job.phase !== 'ready') {
+      preparer.step(0);
+      expect(lights).toBe('current');
+    }
+  });
+
   it('builds a dropped job no further', () => {
     const time = clock();
     const { gl } = rendererDouble(time);

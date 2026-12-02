@@ -21,7 +21,9 @@
 // upload (a hidden draw of a few meshes into a tiny target), ready.
 
 import RandomService from '../../core/RandomService.js';
+import { IS_DEV } from '../../core/env.js';
 import { createSeeded } from '../../core/seededMathRandom.js';
+import { publishPrepareStep } from '../../utils/PerformanceMonitor.js';
 
 // proposta 30/11: the work a frame may take (ms), and the frame that gets
 // none (its own draw took this long already: a fight wants the time more
@@ -115,7 +117,8 @@ export class Preparer {
    * default, `variants(maps)` the program variants the presets switch
    * between ({ shadows, surfaceMaps }, the current last; `maps` false:
    * the current surface maps in each), `setVariant(variant)` puts one on
-   * (null: the current back).
+   * (null: the current back), `canvas` the one its dev reading is published
+   * on (publishPrepareStep: none in the tests).
    */
   constructor({
     THREE,
@@ -125,6 +128,7 @@ export class Preparer {
     camera,
     variants,
     setVariant,
+    canvas,
   }) {
     this.THREE = THREE;
     this.renderer = renderer;
@@ -133,6 +137,7 @@ export class Preparer {
     this.camera = camera;
     this.variants = variants;
     this.setVariant = setVariant;
+    this.canvas = canvas;
     this.jobs = [];
     this.tiny = null;
     this.eye = null;
@@ -267,9 +272,19 @@ export class Preparer {
     while (job.phase !== 'ready') {
       const phase = job.phase;
       const work = () => this[phase](job, until, now);
+      const from = IS_DEV ? performance.now() : 0;
       const done = job.seeded(() =>
         job.spec.stage ? job.spec.stage(work) : work()
       );
+      // dev: what a real machine's long frame spent here (npm run sonda)
+      if (IS_DEV && this.canvas) {
+        publishPrepareStep(this.canvas, {
+          ms: performance.now() - from,
+          job: job.id,
+          phase,
+          held: now,
+        });
+      }
       if (done) {
         job.phase = PHASES[PHASES.indexOf(phase) + 1];
         job.at = 0;
@@ -335,6 +350,11 @@ export class Preparer {
         } else renderer.compile(only(chunk), job.camera, job.scene);
       } finally {
         this.setVariant(null);
+        // the frames' shadow pass keys its depth programs on the lights
+        // last set up (before the frame sets its own up): a variant's must
+        // not outlive its compile, or the next frame links a caster's depth
+        // program again, keyed on no shadow-casting light
+        if (variant !== variants.at(-1)) this.setUp(job, job.camera);
         renderer.setRenderTarget(null);
       }
       if (!now && performance.now() >= until) return false;
@@ -360,6 +380,16 @@ export class Preparer {
     job.at += chunk.length;
     if (chunk.length) this.drawHidden(job, chunk);
     return job.at >= meshes.length;
+  }
+
+  /**
+   * The lights of `job`'s scene set up as they are now, seen by `camera`:
+   * the shadow pass keys its depth programs on the lights the scene's last
+   * render or compile set up, and a compile in a variant that is not the
+   * current one leaves them set up its way.
+   */
+  setUp(job, camera) {
+    this.renderer.compile(only([]), camera, job.scene);
   }
 
   /**
@@ -406,12 +436,10 @@ export class Preparer {
     }
     try {
       renderer.setRenderTarget(this.tiny);
-      // The shadow pass keys its depth programs on the lights the scene's
-      // last render or compile set up, and the compile phase ends on a
-      // variant that is not the current one: set up as the scene is now, or
-      // a caster's depth program is built for lights no frame draws with
-      // (a Warden's linked again at its entrance).
-      renderer.compile(only([]), eye, job.scene);
+      // set up as the scene is now (setUp), or a caster's depth program is
+      // built for lights no frame draws with (a Warden's linked again at its
+      // entrance)
+      this.setUp(job, eye);
       renderer.render(job.scene, eye);
     } finally {
       for (let i = saved.length - 3; i >= 0; i -= 3) {

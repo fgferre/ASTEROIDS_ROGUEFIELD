@@ -16,10 +16,12 @@
  * such, the rest go on):
  *  carregamento  navigation to the opening's "Press any key" being ready.
  *  menu          10 s on the menu after the gate: frame interval (mean,
- *                worst), the renderer's info on the menu's stage.
+ *                worst), the renderer's info on the menu's stage, the
+ *                preparer's longest step.
  *  partida       Enter through the gate, pilot and Quick Launch into a run,
  *                then 20 s of it: worst frame, long tasks, the game
- *                renderer's info, JS heap, sim/draw per frame.
+ *                renderer's info, JS heap, sim/draw per frame, the
+ *                preparer's longest step.
  *  horda         mite, drone and tether at N = 1, 30, 100, 300
  *                (?content=enemies/<id>&count=N, ship not shooting so the N stay alive): calls, triangles,
  *                sim and draw per frame, 5 s each after a 3 s settle.
@@ -58,7 +60,10 @@
  * none of it): the frame interval, worst frame and the 'simulation' and
  * 'render' phases from the game's PerformanceMonitor (window.performanceMonitor
  * in dev, src/app.js); renderer info from the canvas's data-renderer-info
- * (publishRendererInfo in src/utils/PerformanceMonitor.js); long tasks from a
+ * (publishRendererInfo in src/utils/PerformanceMonitor.js); the preparer's
+ * longest step, its job and phase ('preparador'), from the canvas's
+ * data-prepare-worst (publishPrepareStep, the same file: a held one, finished
+ * at once under a transition, is marked so); long tasks from a
  * PerformanceObserver and heap from performance.memory, both the browser's.
  *
  * Meaningful only on a real GPU (the owner's Mac, a phone): every time —
@@ -250,12 +255,15 @@ async function openPage(browser, { journey = false } = {}) {
 }
 
 // Starts a sample: the monitor's counters and the long tasks from zero, the
-// canvas's renderer info cleared so the one read at the end is fresh.
+// canvas's renderer info and the preparer's longest step cleared so the ones
+// read at the end are the sample's.
 function startSample(page, canvasId) {
   return page.evaluate((id) => {
     window.performanceMonitor.reset();
     window.__sonda.longTasks.length = 0;
-    delete document.getElementById(id).dataset.rendererInfo;
+    const { dataset } = document.getElementById(id);
+    delete dataset.rendererInfo;
+    delete dataset.prepareWorst;
   }, canvasId);
 }
 
@@ -272,7 +280,8 @@ async function readSample(page, canvasId) {
     const monitor = window.performanceMonitor;
     const elapsed = performance.now() - monitor.sessionStartTime;
     const phases = monitor.getPhaseReport();
-    const info = document.getElementById(id).dataset.rendererInfo;
+    const { rendererInfo: info, prepareWorst } =
+      document.getElementById(id).dataset;
     const longTasks = window.__sonda.longTasks;
     return {
       frames: monitor.totalFrames,
@@ -293,6 +302,8 @@ async function readSample(page, canvasId) {
         : null,
       enemies: monitor.metrics.enemies,
       renderer: info ? JSON.parse(info) : null,
+      // none: the preparer had nothing to do
+      prepareWorst: prepareWorst ? JSON.parse(prepareWorst) : null,
     };
   }, canvasId);
 }
@@ -631,6 +642,7 @@ function table(results) {
     ['programas', (r) => count(r.renderer?.programs)],
     ['heap MB', (r) => ms(r.heapMB)],
     ['inimigos', (r) => count(r.enemies)],
+    ['preparador (pior passo)', (r) => prepareStep(r.prepareWorst)],
   ];
   const rows = results.map((r) => {
     if (r.failed) return [r.stage, `FALHOU: ${r.failed}`];
@@ -641,6 +653,15 @@ function table(results) {
     columns.map(([name]) => name),
     rows
   );
+}
+
+// The preparer's longest step: 'ms job/phase', '(segurado)' when finished at
+// once under a held frame; '-' when it had nothing to do.
+function prepareStep(step) {
+  if (step === undefined) return '';
+  if (step === null) return '-';
+  const held = step.held ? ' (segurado)' : '';
+  return `${ms(step.ms)} ${step.job}/${step.phase}${held}`;
 }
 
 function grid(header, rows) {

@@ -468,6 +468,22 @@ describe('Renderer3D stages on one canvas', () => {
     expect(stage.leave).toHaveBeenCalledTimes(1);
   });
 
+  it("hands the world back from the menu's stage as a cinematic starts, before the scene poses what it borrows", () => {
+    const { renderer, t } = onScreen();
+    const ring = { follow: 0.5 };
+    const stage = stageOf(t);
+    stage.enter = () => (ring.follow = 0);
+    stage.leave = () => (ring.follow = 0.5);
+    renderer.renderStage(stage, 0);
+    // the story borrows the Ring the moment it starts (storyScene.js borrow)
+    expect(renderer.startCinematic(() => null, 1, true, 'story')).toBe(true);
+    ring.follow = 0;
+    // the game's first frame: the stage left already, nothing undone
+    renderer.enterStage(null);
+    expect(t.onStage).toBeNull();
+    expect(ring.follow).toBe(0);
+  });
+
   it("puts out a run's damage flash and boss border when a stage comes on", () => {
     const { renderer, t } = onScreen();
     // a run left in the middle of both: nothing drives them on a stage

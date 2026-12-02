@@ -66,6 +66,23 @@ export function publishRendererInfo(canvas, renderer) {
   });
 }
 
+const prepareWorst = new WeakMap();
+
+/**
+ * Dev only: the preparer's (render3d/prepare.js) longest single step since
+ * the canvas's `data-prepare-worst` was last read (the reader deletes it),
+ * as JSON { ms, job, phase, held } (`held`: finished at once under a held
+ * frame, not in a frame's budget), for `npm run sonda` to say what a long
+ * frame on a real machine spent in it.
+ */
+export function publishPrepareStep(canvas, step) {
+  if (!IS_DEV) return;
+  const shown = canvas.dataset.prepareWorst !== undefined;
+  if (shown && step.ms <= prepareWorst.get(canvas)) return;
+  prepareWorst.set(canvas, step.ms);
+  canvas.dataset.prepareWorst = JSON.stringify(step);
+}
+
 /** True when the URL asks for the frame-time panel (`?stats=1`). */
 export function statsRequestedByUrl(search) {
   return new URLSearchParams(search).get('stats') === '1';
