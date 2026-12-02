@@ -95,6 +95,23 @@ describe('FieldBackdrop', () => {
     expect(backdrop.ring.object.visible).toBe(false);
   });
 
+  it("sinks its far fragments in the Ring's haze, the colour each look sets", () => {
+    const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <common>\n#include <fog_vertex>',
+      fragmentShader: '#include <common>\n#include <fog_fragment>',
+    };
+    backdrop.debris.material.onBeforeCompile(shader);
+    expect(shader.vertexShader).toContain('vDebrisHaze =');
+    expect(shader.fragmentShader).toContain('mix(gl_FragColor.rgb, uHaze');
+    backdrop.setLook(look());
+    expect(shader.uniforms.uHaze.value).toBe(
+      backdrop.ring.uniforms.uHaze.value
+    );
+    expect(shader.uniforms.uHaze.value.b).toBeGreaterThan(0.02);
+  });
+
   it("sits in the biome's haze and shows its share of fragments and the intact Ring", () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
     backdrop.setLook(look({ structures: 0.4, debris: 0.25 }));

@@ -19,6 +19,21 @@ const DEBRIS_COUNT = 48;
 // seed's lump at detail 1, 80 faces, enough to read as rock at a few pixels.
 const DEBRIS_SEED = 7;
 const DEBRIS_COLOR = '#16130f';
+// The far fragments sink into the place's haze with depth, as far mountains
+// pale behind dust (Felipe, 1/12: "quanto mais longe mais névoa"): their lit
+// colour goes toward the Ring's haze by 1 - exp(-length / this), the length
+// of the view below the field, as a place's set does (places/kit.js). From
+// the game camera, about a third on the nearest and three fifths on the
+// deepest.
+const DEBRIS_HAZE_DEPTH = 1200;
+const DEBRIS_VERTEX = `
+vec4 debrisWorld = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+float debrisReach = distance(debrisWorld.xyz, cameraPosition);
+float debrisBelow = clamp(-debrisWorld.y
+  / max(cameraPosition.y - debrisWorld.y, 1.0), 0.0, 1.0);
+vDebrisHaze = 1.0 - exp(-debrisReach * debrisBelow / ${DEBRIS_HAZE_DEPTH.toFixed(1)});`;
+const DEBRIS_SURFACE = `
+gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, vDebrisHaze);`;
 const STRUCTURE_COLOR = '#07050f';
 const STRUCTURE_EDGE = '#8070ff';
 const STRUCTURE_EDGE_ALPHA = 0.35;
@@ -120,6 +135,49 @@ function debrisShape(THREE) {
   return geometry;
 }
 
+// `source` with its one `target` followed by `by`: a target that is not
+// there (three's chunks changed) is an error, never a shader left unhazed.
+function after(source, target, by) {
+  if (!source.includes(target)) {
+    throw new Error(`debris shader: no "${target}" to patch`);
+  }
+  return source.replace(target, `${target}${by}`);
+}
+
+// The far fragments' material, in the haze `uHaze` (the Ring's, one colour
+// object every look updates in place, held here, never copied).
+function debrisMaterial(THREE, uHaze) {
+  const material = new THREE.MeshStandardMaterial({
+    color: colorOf(THREE, DEBRIS_COLOR),
+    roughness: 1,
+    metalness: 0,
+    flatShading: true,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uHaze = uHaze;
+    shader.vertexShader = after(
+      after(
+        shader.vertexShader,
+        '#include <common>',
+        '\nvarying float vDebrisHaze;'
+      ),
+      '#include <fog_vertex>',
+      DEBRIS_VERTEX
+    );
+    shader.fragmentShader = after(
+      after(
+        shader.fragmentShader,
+        '#include <common>',
+        '\nuniform vec3 uHaze;\nvarying float vDebrisHaze;'
+      ),
+      '#include <fog_fragment>',
+      DEBRIS_SURFACE
+    );
+  };
+  material.customProgramCacheKey = () => 'field-debris';
+  return material;
+}
+
 export class FieldBackdrop {
   /**
    * `places: false` takes no place sets yet (addPlaces): the world the
@@ -146,15 +204,10 @@ export class FieldBackdrop {
     this.wake = 0;
 
     // Far fragments drifting well below the field, dark and barely lit;
-    // the biome's `debris` share decides how many show.
+    // the biome's `debris` share decides how many show, sunk in its haze.
     this.debris = new THREE.InstancedMesh(
       debrisShape(THREE),
-      new THREE.MeshStandardMaterial({
-        color: colorOf(THREE, DEBRIS_COLOR),
-        roughness: 1,
-        metalness: 0,
-        flatShading: true,
-      }),
+      debrisMaterial(THREE, this.ring.uniforms.uHaze),
       DEBRIS_COUNT
     );
     // Never culled: they grow in and out with each place and drift, and three
