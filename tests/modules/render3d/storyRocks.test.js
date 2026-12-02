@@ -15,17 +15,29 @@ const rockViews = () =>
   });
 
 describe('the story rocks', () => {
-  it("lays the game's own rocks, on its stone material, in every plane", () => {
+  it("lays the game's own rocks, on its stone shader, in every plane", () => {
     const views = rockViews();
     const { group } = buildFieldRocks(THREE, views);
     const meshes = group.children.filter((o) => o.isInstancedMesh);
-    expect(new Set(meshes.map((m) => m.material))).toEqual(
-      new Set([views.rockFamilies.stone])
-    );
+    const { stone } = views.rockFamilies;
+    expect(new Set(meshes.map((m) => m.material)).size).toBe(1);
+    const own = meshes[0].material;
+    expect(own.onBeforeCompile).toBe(stone.onBeforeCompile);
+    expect(own.userData).toBe(stone.userData);
+    expect(own.defines).toEqual(stone.defines);
     const laid = meshes.reduce((sum, m) => sum + m.count, 0);
     const far = FIELD_ROCKS.far.groups.reduce((sum, g) => sum + g.count, 0);
     expect(laid).toBe(FIELD_ROCKS.near.length + far);
     expect(views.rocks.meshes.stone.every((m) => m.count === 0)).toBe(true);
+  });
+
+  it('keeps their surface maps when the preset turns them off', () => {
+    const views = rockViews();
+    views.setSurfaceMaps(false);
+    const { group } = buildFieldRocks(THREE, views);
+    const { defines } = group.children[0].material;
+    expect('ROCK_NORMAL' in defines && 'ROCK_SURFACE' in defines).toBe(true);
+    expect('ROCK_NORMAL' in views.rockFamilies.stone.defines).toBe(false);
   });
 
   it('leaves out of the ending the rocks it names, tumbles the rest, and lays them all again', () => {

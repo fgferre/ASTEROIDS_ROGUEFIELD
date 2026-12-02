@@ -69,7 +69,7 @@ export function buildFieldRocks(THREE, rockViews) {
     .slice(0, world.fixed)
     .map((mesh) => mesh.geometry);
   const rocks = new RockInstances(THREE, group, shapes, {
-    stone: rockFamilies.stone,
+    stone: keptMaps(THREE, rockFamilies.stone),
   });
   // Far outside the rig's shadow: a shadow pass of their own is draws for
   // nothing.
@@ -148,4 +148,19 @@ export function buildFieldRocks(THREE, rockViews) {
   };
   turn(0);
   return { group, turn };
+}
+
+// The game's stone with its surface maps on every preset, as the Wake and
+// the Ring keep theirs: on the lowest the shared stone drops them and two
+// dozen rocks in a cinematic became smooth wet lumps. Its shader, uniforms
+// and maps are the stone's own (one program on the presets with maps).
+function keptMaps(THREE, stone) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true });
+  Object.assign(material.defines, stone.defines, {
+    ROCK_NORMAL: '',
+    ROCK_SURFACE: '',
+  });
+  material.userData = stone.userData;
+  material.onBeforeCompile = stone.onBeforeCompile;
+  return material;
 }
