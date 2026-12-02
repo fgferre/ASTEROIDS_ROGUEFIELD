@@ -66,6 +66,7 @@ export function createShipEngine(sfx) {
   let shotPending = false;
   let make = null; // () => a new model on the decoded files, once decoded
   let story = null; // the story's engines: { port, starboard, ship, clock }
+  let travel = null; // a journey's ship: { engine, clock }
   // The decoded files ({ buffers, level }), kept when the buses go
   // (detach: a failed audio start) for the model the next buses build.
   let decoded = null;
@@ -131,6 +132,7 @@ export function createShipEngine(sfx) {
   /** The buses go (a failed audio start): the model goes, the files stay. */
   function detach() {
     stopStory();
+    stopTravel();
     model?.dispose();
     model = null;
     make = null;
@@ -209,11 +211,20 @@ export function createShipEngine(sfx) {
   /**
    * One frame of the story: its freighter's two engines (`port`, `starboard`,
    * each its light 0..1) and the interceptor (`ship`, its thrust; `shipSpeed`
-   * 0..1), each its own copy of this engine with the game's dynamics. The
-   * scene opens on running engines: they start with no ignition (the launch's
-   * is the story's one).
+   * 0..1; heard from the camera at `shipLevel`, `shipPitch`, `shipPan`:
+   * render3d/engineEar.js), each its own copy of this engine with the game's
+   * dynamics. The scene opens on running engines: they start with no
+   * ignition (the launch's is the story's one).
    */
-  function followStory({ port = 0, starboard = 0, ship = 0, shipSpeed = 0 }) {
+  function followStory({
+    port = 0,
+    starboard = 0,
+    ship = 0,
+    shipSpeed = 0,
+    shipLevel = 1,
+    shipPitch = 1,
+    shipPan = 0,
+  }) {
     if (!make) return;
     const now = sfx.context.currentTime;
     if (!story) story = { port: make(), starboard: make(), ship: null };
@@ -225,6 +236,7 @@ export function createShipEngine(sfx) {
       story.ship.running();
     }
     story.ship?.set({ thrust: ship, speed: shipSpeed });
+    story.ship?.setListener(shipLevel, shipPitch, shipPan);
     if (story.clock === undefined) {
       story.port.running();
       story.starboard.running();
@@ -239,11 +251,40 @@ export function createShipEngine(sfx) {
   /** The story is over: its engines fade and are let go. */
   function stopStory() {
     if (!story) return;
-    [story.port, story.starboard, story.ship].forEach((engine) => {
-      engine?.stop();
-      setTimeout(() => engine?.dispose(), 500);
-    });
+    [story.port, story.starboard, story.ship].forEach(release);
     story = null;
+  }
+
+  /**
+   * One frame of a journey: the ship's engine at `thrust`, heard from the
+   * camera at `level`, `pitch`, `pan` (render3d/engineEar.js). It flies on
+   * from its first frame: no ignition (the journey's own sample is that).
+   */
+  function followTravel({ thrust, level, pitch, pan }) {
+    if (!make) return;
+    const now = sfx.context.currentTime;
+    if (!travel) {
+      travel = { engine: make(), clock: now };
+      travel.engine.set({ thrust });
+      travel.engine.running();
+    }
+    travel.engine.set({ thrust });
+    travel.engine.setListener(level, pitch, pan);
+    travel.engine.update(now - travel.clock);
+    travel.clock = now;
+  }
+
+  /** The journey is over (ended, skipped, torn down): its engine goes. */
+  function stopTravel() {
+    if (!travel) return;
+    release(travel.engine);
+    travel = null;
+  }
+
+  // An engine faded out, then let go once its fade is through.
+  function release(engine) {
+    engine?.stop();
+    setTimeout(() => engine?.dispose(), 500);
   }
 
   /** At rest at once: pause, death, menu, a new run. */
@@ -263,6 +304,8 @@ export function createShipEngine(sfx) {
     flightStep,
     followStory,
     stopStory,
+    followTravel,
+    stopTravel,
     stop,
     /** The player's own shot: the duck and puffs land on the next step. */
     shot() {

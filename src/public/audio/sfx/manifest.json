@@ -391,22 +391,6 @@
       }
     ]
   },
-  "travel-burn": {
-    "files": ["travel-burn/1.mp3"],
-    "gain": -10,
-    "priority": 3,
-    "cap": 1,
-    "gap": 0,
-    "reverb": null,
-    "loopStart": 0.1,
-    "loopEnd": 1.95,
-    "origins": [
-      {
-        "file": "travel-burn/1.mp3",
-        "origin": "AudioLDM cvssp/audioldm-s-full-v2 (CC BY-NC-SA 4.0), seed 2, 50 steps, prompt: Sustained rocket engine burn, continuous clean jet roar, steady and smooth, even volume, cinematic sci-fi game sound effect, clean and bright, no music, no voice; cut to a seamless loop (audition 13/11, pick B)"
-      }
-    ]
-  },
   "travel-charge": {
     "files": ["travel-charge/1.mp3"],
     "gain": -7,

@@ -13,6 +13,8 @@
 // and over the last second the field (its border, the drifting fragments)
 // fades in, so the intro goes on without a cut. The colours cross-fade
 // from the place left (deep space before the first) to the place reached.
+// The ship's engine is heard from the camera every frame ('travel-engine',
+// engineEar.js), gone through a jump's white-out and as the camera rises.
 // Everything is a function of t (0..1): `?cinematic=travel&t=` freezes a
 // frame (core/cinematics.js). Nothing is allocated per frame.
 
@@ -26,6 +28,7 @@ import {
   travelTransmissions,
 } from '../ui/transmissions.js';
 import { createSeededRandom } from './asteroidMesh.js';
+import { EngineEar, jumpShare, riseShare } from './engineEar.js';
 import { fieldX, fieldY, sceneX, sceneZ } from './batches.js';
 import { RING, RING_LOOK } from './ring/ringShape.js';
 import { ShipMotion } from './travel/motion.js';
@@ -335,6 +338,11 @@ class TravelScene {
     };
     this.gate = new THREE.Vector3();
     this.view = new THREE.Vector3();
+    // The engine as the camera hears it, sent each frame ('travel-engine');
+    // `dropEnd`: the t of the cut out of a jump's drop-out shot.
+    this.ear = new EngineEar(THREE);
+    this.heard = { thrust: 0, level: 0, pitch: 1, pan: 0 };
+    this.dropEnd = 1;
     this.lines = [];
     this.planned = false;
     this.rise = FLIGHT.rise;
@@ -480,6 +488,7 @@ class TravelScene {
       1 - (FLIGHT.riseSeconds * 1000) / durationMs
     );
     this.planned = false;
+    this.ear.reset();
     // The place left's set: where it stands in the world, as the place
     // reached's stands on the spawn (its set's own pose).
     this.map.point(this.fromFrame.position, this.leftPos);
@@ -550,9 +559,9 @@ class TravelScene {
       this.motion,
       this.shots,
       this.durationMs,
-      this.rise,
       JUMP.white[2]
     );
+    this.dropEnd = this.shots.cuts.find((cut) => cut > JUMP.at) ?? 1;
     // A frozen capture plays no sound. The score (audio/journeyCue.js) is
     // told the whole plan now, in seconds from now, so its swells arrive on
     // their moments; `duration` runs to the journey's end.
@@ -683,6 +692,7 @@ class TravelScene {
       camera.updateProjectionMatrix();
     }
     this.risen = k;
+    if (this.frozenAt === null) this.hearEngine(camera, t, k);
 
     // The field's border and drifting fragments fade in over the last
     // second; the place's own set already stands ahead.
@@ -783,6 +793,26 @@ class TravelScene {
     if (!left) return;
     left.position.copy(this.leftPos);
     left.quaternion.copy(this.leftQuat);
+  }
+
+  // The engine as the camera hears it this frame (engineEar.js): silent from
+  // the jump's white-out to the cut out of its drop-out, gone as the camera
+  // rises, the Doppler with it.
+  hearEngine(camera, t, k) {
+    const { ear, heard, motion } = this;
+    ear.hear(
+      this.ship,
+      camera,
+      motion.thrust,
+      this.shots.index,
+      sceneClock.now() / 1000
+    );
+    const jump = this.jumps ? jumpShare(t, JUMP.white, this.dropEnd) : 1;
+    heard.thrust = motion.thrust;
+    heard.level = ear.level * jump * riseShare(k);
+    heard.pitch = 2 ** ((ear.semitones * (1 - k)) / 12);
+    heard.pan = ear.pan;
+    this.emit('travel-engine', heard);
   }
 
   /** The ship mirror on its flight pose, engines lit; after its update. */

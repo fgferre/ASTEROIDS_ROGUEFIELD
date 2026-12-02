@@ -20,6 +20,7 @@ import { SIGNAL, buildSignal, playSignal } from './story/storySignal.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
 import { sceneClock } from '../../core/sceneClock.js';
+import { EAR, EngineEar } from './engineEar.js';
 
 // proposta 18/11: the shots, in order: `ms` long, the camera from `from` to
 // `to` ([eye, aim], world units about the Wake: +x its bow, y up, −z port),
@@ -156,6 +157,8 @@ export class StoryScene {
     this.origin = new THREE.Vector3();
     this.shipShown = false;
     this.thrust = 0;
+    // The interceptor's engine as the camera hears it (engineEar.js).
+    this.ear = new EngineEar(THREE);
     // Its scene, empty until built: the warm-up's job (warmUp.js) compiles
     // in its lights.
     this.scene = new THREE.Scene();
@@ -229,6 +232,7 @@ export class StoryScene {
     this.cued = null;
     this.beat = null;
     this.baseFov = null;
+    this.ear.reset();
     this.borrow();
     const { uniforms } = this.t.backdrop.ring;
     this.hazeWas.color.copy(uniforms.uHaze.value);
@@ -379,13 +383,25 @@ export class StoryScene {
     const starboard = failing ? flicker : 1;
     setWakeLight(this.wake.lights.engines[0], port);
     setWakeLight(this.wake.lights.engines[1], starboard);
-    // The engines sound as they show (the game's engine, audio/shipEngine.js).
+    // The engines sound as they show (the game's engine, audio/shipEngine.js),
+    // the interceptor's heard from the camera.
     if (this.frozenAt === null) {
+      const ear = this.ear.hear(
+        this.ship,
+        camera,
+        this.thrust,
+        shot.id,
+        sceneClock.now() / 1000,
+        EAR.storyRef
+      );
       this.emit('story-engines', {
         port,
         starboard,
         ship: this.shipShown ? this.thrust : 0,
         shipSpeed: this.shipSpeed,
+        shipLevel: ear.level,
+        shipPitch: 2 ** (ear.semitones / 12),
+        shipPan: ear.pan,
       });
     }
   }

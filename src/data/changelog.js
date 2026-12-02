@@ -39,6 +39,7 @@ export const NEXT = {
     "In that same last image, the Crucible's arcs around the freighter read as dark, warm structure, where the haze filled them with flat blue.",
     'On the journey between sectors the Ring passes close to the camera, and it wears worn plating now: fine panels up close and larger hull plates a little farther off, where it was plain light-grey boxes.',
     "The menu screens fit the screen: on a screen bigger than a laptop's (Full HD, 1440p, 4K, ultrawide) the title screen, the menu, the Hangar, Settings, Codex & Log and the pilots are drawn larger, in the same proportions as on a laptop, where they used to keep one size and huddle in a corner (on a 4K screen, a small corner of it).", // not confirmed
+    "In the story's launch and on every journey between sectors the ship's engine is the game's own engine now, heard from the camera: loud when the jet is big and close, loudest as the ship passes in front of the camera, with the pitch falling as it goes by, quiet when it coasts, and silent through a jump's white flash. One steady rumble used to play through most of the journey, and the pass in front of the camera had no engine sound.", // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed

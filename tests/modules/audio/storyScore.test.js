@@ -19,7 +19,7 @@ function setup() {
       holdForJourney: (held) => holds.push(held),
     },
     sfxBus: new Proxy(
-      { engine: { followStory() {}, stopStory() {} } },
+      { engine: { followStory() {}, stopStory() {}, stopTravel() {} } },
       { get: (bus, key) => bus[key] ?? (() => {}) }
     ),
     registerEventListener: (name, fn) =>
