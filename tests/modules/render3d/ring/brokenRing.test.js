@@ -209,7 +209,7 @@ describe('BrokenRing', () => {
     expect(shader.uniforms.uWake).toBe(ring.uniforms.uWake);
   });
 
-  it('wears the plating close up only, its maps baked by the first finer level', () => {
+  it('wears the plating in two sizes by distance in Ring units; a plain Ring material never does', () => {
     const compiled = (material) => {
       const shader = {
         uniforms: {},
@@ -221,32 +221,22 @@ describe('BrokenRing', () => {
     };
     const plain = ringMaterial(THREE);
     const ring = new BrokenRing(THREE);
-    // One program for both; the plain one's gate never opens.
+    // One program for both; the plain one's gates never open.
     expect(plain.material.customProgramCacheKey()).toBe(
       ring.material.customProgramCacheKey()
     );
     expect(compiled(plain.material).uniforms.uPlate.value.toArray()).toEqual([
-      -1,
-      0,
-      RING_PLATE.tile,
-      RING_PLATE.relief,
+      -2, -1, -2, -1,
     ]);
     const shader = compiled(ring.material);
     expect(shader.vertexShader).toContain(
-      'smoothstep(uPlate.x, uPlate.y, ringReach)'
+      'ringReach / length(modelMatrix[0].xyz)'
     );
     expect(shader.uniforms.uPlate.value.toArray()).toEqual([
       ...RING_PLATE.near,
-      RING_PLATE.tile,
-      RING_PLATE.relief,
+      ...RING_PLATE.far,
     ]);
-    expect(RING_PLATE.near[1]).toBeLessThan(1300);
-    ring.update(gameplayCamera(POSES.centre));
-    expect(ring.plated).toBe(false);
-    expect(ring.uniforms.uPlateMap.value.image.width).toBe(1);
-    ring.follow = 0;
-    ring.update(closeCamera(ring, 30, RING_LOD.near * 0.5));
-    expect(ring.plated).toBe(true);
+    // Baked as the Ring is made, before any camera comes.
     expect(ring.uniforms.uPlateMap.value.image.width).toBeGreaterThan(1);
   });
 });
