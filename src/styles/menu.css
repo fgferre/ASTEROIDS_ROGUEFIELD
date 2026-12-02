@@ -37,6 +37,22 @@
   text-shadow: var(--text-ink);
 }
 
+/* The menu screens at the window's size: laid out as in the 1440×900 window
+   they were approved in, then scaled whole (--menu-scale, set by
+   ui/viewportScaling.js). Inside them a length that follows the window is a
+   share of the screen (cqw, cqh), never vw or vh, which the zoom would
+   multiply. The scanlines above stay at the window's own pixels. */
+.menu-screen__overlay,
+#settings-screen,
+#credits-screen,
+#changelog-screen,
+#codex-screen,
+#hangar-screen,
+.pilot-screen {
+  zoom: var(--menu-scale, 1);
+  container-type: size;
+}
+
 /* The game's name (step 1 of the menu) */
 .menu-screen__title {
   font-family: var(--font-display);
@@ -87,7 +103,7 @@
 .menu-title-back__tip {
   grid-column: 2;
   margin-top: 3px;
-  font: 600 9px / 1.4 var(--font-ui);
+  font: 600 11px / 1.4 var(--font-ui);
   letter-spacing: 0.14em;
   color: var(--accent);
 }
@@ -134,7 +150,7 @@
 
 .menu-screen__button {
   pointer-events: all;
-  padding: clamp(var(--space-2), 1.6vh, var(--space-4)) var(--space-5);
+  padding: clamp(var(--space-2), 1.6cqh, var(--space-4)) var(--space-5);
   font-size: var(--text-md);
   background: var(--surface-strong);
 }

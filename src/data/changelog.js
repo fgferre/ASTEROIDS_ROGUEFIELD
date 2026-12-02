@@ -38,6 +38,8 @@ export const NEXT = {
     'The cradle the freighter lies in at the end of the story is built structure now: a plated bed, girders with collars, rails and a faded hazard band, where it was plain boxes the dusk painted flat blue.',
     "In that same last image, the Crucible's arcs around the freighter read as dark, warm structure, where the haze filled them with flat blue.",
     'On the journey between sectors the Ring passes close to the camera, and it wears worn plating now: fine panels up close and larger hull plates a little farther off, where it was plain light-grey boxes.',
+    "The loose rocks far below the arena are the game's rock shape, where they were regular many-sided dice, and they fade into the place's haze with distance, the deeper ones more: soft lumps that sit in the scene, where they were black cut-outs on top of it.",
+    "The menu screens fit the screen: on a screen bigger than a laptop's (Full HD, 1440p, 4K, ultrawide) the title screen, the menu, the Hangar, Settings, Codex & Log and the pilots are drawn larger, in the same proportions as on a laptop, where they used to keep one size and huddle in a corner (on a 4K screen, a small corner of it).", // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
@@ -46,6 +48,14 @@ export const NEXT = {
     'When a great many things broke at once, the pieces of the latest kill were the ones left out. The newest pieces now take the place of the oldest.', // not confirmed
     'About two seconds after the ship is destroyed, when the last of its burning pieces is gone, the game froze for one frame (about 60 ms on a fast computer, longer on a slow one). It no longer does.', // not confirmed
     "When the Ring wakes, at a win in the Crucible or in Warden's Reach and in the story's ending, large flat lilac slabs used to lie across the arena and over the star. They are gone: the waking is the Ring's own light now.", // not confirmed
+    "On a small phone held sideways, the Flight deck's Launch button was cut off below the screen and the Destination's rows slid under Next. A menu screen taller than the screen now scrolls, so every button can be reached.", // not confirmed
+    'On a small phone, the chapter names of the sector map were drawn over one another. A name too long for its column is cut short now.', // not confirmed
+    'On a phone held sideways, Settings squeezed its list of sections into a strip that showed one of them. The sections are a column on the left again.', // not confirmed
+    'On a tablet, a narrow window or a square one, the 3D ship of the Destination and the Flight deck was drawn over the chapters and the panel. It now shows only in the free space beside them, and not at all where there is none.', // not confirmed
+    'The pilot buttons (Continue, Delete, New pilot) are tall enough for a thumb on a phone and a tablet.', // not confirmed
+    'On a phone, with all three Pressures open, the difficulty buttons cut their names ("Pressure" without its number). The number goes to a second line now.', // not confirmed
+    "On a phone, the Hangar's welcome line covered the hull's picture on a first visit. It has a line of its own above the panel now.", // not confirmed
+    "The menu's smallest letters (labels such as Hull and Difficulty, the steps, the sector map's endings) went from 9 or 10 pixels to 11.", // not confirmed
   ],
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",

@@ -19,6 +19,13 @@
   font-family: var(--font-display);
   text-align: left;
   appearance: none;
+  /* A chapter keeps to its column: a name too long for it wraps, never
+     drawn over the next one. */
+  min-width: 0;
+}
+
+.campaign-node > * {
+  max-width: 100%;
 }
 
 button.campaign-node {

@@ -2,8 +2,8 @@
    SETTINGS
    ============================================ */
 .settings-container {
-  width: min(940px, 96vw);
-  max-height: min(740px, 92vh);
+  width: min(940px, 96cqw);
+  max-height: min(740px, 92cqh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -410,7 +410,7 @@
 
 @media (max-width: 700px) {
   .settings-container {
-    max-height: 95vh;
+    max-height: 95cqh;
   }
 
   .settings-saved {
