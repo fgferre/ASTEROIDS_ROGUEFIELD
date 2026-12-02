@@ -32,6 +32,7 @@ export const NEXT = {
     'The signal of the opening story is a star now: a small white core with long thin spikes, wavering on the same pulse and sound as before, with a lens streak and faint ghosts that travel as the camera pans a few degrees.',
     "The rocks of the opening story are the game's own asteroids, craters and all, composed for each shot: one large in the foreground, a few in the middle distance, small silhouettes far off. The story's first shot has a faint lens on its sun.",
     "The loose rocks far below the arena are the game's rock shape, where they were regular many-sided dice, and they fade into the place's haze with distance, the deeper ones more: soft lumps that sit in the scene, where they were black cut-outs on top of it.",
+    "The menu screens fit the screen: on a screen bigger than a laptop's (Full HD, 1440p, 4K, ultrawide) the title screen, the menu, the Hangar, Settings, Codex & Log and the pilots are drawn larger, in the same proportions as on a laptop, where they used to keep one size and huddle in a corner (on a 4K screen, a small corner of it).", // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
@@ -39,6 +40,14 @@ export const NEXT = {
     'The same with chests: a fifth chest waiting on the field, with its beam and its halo, was not drawn. Every chest is drawn now.', // not confirmed
     'When a great many things broke at once, the pieces of the latest kill were the ones left out. The newest pieces now take the place of the oldest.', // not confirmed
     'About two seconds after the ship is destroyed, when the last of its burning pieces is gone, the game froze for one frame (about 60 ms on a fast computer, longer on a slow one). It no longer does.', // not confirmed
+    "On a small phone held sideways, the Flight deck's Launch button was cut off below the screen and the Destination's rows slid under Next. A menu screen taller than the screen now scrolls, so every button can be reached.", // not confirmed
+    'On a small phone, the chapter names of the sector map were drawn over one another. A name too long for its column is cut short now.', // not confirmed
+    'On a phone held sideways, Settings squeezed its list of sections into a strip that showed one of them. The sections are a column on the left again.', // not confirmed
+    'On a tablet, a narrow window or a square one, the 3D ship of the Destination and the Flight deck was drawn over the chapters and the panel. It now shows only in the free space beside them, and not at all where there is none.', // not confirmed
+    'The pilot buttons (Continue, Delete, New pilot) are tall enough for a thumb on a phone and a tablet.', // not confirmed
+    'On a phone, with all three Pressures open, the difficulty buttons cut their names ("Pressure" without its number). The number goes to a second line now.', // not confirmed
+    "On a phone, the Hangar's welcome line covered the hull's picture on a first visit. It has a line of its own above the panel now.", // not confirmed
+    "The menu's smallest letters (labels such as Hull and Difficulty, the steps, the sector map's endings) went from 9 or 10 pixels to 11.", // not confirmed
   ],
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",

@@ -11,8 +11,8 @@
 }
 
 .pilot-dialog {
-  width: min(860px, 94vw);
-  max-height: 92vh;
+  width: min(860px, 94cqw);
+  max-height: 92%;
 }
 
 .pilot-error {
@@ -90,7 +90,7 @@
 
 .pilot-card__tag {
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--accent);
@@ -181,7 +181,7 @@
   .pilot-card__go,
   .pilot-card__delete {
     padding: 8px 6px;
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 
@@ -189,6 +189,14 @@
   display: flex;
   gap: var(--space-2);
   margin-top: auto;
+}
+
+/* Every button here takes a thumb: 44 px at the least, a phone included. */
+.pilot-card__go,
+.pilot-card__delete,
+.pilot-confirm__cancel,
+.pilot-confirm__delete {
+  min-height: 44px;
 }
 
 .pilot-card__actions .pilot-card__go {
@@ -204,7 +212,7 @@
   background: transparent;
   color: #ff8a8a;
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
@@ -220,7 +228,7 @@
 }
 
 .pilot-confirm {
-  width: min(440px, 88vw);
+  width: min(440px, 88cqw);
   padding: 20px 20px 16px;
   border: 1px solid rgba(255, 110, 110, 0.5);
   border-radius: var(--radius-lg);

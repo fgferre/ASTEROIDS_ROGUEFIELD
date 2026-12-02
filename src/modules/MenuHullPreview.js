@@ -45,6 +45,9 @@ const SPIN_RADIANS_PER_S = 0.35;
 const REST_ANGLE = 0.7;
 // Share of the stage box the hull may fill at its widest turn (12 % margin).
 const FILL = 0.88;
+// A stage box narrower than this (CSS px) is no room beside the menu's
+// content (menuMission.css): no hull rather than a speck.
+const MIN_STAGE_WIDTH = 96;
 const PLUME_LENGTH = 3.5;
 // Studio light: view-space direction (upper left, toward the viewer) and
 // strength, added to the hull's own shading only.
@@ -269,13 +272,14 @@ export class MenuHullPreview {
 
   /**
    * Frames the hull into the `stageElement` box and turns it; hidden while
-   * the box has no size (menu not on screen).
+   * the box is under MIN_STAGE_WIDTH (menu not on screen, or no room beside
+   * its content).
    */
   update(dt, stageElement, reducedMotion) {
     const { THREE, camera } = this;
     const stage = stageElement?.getBoundingClientRect();
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    if (!this.hull || !stage?.width) {
+    if (!this.hull || !(stage?.width >= MIN_STAGE_WIDTH)) {
       this.root.visible = false;
       return;
     }

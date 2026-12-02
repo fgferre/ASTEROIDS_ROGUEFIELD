@@ -20,7 +20,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
 
   .menu-label,
   .prep-ring__label {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   /* 1 · the main menu: the buttons on the left, the hull on the right, the
@@ -39,12 +39,12 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
   }
 
   .menu-home .menu-title-back__tip {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .menu-home__list {
     gap: 6px;
-    width: min(380px, 52vw);
+    width: min(380px, 52cqw);
   }
 
   .menu-quick {
@@ -62,10 +62,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
 
   .menu-quick__loadout,
   .menu-quick__note {
-    overflow: hidden;
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .menu-entry {
@@ -101,7 +98,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
     right: max(var(--edge), env(safe-area-inset-right));
     bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px);
     width: auto;
-    max-width: calc(48vw - 2 * var(--edge));
+    max-width: calc(48cqw - 2 * var(--edge));
     padding-block: 4px;
   }
 
@@ -116,7 +113,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
     flex-wrap: nowrap;
     justify-content: flex-end;
     gap: 0;
-    max-width: 52vw;
+    max-width: 52cqw;
   }
 
   .menu-home__corner .menu-screen__button.menu-screen__button--link {
@@ -184,10 +181,8 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
   }
 
   .campaign-node__name {
-    overflow: hidden;
-    font-size: 10px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    font-size: 11px;
+    line-height: 1.15;
   }
 
   .campaign-node__state {
@@ -218,7 +213,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
   }
 
   .campaign-sector__endings {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .campaign-detail__line {
@@ -252,7 +247,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
 
   .menu-deck__panel {
     gap: 3px;
-    width: min(470px, 58vw);
+    width: min(470px, 58cqw);
     padding: 10px var(--space-3);
   }
 
@@ -265,12 +260,6 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
     font-size: 14px;
   }
 
-  .menu-deck__dest span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .menu-deck__dest small {
     display: none;
   }
@@ -280,10 +269,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
   }
 
   .menu-deck__panel .menu-deck__note {
-    overflow: hidden;
     font-size: 12px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   /* The hull's line wraps rather than cut its traits or its price; two
@@ -326,21 +312,24 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
   .menu-hull-stage {
     top: 18%;
     right: 4%;
-    width: 36vw;
-    height: 34vh;
+    width: 36cqw;
+    height: 34cqh;
   }
 
+  /* The Destination fills the width: the hull takes the tab row's free
+     right end, over no chapter (a small phone has none to spare). */
   .menu-screen__content[data-step='dest'] .menu-hull-stage {
-    top: 2%;
-    right: 2%;
-    width: 28vw;
-    height: 24vh;
+    top: max(10px, env(safe-area-inset-top));
+    right: var(--edge);
+    left: calc(var(--edge) + 470px);
+    width: auto;
+    height: 44px;
   }
 
   .menu-screen__content[data-step='deck'] .menu-hull-stage {
     top: 12%;
     right: 3%;
-    left: calc(58vw + 2 * var(--edge));
+    left: calc(58cqw + 2 * var(--edge));
     width: auto;
     height: 52%;
   }
@@ -365,25 +354,7 @@ body.touch-play :is(.campaign-node, .menu-title-back) {
   }
 
   .menu-seg button {
+    padding: 0 2px;
     font-size: 13px;
-  }
-}
-
-/* The Hangar's first-visit line: the free middle of its title row. */
-@media (max-height: 500px) {
-  body.touch-play .hangar-dialog {
-    position: relative;
-  }
-
-  body.touch-play #hangar-tip {
-    position: absolute;
-    top: var(--space-2);
-    right: 200px;
-    left: 150px;
-    z-index: 2;
-    width: auto;
-    max-width: none;
-    margin: 0;
-    padding-block: 2px;
   }
 }

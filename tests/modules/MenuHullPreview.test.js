@@ -119,6 +119,28 @@ describe('MenuHullPreview', () => {
     preview.update(1 / 60, element, false);
     expect(centreY() - first).toBeGreaterThan(400);
   });
+
+  // No room beside the menu's content (menuMission.css): no hull, not a speck.
+  it('draws no hull in a stage box under 96 px wide', () => {
+    vi.stubGlobal('window', { innerWidth: 1024, innerHeight: 768 });
+    let width = 60;
+    const element = {
+      getBoundingClientRect: () => ({
+        left: 900,
+        top: 100,
+        width,
+        height: 130,
+      }),
+    };
+    const camera = new THREE.PerspectiveCamera(60, 1024 / 768, 0.1, 1000);
+    const preview = new MenuHullPreview(THREE, camera);
+    preview.setHull('default-hull');
+    preview.update(1 / 60, element, false);
+    expect(preview.root.visible).toBe(false);
+    width = 120;
+    preview.update(1 / 60, element, false);
+    expect(preview.root.visible).toBe(true);
+  });
 });
 
 // the hull's livery paints in a canvas

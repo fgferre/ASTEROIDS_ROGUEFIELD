@@ -2,7 +2,7 @@
 //
 // Fits the game canvas to the whole window, at any aspect: its CSS size is
 // the window's, its backing store that × the device pixel ratio (capped);
-// the HUD's text scale follows the window.
+// the HUD's text scale and the menu screens' size follow the window.
 
 import {
   HUD_HEIGHT,
@@ -14,6 +14,22 @@ import {
 // The window's share of the HUD scale stops here: a 1080p window is 1.2, the
 // size the instruments are drawn at (--hud-u = 1 there, hudStyles.js).
 const HUD_FIT_MAX = 1.2;
+
+// The menu screens were laid out and approved in a 1440×900 window (Felipe's
+// pick C, 28/11): a bigger window shows them whole at the same proportions
+// (--menu-scale, the CSS zoom in menu.css); a smaller one keeps their own
+// size, where the short-window rules (menuTouch.css) take over under 501 px
+// tall. Scaled, the box they lay out in is never under 1440×900.
+const MENU_DESIGN_WIDTH = 1440;
+const MENU_DESIGN_HEIGHT = 900;
+
+/** The menu screens' scale in a window of `width` × `height` CSS px. */
+export function menuScale(width, height) {
+  return Math.max(
+    1,
+    Math.min(width / MENU_DESIGN_WIDTH, height / MENU_DESIGN_HEIGHT)
+  );
+}
 
 export class ViewportScaling {
   /**
@@ -110,6 +126,10 @@ export class ViewportScaling {
     applyCanvasResolution(canvas, width, height, dpr);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
+    document.documentElement?.style.setProperty(
+      '--menu-scale',
+      menuScale(width, height).toFixed(3)
+    );
 
     // The HUD text scales as it did with the 800×600 box fitted to the window.
     const fit = Math.min(width / HUD_WIDTH, height / HUD_HEIGHT);
