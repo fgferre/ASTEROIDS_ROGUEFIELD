@@ -45,6 +45,7 @@ export const NEXT = {
     'The same with chests: a fifth chest waiting on the field, with its beam and its halo, was not drawn. Every chest is drawn now.', // not confirmed
     'When a great many things broke at once, the pieces of the latest kill were the ones left out. The newest pieces now take the place of the oldest.', // not confirmed
     'About two seconds after the ship is destroyed, when the last of its burning pieces is gone, the game froze for one frame (about 60 ms on a fast computer, longer on a slow one). It no longer does.', // not confirmed
+    "When the Ring wakes, at a win in the Crucible or in Warden's Reach and in the story's ending, large flat lilac slabs used to lie across the arena and over the star. They are gone: the waking is the Ring's own light now.", // not confirmed
   ],
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
