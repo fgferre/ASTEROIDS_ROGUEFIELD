@@ -38,6 +38,7 @@ export const NEXT = {
     'With more than eight pickups of one kind on the field at once, the ninth and later ones were there but not drawn. All of them are drawn now.', // not confirmed
     'The same with chests: a fifth chest waiting on the field, with its beam and its halo, was not drawn. Every chest is drawn now.', // not confirmed
     'When a great many things broke at once, the pieces of the latest kill were the ones left out. The newest pieces now take the place of the oldest.', // not confirmed
+    'About two seconds after the ship is destroyed, when the last of its burning pieces is gone, the game froze for one frame (about 60 ms on a fast computer, longer on a slow one). It no longer does.', // not confirmed
   ],
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
@@ -71,6 +72,7 @@ export const NEXT = {
     'A place shown before its light is baked (a sector picked and launched at once) no longer waits behind the whole set of the sector after it: its bake goes ahead of the sets still being made. It used to stand plain, without its light, for 9 to 13 seconds. On a slow machine, a bake the screen has waited for more than 10 seconds gets a turn of its own on every frame, growing from 3 to 14 ms: with the processor slowed six times, a set that never finished in 60 seconds finishes in 27 to 29. Not run on a real phone.',
     "The capture tool waits for a place's light before it shoots, so a frame of a sector is never the plain set.",
     "While the opening story plays, the broken Ring stands in the dusk's haze of the story's own and is kept visible, and the field's haze and pose are put back when it ends: at the field's depth the field's near-black haze drew it as a dark band, and in Debris Wake the field hides it.",
+    "The ending's views of the freighter at home leave out the 11 of the opening's 24 rocks they would see against her hull (one sat against her stern, one peeked from behind her): the opening's own shots keep all 24 where Felipe approved them.",
   ],
 };
 

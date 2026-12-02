@@ -269,6 +269,10 @@ export class PlayerMirror {
     if (this.breaking) {
       if (dead) {
         this.burn.update(worldDt);
+        // the burn's end hides the ship and its light with it: the stand-in
+        // takes the light's place in this same frame, or that one frame
+        // draws with a light less and links every lit program again
+        this.standIn.visible = !this.group.visible;
         return;
       }
       this.burn.clear();
