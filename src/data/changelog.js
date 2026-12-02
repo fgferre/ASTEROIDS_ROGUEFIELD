@@ -31,7 +31,7 @@ export const NEXT = {
     "The same ten places have surfaces now. The built ones wear worn plating: seams, hatches, pipe runs, faded paint, and wear gathered along the edges; the rock ones wear layered, fractured stone; and every loose rock in them is the game's own rock shape.", // not confirmed
     'The signal of the opening story is a star now: a small white core with long thin spikes, wavering on the same pulse and sound as before, with a lens streak and faint ghosts that travel as the camera pans a few degrees.',
     "The rocks of the opening story are the game's own asteroids, craters and all, composed for each shot: one large in the foreground, a few in the middle distance, small silhouettes far off. The story's first shot has a faint lens on its sun.",
-    "The loose rocks far below the arena are the game's rock shape, where they were regular many-sided dice.",
+    "The loose rocks far below the arena are the game's rock shape, where they were regular many-sided dice, and they fade into the place's haze with distance, the deeper ones more: soft lumps that sit in the scene, where they were black cut-outs on top of it.",
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
