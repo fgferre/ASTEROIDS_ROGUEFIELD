@@ -609,6 +609,24 @@ describe('PlayerMirror', () => {
     expect(shown()).toBe(before);
   });
 
+  it('keeps the count of lights shown in the frame its burn ends', () => {
+    const { player, mirror } = mirrorFor(defaultHull);
+    const shown = () => {
+      let count = 0;
+      mirror.group.parent.traverseVisible((object) => {
+        if (object.isPointLight) count += 1;
+      });
+      return count;
+    };
+    const before = shown();
+    player.markDead();
+    mirror.update(player, ribbons, 0.1, 0.016);
+    expect(shown()).toBe(before);
+    mirror.update(player, ribbons, 2, BREAK_SECONDS);
+    expect(mirror.group.visible).toBe(false);
+    expect(shown()).toBe(before);
+  });
+
   it('stacks a thin turret layer per lock past the primary at Targeting Matrix rank 3, each turned onto its lock', () => {
     if (!GamePools.initialized) GamePools.initialize();
     const { player, mirror } = mirrorFor(defaultHull);

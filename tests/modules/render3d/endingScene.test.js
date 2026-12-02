@@ -133,6 +133,7 @@ function kit() {
       lights: { engines: [engine(), engine(), engine()] },
     },
     rig: { sun: { shadow: { needsUpdate: false } } },
+    rocks: { turn: vi.fn() },
   });
   const ending = new EndingScene(t, bus, story);
   ending.warm(() => {});
