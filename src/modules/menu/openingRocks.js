@@ -14,7 +14,10 @@
 // lights. With `still` (reduced motion) nothing moves and nothing is thrown.
 
 import { PALETTE } from '../../data/constants/palette.js';
-import { createAsteroidGeometry } from '../render3d/asteroidMesh.js';
+import {
+  createAsteroidGeometry,
+  createSeededRandom,
+} from '../render3d/asteroidMesh.js';
 import { colorOf } from '../render3d/batches.js';
 import { CRACK_GLOW, CRACK_REVEAL } from '../render3d/enemies/rocks.js';
 
@@ -99,6 +102,38 @@ const SHAKE = { amount: 0.05, max: 4, decay: 0.35 };
 // pequenos e ao longe"): the game's own rocks where they stand, at this
 // share of their size, still.
 const FAR_ROCK_SCALE = 0.35;
+// Where the far rocks stand: the places the backdrop's fragments had when
+// the owner approved the menu (fieldBackdrop.js before its fragments were
+// re-laid, 1/12), kept here so the field's layout can change without
+// moving the menu. FAR_ROCK_COUNT of them, from this seed's stream.
+const FAR_ROCK_COUNT = 48;
+const FAR_ROCK_SEED = 4242.5;
+
+/**
+ * The far rocks' places as the menu lays them, in order, before
+ * FAR_ROCK_SCALE: { position, rotation, scale }.
+ */
+export function farRockPlaces(THREE) {
+  const random = createSeededRandom(FAR_ROCK_SEED);
+  return Array.from({ length: FAR_ROCK_COUNT }, () => {
+    const depth = 520 + random() * 520;
+    return {
+      position: new THREE.Vector3(
+        (random() - 0.5) * 2200,
+        -depth,
+        (random() - 0.5) * 1700
+      ),
+      rotation: new THREE.Quaternion().setFromEuler(
+        new THREE.Euler(random() * 6, random() * 6, random() * 6)
+      ),
+      scale: new THREE.Vector3(
+        1,
+        0.5 + random() * 0.6,
+        0.7 + random() * 0.6
+      ).multiplyScalar(7 + random() * 18),
+    };
+  });
+}
 
 const EMBER_VERTEX = `
 attribute float aAge;
@@ -147,8 +182,9 @@ void main() {
  * and `aspect` of the shot; `field`: { near, far, count, scale };
  * `rockViews`: the world's rock views; `flashes`: the world's flash lights;
  * `random`: a seeded () => [0, 1); `seeded`: the menu's seeded swap (a new
- * rock names its mesh from Math.random); `debris`: the backdrop's far
- * fragments, drawn as rocks (the stage hides them: openingScene.js).
+ * rock names its mesh from Math.random); `farShare`: the share of the far
+ * rocks (farRockPlaces) the look shows, as it shows that share of the
+ * backdrop's fragments (the stage hides those: openingScene.js).
  * `effects`: the group of its own effects in `scene`, which the stage shows.
  */
 export function createOpeningRocks({
@@ -162,7 +198,7 @@ export function createOpeningRocks({
   flashes,
   random,
   seeded,
-  debris,
+  farShare,
 }) {
   const between = ([a, b]) => a + (b - a) * random();
   const tan = Math.tan((fov * Math.PI) / 360);
@@ -302,29 +338,31 @@ export function createOpeningRocks({
     addRock({ position, velocity: drift(), radius });
   }
 
-  // The far rocks (FAR_ROCK_SCALE), one per fragment the biome shows; their
-  // seeds are fixed, so the field's own stream is untouched.
-  debris.updateMatrixWorld();
+  // The far rocks (FAR_ROCK_SCALE), the look's share of farRockPlaces, the
+  // last one shown in part shrunk by its part (as the backdrop shrinks its
+  // fragments); their seeds are fixed, so the field's own stream is
+  // untouched.
+  const shown = farShare * FAR_ROCK_COUNT;
+  const size = new THREE.Vector3();
   const shrink = new THREE.Matrix4().makeScale(
     FAR_ROCK_SCALE,
     FAR_ROCK_SCALE,
     FAR_ROCK_SCALE
   );
-  const pose = new THREE.Matrix4();
   const farRocks = [];
-  for (let i = 0; i < debris.count; i += 1) {
-    debris.getMatrixAt(i, pose);
-    if (pose.determinant() === 0) continue;
+  farRockPlaces(THREE).forEach(({ position, rotation, scale }, i) => {
+    const part = Math.max(0, Math.min(1, shown - i));
+    if (part === 0) return;
     const view = seeded(() => rockViews.createRock());
     view.seed = 900 + i * 37;
     rockViews.bindRock(view, { id: `opening-far-${i}`, variant: 'common' });
     view.object.matrixAutoUpdate = false;
     view.object.matrixWorld
-      .multiplyMatrices(debris.matrixWorld, pose)
+      .compose(position, rotation, size.copy(scale).multiplyScalar(part))
       .multiply(shrink);
     view.rock.glow.splice(0, 4, 0, 0, 0.035, 0);
     farRocks.push(view);
-  }
+  });
 
   // A rock drifting in from just past an edge, out of view.
   function spawnDrifter() {

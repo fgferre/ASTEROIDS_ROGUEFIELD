@@ -202,7 +202,7 @@ export function* createOpeningSceneSteps(t, menu, random, shotName = null) {
     flashes: t.flashes,
     random,
     seeded,
-    debris: backdrop.debris,
+    farShare: backdrop.debrisShare,
   });
   const shake = new THREE.Vector3();
   // the shadow box's centre: mid-box, ahead of the held shot

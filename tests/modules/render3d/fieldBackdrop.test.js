@@ -102,7 +102,7 @@ describe('FieldBackdrop', () => {
       vertexShader: '#include <common>\n#include <fog_vertex>',
       fragmentShader: '#include <common>\n#include <fog_fragment>',
     };
-    backdrop.debris.material.onBeforeCompile(shader);
+    backdrop.debrisMeshes[0].material.onBeforeCompile(shader);
     expect(shader.vertexShader).toContain('vDebrisHaze =');
     expect(shader.fragmentShader).toContain('mix(gl_FragColor.rgb, uHaze');
     backdrop.setLook(look());
@@ -126,11 +126,44 @@ describe('FieldBackdrop', () => {
     const matrix = new THREE.Matrix4();
     const column = new THREE.Vector3();
     // read off the matrix: decompose() calls a zero scale 1 since r187
+    // fragment i is instance i / kinds of shape i mod kinds
+    const kinds = backdrop.debrisMeshes.length;
     const scaleOf = (i) => {
-      backdrop.debris.getMatrixAt(i, matrix);
+      backdrop.debrisMeshes[i % kinds].getMatrixAt(
+        Math.floor(i / kinds),
+        matrix
+      );
       return column.setFromMatrixColumn(matrix, 0).length();
     };
     expect(scaleOf(0)).toBeGreaterThan(0);
     expect(scaleOf(47)).toBe(0);
+    expect(backdrop.debrisShare).toBe(0.25);
+  });
+
+  it('draws its fragments in several rock shapes, one material, from near to deep', () => {
+    const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
+    const meshes = backdrop.debrisMeshes;
+    expect(meshes.length).toBeGreaterThan(4);
+    expect(new Set(meshes.map((m) => m.geometry)).size).toBe(meshes.length);
+    expect(new Set(meshes.map((m) => m.material)).size).toBe(1);
+    expect(meshes.every((m) => !m.frustumCulled)).toBe(true);
+    // one group: the menu hides them all at once (openingScene.js)
+    expect(backdrop.debris.children).toEqual(meshes);
+    const count = backdrop.debrisState.length;
+    expect(meshes.reduce((n, m) => n + m.count, 0)).toBe(count);
+
+    // A quarter's share (as a sparse sector shows) wears every shape and
+    // reaches from near the field to deep below.
+    backdrop.setLook(look({ debris: 0.25 }));
+    const shown = backdrop.debrisState.slice(0, count / 4);
+    expect(shown.length).toBeGreaterThanOrEqual(meshes.length);
+    const depths = shown.map((d) => -d.position.y);
+    expect(Math.min(...depths)).toBeLessThan(700);
+    expect(Math.max(...depths)).toBeGreaterThan(1300);
+    const matrix = new THREE.Matrix4();
+    meshes.forEach((mesh) => {
+      mesh.getMatrixAt(0, matrix);
+      expect(matrix.determinant()).not.toBe(0);
+    });
   });
 });
