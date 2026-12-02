@@ -11,10 +11,12 @@
 // opens, 'pulse' as the signal peaks, 'end' when it stops.
 
 import { STORY_MS, STORY_SHOT_MS, easeInOut } from '../../core/cinematics.js';
-import { STORY_SKY, buildStorySky } from './story/storySky.js';
+import { STORY_SKY, SUN_LENS, buildStorySky } from './story/storySky.js';
 import { buildWakeSteps, setWakeLight } from './travel/wake.js';
 import { drain } from '../../core/seededMathRandom.js';
 import { buildFieldRocks } from './story/storyRocks.js';
+import { Lens } from './story/lens.js';
+import { SIGNAL, buildSignal, playSignal } from './story/storySignal.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 import { lightWake } from './travel/wakeRig.js';
 import { sceneClock } from '../../core/sceneClock.js';
@@ -51,13 +53,14 @@ export const STORY_SHOTS = [
   {
     id: 'signal',
     fov: 40,
+    // A slow pan across the signal (1/12), so its lens's ghosts travel.
     from: [
       [-440, 720, -40],
-      [6000, -420, -300],
+      [6000, -420, 0],
     ],
     to: [
       [-400, 700, -40],
-      [6000, -360, -300],
+      [6000, -360, -600],
     ],
   },
   {
@@ -112,17 +115,19 @@ const RIG = {
   fill: ['#7462a8', 0.55],
 };
 // proposta 18/11: the Ring standing on the horizon ahead to starboard: its
-// scale, where its centre stands, its tilt (radians about x, z).
-const RING_POSE = { scale: 20, at: [62000, -30000, 22000], tilt: [0, 1.3] };
+// scale, where its centre stands, its tilt (radians about x, z). 01/12: the
+// dusk it sinks into, `haze` (sRGB) reaching 63% after `hazeDepth` of view
+// ray under the sea (the field's dark haze, at the field's depth, drew it
+// as a black band).
+const RING_POSE = {
+  scale: 20,
+  at: [62000, -30000, 22000],
+  tilt: [0, 1.3],
+  haze: '#3a1f3c',
+  hazeDepth: 39000,
+};
 // The lens's far plane while it plays (the field's is 20000).
 export const STORY_FAR = 160000;
-// The signal: a point in the Field ahead that pulses every `period` s.
-const SIGNAL = {
-  at: [15000, 150, -1500],
-  color: '#97eaff',
-  size: 900,
-  period: 1.4,
-};
 // The interceptor: where it drops to under the hangar, how far it flies.
 export const LAUNCH = {
   inside: [-160, 0, 0],
@@ -196,33 +201,24 @@ export class StoryScene {
     this.bay = new THREE.PointLight(0xe0edff, 0, 900, POINT_DECAY);
     this.bay.position.copy(this.hangar).add(new THREE.Vector3(120, -60, 0));
     scene.add(this.bay);
-    this.signal = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        color: new THREE.Color(SIGNAL.color),
-        map: this.dot(),
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        toneMapped: false,
-      })
-    );
-    this.signal.position.set(...SIGNAL.at);
+    this.star = buildSignal(THREE);
+    this.signal = this.star.group;
     scene.add(this.signal);
-    scene.add(buildFieldRocks(THREE));
+    // The game's own asteroids (story/storyRocks.js).
+    this.rocks = buildFieldRocks(THREE, this.t.rockViews);
+    scene.add(this.rocks.group);
+    // What hides the signal's glare: the Wake and the rocks (they only
+    // turn about their centres).
+    this.blockers = Lens.blockersOf(THREE, [this.wake.group, this.rocks.group]);
+    // The low star's own lens, in the first shot only (hidden till then:
+    // the ending draws this scene without frame()).
+    this.sunLens = new Lens(THREE, SUN_LENS.pieces);
+    this.sunLens.group.visible = false;
+    this.sunAt = new THREE.Vector3();
+    scene.add(this.sunLens.group);
+    this.hazeWas = { color: new THREE.Color(), depth: 0 };
+    this.haze = new THREE.Color(RING_POSE.haze);
     this.built = true;
-  }
-
-  // A soft round spot for the signal (no ring, no cross).
-  dot() {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 64;
-    const g = canvas.getContext('2d');
-    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, 'rgba(255,255,255,1)');
-    grad.addColorStop(0.25, 'rgba(255,255,255,0.55)');
-    grad.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
-    return new this.THREE.CanvasTexture(canvas);
   }
 
   /** Plays it from now; `frozenAt` (dev) holds one t. */
@@ -234,7 +230,22 @@ export class StoryScene {
     this.beat = null;
     this.baseFov = null;
     this.borrow();
+    const { uniforms } = this.t.backdrop.ring;
+    this.hazeWas.color.copy(uniforms.uHaze.value);
+    this.hazeWas.depth = uniforms.uHazeDepth.value;
     this.active = true;
+  }
+
+  // The Ring's haze, the story's while it plays; what the field sets
+  // meanwhile (a biome's look) is kept, to give back at the end.
+  hazeRing() {
+    const { uHaze, uHazeDepth } = this.t.backdrop.ring.uniforms;
+    if (!uHaze.value.equals(this.haze)) this.hazeWas.color.copy(uHaze.value);
+    if (uHazeDepth.value !== RING_POSE.hazeDepth) {
+      this.hazeWas.depth = uHazeDepth.value;
+    }
+    uHaze.value.copy(this.haze);
+    uHazeDepth.value = RING_POSE.hazeDepth;
   }
 
   /** Plays on from `ms` in. */
@@ -247,14 +258,26 @@ export class StoryScene {
   borrow() {
     const { t } = this;
     const ring = t.backdrop.ring;
-    this.ringWas = { follow: ring.follow, parent: ring.object.parent };
+    this.ringWas = {
+      follow: ring.follow,
+      parent: ring.object.parent,
+      turn: ring.object.rotation.clone(),
+    };
+    this.poseRing();
+    this.scene.add(ring.object);
+    this.shipWas = t.player.group.parent;
+    this.scene.add(t.player.group);
+  }
+
+  // The Ring on the horizon. Held every frame: what borrowed it before
+  // (the menu's stage, likely) puts its own pose back after the story
+  // starts, and left it under the Wake at the field's size.
+  poseRing() {
+    const ring = this.t.backdrop.ring;
     ring.follow = 0;
     ring.offset.set(...RING_POSE.at);
     ring.object.scale.setScalar(RING_POSE.scale);
     ring.object.rotation.set(RING_POSE.tilt[0], 0, RING_POSE.tilt[1]);
-    this.scene.add(ring.object);
-    this.shipWas = t.player.group.parent;
-    this.scene.add(t.player.group);
   }
 
   stop() {
@@ -263,6 +286,10 @@ export class StoryScene {
     if (this.cued) this.emit('story-moment', { id: 'end' });
     const { t } = this;
     this.giveBack();
+    this.sunLens.group.visible = false;
+    const { uniforms } = t.backdrop.ring;
+    uniforms.uHaze.value.copy(this.hazeWas.color);
+    uniforms.uHazeDepth.value = this.hazeWas.depth;
     if (this.baseFov !== null) {
       t.camera.fov = this.baseFov;
       t.camera.far = this.baseFar;
@@ -276,6 +303,7 @@ export class StoryScene {
     ring.follow = this.ringWas.follow;
     ring.offset.set(0, 0, 0);
     ring.object.scale.setScalar(1);
+    ring.object.rotation.copy(this.ringWas.turn);
     this.ringWas.parent.add(ring.object);
     this.shipWas.add(this.t.player.group);
   }
@@ -329,12 +357,21 @@ export class StoryScene {
     this.sky.place(camera, this.origin);
     // The field's backdrop may have hidden the Ring: here it always stands.
     const ring = this.t.backdrop.ring;
+    this.poseRing();
     ring.object.visible = true;
     ring.material.opacity = 1;
     ring.material.transparent = false;
-    const pulse = 0.5 + 0.5 * Math.cos((time * 2 * Math.PI) / SIGNAL.period);
-    this.signal.scale.setScalar(SIGNAL.size * (0.6 + 0.6 * pulse));
-    this.signal.material.opacity = 0.35 + 0.65 * pulse;
+    this.hazeRing();
+    this.rocks.turn((t * STORY_MS) / 1000);
+    playSignal(this.star, time, camera, this.blockers);
+    if (shot.id === 'wake') {
+      this.sunAt
+        .set(...STORY_SKY.sun)
+        .normalize()
+        .multiplyScalar(SUN_LENS.far)
+        .add(camera.position);
+      this.sunLens.place(camera, this.sunAt, 1, this.blockers);
+    } else this.sunLens.group.visible = false;
     this.bay.intensity =
       shot.id === 'hangar' ? pointStrength(this.bay, 1.4) : 0;
     // The reactors falter from the second shot on: the port engine dies.
