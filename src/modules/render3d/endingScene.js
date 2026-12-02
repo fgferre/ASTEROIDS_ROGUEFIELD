@@ -348,6 +348,9 @@ export class EndingScene {
       // the Crucible as the answer left it; the horizon Ring is home's;
       // the look stays the run's, as its launch told the opening
       this.home.frame(camera, beat, u, this.ending);
+      // without the opening's rocks its views see against the hull (the
+      // opening lays them all again each frame)
+      this.home.story.rocks.turn(0, true);
       wake = ENDING_WAKE[this.ending] ?? 1;
     } else if (!revelation) {
       const k = easeInOut(u);

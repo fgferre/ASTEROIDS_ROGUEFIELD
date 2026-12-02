@@ -27,7 +27,11 @@ import { RockInstances } from '../rockInstances.js';
 // from the Ring's broken ends, `d` away, radii in `size`, their colour
 // lifted violet toward the horizon's haze by `haze` ([colour, gain] × the
 // game's rock: at a few pixels a rock's colour is its haze). `tumble`:
-// radians a second.
+// radians a second. `notInEnding`: the rocks (by order laid, near first)
+// the ending's beats at home leave out (endingScene.js): its wide views
+// from behind the stern, the Wake turning away, see them against her hull
+// (the three near ones to starboard, the far group by the bridge's masts,
+// one far rock by her bow).
 export const FIELD_ROCKS = {
   eye: [-420, 700, -40],
   near: [
@@ -50,11 +54,13 @@ export const FIELD_ROCKS = {
     haze: ['#b8a0ff', 2],
   },
   tumble: [0.02, 0.07],
+  notInEnding: [0, 1, 2, 11, 17, 18, 19, 20, 21, 22, 23],
 };
 
 /**
  * The rocks of the game's `rockViews` laid in a group of their own: `group`
- * goes into the story's scene; `turn(seconds)` tumbles them that far on.
+ * goes into the story's scene; `turn(seconds, ending)` tumbles them that
+ * far on, the ending's (true) without those it leaves out.
  */
 export function buildFieldRocks(THREE, rockViews) {
   const { rocks: world, rockFamilies } = rockViews;
@@ -97,6 +103,7 @@ export function buildFieldRocks(THREE, rockViews) {
     object.rotation.set(random() * 6.3, random() * 6.3, random() * 6.3);
     laid.push({
       view,
+      inEnding: !FIELD_ROCKS.notInEnding.includes(laid.length),
       rest: object.quaternion.clone(),
       axis: new THREE.Vector3(
         random() - 0.5,
@@ -126,9 +133,10 @@ export function buildFieldRocks(THREE, rockViews) {
     }
   });
   const spin = new THREE.Quaternion();
-  const turn = (seconds) => {
+  const turn = (seconds, ending = false) => {
     rocks.begin();
-    laid.forEach(({ view, rest, axis, rate }) => {
+    laid.forEach(({ view, inEnding, rest, axis, rate }) => {
+      if (ending && !inEnding) return;
       const { object } = view;
       object.quaternion
         .copy(rest)
