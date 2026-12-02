@@ -13,7 +13,7 @@ sobras, ele disse _"me avisa quando terminar, aeh podemos publicar."_; à pergun
 lista e a limpeza das pastas e ramos?", _"Sim, publica"_. Entram os itens 66 a 69 (as auditorias 9 e 10, o menu em
 funil, as leituras do Codex e do Gemini) e a revisão de sobras; os botões Save replay e Open replay não entram (item
 62). A versão não tem novidade: cinco melhorias e oito consertos. Ficam de fora, como antes: as vozes das cinco falas
-novas do final, o passe de equilíbrio, a segunda parte da abertura que ele ainda não viu rodar no Tesla, um botão no
+novas do final, a segunda parte da abertura que ele ainda não viu rodar no Tesla, um botão no
 celular para as Settings sobre as cartas e quatro sobras de tela pequena. Nenhum item fecha antes de ele jogar: ele não
 disse que jogou o jogo de teste, e ninguém conferiu um controle, um celular nem o Safari de verdade. O passo novo de
 publicar (a cópia pronta do jogo clássico) roda no GitHub pela primeira vez nesta publicação.
@@ -76,7 +76,7 @@ iPhone; os números de sensação seguem dele.
 
 Os replays gravados antes desta versão deixam de tocar; progresso, pilotos e Hangar ficam intactos.
 
-**Fica de fora:** as vozes das cinco falas novas do final (37); o equilíbrio completo (27); a segunda parte da abertura
+**Fica de fora:** as vozes das cinco falas novas do final (37); a segunda parte da abertura
 (o carregamento que trava no Tesla e no celular; o trabalho está guardado no ramo `abertura/sem-travar`); um botão no
 celular para abrir as Settings com as cartas ou a escolha do final na tela (botão novo na tela é escolha dele); quatro
 sobras de desenho em tela pequena (no `BACKLOG.md`).
@@ -102,7 +102,7 @@ botões de toque; os números de sensação seguem dele.
 Os replays gravados antes desta versão deixam de tocar (o voo mudou); progresso, pilotos e Hangar ficam intactos.
 
 **Fica de fora:** o final novo (49), que ele aprovou em três atos com cinco falas novas e está sendo construído no
-ramo `historia/final`; o equilíbrio completo (27); as vozes (37); a segunda parte da abertura (o carregamento em
+ramo `historia/final`; as vozes (37); a segunda parte da abertura (o carregamento em
 fatias, espera o teste dele no Tesla).
 
 **23/11 (vale sobre o que estiver mais abaixo e disser outra coisa):** a versão 0.8.0 vai ao ar por ordem dele — à
@@ -117,8 +117,7 @@ pela PR do `publicar/conjunto` para a `main`. Entra:
 
 Os replays gravados antes desta versão deixam de tocar (o voo mudou); progresso, pilotos e Hangar ficam intactos.
 
-**Fica de fora:** o equilíbrio completo (27), que ele deixou para depois desta publicação (_"Sim, fica para depois"_);
-as vozes (37); a segunda parte da abertura (o carregamento em fatias, espera o teste dele no Tesla).
+**Fica de fora:** as vozes (37); a segunda parte da abertura (o carregamento em fatias, espera o teste dele no Tesla).
 
 **21/11, à noite (vale sobre o que estiver mais abaixo e disser outra coisa):** a sexta auditoria de fora vai ao ar
 por ordem dele — à pergunta "Publico os cinco consertos de pilotos e replays?", _"Sim, publica"_ — pela PR do
@@ -291,7 +290,6 @@ o que está aberto; (h) **maquete antes de código** para interface e câmera (e
 - **Veredito dele, jogando (20/10):** _"por enquanto eu diria que a gente está numa fase beta. O jogo ainda não tem
   conteúdo suficiente… algo que a gente tem aqui para poucos minutos de jogo… nada do trabalho que a gente fez é
   perdido, mas eu acho que falta uma visão grande das fases, da história e do mapa"_.
-  - Balanceamento: _"vem mais para frente"_.
   - Som (revisar _"mais para frente"_): o tiro _"está com um barulho constante, um pouco chato… tinha que ser um pouco
     mais sutil"_; ao motor _"falta… umas camadas de som mais graves"_; ao começar a partida _"tem um barulhinho que
     parece que foi herdado do modelo antigo… precisa refazer"_; a trilha _"vai fazendo umas frequências chatas… para
@@ -563,13 +561,6 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
 
 ## Campanha (palavras dele, 12/11, jogando no site)
 
-- **(27)** Equilíbrio como no Vampire Survivors (13/11, ao não escolher alvo para a fase final): _"acho que temos que
-  repensar o equilíbrio como é hoje em Vampire Survivors (nossa inspiração além do Asteroids). Hoje você só consegue
-  avançar no Vampire Survivors depois que começa a comprar itens de power-ups na loja com a moeda do jogo. Já havia
-  pedido um estudo sobre isso, deve estar no repo. Precisamos lançar isso para ser investigado e implementado
-  corretamente no jogo. Não vamos fazer isso agora, mas deixe registrado."_ → o estudo é `docs/GAME_DESIGN_MASTER_PLAN.md`
-  (§3 e a parte de meta entre partidas); o jogo já tem moeda (Salvage) e loja (Hangar). Não começar sem ele pedir; até
-  lá, não calibrar a campanha para ser vencível sem loja.
 - **(49)** O final da campanha (23/11, depois de zerar): _"Decidi uma coisa, precisamos pensar em um endgame mais
   interessante. Tem que ter uma animação um fechamento melhor para história, um cutscne mais poderoso."_ Ao primeiro
   cartão: _"pense numa coisa menos maluca e mais reveladora de plot twist para o final. mas está mutio etéreo e sem pé
