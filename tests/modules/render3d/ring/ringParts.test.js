@@ -156,7 +156,8 @@ describe('ringParts', () => {
       let idle = 0;
       let wake = 0;
       for (let i = 0; i < colors.count; i += 1) {
-        if (colors.getY(i) > 0) idle += 1;
+        // a pipe's idle (1e-4, ringParts.js PIPE) is no light anyone sees
+        if (colors.getY(i) > 1e-3) idle += 1;
         if (colors.getZ(i) > 0) wake += 1;
       }
       expect(idle / colors.count).toBeLessThan(0.1);

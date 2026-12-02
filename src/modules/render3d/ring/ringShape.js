@@ -56,19 +56,26 @@ export const RING_LOOK = {
   under: 2.1,
 };
 
-// proposta 2/12: close up (a journey skims it) the Ring wears the places'
-// worn plating (places/surfaces.js `plating`), laid on each face in the
-// Ring's own frame (along the arc, out from its centre line, up), `tile`
-// Ring units a repeat, its relief `relief`, its paint `tone` × as light (a
-// hull this big this close is dark worn plate, not grey board): all of it
-// within `near[0]` world units of the camera, none past `near[1]` — the
-// gameplay camera never comes within ~1300, so there it is the Ring it was.
-// Lamps, windows and seams (the pieces with a light) keep their own look.
+// proposta 2/12: the Ring wears the places' worn plating (places/surfaces.js
+// `plating`), laid on each face in its own frame (along the arc, out from
+// its centre line, up), in two sizes by the camera's distance in Ring units:
+// panels `tile` units a repeat, full within `near[0]` and gone by `near[1]`
+// (where a journey skims it), their paint `tone` × as light (a hull this big
+// this close is dark worn plate, not grey board); hull plates `plates` units
+// a repeat out to `far[0]`, gone by `far[1]`: the journey's middle views;
+// farther (a match's backdrop, the opening's horizon, the ending) the
+// plates fall under a pixel and only made the Ring busier, so it stays
+// plain there (frames 2/12, viagem-anel/todo-lugar). A rim
+// bevel keeps `bevel` of the bare steel and rust; the relief `relief`.
+// Lamps, windows, seams and pipes keep their own look.
 export const RING_PLATE = {
-  near: [600, 1100],
+  near: [120, 220],
+  far: [700, 1200],
   tile: 6,
+  plates: 48,
   relief: 1.2,
   tone: 0.65,
+  bevel: 0.35,
 };
 
 export const RING_ARC = RING.radius * (RING.stump - RING.far);
