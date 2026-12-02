@@ -7,7 +7,7 @@
 // Ring sits in; a sector's place sets its own scenery there instead
 // (places/placeSets.js).
 
-import { createSeededRandom } from './asteroidMesh.js';
+import { createAsteroidGeometry, createSeededRandom } from './asteroidMesh.js';
 import { colorOf } from './batches.js';
 import { mergeStatic } from './mergeStatic.js';
 import { PlaceSets } from './places/placeSets.js';
@@ -15,6 +15,9 @@ import { BrokenRing } from './ring/brokenRing.js';
 import { RING_LOOK } from './ring/ringShape.js';
 
 const DEBRIS_COUNT = 48;
+// The far fragments wear the game's own rock shape (asteroidMesh.js): this
+// seed's lump at detail 1, 80 faces, enough to read as rock at a few pixels.
+const DEBRIS_SEED = 7;
 const DEBRIS_COLOR = '#16130f';
 const STRUCTURE_COLOR = '#07050f';
 const STRUCTURE_EDGE = '#8070ff';
@@ -105,6 +108,18 @@ function ringStructures(THREE) {
   return { group, dark, edge };
 }
 
+// The far fragments' rock, centred and of radius 1 like the sizes they take.
+function debrisShape(THREE) {
+  const geometry = createAsteroidGeometry(THREE, DEBRIS_SEED, { detail: 1 });
+  geometry.computeBoundingBox();
+  const middle = geometry.boundingBox.getCenter(new THREE.Vector3());
+  geometry.translate(-middle.x, -middle.y, -middle.z);
+  geometry.computeBoundingSphere();
+  const k = 1 / geometry.boundingSphere.radius;
+  geometry.scale(k, k, k);
+  return geometry;
+}
+
 export class FieldBackdrop {
   /**
    * `places: false` takes no place sets yet (addPlaces): the world the
@@ -133,7 +148,7 @@ export class FieldBackdrop {
     // Far fragments drifting well below the field, dark and barely lit;
     // the biome's `debris` share decides how many show.
     this.debris = new THREE.InstancedMesh(
-      new THREE.IcosahedronGeometry(1, 0),
+      debrisShape(THREE),
       new THREE.MeshStandardMaterial({
         color: colorOf(THREE, DEBRIS_COLOR),
         roughness: 1,
