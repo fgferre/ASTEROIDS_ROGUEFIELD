@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createOpeningRocks } from '../../../src/modules/menu/openingRocks.js';
+import {
+  createOpeningRocks,
+  farRockPlaces,
+} from '../../../src/modules/menu/openingRocks.js';
 import { createSeededRandom } from '../../../src/modules/render3d/asteroidMesh.js';
-import { FieldBackdrop } from '../../../src/modules/render3d/fieldBackdrop.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
 // The world's rock views, reduced to what the menu's rocks use; `frame`
@@ -37,7 +39,7 @@ function rockViews() {
   return views;
 }
 
-const opening = (views, field, debris = new THREE.InstancedMesh()) =>
+const opening = (views, field, farShare = 0) =>
   createOpeningRocks({
     THREE,
     scene: new THREE.Scene(),
@@ -49,46 +51,49 @@ const opening = (views, field, debris = new THREE.InstancedMesh()) =>
     flashes: { lightAt: vi.fn(), update: vi.fn() },
     random: createSeededRandom(5),
     seeded: (fn) => fn(),
-    debris,
+    farShare,
   });
 
 describe('opening rocks', () => {
-  it("draws the game's rocks, small and still, where the backdrop's dark fragments stand", () => {
-    const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
-    backdrop.setLook({
-      structures: 0,
-      debris: 0.35,
-      sky0: new THREE.Color(),
-      hazeColor: new THREE.Color(),
-      hazeDensity: 1,
-    });
+  it("draws the game's rocks, small and still, at the look's share of the far places", () => {
     const views = rockViews();
-    const rocks = opening(
-      views,
-      { near: 180, far: 700, count: 0 },
-      backdrop.debris
-    );
+    const rocks = opening(views, { near: 180, far: 700, count: 0 }, 0.35);
 
-    const fragment = new THREE.Matrix4();
-    const shown = [];
-    for (let i = 0; i < backdrop.debris.count; i += 1) {
-      backdrop.debris.getMatrixAt(i, fragment);
-      if (fragment.determinant() !== 0) shown.push(fragment.clone());
-    }
+    // 0.35 of 48: 16 whole, the 17th at four fifths of its size
+    const places = farRockPlaces(THREE);
     const poses = () => views.frame.map((v) => v.object.matrixWorld.clone());
     rocks.update(1 / 60, 0, false, 500);
     const first = poses();
-    expect(first).toHaveLength(shown.length);
+    expect(first).toHaveLength(17);
     first.forEach((pose, k) => {
       const at = new THREE.Vector3().setFromMatrixPosition(pose);
-      expect(at).toEqual(new THREE.Vector3().setFromMatrixPosition(shown[k]));
+      expect(at).toEqual(places[k].position);
       const size = new THREE.Vector3().setFromMatrixScale(pose);
-      const was = new THREE.Vector3().setFromMatrixScale(shown[k]);
-      expect(size.x).toBeCloseTo(was.x * 0.35);
+      const part = k < 16 ? 1 : 0.8;
+      expect(size.x).toBeCloseTo(places[k].scale.x * 0.35 * part);
     });
 
     for (let n = 0; n < 120; n += 1) rocks.update(1 / 60, n / 60, false, 500);
     expect(poses()).toEqual(first);
+  });
+
+  it('keeps the far rocks where the owner approved them, whatever the field lays', () => {
+    // poses taken from the backdrop's fragments at 91759022 (share 1)
+    const pose = ({ position, rotation, scale }) =>
+      new THREE.Matrix4().compose(position, rotation, scale).elements;
+    const places = farRockPlaces(THREE);
+    const was = {
+      0: [-3.475333, 2.640017, 5.51338, -954.365784, -625.753235, 135.001129],
+      47: [
+        12.186944, 16.439011, -0.443624, -1038.127075, -599.670044, 306.992554,
+      ],
+    };
+    Object.entries(was).forEach(([i, [a, b, c, x, y, z]]) => {
+      const e = pose(places[i]);
+      [e[0], e[1], e[2], e[12], e[13], e[14]].forEach((got, k) =>
+        expect(got).toBeCloseTo([a, b, c, x, y, z][k], 3)
+      );
+    });
   });
 
   it("breaks a rock hit hard by the game's break: its pieces are the cut's", () => {
