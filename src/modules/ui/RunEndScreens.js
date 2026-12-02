@@ -147,10 +147,12 @@ export class RunEndScreens {
       element: refs.victory.screen,
       passes: ['pause'],
     };
+    // By touch, the Settings button shows over the choice.
     this.choiceLayer = {
       name: 'ending',
       element: refs.victory.choiceScreen,
       passes: ['pause'],
+      settingsButton: true,
       onKey: (event) => this.handleChoiceKey(event),
     };
   }

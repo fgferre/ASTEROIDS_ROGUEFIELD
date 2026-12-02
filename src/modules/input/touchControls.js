@@ -5,7 +5,9 @@
 // a time: a second finger there is ignored), DASH and SHIELD by the right
 // thumb, STRAFE above them (held: the stick's sideways part strafes, as LB on
 // a pad), a pause button by the clock, and the HUD's mode words toggle the
-// modes. Styles: styles/gameUi.css, body.touch-play. The stick feeds the same step
+// modes. Off play, a Settings button in that corner over the screens whose
+// input layer says `settingsButton` (the cards, the ending's choice), as F10
+// or the pad's View there. Styles: styles/gameUi.css, body.touch-play. The stick feeds the same step
 // input as the pad's left stick (InputSystem.sampleInputFrame -> merge). In
 // classic flight `?toque=` picks how it flies the ship: 'teclas' (default)
 // works like the pad (sideways turn, up thrusts, down brakes), 'aponta' turns
@@ -26,10 +28,12 @@ import {
   waitAtDoor,
 } from '../../bootstrap/mobileGuard.js';
 import { spinCoast, wrapAngle } from '../player/flight.js';
+import { iconMarkup } from '../ui/icons.js';
 import {
   DEFAULT_GAMEPAD_AXIS_THRESHOLD,
   applyStickDeadzone,
 } from './gamepadReading.js';
+import { inputLayers } from './inputLayers.js';
 
 /** 'aponta': a push lighter than this only turns the nose; past it, thrust. */
 export const POINT_THRUST_FORCE = 0.5;
@@ -144,6 +148,7 @@ export class TouchControls {
       this.stick = CENTRED;
       this.syncLayer();
     });
+    this.eventBus.on('input-layers-changed', () => this.syncLayer());
     if (this.declared) {
       // Tips name the touch gestures from the start; a key or pad takes over.
       this.input.setActiveDevice('touch');
@@ -188,11 +193,13 @@ export class TouchControls {
     this.syncLayer();
   }
 
-  /** The stick and buttons show in play while touch play is on. */
+  /** The stick and buttons show in play while touch play is on; Settings'
+   * over a screen that asks for it, Settings itself not open over it. */
   syncLayer() {
     if (!this.layer) {
       return;
     }
+    this.settingsButton.hidden = !this.on || !inputLayers.top()?.settingsButton;
     this.layer.hidden = !this.on || this.screen !== 'playing';
     if (this.layer.hidden) {
       this.stick = CENTRED;
@@ -241,6 +248,29 @@ export class TouchControls {
     this.layer.innerHTML = LAYER_HTML;
     root.appendChild(this.layer);
     this.pauseButton = this.layer.querySelector('.touch-btn--pause');
+    // Over the screens, not in the layer (hidden off play, under them); out
+    // of the keys' and the pad's focus.
+    this.settingsButton = document.createElement('button');
+    this.settingsButton.type = 'button';
+    this.settingsButton.className = 'touch-btn touch-btn--settings';
+    this.settingsButton.tabIndex = -1;
+    this.settingsButton.hidden = true;
+    this.settingsButton.setAttribute('aria-label', 'Settings');
+    this.settingsButton.innerHTML = iconMarkup('settings', [
+      ['aria-hidden', 'true'],
+    ]);
+    document.body.appendChild(this.settingsButton);
+    // As F10: the stack says whether Settings opens (input/inputLayers.js).
+    this.settingsButton.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      this.input.setActiveDevice('touch');
+      this.input.handleActionPress('openSettings', 'touch', {
+        device: 'touch',
+      });
+      this.input.handleActionRelease('openSettings', 'touch', {
+        device: 'touch',
+      });
+    });
 
     const zone = this.layer.querySelector('.touch-zone');
     const size = Math.round(

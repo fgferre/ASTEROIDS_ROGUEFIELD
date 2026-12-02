@@ -220,7 +220,9 @@ describe('touch play on a screen that declares a mouse', () => {
       settings,
       onShow: () => shown.push(touch.on),
     });
-    touch.layer = { hidden: true }; // built already: no DOM here
+    // built already: no DOM here
+    touch.layer = { hidden: true };
+    touch.settingsButton = { hidden: true };
     touch.start();
     // Settings' Touch Controls changed to `value`.
     const choose = (value) => {

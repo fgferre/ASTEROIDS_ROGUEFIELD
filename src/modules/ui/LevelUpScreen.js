@@ -118,11 +118,13 @@ export class LevelUpScreen {
       exitTimer: null,
     };
     // Up, on the input layer stack: its keys, the pad's X, Y, LB, RB and B,
-    // the confirm; the pause key still goes to the game.
+    // the confirm; the pause key still goes to the game. By touch, the
+    // Settings button shows over it.
     this.inputLayer = {
       name: 'levelup',
       element: refs.screen,
       passes: ['pause'],
+      settingsButton: true,
       onKey: (event) => this.handleLevelUpKey(event),
       onPad: (action) => this.handleGamepadNav(action),
       onConfirm: () => this.handleLevelUpConfirm(),
