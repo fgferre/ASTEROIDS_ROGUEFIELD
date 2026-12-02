@@ -277,6 +277,23 @@ describe('place sets built on demand', () => {
     expect(places.making.has('prime-gate')).toBe(true);
   });
 
+  it('leaving, keeps the maps something else still wears (the Ring’s plating) and disposes its own', () => {
+    const { places, frames, playSector } = rendererWithPlaces();
+    playSector('debris-wake');
+    frames();
+    const [material] = places.built.get('debris-wake').materials;
+    const own = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    const kept = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+    kept.userData.kept = true;
+    material.map = own;
+    material.alphaMap = kept;
+    const ownDisposed = vi.spyOn(own, 'dispose');
+    const keptDisposed = vi.spyOn(kept, 'dispose');
+    playSector('salvage-lanes');
+    expect(ownDisposed).toHaveBeenCalled();
+    expect(keptDisposed).not.toHaveBeenCalled();
+  });
+
   it('keeps a place while it shows, and lets it go after', () => {
     const { places, playSector } = rendererWithPlaces();
     playSector('debris-wake');

@@ -112,15 +112,19 @@ function placeAnchors(THREE, haze) {
 }
 
 // The textures a material owns: its maps and its uniforms' (the scene's sky
-// it took is the scene's).
+// it took is the scene's; a map marked `userData.kept` is worn by something
+// that outlives the sets, the broken Ring's plating: ring/brokenRing.js).
 function ownTextures(material) {
   const found = new Set();
+  const own = (value) => {
+    if (value?.isTexture && !value.userData.kept) found.add(value);
+  };
   Object.entries(material).forEach(([key, value]) => {
-    if (key !== 'envMap' && value?.isTexture) found.add(value);
+    if (key !== 'envMap') own(value);
   });
-  Object.values(material.uniforms ?? {}).forEach((uniform) => {
-    if (uniform?.value?.isTexture) found.add(uniform.value);
-  });
+  Object.values(material.uniforms ?? {}).forEach((uniform) =>
+    own(uniform?.value)
+  );
   return found;
 }
 
