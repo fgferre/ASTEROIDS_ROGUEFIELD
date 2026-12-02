@@ -450,7 +450,8 @@ export function buildTheCrucible(THREE, kit) {
     );
     return group;
   });
-  // the slip, put later on this kit, keeps its plain paint
+  // what is put later on this kit starts plain: the slip lays its own
+  // plating (crucibleSlip.js)
   kit.surface('plating', { tile: 0 });
   const object = new THREE.Group();
   object.add(sun, ...groups);
