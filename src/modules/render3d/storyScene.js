@@ -269,9 +269,8 @@ export class StoryScene {
     this.scene.add(t.player.group);
   }
 
-  // The Ring on the horizon. Held every frame: what borrowed it before
-  // (the menu's stage, likely) puts its own pose back after the story
-  // starts, and left it under the Wake at the field's size.
+  // The Ring on the horizon, posed once as it is borrowed: the menu's stage
+  // has handed the world back before (Renderer3D.startCinematic).
   poseRing() {
     const ring = this.t.backdrop.ring;
     ring.follow = 0;
@@ -357,7 +356,6 @@ export class StoryScene {
     this.sky.place(camera, this.origin);
     // The field's backdrop may have hidden the Ring: here it always stands.
     const ring = this.t.backdrop.ring;
-    this.poseRing();
     ring.object.visible = true;
     ring.material.opacity = 1;
     ring.material.transparent = false;
