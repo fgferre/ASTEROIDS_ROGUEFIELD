@@ -79,6 +79,21 @@ const PAINT = {
 // How thick the plates' fittings stand: `near` the share of plates fitted
 // out at the gate, `far` past `reach` of it.
 const FIT = { near: 0.85, far: 0.04, from: 450, reach: 1200 };
+// The rim edge and the ribs as built pieces (seen close on the journey's
+// pass, they read as one plain bar each): the rim in `sections` of two
+// paints, a collar `collar` wide over each joint, a worn trim plate on each
+// section's top and a pipe along its inner face, `pipe` thick at `lift`; a
+// clamp `clamp` wide over each rib at every plate row, none within `clear`
+// of the gate (its lamps' pools).
+const RIM = {
+  sections: 11,
+  paint: ['#1e2227', '#1a1d21'],
+  collar: 16,
+  pipe: 7,
+  lift: 72,
+  clamp: 14,
+  clear: 760,
+};
 
 export function buildPrimeGate(THREE, kit) {
   const { tone, random } = kit;
@@ -174,8 +189,8 @@ export function buildPrimeGate(THREE, kit) {
     );
   }
   const span = WALL.x[1] - WALL.x[0];
-  kit.box(wall, rib, [0, 50, WALL.z[0] + 20], [span, 110, 60]);
   kit.box(wall, plates[2], [0, -10, WALL.z[0] - 25], [span, 70, 70]);
+  rimAndRibs(kit, wall, p, dim, fromGate);
   kit.surface('plating', { tile: TILE.fitting });
   trenches(kit, wall, p, dim);
   deck.forEach((plate) => dressPlate(kit, wall, plate, p, dim, fit));
@@ -327,6 +342,61 @@ export function buildPrimeGate(THREE, kit) {
       flare.color.setScalar(1 + (OPEN.flare - 1) * up);
     },
   };
+}
+
+// The rim edge in sections with collars, trim plates and a pipe, and the
+// ribs' clamps (RIM); the rim's sections at the wall's tile, the rest at
+// the fittings'.
+function rimAndRibs(kit, wall, p, dim, fromGate) {
+  const span = WALL.x[1] - WALL.x[0];
+  const long = span / RIM.sections;
+  const z = WALL.z[0] + 20;
+  const paint = RIM.paint.map((css) => kit.tone(css));
+  for (let i = 0; i < RIM.sections; i += 1) {
+    kit.box(
+      wall,
+      paint[i % 2],
+      [WALL.x[0] + (i + 0.5) * long, 50, z],
+      [long, 110, 60]
+    );
+  }
+  kit.surface('plating', { tile: TILE.fitting });
+  for (let i = 0; i < RIM.sections; i += 1) {
+    const x = WALL.x[0] + (i + 0.5) * long;
+    kit.box(wall, p.trim, [x, 106, z], [long - 60, 3, 34]).whole = true;
+    if (i > 0) {
+      kit.box(
+        wall,
+        p.steel,
+        [x - long / 2, 52, z],
+        [RIM.collar, 116, 68]
+      ).whole = true;
+    }
+  }
+  pipeRun(
+    kit,
+    wall,
+    [
+      [WALL.x[0], RIM.lift, z + 30 + RIM.pipe],
+      [WALL.x[1], RIM.lift, z + 30 + RIM.pipe],
+    ],
+    RIM.pipe,
+    { color: p.pipe, collar: p.collar, flange: long }
+  );
+  const [, cz] = WALL.cell;
+  for (let x = WALL.x[0]; x <= WALL.x[1]; x += WALL.cell[0] * 4) {
+    for (let s = WALL.z[0] + 60 + cz; s < WALL.z[1]; s += cz) {
+      if (fromGate(x, s) < RIM.clear) continue;
+      if (TRENCH.runs.some((t) => t.z !== undefined && Math.abs(t.z - s) < 40))
+        continue;
+      kit.box(
+        wall,
+        p.trim.clone().multiplyScalar(Math.max(0.8, dim(x, s))),
+        [x, 34, s],
+        [36, 46, RIM.clamp]
+      ).whole = true;
+    }
+  }
 }
 
 // The service trenches (TRENCH): a dark floor between the drawn-back
