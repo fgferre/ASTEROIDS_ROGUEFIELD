@@ -28,15 +28,20 @@ describe('the story rocks', () => {
     expect(views.rocks.meshes.stone.every((m) => m.count === 0)).toBe(true);
   });
 
-  it('leaves out of the ending the rocks it names, and lays them all again', () => {
+  it('leaves out of the ending the rocks it names, tumbles the rest, and lays them all again', () => {
     const { group, turn } = buildFieldRocks(THREE, rockViews());
-    const laid = () =>
-      group.children
-        .filter((o) => o.isInstancedMesh)
-        .reduce((sum, m) => sum + m.count, 0);
+    const meshes = group.children.filter((o) => o.isInstancedMesh);
+    const laid = () => meshes.reduce((sum, m) => sum + m.count, 0);
     const all = laid();
     turn(0, true);
     expect(laid()).toBe(all - FIELD_ROCKS.notInEnding.length);
+    const mesh = meshes.find((m) => m.count > 0);
+    const before = new THREE.Matrix4();
+    const after = new THREE.Matrix4();
+    mesh.getMatrixAt(0, before);
+    turn(10, true);
+    mesh.getMatrixAt(0, after);
+    expect(after.equals(before)).toBe(false);
     turn(0);
     expect(laid()).toBe(all);
   });

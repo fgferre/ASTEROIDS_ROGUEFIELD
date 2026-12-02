@@ -349,8 +349,9 @@ export class EndingScene {
       // the look stays the run's, as its launch told the opening
       this.home.frame(camera, beat, u, this.ending);
       // without the opening's rocks its views see against the hull (the
-      // opening lays them all again each frame)
-      this.home.story.rocks.turn(0, true);
+      // opening lays them all again each frame); the rest tumble by the
+      // beat's clock as the opening's do by its own
+      this.home.story.rocks.turn((u * this.durationMs) / 1000, true);
       wake = ENDING_WAKE[this.ending] ?? 1;
     } else if (!revelation) {
       const k = easeInOut(u);
