@@ -37,19 +37,21 @@ describe('FieldBackdrop', () => {
     );
   });
 
-  it('wakes in the epilogue and goes dark again on reset', () => {
+  it('wakes the broken Ring in the epilogue, never forces the intact one in, and goes dark again on reset', () => {
     const backdrop = new FieldBackdrop(THREE, new THREE.Scene());
     backdrop.setLook(look({ structures: 0 }));
     expect(backdrop.structures.group.visible).toBe(false);
 
-    backdrop.setWake(1);
-    expect(backdrop.ring.uniforms.uWake.value).toBe(1);
-    expect(backdrop.structures.group.visible).toBe(true);
-    expect(backdrop.structures.dark.opacity).toBe(1);
+    backdrop.setWake(1.25);
+    expect(backdrop.ring.uniforms.uWake.value).toBe(1.25);
+    expect(backdrop.structures.group.visible).toBe(false);
+    // where it shows, a wake past full leaves it at its own share
+    backdrop.setLook(look({ structures: 0.6 }));
+    expect(backdrop.structures.dark.opacity).toBeCloseTo(0.6);
 
     backdrop.setWake(0);
     expect(backdrop.ring.uniforms.uWake.value).toBe(0);
-    expect(backdrop.structures.group.visible).toBe(false);
+    expect(backdrop.structures.dark.opacity).toBeCloseTo(0.6);
   });
 
   it('leaves the Ring asleep at a win in a place where it does not wake', () => {
@@ -67,7 +69,7 @@ describe('FieldBackdrop', () => {
     backdrop.setLook(look({ to: { backdrop: 'wardens-reach' } }));
     backdrop.setArrival(1);
     expect(backdrop.ring.uniforms.uWake.value).toBe(1);
-    expect(backdrop.structures.group.visible).toBe(true);
+    expect(backdrop.ring.object.visible).toBe(true);
   });
 
   it('builds no place sets when asked, and keeps the Ring and its wake', () => {

@@ -37,10 +37,6 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze, vDebrisHaze);`;
 const STRUCTURE_COLOR = '#07050f';
 const STRUCTURE_EDGE = '#8070ff';
 const STRUCTURE_EDGE_ALPHA = 0.35;
-// The victory epilogue's "wake" (setWake): the broken Ring lights up along
-// its arc (ring/ringMaterial.js), the intact structures from their dark
-// silhouettes to this.
-const STRUCTURE_WAKE_COLOR = '#2c2470';
 // What a backdrop built without places reads in their stead: none shows.
 const NO_PLACE = { hidesRing: 0, hidesStructures: 0, sleeps: 0 };
 
@@ -198,8 +194,6 @@ export class FieldBackdrop {
 
     this.structures = ringStructures(THREE);
     scene.add(this.structures.group);
-    this.structureColor = colorOf(THREE, STRUCTURE_COLOR);
-    this.structureWakeColor = colorOf(THREE, STRUCTURE_WAKE_COLOR);
     this.structureShare = 0;
     this.wake = 0;
 
@@ -291,25 +285,26 @@ export class FieldBackdrop {
     this.applyStructures();
   }
 
-  // The biome's share of the intact Ring, raised to full while it wakes;
-  // a place's set stands instead of it (and of the broken Ring, unless the
-  // set keeps it, which fades out as the set fades in), except in the wake.
-  // The Ring wakes only where the story has it wake: not in a place whose
-  // set sleeps through the win (places/index.js `wakes`).
+  // The biome's share of the intact Ring; a place's set stands instead of
+  // it (and of the broken Ring, unless the set keeps it, which fades out as
+  // the set fades in, except in the wake). The wake lights the broken Ring
+  // along its arc (ring/ringMaterial.js), only where the story has it wake:
+  // not in a place whose set sleeps through the win (places/index.js
+  // `wakes`). It no longer raises the intact Ring: forced in at full, its
+  // flat silhouettes lay big lilac slabs over the Crucible's star and the
+  // arena in the waking places' wins and the ending (2/12).
   applyStructures() {
     const { group, dark, edge } = this.structures;
     const { hidesRing, hidesStructures, sleeps } = this.places ?? NO_PLACE;
     const wake = this.wake * (1 - Math.min(1, sleeps));
     this.ring.uniforms.uWake.value = wake;
-    dark.color.copy(this.structureColor).lerp(this.structureWakeColor, wake);
     const ring = 1 - Math.min(1, hidesRing * (1 - wake));
     this.ring.object.visible = ring > 0.001;
     this.ring.material.opacity = ring;
     this.ring.material.transparent = ring < 0.999;
-    const share = Math.max(this.structureShare * (1 - hidesStructures), wake);
+    const share = this.structureShare * (1 - Math.min(1, hidesStructures));
     group.visible = share > 0.001;
     dark.opacity = share;
-    edge.opacity =
-      share * (STRUCTURE_EDGE_ALPHA + (1 - STRUCTURE_EDGE_ALPHA) * wake);
+    edge.opacity = share * STRUCTURE_EDGE_ALPHA;
   }
 }
