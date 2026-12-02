@@ -284,4 +284,30 @@ describe('place backdrop sets', () => {
       0
     );
   });
+
+  it("sinks the Crucible's arcs and the cradle into the star's dusk while the last image shows, the field's haze otherwise", () => {
+    const haze = new THREE.Color(0.01, 0.02, 0.05);
+    const kit = createPlaceKit(THREE, haze, { hazeDepth: 4000 });
+    const set = buildTheCrucible(THREE, kit);
+    const slip = set.slip(buildWake(THREE));
+    const compiled = ['matte', 'crucible-cradle'].map((name) => {
+      const shader = {
+        uniforms: {},
+        vertexShader: ShaderLib.standard.vertexShader,
+        fragmentShader: ShaderLib.standard.fragmentShader,
+      };
+      kit.materials.get(name).onBeforeCompile(shader);
+      return shader.uniforms;
+    });
+    compiled.forEach(({ uHaze, uHazeDepth }) => {
+      expect(uHaze.value).toBe(haze);
+      expect(uHazeDepth.value).toBe(4000);
+    });
+    slip.object.visible = true;
+    compiled.forEach(({ uHaze, uHazeDepth }) => {
+      expect(uHaze.value).not.toBe(haze);
+      expect(uHaze.value.r).toBeGreaterThan(uHaze.value.b);
+      expect(uHazeDepth.value).toBeGreaterThan(4000);
+    });
+  });
 });
