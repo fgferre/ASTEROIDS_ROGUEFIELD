@@ -56,6 +56,21 @@ export const RING_LOOK = {
   under: 2.1,
 };
 
+// proposta 2/12: close up (a journey skims it) the Ring wears the places'
+// worn plating (places/surfaces.js `plating`), laid on each face in the
+// Ring's own frame (along the arc, out from its centre line, up), `tile`
+// Ring units a repeat, its relief `relief`, its paint `tone` × as light (a
+// hull this big this close is dark worn plate, not grey board): all of it
+// within `near[0]` world units of the camera, none past `near[1]` — the
+// gameplay camera never comes within ~1300, so there it is the Ring it was.
+// Lamps, windows and seams (the pieces with a light) keep their own look.
+export const RING_PLATE = {
+  near: [600, 1100],
+  tile: 6,
+  relief: 1.2,
+  tone: 0.65,
+};
+
 export const RING_ARC = RING.radius * (RING.stump - RING.far);
 export const MODULE_COUNT = Math.floor(
   (RING_ARC + RING.seam) / (RING.module + RING.seam)
