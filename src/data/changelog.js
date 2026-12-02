@@ -36,6 +36,8 @@ export const NEXT = {
     'On the Low quality setting the rocks of the opening story keep their craters and their relief, where they turned into smooth lumps.', // not confirmed
     'In the ending, the rocks around the freighter at home turn slowly, where they stood still.',
     'The cradle the freighter lies in at the end of the story is built structure now: a plated bed, girders with collars, rails and a faded hazard band, where it was plain boxes the dusk painted flat blue.',
+    "In that same last image, the Crucible's arcs around the freighter read as dark, warm structure, where the haze filled them with flat blue.",
+    'On the journey between sectors the Ring passes close to the camera, and it wears worn plating now: fine panels up close and larger hull plates a little farther off, where it was plain light-grey boxes.',
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
@@ -77,6 +79,8 @@ export const NEXT = {
     "The capture tool waits for a place's light before it shoots, so a frame of a sector is never the plain set.",
     "While the opening story plays, the broken Ring stands in the dusk's haze of the story's own and is kept visible, and the field's haze and pose are put back when it ends: at the field's depth the field's near-black haze drew it as a dark band, and in Debris Wake the field hides it.",
     "The ending's views of the freighter at home leave out the 11 of the opening's 24 rocks they would see against her hull (one sat against her stern, one peeked from behind her): the opening's own shots keep all 24 where Felipe approved them.",
+    "The Ring borrows the places' own plating bake for its close-up surface, and makes sure of it while the game loads (50 to 60 ms under the loading screen). A place leaving at arrival used to throw those two maps away with its own, and the Ring sent them to the graphics card again in the same frame: 35 ms with the processor slowed six times, nothing visible on a fast machine. A map the Ring wears is kept now.",
+    "Plating was tried on the far Ring too (the opening, the ending, the matches' backdrop) and left out: there the Ring is a band a few pixels thick, nothing got better, and in one match the plates drew faint lines that made the backdrop busier.",
   ],
 };
 
