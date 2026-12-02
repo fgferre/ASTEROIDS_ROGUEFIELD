@@ -10,8 +10,12 @@
 // field, so from the gameplay camera it parallaxes like something much
 // deeper than it sits; a scene that flies to it sets follow to 0. `offset`
 // moves it off its place (the journey lays it along the ship's flight).
+// The first finer level built bakes the plating it wears close up (the
+// places' `plating` family, baked once for every set and the Ring).
 
+import { drain } from '../../../core/seededMathRandom.js';
 import { mergeStatic } from '../mergeStatic.js';
+import { surfaceMaps } from '../places/surfaces.js';
 import { ringMaterial } from './ringMaterial.js';
 import { ringParts } from './ringParts.js';
 import { MODULE_COUNT, RING, moduleStart } from './ringShape.js';
@@ -62,13 +66,15 @@ export function chunkDistance(chunk, x, y, z) {
 export class BrokenRing {
   constructor(THREE) {
     this.THREE = THREE;
-    const { material, uniforms } = ringMaterial(THREE);
+    const { material, uniforms } = ringMaterial(THREE, true);
     this.material = material;
     this.uniforms = uniforms;
     this.follow = RING.follow;
     this.offset = new THREE.Vector3();
     // Null: each chunk by its distance; 0..2 forces that level everywhere.
     this.forcedLevel = null;
+    // Whether the plating's maps are baked and worn (build).
+    this.plated = false;
     // An LOD's update(camera) is the renderer's hook, every frame, before it
     // draws the children: the Ring moves, picks its levels and leaves out the
     // chunks out of view there.
@@ -119,6 +125,12 @@ export class BrokenRing {
 
   /** Builds `level` of `chunk` now (a scene can, before its camera arrives). */
   build(chunk, level) {
+    if (level > 0 && !this.plated) {
+      const { map, normalMap } = drain(surfaceMaps(this.THREE, 'plating'));
+      this.uniforms.uPlateMap.value = map;
+      this.uniforms.uPlateNormal.value = normalMap;
+      this.plated = true;
+    }
     if (!chunk.meshes[level]) {
       this.addMesh(
         chunk,

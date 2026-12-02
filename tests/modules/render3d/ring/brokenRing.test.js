@@ -4,9 +4,11 @@ import {
   RING_LOD,
   ringChunks,
 } from '../../../../src/modules/render3d/ring/brokenRing.js';
+import { ringMaterial } from '../../../../src/modules/render3d/ring/ringMaterial.js';
 import {
   MODULE_COUNT,
   RING,
+  RING_PLATE,
   ringPoint,
 } from '../../../../src/modules/render3d/ring/ringShape.js';
 import { ShaderLib } from 'three';
@@ -205,5 +207,46 @@ describe('BrokenRing', () => {
       fragment.indexOf('#include <tonemapping_fragment>')
     );
     expect(shader.uniforms.uWake).toBe(ring.uniforms.uWake);
+  });
+
+  it('wears the plating close up only, its maps baked by the first finer level', () => {
+    const compiled = (material) => {
+      const shader = {
+        uniforms: {},
+        vertexShader: ShaderLib.standard.vertexShader,
+        fragmentShader: ShaderLib.standard.fragmentShader,
+      };
+      material.onBeforeCompile(shader);
+      return shader;
+    };
+    const plain = ringMaterial(THREE);
+    const ring = new BrokenRing(THREE);
+    // One program for both; the plain one's gate never opens.
+    expect(plain.material.customProgramCacheKey()).toBe(
+      ring.material.customProgramCacheKey()
+    );
+    expect(compiled(plain.material).uniforms.uPlate.value.toArray()).toEqual([
+      -1,
+      0,
+      RING_PLATE.tile,
+      RING_PLATE.relief,
+    ]);
+    const shader = compiled(ring.material);
+    expect(shader.vertexShader).toContain(
+      'smoothstep(uPlate.x, uPlate.y, ringReach)'
+    );
+    expect(shader.uniforms.uPlate.value.toArray()).toEqual([
+      ...RING_PLATE.near,
+      RING_PLATE.tile,
+      RING_PLATE.relief,
+    ]);
+    expect(RING_PLATE.near[1]).toBeLessThan(1300);
+    ring.update(gameplayCamera(POSES.centre));
+    expect(ring.plated).toBe(false);
+    expect(ring.uniforms.uPlateMap.value.image.width).toBe(1);
+    ring.follow = 0;
+    ring.update(closeCamera(ring, 30, RING_LOD.near * 0.5));
+    expect(ring.plated).toBe(true);
+    expect(ring.uniforms.uPlateMap.value.image.width).toBeGreaterThan(1);
   });
 });
