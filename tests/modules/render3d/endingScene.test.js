@@ -364,6 +364,8 @@ describe("the ending's act 1", () => {
     expect(story.wake.group.position.length()).toBeGreaterThan(0);
     expect(t.backdrop.ring.uniforms.uWake.value).toBe(0);
     expect(t.backdrop.ring.uniforms.uIdle.value.r).toBe(0);
+    // the ending's rocks tumble by the beat's clock
+    expect(story.rocks.turn).toHaveBeenLastCalledWith(6, true);
 
     // the last image: all of it back where it was
     ending.start('twin', 7000, 'severance');
