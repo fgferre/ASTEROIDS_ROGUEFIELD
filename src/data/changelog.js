@@ -38,7 +38,6 @@ export const NEXT = {
     'The cradle the freighter lies in at the end of the story is built structure now: a plated bed, girders with collars, rails and a faded hazard band, where it was plain boxes the dusk painted flat blue.',
     "In that same last image, the Crucible's arcs around the freighter read as dark, warm structure, where the haze filled them with flat blue.",
     'On the journey between sectors the Ring passes close to the camera, and it wears worn plating now: fine panels up close and larger hull plates a little farther off, where it was plain light-grey boxes.',
-    "The loose rocks far below the arena are the game's rock shape, where they were regular many-sided dice, and they fade into the place's haze with distance, the deeper ones more: soft lumps that sit in the scene, where they were black cut-outs on top of it.",
     "The menu screens fit the screen: on a screen bigger than a laptop's (Full HD, 1440p, 4K, ultrawide) the title screen, the menu, the Hangar, Settings, Codex & Log and the pilots are drawn larger, in the same proportions as on a laptop, where they used to keep one size and huddle in a corner (on a 4K screen, a small corner of it).", // not confirmed
   ],
   fixed: [
