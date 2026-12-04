@@ -52,6 +52,59 @@ describe('journeyCue: the recording of the destination chapter', () => {
     );
   });
 
+  it('a leap later than the hit: the file waits so its hit still lands on the leap', async () => {
+    const { cue, sources } = setup();
+    cue.play({ chapter: 4, moments: [{ id: 'leap', at: 13.8 }], duration: 38 });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sources[0].start).toHaveBeenCalledWith(
+      10 + 13.8 - JOURNEY_CUE_HIT_SECONDS,
+      0
+    );
+  });
+
+  it('loaded late inside its wait, the file waits only the rest', async () => {
+    const { cue, sources, context } = setup();
+    cue.play({ chapter: 4, moments: [{ id: 'leap', at: 9.5 }], duration: 20 });
+    context.currentTime = 12;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sources[0].start).toHaveBeenCalledWith(13.5, 0);
+  });
+
+  it('paused inside its wait, it waits the rest once the scene goes on', async () => {
+    const { cue, sources, context } = setup();
+    cue.play({ chapter: 4, moments: [{ id: 'leap', at: 9.5 }], duration: 20 });
+    await Promise.resolve();
+    await Promise.resolve();
+    context.currentTime = 12;
+    cue.pause();
+    context.currentTime = 40;
+    cue.resume();
+    expect(sources[1].start).toHaveBeenCalledWith(41.5, 0);
+  });
+
+  it('only a file that ends on its own, the journey still on, runs out', async () => {
+    const { cue, sources } = setup();
+    const onRunOut = vi.fn();
+    const play = async () => {
+      cue.play({ chapter: 1, moments: [], duration: 30, onRunOut });
+      await Promise.resolve();
+      await Promise.resolve();
+      return sources.at(-1);
+    };
+    for (const cut of [cue.pause, cue.end, cue.stop]) {
+      const source = await play();
+      cut();
+      cue.resume();
+      source.onended();
+    }
+    expect(onRunOut).not.toHaveBeenCalled();
+
+    (await play()).onended();
+    expect(onRunOut).toHaveBeenCalledTimes(1);
+  });
+
   it('a hop (no leap) starts the file at 0, and a skip fades it fast', async () => {
     const { cue, sources, context } = setup();
     cue.play({ chapter: 1, moments: [], duration: 10 });

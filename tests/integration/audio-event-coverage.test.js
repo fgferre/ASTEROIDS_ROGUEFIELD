@@ -246,7 +246,11 @@ describe('the journey holds the music', () => {
 
     eventBus.emit('game-started', { sector: 'dense-core' });
     eventBus.emit('travel-planned', plan);
-    expect(audio.journeyCue.play).toHaveBeenCalledWith({ ...plan, chapter: 2 });
+    expect(audio.journeyCue.play).toHaveBeenCalledWith({
+      ...plan,
+      chapter: 2,
+      onRunOut: expect.any(Function),
+    });
     expect(hold).toHaveBeenLastCalledWith(true);
 
     eventBus.emit('travel-moment', { id: 'leap' });
