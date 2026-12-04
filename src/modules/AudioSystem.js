@@ -354,30 +354,57 @@ class AudioSystem extends BaseSystem {
   }
 
   /**
-   * Sets up early audio initialization on first user interaction
-   * This ensures audio works immediately, even before game starts
+   * Sets up early audio initialization on first user interaction, and keeps
+   * listening for the life of the page: a browser can put the context to sleep
+   * again (an iPhone home-screen app coming back from the background), and it
+   * only resumes when resume() runs inside a user gesture or on becoming visible.
    */
   _setupEarlyInit() {
     if (typeof document === 'undefined') return;
 
-    const initOnInteraction = async () => {
+    const wakeOnInteraction = async () => {
       if (!this.initialized) {
         try {
           await this.init();
         } catch (e) {
           console.warn('[AudioSystem] Early init failed:', e);
         }
+      } else if (this.context && this.context.state !== 'running') {
+        // Asked here, inside the gesture, whatever the game loop asked
+        // before: a resume() asked outside one can stay pending for as long
+        // as the context sleeps, and _ensureContextResumed waits on it.
+        this.context.resume().then(
+          () => {
+            this.resumePromise = null;
+            this._flushPendingSounds();
+          },
+          () => {}
+        );
       }
-      // Remove listeners after first interaction
-      document.removeEventListener('pointerdown', initOnInteraction, true);
-      document.removeEventListener('keydown', initOnInteraction, true);
-      document.removeEventListener('touchstart', initOnInteraction, true);
     };
 
     // Use capture phase to catch events early
-    document.addEventListener('pointerdown', initOnInteraction, true);
-    document.addEventListener('keydown', initOnInteraction, true);
-    document.addEventListener('touchstart', initOnInteraction, true);
+    for (const type of [
+      'pointerdown',
+      'pointerup',
+      'touchstart',
+      'touchend',
+      'click',
+    ]) {
+      document.addEventListener(type, wakeOnInteraction, true);
+    }
+    document.addEventListener('keydown', wakeOnInteraction, true);
+
+    document.addEventListener('visibilitychange', () => {
+      if (
+        document.visibilityState === 'visible' &&
+        this.initialized &&
+        this.context &&
+        this.context.state !== 'running'
+      ) {
+        this._ensureContextResumed();
+      }
+    });
   }
 
   /**
@@ -400,7 +427,13 @@ class AudioSystem extends BaseSystem {
     let context = null;
     try {
       context = new (window.AudioContext || window.webkitAudioContext)();
-      await context.resume();
+      // Not awaited. Asked on a touch iOS does not count as a gesture (the
+      // touchstart of a drag), resume() stays pending for as long as the
+      // context sleeps, and a build waiting on it never finishes: every later
+      // init() shares that build, so the game stays silent (0.8.3 on an
+      // iPhone). The graph builds on the sleeping context; the gesture
+      // listeners (_setupEarlyInit) wake it.
+      context.resume().catch(() => {});
 
       const masterGain = context.createGain();
       masterGain.connect(context.destination);
@@ -422,8 +455,8 @@ class AudioSystem extends BaseSystem {
       effectsGain.connect(masterLimiter);
       voiceGain.connect(masterLimiter);
 
-      // Publish the facade's references only once the context is awake and its
-      // slider stages exist; the stages below wire into these.
+      // Publish the facade's references only once its slider stages exist;
+      // the stages below wire into these.
       Object.assign(this, {
         context,
         masterGain,

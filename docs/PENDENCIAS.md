@@ -4,7 +4,7 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 70.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 71.**
 
 ## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
 
@@ -546,6 +546,13 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   cena da história: _"acho que a história falada da primeira cena do Wake nao faz sentido, está solta demais. tem que
   rever esse roteiro de falas e diálogos, nao tem muita conexao entre uma frase e outra as vezes..."_ Da música: _"talvez
   valha uma analise a mais em volumes e transicoes."_ Fecha quando ele aprovar ouvindo.
+
+- **(70)** Sem som no iPhone, na 0.8.3 publicada (3/12): _"a versão que está publicada, 0.8.3, no app que está
+  instalado no meu iPhone, naquele atalho lá instalado como web app, ele não tem mais tocado o som. Não sei o que é, se
+  é um problema no meu iPhone, mas está muito estranho isso."_ Causa achada e reproduzida num iPhone simulado (iOS
+  26.5): se o primeiro toque na tela é um arrasto e não um toque rápido, o som nunca é montado e fica mudo até o jogo
+  ser recarregado; entrou na 0.8.3. Consertado no ramo da 0.8.4 e conferido no mesmo iPhone simulado. Ele ainda não
+  conferiu no iPhone dele; o modo silencioso do aparelho é outra causa possível e não foi descartada.
 
 ## Modelos 3D (palavras dele, 12/11)
 
