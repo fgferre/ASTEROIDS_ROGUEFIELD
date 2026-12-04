@@ -57,7 +57,7 @@ export const NEXT = {
     'On a phone, with all three Pressures open, the difficulty buttons cut their names ("Pressure" without its number). The number goes to a second line now.', // not confirmed
     "On a phone, the Hangar's welcome line covered the hull's picture on a first visit. It has a line of its own above the panel now.", // not confirmed
     "The menu's smallest letters (labels such as Hull and Difficulty, the steps, the sector map's endings) went from 9 or 10 pixels to 11.", // not confirmed
-    'On an iPhone or an iPad the game could stay silent from the first screen to the last: when the first touch on the screen was a drag and not a quick tap, the sound was never switched on, and nothing switched it on later. It is switched on at that first touch now and woken at every touch after it, also when the game comes back from the background.', // not confirmed
+    'On an iPhone or an iPad the game stayed silent from the first screen to the last, every time it was opened: the sound was never switched on at the first touch, and nothing switched it on later. It is switched on at that first touch now and woken at every touch after it, also when the game comes back from the background.',
   ],
   unseen: [
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",

@@ -550,9 +550,11 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
 - **(70)** Sem som no iPhone, na 0.8.3 publicada (3/12): _"a versão que está publicada, 0.8.3, no app que está
   instalado no meu iPhone, naquele atalho lá instalado como web app, ele não tem mais tocado o som. Não sei o que é, se
   é um problema no meu iPhone, mas está muito estranho isso."_ Causa achada e reproduzida num iPhone simulado (iOS
-  26.5): se o primeiro toque na tela é um arrasto e não um toque rápido, o som nunca é montado e fica mudo até o jogo
-  ser recarregado; entrou na 0.8.3. Consertado no ramo da 0.8.4 e conferido no mesmo iPhone simulado. Ele ainda não
-  conferiu no iPhone dele; o modo silencioso do aparelho é outra causa possível e não foi descartada.
+  26.5): o som nunca é montado no primeiro toque, seja arrasto ou toque rápido, e fica mudo a sessão inteira, em toda
+  abertura; entrou na 0.8.3. _"Não volta, mesmo fechando o app por completo."_ (3/12). Consertado no ramo da 0.8.4 e
+  conferido no mesmo iPhone simulado, ao lado do jogo publicado. Ele abriu a cópia consertada no Safari do iPhone dele
+  em 4/12 e respondeu _"Toca"_. O ícone instalado na tela de início só mostra o conserto depois da publicação: fecha
+  quando ele ouvir o som ali.
 
 ## Modelos 3D (palavras dele, 12/11)
 
