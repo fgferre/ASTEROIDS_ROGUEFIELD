@@ -1,14 +1,14 @@
 {
-  "model": "Kokoro-82M v1.0 (kokoro-onnx 0.4.7, kokoro-v1.0.onnx + voices-v1.0.bin)",
+  "model": "Kokoro-82M v1.0 (kokoro-onnx 0.4.7, kokoro-v1.0.onnx + voices-v1.0.bin); the Wake and the Ring: see their own model",
   "voices": {
     "ring": {
-      "voice": "bf_emma",
-      "speed": 0.9,
-      "treatment": "ring"
+      "model": "Gemini (Google AI Studio)",
+      "voice": "Gacrux",
+      "treatment": "ring radio break-in + crowd layer"
     },
     "wake": {
-      "voice": "bm_george",
-      "speed": 1.0,
+      "model": "Gemini (Google AI Studio)",
+      "voice": "Arlo",
       "treatment": "wake"
     },
     "sovereign": {
@@ -270,107 +270,107 @@
       "file": "ring/chapter_assembly-graveyard.mp3",
       "speaker": "ring",
       "text": "Assembly Graveyard. The same chassis, built again. Order received once. Never closed.",
-      "seconds": 5.11
+      "seconds": 12.74
     },
     "chapter:crystal-choir": {
       "file": "ring/chapter_crystal-choir.mp3",
       "speaker": "ring",
       "text": "Crystal Choir. Nine voices sang this seam shut. Six are crystal now.",
-      "seconds": 4.32
+      "seconds": 11.7
     },
     "chapter:debris-wake": {
       "file": "ring/chapter_debris-wake.mp3",
       "speaker": "ring",
       "text": "Debris Wake. What the Ring let go of. All of it is still counted.",
-      "seconds": 3.66
+      "seconds": 10.14
     },
     "chapter:dense-core": {
       "file": "ring/chapter_dense-core.mp3",
       "speaker": "ring",
       "text": "Resonance Chamber. Voices: three of nine. Seams held: all of them. For now.",
-      "seconds": 4.6
+      "seconds": 12.5
     },
     "chapter:dense-core@biome": {
       "file": "ring/chapter_dense-core@biome.mp3",
       "speaker": "ring",
       "text": "Dense Core. Mass high, light low. The heat you see is the Ring, still thinking.",
-      "seconds": 4.26
+      "seconds": 13.79
     },
     "chapter:furnace-drift": {
       "file": "ring/chapter_furnace-drift.mp3",
       "speaker": "ring",
       "text": "Furnace Drift. The Core vents here. It has not been allowed to cool.",
-      "seconds": 3.82
+      "seconds": 10.38
     },
     "chapter:outer-ring": {
       "file": "ring/chapter_outer-ring.mp3",
       "speaker": "ring",
       "text": "Outer Ring. Sectors one through nine hundred. Atmosphere: none. Visitors: one.",
-      "seconds": 4.68
+      "seconds": 13.02
     },
     "chapter:prime-gate": {
       "file": "ring/chapter_prime-gate.mp3",
       "speaker": "ring",
       "text": "Prime Gate. Last opened: a thousand years ago. Power: nominal. Keeper: on station.",
-      "seconds": 5.27
+      "seconds": 13.95
     },
     "chapter:quarantine-grid": {
       "file": "ring/chapter_quarantine-grid.mp3",
       "speaker": "ring",
       "text": "Quarantine Grid. Nothing leaves. That was the last order anyone gave on purpose.",
-      "seconds": 5.04
+      "seconds": 11.28
     },
     "chapter:salvage-lanes": {
       "file": "ring/chapter_salvage-lanes.mp3",
       "speaker": "ring",
       "text": "Salvage Lanes. Cargo has moved here for a thousand years. The schedule still runs.",
-      "seconds": 5.26
+      "seconds": 10.66
     },
     "chapter:the-crucible": {
       "file": "ring/chapter_the-crucible.mp3",
       "speaker": "ring",
       "text": "The Crucible. All orders arrive here. Two of them cannot both be obeyed.",
-      "seconds": 4.28
+      "seconds": 10.39
     },
     "chapter:wardens-reach": {
       "file": "ring/chapter_wardens-reach.mp3",
       "speaker": "ring",
       "text": "Null Boundary. Cut made by the operators. Guard posted: one. Nothing logged past it.",
-      "seconds": 5.72
+      "seconds": 12.71
     },
     "chapter:wardens-reach@biome": {
       "file": "ring/chapter_wardens-reach@biome.mp3",
       "speaker": "ring",
       "text": "Warden's Reach. Structure intact. Law intact. No vessel is logged past this point.",
-      "seconds": 5.24
+      "seconds": 12.58
     },
     "death:0": {
       "file": "ring/death_0.mp3",
       "speaker": "ring",
       "text": "Link severed. Interceptor lost. The Field keeps the hull.",
       "only": "ring",
-      "seconds": 3.45
+      "seconds": 9.33
     },
     "death:1": {
       "file": "ring/death_1.mp3",
       "speaker": "ring",
       "text": "Hull returned to the count. The Wake has another. The Ring has patience.",
       "only": "ring",
-      "seconds": 4.02
+      "seconds": 10.5
     },
     "death:2": {
       "file": "ring/death_2.mp3",
       "speaker": "ring",
       "text": "Signal lost. The Ring files one more shard. The pilot is not in it.",
       "only": "ring",
-      "seconds": 4.16
+      "seconds": 10.57
     },
     "death:3": {
       "file": "ring/death_3.mp3",
       "speaker": "ring",
       "text": "The Ring has been broken a thousand years. It can wait for your next hull.",
       "only": "ring",
-      "seconds": 4.27
+      "seconds": 11.17
     },
     "death:0@choir": {
       "file": "choir/death_0.mp3",
@@ -460,31 +460,31 @@
       "file": "ring/ending_severance_0.mp3",
       "speaker": "ring",
       "text": "Continuance: closed. Citizens: at rest. Thank you for counting us.",
-      "seconds": 4.1
+      "seconds": 12.29
     },
     "ending:severance:1": {
       "file": "wake/ending_severance_1.mp3",
       "speaker": "wake",
       "text": "Lights are steady. All of them. Come home.",
-      "seconds": 2.78
+      "seconds": 9.01
     },
     "ending:stewardship:0": {
       "file": "ring/ending_stewardship_0.mp3",
       "speaker": "ring",
       "text": "Continuance: supervised. Operator logged. Sectors relighting: nine. Then more.",
-      "seconds": 4.91
+      "seconds": 12.7
     },
     "ending:stewardship:1": {
       "file": "wake/ending_stewardship_1.mp3",
       "speaker": "wake",
       "text": "So we stay. Somebody has to keep count. Might as well be us.",
-      "seconds": 4.18
+      "seconds": 5.75
     },
     "hangar:bastion-hull": {
       "file": "ring/hangar_bastion-hull.mp3",
       "speaker": "ring",
       "text": "Escort hull logged: Bastion. Built to bring others home. Carrying one.",
-      "seconds": 3.95
+      "seconds": 9.59
     },
     "herald:dust:defeated": {
       "file": "dust/herald_dust_defeated.mp3",
@@ -528,339 +528,367 @@
       "file": "ring/sighting_aegis.mp3",
       "speaker": "ring",
       "text": "Crew warden. It shields every machine near it. Not itself.",
-      "seconds": 3.57
+      "seconds": 9.22
     },
     "sighting:anvil": {
       "file": "ring/sighting_anvil.mp3",
       "speaker": "ring",
       "text": "Prow-armoured hauler. Slow to turn. Its core faces away from you.",
-      "seconds": 3.75
+      "seconds": 11.1
     },
     "sighting:bulwark": {
       "file": "ring/sighting_bulwark.mp3",
       "speaker": "ring",
       "text": "Line keeper. Its face is a wall. Its back is not.",
-      "seconds": 3.19
+      "seconds": 9.49
     },
     "sighting:caster": {
       "file": "ring/sighting_caster.mp3",
       "speaker": "ring",
       "text": "Beacon keeper, awake. It marks your next position. Choose another.",
-      "seconds": 3.7
+      "seconds": 9.78
     },
     "sighting:husk": {
       "file": "ring/sighting_husk.mp3",
       "speaker": "ring",
       "text": "Dead keeper, still on its route. Its cargo is not dead.",
-      "seconds": 3.32
+      "seconds": 8.96
     },
     "sighting:leech": {
       "file": "ring/sighting_leech.mp3",
       "speaker": "ring",
       "text": "Light keeper, hungry. It eats what you drop. Break it to take it back.",
-      "seconds": 4.02
+      "seconds": 10.85
     },
     "sighting:mite": {
       "file": "ring/sighting_mite.mp3",
       "speaker": "ring",
       "text": "Hull scrubbers. A pack, already turning. They clean by impact.",
-      "seconds": 3.45
+      "seconds": 8.94
     },
     "sighting:ram": {
       "file": "ring/sighting_ram.mp3",
       "speaker": "ring",
       "text": "Lane clearer. Its task: remove debris. It has classified you.",
-      "seconds": 3.91
+      "seconds": 9.99
     },
     "sighting:shade": {
       "file": "ring/sighting_shade.mp3",
       "speaker": "ring",
       "text": "Phase keeper. Half here, half not. When it returns, it returns close.",
-      "seconds": 4.36
+      "seconds": 11.5
     },
     "sighting:sower": {
       "file": "ring/sighting_sower.mp3",
       "speaker": "ring",
       "text": "Lane seeder. It plants Tethers along the way you were going.",
-      "seconds": 3.26
+      "seconds": 9.08
     },
     "sighting:surveyor": {
       "file": "ring/sighting_surveyor.mp3",
       "speaker": "ring",
       "text": "Surveyor. It measures in straight lines. You are on one.",
-      "seconds": 3.22
+      "seconds": 9.37
     },
     "sighting:twain": {
       "file": "ring/sighting_twain.mp3",
       "speaker": "ring",
       "text": "Paired builder. Breaking it is how it multiplies.",
-      "seconds": 2.95
+      "seconds": 8.06
     },
     "sighting:weaver": {
       "file": "ring/sighting_weaver.mp3",
       "speaker": "ring",
       "text": "Weaver. It does not fire. It closes the lanes behind you.",
-      "seconds": 3.72
+      "seconds": 9.04
     },
     "stage:assembly-graveyard:2": {
       "file": "ring/stage_assembly-graveyard_2.mp3",
       "speaker": "ring",
       "text": "Citizens stored: eleven million. Citizens restored: none. Order still open.",
-      "seconds": 4.89
+      "seconds": 11.86
     },
     "stage:assembly-graveyard:3": {
       "file": "wake/stage_assembly-graveyard_3.mp3",
       "speaker": "wake",
       "text": "Same hull, same serial, again and again. It isn't building a fleet. It's repeating.",
-      "seconds": 5.81
+      "seconds": 11.82
     },
     "stage:crystal-choir:3": {
       "file": "wake/stage_crystal-choir_3.mp3",
       "speaker": "wake",
       "text": "The seam is singing back. I don't like how much it sounds like an alarm.",
-      "seconds": 4.65
+      "seconds": 6.85
     },
     "stage:crystal-choir:4": {
       "file": "wake/stage_crystal-choir_4.mp3",
       "speaker": "wake",
       "text": "Reactor crew says thank you. Mara hasn't slept in a week. Tonight she might.",
-      "seconds": 5.07
+      "seconds": 8.96
     },
     "stage:debris-wake:3": {
       "file": "wake/stage_debris-wake_3.mp3",
       "speaker": "wake",
       "text": "Scrap this old shouldn't have running lights. Keep your eyes open.",
-      "seconds": 4.41
+      "seconds": 5.22
     },
     "stage:dense-core:3": {
       "file": "wake/stage_dense-core_3.mp3",
       "speaker": "wake",
       "text": "The cracks answer when a machine dies. Pilot, I think we're the ones opening them.",
-      "seconds": 5.51
+      "seconds": 7.74
     },
     "stage:furnace-drift:3": {
       "file": "wake/stage_furnace-drift_3.mp3",
       "speaker": "wake",
       "text": "Every vent you close, our reactors climb. Whatever this place is, it's feeding us.",
-      "seconds": 5.54
+      "seconds": 6.37
     },
     "stage:prime-gate:3": {
       "file": "wake/stage_prime-gate_3.mp3",
       "speaker": "wake",
       "text": "A garrison. For a gate nobody has used in a thousand years. Who are they expecting?",
-      "seconds": 5.84
+      "seconds": 7.35
     },
     "stage:quarantine-grid:3": {
       "file": "wake/stage_quarantine-grid_3.mp3",
       "speaker": "wake",
       "text": "These fences point inward. They weren't keeping us out. They were keeping it in.",
-      "seconds": 4.82
+      "seconds": 8.36
     },
     "stage:quarantine-grid:4": {
       "file": "wake/stage_quarantine-grid_4.mp3",
       "speaker": "wake",
       "text": "The kids on deck three named your hull. I'm not telling you what.",
-      "seconds": 4.15
+      "seconds": 6.58
     },
     "stage:salvage-lanes:3": {
       "file": "wake/stage_salvage-lanes_3.mp3",
       "speaker": "wake",
       "text": "Those convoys are on a timetable. Somebody is still dispatching them.",
-      "seconds": 4.78
+      "seconds": 5.28
     },
     "stage:salvage-lanes:4": {
       "file": "wake/stage_salvage-lanes_4.mp3",
       "speaker": "wake",
       "text": "Forty of us on this ship, pilot. All forty are watching your feed.",
-      "seconds": 4.48
+      "seconds": 5.53
     },
     "stage:the-crucible:3": {
       "file": "wake/stage_the-crucible_3.mp3",
       "speaker": "wake",
       "text": "It has our hull plans, pilot. It's building Wakes. Finish this before one launches.",
-      "seconds": 5.59
+      "seconds": 4.96
     },
     "stage:wardens-reach:3": {
       "file": "wake/stage_wardens-reach_3.mp3",
       "speaker": "wake",
       "text": "Past this line our charts are blank. The signal isn't. It knows we're here.",
-      "seconds": 5.04
+      "seconds": 7.22
     },
     "travel:assembly-graveyard:0": {
       "file": "wake/travel_assembly-graveyard_0.mp3",
       "speaker": "wake",
       "text": "We have the power we came for. We could turn back now.",
-      "seconds": 3.59
+      "seconds": 5.44
     },
     "travel:assembly-graveyard:1": {
       "file": "wake/travel_assembly-graveyard_1.mp3",
       "speaker": "wake",
-      "text": "...the signal moved. It's calling from further in. It's calling us by name.",
-      "spoken": "the signal moved. It's calling from further in. It's calling us by name. (450 ms pause between parts)",
-      "seconds": 4.91
+      "text": "But the signal moved deeper in. And now it carries our name. The Wake.",
+      "seconds": 6.01
     },
     "travel:crystal-choir:0": {
       "file": "wake/travel_crystal-choir_0.mp3",
       "speaker": "wake",
       "text": "Reactor crew is cheering. Every furnace you put out, our lights get steadier.",
-      "seconds": 4.81
+      "seconds": 7.32
     },
     "travel:crystal-choir:1": {
       "file": "wake/travel_crystal-choir_1.mp3",
       "speaker": "wake",
-      "text": "Odd thing. The cracks out there got wider when it went cold.",
-      "seconds": 3.65
+      "text": "Odd thing. When that furnace went cold, the cracks out there got wider.",
+      "seconds": 6.83
     },
     "travel:debris-wake:0": {
       "file": "wake/travel_debris-wake_0.mp3",
       "speaker": "wake",
       "text": "That signal could keep our lights on. Bring back what you can.",
-      "seconds": 3.8
+      "seconds": 4.36
     },
     "travel:debris-wake:1": {
       "file": "wake/travel_debris-wake_1.mp3",
       "speaker": "wake",
       "text": "Link is clean. The interceptor is yours. We lose a hull, not you.",
-      "seconds": 4.54
+      "seconds": 4.8
     },
     "travel:debris-wake:2": {
       "file": "ring/travel_debris-wake_2.mp3",
       "speaker": "ring",
       "text": "Visitors: one. Returning citizens: unresolved.",
-      "seconds": 2.94
+      "seconds": 8.8
     },
     "travel:dense-core:0": {
       "file": "wake/travel_dense-core_0.mp3",
       "speaker": "wake",
       "text": "That wasn't a weapon back there. It was holding something closed. Go carefully.",
-      "seconds": 4.91
+      "seconds": 7.01
     },
     "travel:dense-core:1": {
       "file": "ring/travel_dense-core_1.mp3",
       "speaker": "ring",
       "text": "Resonance failing. Seam width: increasing. Cause: one hull.",
-      "seconds": 3.61
+      "seconds": 9.34
     },
     "travel:furnace-drift:0": {
       "file": "wake/travel_furnace-drift_0.mp3",
       "speaker": "wake",
-      "text": "We're through. The heat is deeper in. That's what we came for.",
-      "seconds": 3.79
+      "text": "We're through. Deeper in, the Ring still burns. That heat is the power we came for.",
+      "seconds": 10.36
     },
     "travel:furnace-drift:1": {
       "file": "ring/travel_furnace-drift_1.mp3",
       "speaker": "ring",
       "text": "One hull past the gate. The record does not have a word for you.",
-      "seconds": 3.56
+      "seconds": 9.17
     },
     "travel:prime-gate:0": {
       "file": "wake/travel_prime-gate_0.mp3",
       "speaker": "wake",
       "text": "The gate ahead has power. A thousand years, and it has power.",
-      "seconds": 4.25
+      "seconds": 8.16
     },
     "travel:prime-gate:1": {
       "file": "ring/travel_prime-gate_1.mp3",
       "speaker": "ring",
       "text": "Gate log updated. Prime is counting.",
-      "seconds": 2.73
+      "seconds": 6.3
     },
     "travel:quarantine-grid:0": {
       "file": "wake/travel_quarantine-grid_0.mp3",
       "speaker": "wake",
-      "text": "It builds the same machine forever. Nobody told it to stop. Nobody was left to.",
-      "seconds": 5.59
+      "text": "That foundry builds the same ship forever. Nobody was left to tell it to stop.",
+      "seconds": 6.75
     },
     "travel:quarantine-grid:1": {
       "file": "ring/travel_quarantine-grid_1.mp3",
       "speaker": "ring",
-      "text": "Quarantine ahead. Drawn by the operators. Not drawn against you. Against us.",
-      "seconds": 4.67
+      "text": "Quarantine ahead. Drawn by the operators who ran us. Not against you. Against us.",
+      "seconds": 11.34
     },
     "travel:salvage-lanes:0": {
       "file": "wake/travel_salvage-lanes_0.mp3",
       "speaker": "wake",
-      "text": "Something out there is still sorting the wreckage. Abandoned places don't do that.",
-      "seconds": 5.38
+      "text": "That voice keeps counting everything out here. Abandoned places don't do that.",
+      "seconds": 7.83
     },
     "travel:salvage-lanes:1": {
       "file": "ring/travel_salvage-lanes_1.mp3",
       "speaker": "ring",
       "text": "Lane assignment: none. Proceed uncounted. Briefly.",
-      "seconds": 3.26
+      "seconds": 9.21
     },
     "travel:the-crucible:0": {
       "file": "ring/travel_the-crucible_0.mp3",
       "speaker": "ring",
       "text": "Continuance resumed. Archive: eleven million citizens. Restoring. Materials required.",
-      "seconds": 5.98
+      "seconds": 14.61
     },
     "travel:the-crucible:1": {
       "file": "wake/travel_the-crucible_1.mp3",
       "speaker": "wake",
-      "text": "It's pulling the Field back together. Pilot \u2014 it's pulling at us. At the Wake.",
-      "seconds": 5.12
+      "text": "It's pulling the Field back together. Pilot — it's pulling at us. At the Wake.",
+      "seconds": 5.42
     },
     "travel:the-crucible:2": {
       "file": "ring/travel_the-crucible_2.mp3",
       "speaker": "ring",
       "text": "Returning citizens: resolved. The Wake. All aboard are counted.",
-      "seconds": 3.65
+      "seconds": 11.1
     },
     "travel:the-crucible:3": {
       "file": "wake/travel_the-crucible_3.mp3",
       "speaker": "wake",
       "text": "There's a center. Whatever gives the order is there. Go.",
-      "seconds": 3.85
+      "seconds": 4.9
     },
     "travel:wardens-reach:0": {
       "file": "wake/travel_wardens-reach_0.mp3",
       "speaker": "wake",
-      "text": "They broke their own Ring. On purpose. And put a guard on the pieces.",
-      "seconds": 4.68
+      "text": "The operators broke their own Ring. On purpose. Then left a guard on the pieces.",
+      "seconds": 7.42
     },
     "travel:wardens-reach:1": {
       "file": "wake/travel_wardens-reach_1.mp3",
       "speaker": "wake",
-      "text": "Pilot... I think we're the thing the guard was for.",
-      "spoken": "Pilot / I think we're the thing the guard was for. (450 ms pause between parts)",
-      "seconds": 4.08
+      "text": "Pilot... a guard, on a broken Ring. I think it's waiting for someone like us.",
+      "seconds": 8.36
     },
     "victory": {
       "file": "ring/victory.mp3",
       "speaker": "ring",
       "text": "Warden Null is silent. The Ring hears a pilot at its center. It begins to wake.",
-      "seconds": 5.01
+      "seconds": 14.31
     },
     "prologue:0": {
       "file": "wake/prologue_0.mp3",
       "speaker": "wake",
-      "text": "This is the Wake.",
-      "seconds": 1.5
+      "text": "Pilot, this is the Wake: an old freighter, and our home.",
+      "seconds": 5.22
     },
     "prologue:1": {
       "file": "wake/prologue_1.mp3",
       "speaker": "wake",
-      "text": "Our reactors are failing.",
-      "seconds": 2.13
+      "text": "But her reactors are failing. Soon, we go dark.",
+      "seconds": 4.2
     },
     "prologue:2": {
       "file": "wake/prologue_2.mp3",
       "speaker": "wake",
-      "text": "A power signal. Coming from the Field.",
-      "seconds": 2.73
+      "text": "So we searched for power. Out here, we found a signal.",
+      "seconds": 4.82
     },
     "prologue:3": {
       "file": "wake/prologue_3.mp3",
       "speaker": "wake",
-      "text": "The wreck of the Ring. Broken a thousand years ago.",
-      "seconds": 3.49
+      "text": "It comes from the Field: the wreck of the Ring.",
+      "seconds": 3.43
     },
     "prologue:4": {
       "file": "wake/prologue_4.mp3",
       "speaker": "wake",
-      "text": "We fly our interceptors by remote link.",
-      "seconds": 3.04
+      "text": "That's where you come in. You'll fly our interceptor.",
+      "seconds": 3.61
+    },
+    "revelation:0": {
+      "file": "ring/revelation_0.mp3",
+      "speaker": "ring",
+      "text": "Citizens stored: eleven million. Citizens living: forty. All forty aboard the Wake.",
+      "seconds": 16.17
+    },
+    "revelation:1": {
+      "file": "wake/revelation_1.mp3",
+      "speaker": "wake",
+      "text": "It means us. We're the ones Continuance was built to keep.",
+      "seconds": 6.89
+    },
+    "revelation:2": {
+      "file": "wake/revelation_2.mp3",
+      "speaker": "wake",
+      "text": "It took the living as material. The operators got us out and broke the Ring.",
+      "seconds": 8.61
+    },
+    "revelation:3": {
+      "file": "wake/revelation_3.mp3",
+      "speaker": "wake",
+      "text": "The Wardens were the lock that kept it asleep. We broke them, one by one.",
+      "seconds": 7.37
+    },
+    "revelation:4": {
+      "file": "wake/revelation_4.mp3",
+      "speaker": "wake",
+      "text": "We came for power, and kept going when it called. Now we know who we are.",
+      "seconds": 6.18
     }
   }
 }

@@ -120,14 +120,26 @@ export const STORY = deepFreeze({
   // one line at the start of each of its shots, in order (the last shot,
   // the launch, has none).
   prologue: [
-    { speaker: 'wake', text: 'This is the Wake.' },
-    { speaker: 'wake', text: 'Our reactors are failing.' },
-    { speaker: 'wake', text: 'A power signal. Coming from the Field.' },
     {
       speaker: 'wake',
-      text: 'The wreck of the Ring. Broken a thousand years ago.',
+      text: 'Pilot, this is the Wake: an old freighter, and our home.',
     },
-    { speaker: 'wake', text: 'We fly our interceptors by remote link.' },
+    {
+      speaker: 'wake',
+      text: 'But her reactors are failing. Soon, we go dark.',
+    },
+    {
+      speaker: 'wake',
+      text: 'So we searched for power. Out here, we found a signal.',
+    },
+    {
+      speaker: 'wake',
+      text: 'It comes from the Field: the wreck of the Ring.',
+    },
+    {
+      speaker: 'wake',
+      text: "That's where you come in. You'll fly our interceptor.",
+    },
   ],
   // The journey to each sector (docs/ROTEIRO.md), keyed by the sector it
   // flies to: the opening to the first, then one between each pair. Spoken
@@ -153,7 +165,7 @@ export const STORY = deepFreeze({
     'salvage-lanes': [
       {
         speaker: 'wake',
-        text: "Something out there is still sorting the wreckage. Abandoned places don't do that.",
+        text: "That voice keeps counting everything out here. Abandoned places don't do that.",
       },
       {
         speaker: 'ring',
@@ -170,7 +182,7 @@ export const STORY = deepFreeze({
     'furnace-drift': [
       {
         speaker: 'wake',
-        text: "We're through. The heat is deeper in. That's what we came for.",
+        text: "We're through. Deeper in, the Ring still burns. That heat is the power we came for.",
       },
       {
         speaker: 'ring',
@@ -184,7 +196,7 @@ export const STORY = deepFreeze({
       },
       {
         speaker: 'wake',
-        text: 'Odd thing. The cracks out there got wider when it went cold.',
+        text: 'Odd thing. When that furnace went cold, the cracks out there got wider.',
       },
     ],
     'dense-core': [
@@ -204,27 +216,27 @@ export const STORY = deepFreeze({
       },
       {
         speaker: 'wake',
-        text: "...the signal moved. It's calling from further in. It's calling us by name.",
+        text: 'But the signal moved deeper in. And now it carries our name. The Wake.',
       },
     ],
     'quarantine-grid': [
       {
         speaker: 'wake',
-        text: 'It builds the same machine forever. Nobody told it to stop. Nobody was left to.',
+        text: 'That foundry builds the same ship forever. Nobody was left to tell it to stop.',
       },
       {
         speaker: 'ring',
-        text: 'Quarantine ahead. Drawn by the operators. Not drawn against you. Against us.',
+        text: 'Quarantine ahead. Drawn by the operators who ran us. Not against you. Against us.',
       },
     ],
     'wardens-reach': [
       {
         speaker: 'wake',
-        text: 'They broke their own Ring. On purpose. And put a guard on the pieces.',
+        text: 'The operators broke their own Ring. On purpose. Then left a guard on the pieces.',
       },
       {
         speaker: 'wake',
-        text: "Pilot... I think we're the thing the guard was for.",
+        text: "Pilot... a guard, on a broken Ring. I think it's waiting for someone like us.",
       },
     ],
     'the-crucible': [
