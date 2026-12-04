@@ -1,8 +1,5 @@
-import {
-  GAME_HEIGHT,
-  GAME_WIDTH,
-  SHIP_SIZE,
-} from '../../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { ASTEROID_EDGE_SPAWN_MARGIN } from '../../../data/constants/gameplay.js';
 import { clamp, lerp } from '../../../utils/mathHelpers.js';
 import {
@@ -11,11 +8,12 @@ import {
 } from '../../../utils/vectorHelpers.js';
 import { requireRandom } from '../../../utils/randomHelpers.js';
 
-const DEFAULT_BOUNDS = Object.freeze({
+// The whole field, read when used: the field can change between runs.
+const fieldBounds = () => ({
   left: 0,
   top: 0,
-  right: GAME_WIDTH,
-  bottom: GAME_HEIGHT,
+  right: field.width,
+  bottom: field.height,
 });
 
 const createDefaultStrategies = () => ({
@@ -434,13 +432,17 @@ export class MovementComponent {
   }
 }
 
-export const wrapScreenEdges = (enemy, bounds = DEFAULT_BOUNDS) => {
+export const wrapScreenEdges = (enemy, bounds = fieldBounds()) => {
   if (!enemy) return;
+  if (field.edges === 'walls') {
+    keepInsideWalls(enemy, bounds);
+    return;
+  }
 
   const left = bounds.left ?? 0;
   const top = bounds.top ?? 0;
-  const right = bounds.right ?? bounds.width ?? GAME_WIDTH;
-  const bottom = bounds.bottom ?? bounds.height ?? GAME_HEIGHT;
+  const right = bounds.right ?? bounds.width ?? field.width;
+  const bottom = bounds.bottom ?? bounds.height ?? field.height;
 
   // Use larger wrap threshold to prevent immediate wrapping after spawn (asteroids spawn at ±80px)
   const wrapThreshold =
@@ -465,9 +467,50 @@ export const wrapScreenEdges = (enemy, bounds = DEFAULT_BOUNDS) => {
   if (enemy.y > bottom + wrapThreshold) enemy.y = top - wrapDestination;
 };
 
+// Walls rules for enemies (proposals, to be judged by flying them). Each acts
+// only on an enemy past a wall (its edge, one radius in) and still heading
+// out through it, so one born outside the field, as spawning puts them,
+// drifts in untouched and is walled once inside.
+//
+// A rock drifts: it reflects, the velocity component into the wall mirrored.
+const REFLECT_AT_WALLS = (velocity) => -velocity;
+// A machine steers: it is held like the ship, the component into the wall
+// dropped, and slides along until its steering turns it away.
+const HOLD_AT_WALLS = () => 0;
+
+const drifts = (enemy) => enemy.type === 'asteroid';
+
+function keepInsideWalls(enemy, bounds) {
+  const radius = enemy.radius ?? enemy.size ?? 40;
+  const atWall = drifts(enemy) ? REFLECT_AT_WALLS : HOLD_AT_WALLS;
+  const left = (bounds.left ?? 0) + radius;
+  const top = (bounds.top ?? 0) + radius;
+  const right = (bounds.right ?? bounds.width ?? field.width) - radius;
+  const bottom = (bounds.bottom ?? bounds.height ?? field.height) - radius;
+  const vx = enemy.vx ?? 0;
+  const vy = enemy.vy ?? 0;
+
+  const outX = (enemy.x < left && vx < 0) || (enemy.x > right && vx > 0);
+  const outY = (enemy.y < top && vy < 0) || (enemy.y > bottom && vy > 0);
+  if (!outX && !outY) return;
+  if (outX) {
+    enemy.x = enemy.x < left ? left : right;
+    enemy.vx = atWall(vx);
+  }
+  if (outY) {
+    enemy.y = enemy.y < top ? top : bottom;
+    enemy.vy = atWall(vy);
+  }
+  // The steering strategies keep their state in `velocity`.
+  if (enemy.velocity) {
+    enemy.velocity.vx = enemy.vx;
+    enemy.velocity.vy = enemy.vy;
+  }
+}
+
 const resolveBounds = (worldBounds) => {
   if (!worldBounds) {
-    return DEFAULT_BOUNDS;
+    return fieldBounds();
   }
 
   if (
@@ -487,9 +530,9 @@ const resolveBounds = (worldBounds) => {
   return {
     left: worldBounds.left ?? 0,
     top: worldBounds.top ?? 0,
-    right: worldBounds.right ?? GAME_WIDTH,
-    bottom: worldBounds.bottom ?? GAME_HEIGHT,
-    width: (worldBounds.right ?? GAME_WIDTH) - (worldBounds.left ?? 0),
-    height: (worldBounds.bottom ?? GAME_HEIGHT) - (worldBounds.top ?? 0),
+    right: worldBounds.right ?? field.width,
+    bottom: worldBounds.bottom ?? field.height,
+    width: (worldBounds.right ?? field.width) - (worldBounds.left ?? 0),
+    height: (worldBounds.bottom ?? field.height) - (worldBounds.top ?? 0),
   };
 };

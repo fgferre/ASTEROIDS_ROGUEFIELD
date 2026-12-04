@@ -7,6 +7,7 @@
 // Interdictor goes offline the boundary opens: the beacons go out and the
 // lattices sag away into the dark, the nearer first.
 
+import { createSeededRandom } from '../asteroidMesh.js';
 import { bakePlanetMap } from '../bakedMaps.js';
 import { lightPoint, under } from './pieces.js';
 
@@ -44,11 +45,54 @@ const LATTICES = [
   { depth: 1700, spacing: 520, lines: [9, 7], follow: 0.5 },
 ];
 const PULSE = { period: 2.6, low: 0.45 };
+// Each beacon's light on the metal (kit.js header, "how a set takes
+// light"): a small fixture (`size` per lattice, far smaller than an orb) on
+// its node whose amber warms the node and fades along each rod, `reach` of
+// its lattice's spacing (beacons stand on every other node, so two pools
+// meet only at the dark node between them, where both are near nothing),
+// shining from `lift` of its reach above the lens. `strength` per lattice keeps the pool under the
+// recipe's cap (LAMP.peak) at the pulse's top, so the light on the metal
+// pulses with the beacon, and the deeper lattice lies quieter.
+const BEACON = {
+  size: [5, 4],
+  reach: 0.8,
+  lift: 0.35,
+  strength: [0.085, 0.055],
+};
 // proposta 12/11: the open boundary — each lattice's beacons out and its
 // fall done over `span` of the wake (the beacons out in its first half),
 // the farther `step` later; it sinks
 // `sink` (a share of its depth) and tips `tip` radians as it goes.
 const FALL = { span: 0.55, step: 0.25, sink: 0.35, tip: 0.1 };
+
+// What the lattice is made of (1/12, Salvage Lanes' level): the plating's
+// repeat (surfaces.js) along the rods, long so a 5-unit rod reads as members
+// with a seam now and then, and short on the nodes and their fittings.
+const TILE = { rod: 300, node: 60 };
+// The lattice's paint, in its narrow dark range: the rods' steel, the
+// clamps and caps a lighter worn trim, the service housings darker, a
+// faded warning yellow and its black bars, the cables darker still.
+const PAINT = {
+  trim: '#4e463d',
+  collar: '#3d3832',
+  housing: '#2c2824',
+  lid: '#4a443c',
+  hazard: '#7a5c2c',
+  bar: '#0e0d0c',
+  cable: '#181614',
+};
+// The junctions, from a stream of their own (`seed` per lattice): every node
+// clamps its rods (`clamp` across, `reach` from its middle; the far lattice
+// none, where they would be a pixel); the unlit ones are a warning-striped
+// housing (`hazard`), a housing with a service box (`service`) or a plain
+// junction under a cap; the beaconed ones keep a clear top for their pool.
+// Along the rods a collar at each span's middle (near lattice), a splice
+// sleeve in its place on `sleeve` of the spans, a cable down `cable` of them.
+const DRESS = [
+  { seed: 0x9a7d, clamp: 11, reach: 25, hazard: 0.35, service: 0.3 },
+  { seed: 0x9a7e, clamp: 0, hazard: 0.35, service: 0 },
+];
+const SPAN = { collar: [10, 10, 9], sleeve: 0.2, cable: 0.15 };
 
 const VERTEX = `
 varying vec3 vNormal;
@@ -182,27 +226,141 @@ function planet(THREE, kit) {
   return { object, spin: ground.uniforms.uSpin };
 }
 
+// A small part kept whole by the bake, as pieces.js's fittings are.
+function fit(kit, parts, color, at, size, turn) {
+  kit.box(parts, color, at, size, turn).whole = true;
+}
+
+// A junction's dressing at `at` (the node's middle; its diamond's top at
+// y 9, its corners along the rods at 18.4): clamps where the rods enter,
+// then its kind's top. `lit`: a beacon stands on it.
+function junction(kit, parts, p, at, dress, lit, own) {
+  const [x, , z] = at;
+  const diamond = [0, Math.PI / 4, 0];
+  const { clamp, reach } = dress;
+  if (clamp) {
+    fit(kit, parts, p.trim, [x, -6, z], [reach * 2, clamp, clamp]);
+    fit(kit, parts, p.trim, [x, 0, z], [clamp, clamp, reach * 2]);
+  }
+  if (lit) return;
+  const roll = own();
+  if (roll < dress.hazard) {
+    // faded warning stripes across its top: a yellow plate, black bars
+    fit(kit, parts, p.hazard, [x, 9.4, z], [24, 0.8, 24], diamond);
+    [-7, 0, 7].forEach((d) => {
+      const length = (17 - Math.abs(d)) * 1.7;
+      fit(kit, parts, p.bar, [x + d, 9.9, z], [4, 0.6, length]);
+    });
+  } else if (roll < dress.hazard + dress.service) {
+    // a service box bolted on one shoulder, its lid inset
+    const side = own() < 0.5 ? -1 : 1;
+    const box = [x + side * 5, 13, z - side * 4];
+    fit(kit, parts, p.housing, box, [13, 8, 10], diamond);
+    fit(kit, parts, p.lid, [box[0], 17.4, box[2]], [9, 1, 6], diamond);
+  } else {
+    // a plain junction: a cap plate, a bolt at either end along the x rod
+    fit(kit, parts, p.trim, [x, 10, z], [16, 2, 16], diamond);
+    if (clamp) {
+      [-1, 1].forEach((s) =>
+        fit(kit, parts, p.collar, [x + s * 14.5, 9.8, z], [3.6, 1.6, 3.6])
+      );
+    }
+  }
+}
+
+// The rods' spans between nodes (near lattice): a collar at each span's
+// middle or a splice sleeve, and a cable beside a few, clipped by the
+// collar. `along`: 'z' for the rods along z (at y 0), 'x' (at y -6).
+function span(kit, parts, p, a, b, along, own) {
+  const mid = [(a[0] + b[0]) / 2, along === 'z' ? 0 : -6, (a[2] + b[2]) / 2];
+  const [cw, ch, cl] = SPAN.collar;
+  const size = (cross, high, length) =>
+    along === 'z' ? [cross, high, length] : [length, high, cross];
+  const aside = (d) =>
+    along === 'z' ? [mid[0] + d, mid[1], mid[2]] : [mid[0], mid[1], mid[2] + d];
+  const length = Math.abs(along === 'z' ? b[2] - a[2] : b[0] - a[0]);
+  if (own() < SPAN.cable) {
+    const cable = aside(5.5);
+    cable[1] -= 1;
+    fit(kit, parts, p.cable, cable, size(3, 3, length - 56));
+    fit(kit, parts, p.collar, aside(2.75), size(cw + 5.5, ch, cl));
+    return;
+  }
+  if (own() < SPAN.sleeve) {
+    fit(kit, parts, p.collar, mid, size(8, 8, 34));
+    return;
+  }
+  fit(kit, parts, p.collar, mid, size(cw, ch, cl));
+}
+
 function lattice(kit, beams, beacons, { spacing, lines: [nx, nz] }, level) {
   const { tone, random } = kit;
+  const own = createSeededRandom(DRESS[level].seed);
+  const p = Object.fromEntries(
+    Object.entries(PAINT).map(([name, css]) => [name, tone(css)])
+  );
   const steel = tone('#2e2a26');
   const node = tone('#3a352f');
   const amber = tone('#ff9030', 1.5 - level * 0.4);
   const sx = ((nx - 1) * spacing) / 2;
   const sz = ((nz - 1) * spacing) / 2;
+  const reach = spacing * BEACON.reach;
+  const light = {
+    reach,
+    lift: reach * BEACON.lift,
+    strength: BEACON.strength[level],
+  };
+  kit.surface('plating', { tile: TILE.rod });
   for (let i = 0; i < nx; i += 1) {
     kit.box(beams, steel, [i * spacing - sx, 0, 0], [5, 5, sz * 2 + spacing]);
   }
   for (let j = 0; j < nz; j += 1) {
     kit.box(beams, steel, [0, -6, j * spacing - sz], [sx * 2 + spacing, 5, 5]);
   }
+  kit.surface('plating', { tile: TILE.node });
+  const at = (i, j) => [i * spacing - sx, 0, j * spacing - sz];
   for (let i = 0; i < nx; i += 1) {
     for (let j = 0; j < nz; j += 1) {
-      const at = [i * spacing - sx, 0, j * spacing - sz];
-      kit.box(beams, node, at, [26, 18, 26], [0, Math.PI / 4, 0]);
-      kit.put(beams, kit.unit.drum(6), steel, [at[0], -40, at[2]], [5, 80, 5]);
-      if ((i + j) % 2 === 0 && random() < 0.8) {
-        lightPoint(kit, beacons, amber, [at[0], 12, at[2]], 4);
+      const body = kit.box(
+        beams,
+        node,
+        at(i, j),
+        [26, 18, 26],
+        [0, Math.PI / 4, 0]
+      );
+      kit.put(
+        beams,
+        kit.unit.drum(6),
+        steel,
+        [at(i, j)[0], -40, at(i, j)[2]],
+        [5, 80, 5]
+      );
+      const lit = (i + j) % 2 === 0 && random() < 0.8;
+      if (lit) {
+        // a beaconed node keeps its plain paint, so its pool is the
+        // approved one (the plating's wear would darken it)
+        body.tile = 0;
+        lightPoint(
+          kit,
+          beacons,
+          amber,
+          [at(i, j)[0], 12, at(i, j)[2]],
+          BEACON.size[level],
+          light
+        );
       }
+      junction(kit, beams, p, at(i, j), DRESS[level], lit, own);
+    }
+  }
+  if (level > 0) return;
+  for (let i = 0; i < nx; i += 1) {
+    for (let j = 0; j + 1 < nz; j += 1) {
+      span(kit, beams, p, at(i, j), at(i, j + 1), 'z', own);
+    }
+  }
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i + 1 < nx; i += 1) {
+      span(kit, beams, p, at(i, j), at(i + 1, j), 'x', own);
     }
   }
 }

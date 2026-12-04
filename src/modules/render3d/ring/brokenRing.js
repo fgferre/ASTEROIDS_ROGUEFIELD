@@ -10,8 +10,13 @@
 // field, so from the gameplay camera it parallaxes like something much
 // deeper than it sits; a scene that flies to it sets follow to 0. `offset`
 // moves it off its place (the journey lays it along the ship's flight).
+// It bakes the plating it wears as it is made (the places' `plating`
+// family, baked once for every set and the Ring; the backdrop is built in
+// a slice of the loading screen, sceneSetup.js).
 
+import { drain } from '../../../core/seededMathRandom.js';
 import { mergeStatic } from '../mergeStatic.js';
+import { surfaceMaps } from '../places/surfaces.js';
 import { ringMaterial } from './ringMaterial.js';
 import { ringParts } from './ringParts.js';
 import { MODULE_COUNT, RING, moduleStart } from './ringShape.js';
@@ -62,9 +67,17 @@ export function chunkDistance(chunk, x, y, z) {
 export class BrokenRing {
   constructor(THREE) {
     this.THREE = THREE;
-    const { material, uniforms } = ringMaterial(THREE);
+    const { material, uniforms } = ringMaterial(THREE, true);
     this.material = material;
     this.uniforms = uniforms;
+    const { map, normalMap } = drain(surfaceMaps(THREE, 'plating'));
+    // Worn for the page's life: a place set leaving keeps them on the GPU
+    // (placeSets.js), or the Ring would upload them again the next frame.
+    [map, normalMap].forEach((texture) => {
+      texture.userData.kept = true;
+    });
+    uniforms.uPlateMap.value = map;
+    uniforms.uPlateNormal.value = normalMap;
     this.follow = RING.follow;
     this.offset = new THREE.Vector3();
     // Null: each chunk by its distance; 0..2 forces that level everywhere.

@@ -4,9 +4,11 @@
 // the field's rectangle: the space beyond it a little darker, a glow along
 // its edge, and a low curtain of light rising from that edge, which reads
 // best when the camera looks across it; a short skirt below the plane keeps
-// its foot soft from the side and from below.
+// its foot soft from the side and from below. The rectangle is the live
+// field's (core/field.js): a stage of another size moves it on the next
+// update, with no rebuild.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { colorOf } from './batches.js';
 
 const VEIL_COLOR = '#8fe3ff';
@@ -30,13 +32,12 @@ const REACH = 6000;
 // `count` at once. Proposta 19/10.
 const FLARE = { count: 4, along: 120, across: 9, glow: 1.1, fade: 1.1 };
 
-const HALF_W = GAME_WIDTH / 2;
-const HALF_H = GAME_HEIGHT / 2;
-
-// Distance outside the field's rectangle in the shader, centred on it.
+// Distance outside the field's rectangle in the shader, centred on it
+// (uHalf: the field's half size).
 const RECT_DISTANCE = `
+  uniform vec2 uHalf;
   float outside(vec2 p) {
-    vec2 d = abs(p) - vec2(${HALF_W.toFixed(1)}, ${HALF_H.toFixed(1)});
+    vec2 d = abs(p) - uHalf;
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
   }
 `;
@@ -68,12 +69,14 @@ const FLARE_LIGHT = `
 
 /**
  * The veil in `scene`. Returns `flare(x, z, color)` (world x/z of a point
- * on the edge), `update(dt)`, which fades the flares, and `setLevel(level)`
- * 0..1, how much of it shows (a journey's end fades it in).
+ * on the edge), `update(dt)`, which fades the flares and fits the veil to
+ * the field, `setLevel(level)` 0..1, how much of it shows (a journey's end
+ * fades it in), and `half`, the field's half size it is drawn at.
  */
 export function createFieldVeil(THREE, scene) {
   const color = colorOf(THREE, VEIL_COLOR);
   const uLevel = { value: 1 };
+  const uHalf = { value: new THREE.Vector2(NaN, NaN) };
   const group = new THREE.Group();
   const flares = Array.from({ length: FLARE.count }, () => ({
     at: new THREE.Vector4(0, 0, 0, 0),
@@ -108,7 +111,7 @@ export function createFieldVeil(THREE, scene) {
           gl_FragColor = vec4(0.0, 0.0, 0.0, a * ${BEYOND_DARKNESS.toFixed(2)} * uLevel);
         }
       `,
-      uniforms: { uLevel },
+      uniforms: { uLevel, uHalf },
       transparent: true,
       depthWrite: false,
     }),
@@ -119,7 +122,7 @@ export function createFieldVeil(THREE, scene) {
   // The glow along the edge, on both sides of it.
   plane(
     new THREE.ShaderMaterial({
-      uniforms: { uColor: { value: color }, uLevel, ...flareUniforms },
+      uniforms: { uColor: { value: color }, uLevel, uHalf, ...flareUniforms },
       vertexShader: PLANE_VERTEX,
       fragmentShader: `
         uniform vec3 uColor;
@@ -174,24 +177,40 @@ export function createFieldVeil(THREE, scene) {
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
   });
-  const wall = (length, x, z, turn) => {
-    const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(length, CURTAIN_HEIGHT + CURTAIN_SKIRT),
-      curtain
-    );
-    mesh.position.set(x, (CURTAIN_HEIGHT - CURTAIN_SKIRT) / 2, z);
+  // One unit long, stretched along the edge it stands on (fit below).
+  const wallGeometry = new THREE.PlaneGeometry(
+    1,
+    CURTAIN_HEIGHT + CURTAIN_SKIRT
+  );
+  const wall = (turn) => {
+    const mesh = new THREE.Mesh(wallGeometry, curtain);
+    mesh.position.y = (CURTAIN_HEIGHT - CURTAIN_SKIRT) / 2;
     mesh.rotation.y = turn;
     mesh.renderOrder = -4;
     group.add(mesh);
+    return mesh;
   };
-  wall(GAME_WIDTH, 0, -HALF_H, 0);
-  wall(GAME_WIDTH, 0, HALF_H, 0);
-  wall(GAME_HEIGHT, -HALF_W, 0, Math.PI / 2);
-  wall(GAME_HEIGHT, HALF_W, 0, Math.PI / 2);
+  const walls = [wall(0), wall(0), wall(Math.PI / 2), wall(Math.PI / 2)];
+
+  // The rectangle and the walls on the field as it is now.
+  const fit = () => {
+    const { halfWidth, halfHeight } = field;
+    if (uHalf.value.x === halfWidth && uHalf.value.y === halfHeight) return;
+    uHalf.value.set(halfWidth, halfHeight);
+    walls.forEach((mesh, i) => {
+      const across = i < 2;
+      const side = i % 2 === 0 ? -1 : 1;
+      mesh.scale.x = across ? 2 * halfWidth : 2 * halfHeight;
+      mesh.position.x = across ? 0 : side * halfWidth;
+      mesh.position.z = across ? side * halfHeight : 0;
+    });
+  };
+  fit();
 
   scene.add(group);
   return {
     group,
+    half: uHalf.value,
     flare(x, z, flareColor) {
       const slot = flares.reduce((a, b) => (b.at.z < a.at.z ? b : a));
       slot.at.set(x, z, 1, 0);
@@ -199,6 +218,7 @@ export function createFieldVeil(THREE, scene) {
       slot.color.setStyle(flareColor, THREE.LinearSRGBColorSpace);
     },
     update(dt) {
+      fit();
       flares.forEach(({ at }) => {
         at.z = Math.max(0, at.z - dt / FLARE.fade);
       });

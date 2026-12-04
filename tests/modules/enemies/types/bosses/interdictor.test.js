@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  GAME_HEIGHT,
-  GAME_WIDTH,
-} from '../../../../../src/core/GameConstants.js';
+import { field } from '../../../../../src/core/field.js';
 import {
   BOSS_KINDS,
   WARDEN_KINDS,
@@ -175,8 +172,8 @@ describe('Sentinel Interdictor', () => {
     runUntil(boss, () => boss.grid, corner);
     const { x, y, size } = boss.grid;
     expect(x - size / 2).toBeGreaterThanOrEqual(0);
-    expect(y + size / 2).toBeLessThanOrEqual(GAME_HEIGHT);
-    expect(x + size / 2).toBeLessThanOrEqual(GAME_WIDTH);
+    expect(y + size / 2).toBeLessThanOrEqual(field.height);
+    expect(x + size / 2).toBeLessThanOrEqual(field.width);
     expect(y - size / 2).toBeGreaterThanOrEqual(0);
   });
 
@@ -262,10 +259,10 @@ describe('Sentinel Interdictor', () => {
     const grid = boss.grid;
     expect(grid.closes).toBe(false);
     expect(grid.x - grid.size / 2).toBe(0);
-    expect(grid.y + grid.size / 2).toBe(GAME_HEIGHT);
+    expect(grid.y + grid.size / 2).toBe(field.height);
     const door = sideMiddle(grid, grid.open);
     expect(door.x).toBeGreaterThan(0);
-    expect(door.y).toBeLessThan(GAME_HEIGHT);
+    expect(door.y).toBeLessThan(field.height);
   });
 
   it('closes the solid cage round its centre, the doorway still open', () => {
@@ -314,7 +311,9 @@ describe('Sentinel Interdictor', () => {
     });
     // it reaches the field's edge
     const { x2, y2 } = boss.lock;
-    expect(Math.min(x2, GAME_WIDTH - x2, y2, GAME_HEIGHT - y2)).toBeLessThan(1);
+    expect(Math.min(x2, field.width - x2, y2, field.height - y2)).toBeLessThan(
+      1
+    );
   });
 
   it('burns a ship on the frozen line, not one that stepped off it', () => {

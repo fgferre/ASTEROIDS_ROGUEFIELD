@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
 import { BossEnemy } from '../BossEnemy.js';
@@ -27,8 +27,8 @@ export function segmentToEdge(
   x,
   y,
   angle,
-  width = GAME_WIDTH,
-  height = GAME_HEIGHT
+  width = field.width,
+  height = field.height
 ) {
   const dx = Math.cos(angle);
   const dy = Math.sin(angle);

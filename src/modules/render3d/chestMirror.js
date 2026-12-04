@@ -5,11 +5,14 @@
 // its light quickens; as the world slows the lid swings up on its back hinge
 // and the inside blazes; spent, the beam and the light die out and it
 // shrinks away. Units: the chest's radius (CHEST.radius); +z faces the
-// camera. At most POOL drawn, each its own small group (a chest is rare).
+// camera. Each its own small group (a chest is rare): POOL is the starting
+// size, past it the pool doubles (rare), so every chest on screen is drawn.
 
 import { PALETTE } from '../../data/constants/palette.js';
 import { CHEST } from '../../data/pickups.js';
-import { HALF_H, HALF_W, colorOf, rgbOf } from './batches.js';
+import { sceneX, sceneZ, colorOf, rgbOf } from './batches.js';
+import { onScreen } from './drawnView.js';
+import { tellGrowth } from './growBuffer.js';
 import { SHINE } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
 import { addRimLight } from './rimLight.js';
@@ -150,66 +153,90 @@ export class ChestMirror {
         ...SHINE.paint,
       })
     );
-    const body = bodyParts(THREE);
-    const light = lightParts(THREE);
-    const inside = new THREE.PlaneGeometry(1.7, 1.02).rotateX(-Math.PI / 2);
-    const beams = [beamGeometry(THREE, 0.32, 0.2, 12)];
-    beams.push(beamGeometry(THREE, 0.9, 0.55, 16));
-    this.views = Array.from({ length: POOL }, () => {
-      const seams = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        toneMapped: false,
-      });
-      const glow = new THREE.MeshBasicMaterial({ toneMapped: false });
-      const beam = new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        transparent: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        toneMapped: false,
-      });
-      const group = new THREE.Group();
-      const hinge = new THREE.Group();
-      hinge.position.fromArray(HINGE);
-      hinge.add(
-        new THREE.Mesh(body.lid, bodyMaterial),
-        new THREE.Mesh(light.lid, seams)
-      );
-      const insideMesh = new THREE.Mesh(inside, glow);
-      insideMesh.position.y = 0.765;
-      group.add(
-        new THREE.Mesh(body.casing, bodyMaterial),
-        new THREE.Mesh(light.casing, seams),
-        insideMesh,
-        hinge
-      );
-      // the beam stands up whatever the casing's sway
-      const column = new THREE.Group();
-      beams.forEach((geometry) => column.add(new THREE.Mesh(geometry, beam)));
-      group.visible = false;
-      column.visible = false;
-      scene.add(group, column);
-      return { group, hinge, column, seams, glow, beam };
+    this.parts = {
+      bodyMaterial,
+      body: bodyParts(THREE),
+      light: lightParts(THREE),
+      inside: new THREE.PlaneGeometry(1.7, 1.02).rotateX(-Math.PI / 2),
+      beams: [
+        beamGeometry(THREE, 0.32, 0.2, 12),
+        beamGeometry(THREE, 0.9, 0.55, 16),
+      ],
+    };
+    this.scene = scene;
+    this.views = Array.from({ length: POOL }, () => this.makeView());
+  }
+
+  // One chest's group and beam, hidden, its own light materials (each chest
+  // pulses and opens on its own); the shapes and the casing's paint shared.
+  makeView() {
+    const { THREE } = this;
+    const { bodyMaterial, body, light, inside, beams } = this.parts;
+    const seams = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      toneMapped: false,
     });
+    const glow = new THREE.MeshBasicMaterial({ toneMapped: false });
+    const beam = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const group = new THREE.Group();
+    const hinge = new THREE.Group();
+    hinge.position.fromArray(HINGE);
+    hinge.add(
+      new THREE.Mesh(body.lid, bodyMaterial),
+      new THREE.Mesh(light.lid, seams)
+    );
+    const insideMesh = new THREE.Mesh(inside, glow);
+    insideMesh.position.y = 0.765;
+    group.add(
+      new THREE.Mesh(body.casing, bodyMaterial),
+      new THREE.Mesh(light.casing, seams),
+      insideMesh,
+      hinge
+    );
+    // the beam stands up whatever the casing's sway
+    const column = new THREE.Group();
+    beams.forEach((geometry) => column.add(new THREE.Mesh(geometry, beam)));
+    group.visible = false;
+    column.visible = false;
+    this.scene.add(group, column);
+    return { group, hinge, column, seams, glow, beam };
+  }
+
+  // A full pool doubles (a frame that fits allocates nothing).
+  grow() {
+    const more = this.views.length;
+    for (let i = 0; i < more; i += 1) this.views.push(this.makeView());
+    tellGrowth(this, this.views.length);
   }
 
   /** `pickups`: PickupSystem.getActivePickups(); `halo`: a glow PointBatch. */
   update(pickups, halo) {
     const amber = rgbOf(this.THREE, CHEST.color);
     let n = 0;
-    for (let i = 0; i < pickups.length && n < POOL; i += 1) {
+    for (let i = 0; i < pickups.length; i += 1) {
       const chest = pickups[i];
       if (chest.kind !== 'chest') continue;
+      const r = chest.radius;
+      // off screen with its halo (up to 5.2 × its size, pulsing) and its
+      // beam (BEAM_HEIGHT × its size, standing up), not drawn (drawnView.js)
+      if (!onScreen(chest.x, chest.y, r * 6.2, r * BEAM_HEIGHT + HOVER))
+        continue;
+      if (n === this.views.length) this.grow();
       const view = this.views[n];
       n += 1;
-      const r = chest.radius;
       const live = 1 - chest.fade;
       const beat = chest.claimed ? 7 : 2.2;
       const pulse = 1 + 0.18 * Math.sin(chest.age * beat + i);
       const h = HOVER + BOB * Math.sin(chest.age * 1.6 + i);
-      const x = chest.x - HALF_W;
-      const z = chest.y - HALF_H;
+      const x = sceneX(chest.x);
+      const z = sceneZ(chest.y);
 
       view.group.visible = true;
       view.group.position.set(x, h, z);
@@ -243,7 +270,7 @@ export class ChestMirror {
         1
       );
     }
-    for (; n < POOL; n += 1) {
+    for (; n < this.views.length; n += 1) {
       this.views[n].group.visible = false;
       this.views[n].column.visible = false;
     }

@@ -12,7 +12,9 @@
 // from the set's scatter (`kit.random`): the arcs keep their decks and
 // lamps.
 
+import { createSeededRandom } from '../asteroidMesh.js';
 import { bakeWakeGlow } from '../travel/wakeSurface.js';
+import { hazardBand, panels } from './pieces.js';
 
 // proposta 24/11: where on its arc the slip stands (rad), the twin's
 // length (world units; ours is 3200 in the opening's scene: here it is
@@ -39,6 +41,28 @@ export const SLIP = Object.freeze({
 });
 // The arcs' deck and its lights (theCrucible.js arc()).
 const DECK = { width: 110, thick: 26, lamp: 9 };
+// The cradle (1/12: "elementos... que não condizem com o nível de cuidado"):
+// the last image sees it from a few hundred units, beside the Wake, so it
+// is built as a dry dock, not a block: its crossbars and gantries girders
+// (flanges, a web between, stiffeners), its arms posts with a worn pad on
+// top, collars and a faded hazard band, the bed plated underneath, the
+// rails with a worn running face, all in the arcs' plating (`tile` units a
+// repeat) and in the arcs' narrow dark range, darker and quieter than the
+// Wake it holds; `seed` its own stream (never the set's).
+const CRADLE = {
+  tile: 36,
+  seed: 2411,
+  steel: '#423d36',
+  primer: '#4a2f27',
+  web: '#3a2b25',
+  bed: '#2b2824',
+  bay: '#191714',
+  rail: '#4a443b',
+  worn: '#665f53',
+  pad: '#5b5347',
+  hazard: '#6e4a2a',
+  stripe: '#1b1c1e',
+};
 
 // The painted hull of `wake` (buildWake's) again, in a group of its own:
 // each mesh on the same geometry, its material a copy (with the paint's
@@ -54,6 +78,9 @@ function paintedTwin(THREE, wake, env) {
     material.userData.rimBase = part.material.userData.rimBase;
     material.envMapIntensity *= env;
     const mesh = new THREE.Mesh(part.geometry, material);
+    // its geometry and maps are the opening's Wake's: a set disposed
+    // (placeSets.js) leaves them to it
+    mesh.userData.borrowed = true;
     mesh.castShadow = part.castShadow;
     mesh.receiveShadow = part.receiveShadow;
     group.add(mesh);
@@ -72,6 +99,156 @@ function extent(THREE, wake) {
   return box;
 }
 
+// A girder `length` along z: flanges of the whole `width` top and bottom
+// (`paint.flange`), a web between (`paint.web`), a stiffener every
+// `pitch`, filling the box `width` × `height` × `length` at `at`.
+function girder(kit, parts, at, [width, height, length], paint, pitch) {
+  const [x, y, z] = at;
+  const flange = Math.max(2.5, height * 0.14);
+  const inner = height - flange * 2;
+  [-1, 1].forEach((side) =>
+    kit.box(
+      parts,
+      paint.flange,
+      [x, y + side * (height / 2 - flange / 2), z],
+      [width, flange, length]
+    )
+  );
+  kit.box(parts, paint.web, [x, y, z], [width * 0.36, inner, length]);
+  const count = Math.max(1, Math.round(length / pitch));
+  for (let i = 1; i < count; i += 1) {
+    const at2 = z - length / 2 + (i * length) / count;
+    kit.box(parts, paint.flange, [x, y, at2], [width * 0.92, inner, 2.4]);
+  }
+}
+
+// `make(own)` builds a fitting standing on +y at the origin; it is turned
+// by `turn` and set at `at` (a fitting on an underside or a side face).
+function onFace(kit, parts, at, turn, make) {
+  const own = kit.parts();
+  make(own);
+  parts.push(...kit.moved(own, at, turn));
+}
+
+// The cradle (CRADLE) in the slip's frame: the bed under the keel, the two
+// rails it runs on, `ribs` crossbars under the hull with an arm up each
+// side, two gantries back to the arc's deck — each where and as big as the
+// blocks it was, so its silhouette is theirs.
+function buildCradle(kit, hull, { L, half, rise, ribs }) {
+  const { tone } = kit;
+  const c = Object.fromEntries(
+    Object.entries(CRADLE)
+      .filter(([, v]) => typeof v === 'string')
+      .map(([k, v]) => [k, tone(v)])
+  );
+  const random = createSeededRandom(CRADLE.seed);
+  const T = DECK.thick;
+  kit.surface('plating', { tile: CRADLE.tile });
+
+  // the bed, plated underneath
+  kit.box(hull, c.bed, [0, 0, 0], [L * 1.08, T, half * 0.7]);
+  onFace(kit, hull, [0, -T / 2, 0], [Math.PI, 0, 0], (own) =>
+    panels(kit, own, [0, 0, 0], [L * 1.04, half * 0.64], {
+      colors: {
+        plate: [c.bed, c.rail.clone().multiplyScalar(0.8)],
+        bay: c.bay,
+      },
+      lift: 0.06,
+      bays: 0.2,
+      smallest: 0.04,
+      random,
+    })
+  );
+  // the rails: a body, a worn running face under it, clamps along it
+  [-1, 1].forEach((side) => {
+    const z = side * half * 0.75;
+    const y = -T * 0.6;
+    kit.box(hull, c.rail, [0, y + 1.5, z], [L * 1.15, 7, 10]);
+    kit.box(hull, c.worn, [0, y - 3.5, z], [L * 1.15, 3, 6]);
+    for (let x = -L * 0.55; x <= L * 0.55; x += L / 16) {
+      kit.box(hull, c.bed, [x, y + 2, z], [5, 8, 12.5]);
+    }
+  });
+
+  for (let i = 0; i < ribs; i += 1) {
+    const x = (i / (ribs - 1) - 0.5) * L * 0.86;
+    // two of them in an old oxide primer, as a dock repaired over years
+    const k = 0.92 + random() * 0.16;
+    const paint = {
+      flange: (i === 1 || i === 4 ? c.primer : c.steel)
+        .clone()
+        .multiplyScalar(k),
+      web: c.web.clone().multiplyScalar(k),
+    };
+    const across = half * 2.5;
+    girder(kit, hull, [x, 0, 0], [16, T * 1.2, across], paint, 18);
+    // faded hazard bands under its two ends
+    [-1, 1].forEach((side) =>
+      onFace(
+        kit,
+        hull,
+        [x, -T * 0.6, side * (across / 2 - 14)],
+        [Math.PI, 0, 0],
+        (own) =>
+          hazardBand(kit, own, [0, 0, 0], [24, 14], {
+            color: c.hazard,
+            dark: c.stripe,
+            turn: Math.PI / 2,
+          })
+      )
+    );
+    // the arms: a post, collars, a worn pad on top, a band on the outside
+    [-1, 1].forEach((side) => {
+      const z = side * half * 1.2;
+      const h = rise * 0.3;
+      const y = rise * 0.1;
+      kit.box(hull, paint.flange, [x, y, z], [12, h, 10]);
+      // its foot grimed dark, a worn pad on top, two collars between
+      kit.box(hull, c.bed, [x, y - h * 0.4, z], [12.4, h * 0.2, 10.4]);
+      kit.box(hull, c.pad, [x, y + h / 2 - h * 0.04, z], [13, h * 0.08, 11]);
+      [-0.18, 0.12].forEach((at) =>
+        kit.box(hull, c.bed, [x, y + h * at, z], [12.8, 2.5, 10.8])
+      );
+      // the outer face: angle irons up its edges, a faded hazard band
+      [-1, 1].forEach((edge) =>
+        kit.box(
+          hull,
+          paint.flange,
+          [x + edge * 5.2, y + h * 0.02, z + side * 5.4],
+          [1.6, h * 0.76, 1.2]
+        )
+      );
+      onFace(
+        kit,
+        hull,
+        [x, y + h * 0.3, z + side * 5],
+        [side * (Math.PI / 2), 0, 0],
+        (own) =>
+          hazardBand(kit, own, [0, 0, 0], [10, h * 0.2], {
+            color: c.hazard,
+            dark: c.stripe,
+            stripes: 3,
+          })
+      );
+    });
+  }
+
+  // two gantries back to the arc's deck
+  const span = SLIP.gap + half * 0.25;
+  [-0.3, 0.3].forEach((k) =>
+    girder(
+      kit,
+      hull,
+      [L * k, T * 0.3, -half * 1.2 - span / 2],
+      [22, 12, span],
+      { flange: c.rail, web: c.bed },
+      12
+    )
+  );
+  // what is put on this kit after keeps its plain paint (theCrucible.js)
+  kit.surface('plating', { tile: 0 });
+}
+
 /**
  * The slip on arc `spec` (theCrucible.js ARCS) with the set's `kit`, its
  * twin drawn from `wake` (the opening's, buildWake's):
@@ -83,9 +260,6 @@ function extent(THREE, wake) {
  */
 export function buildSlip(THREE, kit, { radius, height, tilt }, wake) {
   const { tone } = kit;
-  const steel = tone('#423d36');
-  const dark = tone('#35312c');
-  const frameTone = tone('#4a443b');
   const lampTone = tone('#ffd890', 1);
   const object = new THREE.Group();
   object.visible = false;
@@ -120,41 +294,13 @@ export function buildSlip(THREE, kit, { radius, height, tilt }, wake) {
 
   const hull = [];
   const L = SLIP.length;
-  // the bed under the keel, and the two rails the cradle runs on
-  kit.box(hull, dark, [0, 0, 0], [L * 1.08, DECK.thick, half * 0.7]);
-  [-1, 1].forEach((side) =>
-    kit.box(
-      hull,
-      frameTone,
-      [0, -DECK.thick * 0.6, side * half * 0.75],
-      [L * 1.15, 10, 10]
-    )
-  );
-  // ribs: a crossbar under the hull and an arm up each side
   const ribs = 6;
-  for (let i = 0; i < ribs; i += 1) {
-    const x = (i / (ribs - 1) - 0.5) * L * 0.86;
-    kit.box(hull, steel, [x, 0, 0], [16, DECK.thick * 1.2, half * 2.5]);
-    [-1, 1].forEach((side) =>
-      kit.box(
-        hull,
-        steel,
-        [x, rise * 0.1, side * (half * 1.2)],
-        [12, rise * 0.3, 10]
-      )
-    );
-  }
-  // two gantries back to the arc's deck
-  const span = SLIP.gap + half * 0.25;
-  [-0.3, 0.3].forEach((k) =>
-    kit.box(
-      hull,
-      frameTone,
-      [L * k, DECK.thick * 0.3, -half * 1.2 - span / 2],
-      [22, 12, span]
-    )
-  );
-  frame.add(kit.mesh(hull));
+  buildCradle(kit, hull, { L, half, rise, ribs });
+  // its own matte, so the sky's reflection on it is cut as on the twin
+  // (endingTwin.js warm gives it the sky as its own map: takeSceneSky)
+  const cradle = kit.mesh(hull, 'matte', 'crucible-cradle');
+  cradle.material.envMapIntensity = SLIP.env;
+  frame.add(cradle);
 
   // The lamps: along the arc's outer edge toward the slip, then the
   // cradle's arm tops from the far end to the near.

@@ -123,6 +123,34 @@ body.touch-play .credits-support__link {
     padding: 0 var(--space-2);
   }
 
+  /* The Hangar's first-visit line: a row of its own above the panel, so it
+     never covers the hull's picture (its footer lends the grid both its
+     children). */
+  body.touch-play .hangar-dialog {
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'head head'
+      'tabs tip'
+      'tabs panel'
+      'foot panel';
+  }
+
+  body.touch-play .hangar-dialog .credits-footer {
+    display: contents;
+  }
+
+  body.touch-play #hangar-tip {
+    grid-area: tip;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding-block: 2px;
+  }
+
+  body.touch-play #hangar-back-btn {
+    grid-area: foot;
+  }
+
   body.touch-play .codex-list {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: var(--space-2);
@@ -206,20 +234,28 @@ body.touch-play .credits-support__link {
     padding: 0 var(--space-4);
   }
 
+  /* The tabs stay the left column on a phone under 700 px wide too, where
+     the narrow window's strip of tabs (settings.css) would sit in it. */
   body.touch-play .settings-body {
     grid-area: body;
     grid-template-columns: 172px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     margin-top: var(--space-2);
     padding: 0;
     border-top: 1px solid var(--line);
   }
 
   body.touch-play .settings-tabs {
+    flex-direction: column;
     gap: var(--space-1);
     padding: 6px 10px 6px 0;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    overflow: hidden auto;
   }
 
   body.touch-play .settings-tabs .settings-tab {
+    flex: none;
     justify-content: center;
     gap: 0;
     min-height: 44px;

@@ -1,8 +1,13 @@
 // Every machine outline in one draw (PLAN.md R8.2): each frame the live
 // views' rim loops are written, in world space, as segments of one
 // LineSegments with a colour per vertex (threat red, Elite gold, Herald and
-// Warden violet). No rim this frame: hidden, no draw.
+// Warden violet). No rim this frame: hidden, no draw. A full batch doubles
+// its buffers in place (still one draw), so a horde never loses an outline.
+// Not indexed: no 65,535-vertex limit to outgrow.
 
+import { doubled, tellGrowth } from './growBuffer.js';
+
+// the starting size; past it the batch doubles (rare)
 export const RIM_SEGMENT_CAP = 4096;
 
 /** A closed loop's points (Vector3s) as flat xyz, for `push`. */
@@ -43,11 +48,11 @@ export class RimBatch {
 
   /**
    * The closed loop `points` (flat xyz, local) under `matrix` (its world
-   * matrix), in `color`. False when the batch is full.
+   * matrix), in `color`. A full batch grows first.
    */
   push(points, matrix, color) {
     const n = points.length / 3;
-    if (this.count + n > this.capacity) return false;
+    while (this.count + n > this.capacity) this.grow();
     const e = matrix.elements;
     const p = this.positions.array;
     const c = this.colors.array;
@@ -70,7 +75,19 @@ export class RimBatch {
       c[a + 2] = c[a + 5] = color.b;
     }
     this.count += n;
-    return true;
+  }
+
+  // Doubles both buffers (growBuffer.js). The old GL buffers are freed
+  // first (geometry dispose; the renderer re-creates them on the next draw).
+  grow() {
+    const { geometry } = this.object;
+    geometry.dispose();
+    this.positions = doubled(this.positions);
+    this.colors = doubled(this.colors);
+    geometry.setAttribute('position', this.positions);
+    geometry.setAttribute('color', this.colors);
+    this.capacity *= 2;
+    tellGrowth(this, this.capacity);
   }
 
   /** Uploads what was pushed; hidden when empty. */
@@ -79,15 +96,18 @@ export class RimBatch {
     this.object.geometry.setDrawRange(0, n * 2);
     this.object.visible = n > 0;
     if (!n) return;
-    [this.positions, this.colors].forEach((attribute) => {
-      attribute.clearUpdateRanges();
-      attribute.addUpdateRange(0, n * 6);
-      attribute.needsUpdate = true;
-    });
+    upload(this.positions, n);
+    upload(this.colors, n);
   }
 
   clear() {
     this.begin();
     this.end();
   }
+}
+
+function upload(attribute, n) {
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0, n * 6);
+  attribute.needsUpdate = true;
 }

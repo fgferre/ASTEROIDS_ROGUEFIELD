@@ -7,6 +7,7 @@
 // patch, iron the hull's molten metal, crystal glints and no scorch. The
 // Solar Flare's burns throw more.
 
+import { poseOf } from '../../core/interpolation.js';
 import { isBossEnemy } from '../physics/bossTuning.js';
 import { strikeOf } from './enemies/rocks.js';
 import { hashId } from './enemyMirror.js';
@@ -27,6 +28,10 @@ const WISP_H = 7;
 const WISP_SIZE = [4, 11];
 const WISP_ALPHA = 0.45;
 const SOOT = [0.14, 0.12, 0.11];
+// The burning body as drawn (poseOf): bite and soot sit on it.
+const drawn = { x: 0, y: 0, rotation: 0 };
+// The ship as drawn: a bite faces it.
+const shipAt = { x: 0, y: 0, rotation: 0 };
 
 export class BurnMarks {
   constructor() {
@@ -43,14 +48,14 @@ export class BurnMarks {
     if (!burns?.size || !three) return;
     this.clock += dt;
     const flare = combat.weapons.hasApex('thermal');
-    const ship = player?.position;
+    const ship =
+      player?.position && poseOf(player.position, shipAt, player, 'angle');
     burns.forEach((entry, enemy) => {
       const r = enemy.radius || 12;
+      const at = poseOf(enemy, drawn);
       let bite = this.bites.get(entry);
       if (bite?.ticks !== entry.ticksLeft) {
-        const toShip = ship
-          ? Math.atan2(ship.y - enemy.y, ship.x - enemy.x)
-          : 0;
+        const toShip = ship ? Math.atan2(ship.y - at.y, ship.x - at.x) : 0;
         const seed = hashId(enemy.id) % 9973;
         const h = Math.sin(seed * 12.9898 + entry.ticksLeft * 78.233);
         const jitter = h * 43758.5453 - Math.floor(h * 43758.5453) - 0.5;
@@ -62,10 +67,10 @@ export class BurnMarks {
           seed,
         };
         this.bites.set(entry, bite);
-        this.bite(enemy, bite, flare, three, hitSparks);
+        this.bite(enemy, at, bite, flare, three, hitSparks);
       }
-      const x = enemy.x + bite.nx * r * REACH;
-      const y = enemy.y + bite.ny * r * REACH;
+      const x = at.x + bite.nx * r * REACH;
+      const y = at.y + bite.ny * r * REACH;
       for (let i = 0; i < WISPS; i += 1) {
         const age = (this.clock / WISP_TIME + i / WISPS + bite.seed * 0.01) % 1;
         three.smoke.push(
@@ -80,13 +85,13 @@ export class BurnMarks {
     });
   }
 
-  bite(enemy, { nx, ny }, flare, three, hitSparks) {
+  bite(enemy, at, { nx, ny }, flare, three, hitSparks) {
     const r = enemy.radius || 12;
     const strike = enemy.type === 'asteroid' ? strikeOf(enemy) : 'metal';
     const metal = strike === 'metal';
     hitSparks.emit(
-      enemy.x + nx * r * REACH,
-      enemy.y + ny * r * REACH,
+      at.x + nx * r * REACH,
+      at.y + ny * r * REACH,
       nx,
       ny,
       0,

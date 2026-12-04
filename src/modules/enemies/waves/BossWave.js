@@ -7,7 +7,7 @@
  * entrance from past that edge (boss/arrival.js).
  */
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
 import { clamp } from '../../../utils/mathHelpers.js';
 import { BOSS_CONFIG } from '../../../data/constants/visual.js';
@@ -148,8 +148,8 @@ export class BossWave {
       world && typeof world.getBounds === 'function'
         ? world.getBounds()
         : {
-            width: GAME_WIDTH || 800,
-            height: GAME_HEIGHT || 600,
+            width: field.width,
+            height: field.height,
           };
 
     const player = this.enemySystem.getCachedPlayer();
@@ -264,15 +264,15 @@ export class BossWave {
   }
 
   calculateBossSpawnPosition(
-    worldBounds = { width: 800, height: 600 },
+    worldBounds = field,
     entrance = 'top-center',
     constraints = {},
     playerSnapshot = null,
     random = this.waveRandom.getRandomScope('spawn')
   ) {
     const bounds = {
-      width: worldBounds?.width || GAME_WIDTH || 800,
-      height: worldBounds?.height || GAME_HEIGHT || 600,
+      width: worldBounds?.width || field.width,
+      height: worldBounds?.height || field.height,
     };
 
     const generator = this.waveRandom.resolveScopedRandom(

@@ -45,6 +45,8 @@ import { ServiceRegistry } from './core/ServiceRegistry.js';
 const bootSeed = { randomSeed: null, randomSeedSource: 'unknown' };
 let gameCanvas = null;
 let gameUI = null;
+// The layer the one canvas sits in, under the menu's HTML and the game's UI.
+let sceneLayer = null;
 let initialized = false;
 // The 'game-state' service: the loop's last frame time is there, as a run's
 // start resets it.
@@ -176,6 +178,7 @@ function init(recording = null, touch = false) {
     }
 
     gameUI = document.getElementById('game-ui');
+    sceneLayer = document.getElementById('scene-layer');
 
     const { seed: initialSeed, source: seedSource } = recording
       ? { seed: recording.seed, source: 'replay' }
@@ -245,6 +248,11 @@ function init(recording = null, touch = false) {
     // The key hints in the menu, briefing and pause name the bound keys.
     followBindingHints(services['event-bus'], services.settings);
 
+    // The place Quick Launch flies to is built under the loading cover, what
+    // its first sector shows first in the warm-up's queue; the others as the
+    // menu offers them (Renderer3D.offerSector).
+    const quick = services.ui.mainMenu.resolveQuick();
+    services.renderer.offerSector(quick.sector, quick.mode);
     holdLoadingForWarmUp(services['menu-background'], services.renderer);
 
     // Validate that all required services exist (DEV_MODE only)
@@ -437,6 +445,8 @@ function gameLoop(currentTime) {
 
     if (shouldUpdateGame) {
       const steps = fixedStepper.advance(frameSeconds);
+      // The frame's simulation, apart from its draw ('render').
+      performanceMonitor.startMeasure('simulation');
       // Stop mid-frame when a step pauses the run (level-up, pause): the
       // remaining steps must not depend on how frames were batched.
       for (let i = 0; i < steps && gameSessionService.isRunning(); i += 1) {
@@ -448,6 +458,7 @@ function gameLoop(currentTime) {
         // Renderer3D keeps each step's poses to interpolate between them.
         gameSystemServices.renderer.snapshot?.();
       }
+      performanceMonitor.endMeasure('simulation');
     } else {
       fixedStepper.reset();
       // A quit explosion keeps animating after gameplay has stopped.
@@ -486,16 +497,34 @@ function gameLoop(currentTime) {
       metricsCacheFrameCount++;
     }
 
+    // One canvas, one frame owner: the stage on screen is the game's while
+    // its UI shows, else the menu's opening (MenuBackgroundSystem.stage),
+    // both drawn by the renderer through its one post chain. With neither
+    // (the loading cover, a screen of its own) nothing is drawn and the
+    // layer hides, so no frame of a stage left behind stays.
+    const menu = gameSystemServices['menu-background'];
     if (shouldRenderGame) {
       // Paused, the last step is what stays on screen.
       renderGame(shouldUpdateGame ? fixedStepper.alpha : 1);
-      if (shouldUpdateGame) {
-        // Renderer3D's automatic quality preset follows the frame rate.
-        gameSystemServices.renderer.quality?.update(
-          frameSeconds,
-          performanceMonitor.getAverageFrameInterval()
-        );
-      }
+    } else if (menu.drawing) {
+      performanceMonitor.startMeasure('render');
+      menu.renderFrame(frameSeconds);
+      performanceMonitor.endMeasure('render');
+    }
+    sceneLayer?.classList.toggle(
+      'scene-layer--idle',
+      !shouldRenderGame && !menu.drawing
+    );
+    // The one automatic quality preset follows the frame rate wherever a 3D
+    // picture is being drawn: a run, and the menu, which reads the same
+    // preset (MenuBackgroundSystem), so what the menu finds carries into play.
+    // Not under the loading cover: the warm-up's long frames are not the
+    // machine's pace.
+    if (shouldUpdateGame || menu.drawing) {
+      gameSystemServices.renderer.quality?.update(
+        frameSeconds,
+        performanceMonitor.getAverageFrameInterval()
+      );
     }
 
     // Capture render timing AFTER render completes

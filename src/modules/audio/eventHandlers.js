@@ -233,6 +233,12 @@ export const AUDIO_EVENT_HANDLERS = {
   storyEnginesEnd(audio) {
     audio.sfxBus.engine.stopStory();
   },
+  travelEngine(audio, payload) {
+    audio.sfxBus.engine.followTravel(payload);
+  },
+  travelEngineEnd(audio) {
+    audio.sfxBus.engine.stopTravel();
+  },
   holdScore(audio) {
     audio.sectorScore.holdForJourney(true);
   },

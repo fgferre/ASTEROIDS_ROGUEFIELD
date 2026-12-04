@@ -300,15 +300,17 @@ export const AUDIO_EVENT_CUES = Object.freeze([
   { on: 'sector-picked', run: 'sectorScorePrefetch' },
 
   // The journey between sectors (render3d/travel/moments.js): each moment's
-  // sample, the burn's loop on and off, and all of it fading when it ends.
-  // Its score (audio/journeyCue.js) is laid out from the plan as it starts
-  // and stops early on a skip; the sector's music hands over at the end.
+  // sample, all of them fading when it ends. Its score (audio/journeyCue.js)
+  // is laid out from the plan as it starts and stops early on a skip; the
+  // sector's music hands over at the end. The ship's engine, every frame, as
+  // the game's engine heard from the camera (audio/shipEngine.js), gone at
+  // the end.
   { on: 'travel-planned', run: 'journeyPlanned' },
   { on: 'travel-moment', run: 'travelMoment' },
-  { on: 'travel-moment', cue: 'playTravelBurn', when: { id: 'burn' } },
-  { on: 'travel-moment', cue: 'stopTravelBurn', when: { id: 'brake' } },
   { on: 'travel-moment', cue: 'stopTravelSounds', when: { id: 'end' } },
   { on: 'travel-moment', run: 'journeyEnded', when: { id: 'end' } },
+  { on: 'travel-engine', run: 'travelEngine' },
+  { on: 'travel-moment', run: 'travelEngineEnd', when: { id: 'end' } },
   // The story before the first journey (render3d/storyScene.js): each
   // moment's sample, the reactors' loop from its first shot to the launch,
   // its own music from the first shot over the sector's, held until the

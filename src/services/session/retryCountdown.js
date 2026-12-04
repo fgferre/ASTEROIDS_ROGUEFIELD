@@ -6,10 +6,9 @@
 
 import {
   DEFAULT_SAFE_SPAWN_DISTANCE,
-  GAME_HEIGHT,
-  GAME_WIDTH,
   PLAYER_SAFE_SPAWN_DISTANCE,
 } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { resolveService } from '../../core/serviceUtils.js';
 
 export class RetryCountdown {
@@ -387,8 +386,8 @@ export class RetryCountdown {
 
   findSafeSpawnPoint() {
     const fallback = {
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT / 2,
+      x: field.halfWidth,
+      y: field.halfHeight,
     };
 
     const enemies = resolveService('enemies', this.services);
@@ -405,8 +404,8 @@ export class RetryCountdown {
           ? enemies.getAsteroids()
           : [];
 
-    const width = GAME_WIDTH;
-    const height = GAME_HEIGHT;
+    const width = field.width;
+    const height = field.height;
 
     const safeDistance =
       PLAYER_SAFE_SPAWN_DISTANCE ?? DEFAULT_SAFE_SPAWN_DISTANCE ?? 300;

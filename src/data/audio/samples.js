@@ -133,7 +133,7 @@ export const SAMPLE_CUES = deepFreeze({
     spatialArg: 0,
   },
   // The journey between sectors (eventCues `travel-moment`; audition 13/11),
-  // by its moment's id (render3d/travel/moments.js); the burn is a loop.
+  // by its moment's id (render3d/travel/moments.js).
   // Gains in the manifest: proposta 13/11.
   playTravelMoment: {
     sample: {
@@ -145,7 +145,6 @@ export const SAMPLE_CUES = deepFreeze({
     },
     bus: 'ambient',
   },
-  playTravelBurn: { sample: 'travel-burn', bus: 'ambient', loop: true },
   // The story before the first journey (eventCues `story-moment`, by the
   // moment's id: render3d/storyScene.js): the reactors' stutter loops from
   // the first shot to the launch.

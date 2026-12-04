@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 
 /**
  * Runs straight lanes at its movement speed (`maxSpeed`), facing the way it
@@ -21,9 +21,9 @@ export default {
     const dy = Math.sin(heading ?? 0);
     const leaving =
       (enemy.x < margin && dx < 0) ||
-      (enemy.x > GAME_WIDTH - margin && dx > 0) ||
+      (enemy.x > field.width - margin && dx > 0) ||
       (enemy.y < margin && dy < 0) ||
-      (enemy.y > GAME_HEIGHT - margin && dy > 0);
+      (enemy.y > field.height - margin && dy > 0);
     if ((heading === null || leaving) && target) {
       const tx = target.x - enemy.x;
       const ty = target.y - enemy.y;

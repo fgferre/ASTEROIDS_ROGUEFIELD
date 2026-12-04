@@ -43,6 +43,22 @@ describe('ChestMirror', () => {
     expect(shown()).toBe(0);
   });
 
+  it('draws every chest on screen, far past its starting pool', () => {
+    const scene = new THREE.Scene();
+    const chests = new ChestMirror(THREE, scene);
+    const shown = () => chests.views.filter((v) => v.group.visible).length;
+
+    chests.update(
+      Array.from({ length: 30 }, () => chest()),
+      null
+    );
+    expect(shown()).toBe(30);
+    expect(chests.views.filter((v) => v.column.visible)).toHaveLength(30);
+
+    chests.update([chest()], null);
+    expect(shown()).toBe(1);
+  });
+
   it('swings the lid open on its hinge and lets the light die once spent', () => {
     const chests = new ChestMirror(THREE, new THREE.Scene());
     const [view] = chests.views;

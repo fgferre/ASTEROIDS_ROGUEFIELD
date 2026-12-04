@@ -8,29 +8,23 @@ vi.mock('../../src/modules/menu/openingScene.js', async (importOriginal) => ({
   createOpeningSceneSteps: vi.fn(),
 }));
 
-function menuReadyToAnimate() {
+// A menu whose opening is built, on a renderer that records its stage draws.
+function menuReadyToDraw(order) {
   const random = createTestContainer('menu-loading').resolve('random');
-  const system = new MenuBackgroundSystem({ random });
+  const renderer = { renderStage: vi.fn(() => order.push('render')) };
+  const system = new MenuBackgroundSystem({ random, renderer });
   Object.assign(system, {
     isActive: true,
-    timer: { update: () => ({ getDelta: () => 1 / 60 }) },
-    stats: null,
-    updateAdaptiveQuality: vi.fn(),
-    opening: { update: vi.fn(), render: vi.fn() },
-    hullPreview: { update: vi.fn() },
-    camera: { position: { x: 0, y: 0, z: 0 }, lookAt: vi.fn() },
+    stage: { opening: true },
   });
-  return system;
+  return { system, renderer };
 }
 
 describe('MenuBackgroundSystem behind the loading screen', () => {
-  it('moves but does not draw until the loading screen goes, then draws before it hides', () => {
-    const previousRaf = globalThis.requestAnimationFrame;
-    globalThis.requestAnimationFrame = vi.fn(() => 1);
+  it('is not drawn until the loading screen goes, then draws before it hides', () => {
+    const order = [];
     try {
-      const system = menuReadyToAnimate();
-      const order = [];
-      system.opening.render = vi.fn(() => order.push('render'));
+      const { system, renderer } = menuReadyToDraw(order);
       // The loading screen's element: hiding it adds the `hidden` class.
       const screen = {
         classList: {
@@ -44,18 +38,21 @@ describe('MenuBackgroundSystem behind the loading screen', () => {
       vi.stubGlobal('document', { getElementById: () => screen });
       system.setupLoadingScreen();
 
-      system.animate();
-      system.animate();
-      expect(system.opening.update).toHaveBeenCalledTimes(2);
+      // app.js draws the menu's stage only while it is `drawing`
+      expect(system.drawing).toBe(false);
       expect(order).toEqual([]);
 
       system.loadingState.onComplete();
       expect(order).toEqual(['render', 'hide']);
+      expect(system.drawing).toBe(true);
 
-      system.animate();
+      system.renderFrame(1 / 60);
       expect(order).toEqual(['render', 'hide', 'render']);
+      expect(renderer.renderStage).toHaveBeenLastCalledWith(
+        system.stage,
+        1 / 60
+      );
     } finally {
-      globalThis.requestAnimationFrame = previousRaf;
       vi.unstubAllGlobals();
     }
   });

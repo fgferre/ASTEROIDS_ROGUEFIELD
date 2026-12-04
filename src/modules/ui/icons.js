@@ -2,6 +2,7 @@ import { IS_DEV } from '../../core/env.js';
 
 // Icon paths from lucide v0.562.0 (ISC licence, https://lucide.dev): only the
 // icons the game uses, in the library's own format [tag, attributes].
+// `settings` is from v1.8.0 and is not in the test's fixture.
 const ICONS = {
   skull: [
     ['path', { d: 'm12.5 17-.5-1-.5 1h1z' }],
@@ -112,6 +113,15 @@ const ICONS = {
     ['path', { d: 'M17 3h2a2 2 0 0 1 2 2v2' }],
     ['path', { d: 'M21 17v2a2 2 0 0 1-2 2h-2' }],
     ['path', { d: 'M7 21H5a2 2 0 0 1-2-2v-2' }],
+  ],
+  settings: [
+    [
+      'path',
+      {
+        d: 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915',
+      },
+    ],
+    ['circle', { cx: '12', cy: '12', r: '3' }],
   ],
   'rotate-ccw': [
     ['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8' }],

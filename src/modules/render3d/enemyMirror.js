@@ -18,12 +18,14 @@
 // the toolkit.
 
 import { IS_DEV } from '../../core/env.js';
+import { poseOf } from '../../core/interpolation.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ELITE_AFFIXES } from '../../data/enemies/affixes.js';
 import { getContent, listContent } from '../../content/registry.js';
 import { HERALD_KINDS } from '../../data/enemies/herald.js';
-import { HALF_H, HALF_W, colorOf } from './batches.js';
+import { colorOf, fieldX, fieldY, sceneX, sceneZ } from './batches.js';
 import { DISSOLVE_SECONDS, DissolvePool } from './dissolve.js';
+import { onScreen, shadowReach } from './drawnView.js';
 import { shown } from './fracture.js';
 import { BIG_MACHINE_RADIUS } from '../effects/EnemyEffects.js';
 import { createAffixViews } from './enemies/affixes.js';
@@ -39,6 +41,7 @@ import {
 } from './enemies/sentinels.js';
 import { WARDEN_VIEW_KINDS, createWardenViews } from './enemies/wardens.js';
 import { GlowBatch } from './glowBatch.js';
+import { INSTANCED_KINDS, MachineInstances } from './instancedMachines.js';
 import { SHINE, shiny } from './hullModel.js';
 import { mergeStatic } from './mergeStatic.js';
 import { RimBatch, rimLoop } from './rimBatch.js';
@@ -85,7 +88,7 @@ const KILL_PUSH = 24;
 export const LIGHTS_OUT = 0.15;
 // One seed for every baked map set (bakedMaps.js): the rocks' and the
 // Wardens' plates.
-const MAP_SEED = 4242.7;
+export const MAP_SEED = 4242.7;
 // Enemy types with a look: the rocks, every enemy of the content registry
 // (its id is its view kind) and the Wardens.
 export const KNOWN_KINDS = new Set([
@@ -109,9 +112,14 @@ export { VARIANT_LOOKS };
 // proposta 18/10: shadow-pass budget. Machines (alive or burning) cast only
 // within SHADOW_RADIUS world units (= logical px) of the camera target,
 // nearest first, up to SHADOW_CASTERS meshes; the rest still receive. Each
-// rock mesh casts all its instances in one draw.
+// rock mesh casts all its instances in one draw, and the instanced machines
+// chosen cast through one shadow-only mesh per part (instancedMachines.js).
 export const SHADOW_RADIUS = 520;
 export const SHADOW_CASTERS = 24;
+// How far a machine's build reaches past its radius (its scale), wings and
+// fins included, generously: what decides whether a machine off screen still
+// shows, or casts into view (culled).
+const MACHINE_BOUND = 2;
 // Dense Fog's strength and reach (enemies/rockShader.js).
 export {
   FOG_DIM,
@@ -145,7 +153,7 @@ function turnBetween(from, to) {
  * view's velocity from the frame before, so call it before storing this one.
  */
 export function hullHeading(view, enemy, time) {
-  const want = enemy.rotation || 0;
+  const want = poseOf(enemy).rotation || 0;
   const vx = enemy.vx || 0;
   const vy = enemy.vy || 0;
   if (view.headingId !== view.id) {
@@ -485,8 +493,11 @@ function createKit(THREE, scene, seeded, dissolve) {
     };
   }
 
+  // A glow: drawn instanced, its colour is the instance's
+  // (instancedMachines.js), so the material is the view's own.
   function emissive(hex, gain) {
     const material = new THREE.MeshBasicMaterial({ toneMapped: false });
+    material.userData.glow = true;
     material.userData.base = colorOf(THREE, hex);
     setGain(material, gain);
     return material;
@@ -587,9 +598,10 @@ function createKit(THREE, scene, seeded, dissolve) {
   return Object.freeze(kit);
 }
 
-/** An EnemyMirror built in slices (sceneSetup's setupThreeSteps). */
-export function* buildEnemyMirror(THREE, scene, seeded, bursts) {
+/** In slices (sceneSetup's setupThreeSteps), on the world's `rockViews`. */
+export function* buildEnemyMirror(THREE, scene, seeded, bursts, rockViews) {
   const mirror = new EnemyMirror(THREE, scene, seeded, bursts, false);
+  mirror.rockViews = rockViews;
   yield* mirror.parts();
   return mirror;
 }
@@ -614,6 +626,12 @@ export class EnemyMirror {
     this.pruneDead = (key) => {
       if (!this.views.has(key)) this.dead.delete(key);
     };
+    // per-frame callbacks made once, so a frame allocates none
+    this.sweepView = (view, key) => this.sweep(view, key);
+    this.considerShadow = (view) => this.considerCaster(view);
+    this.shadowNear = [];
+    this.shadowX = 0;
+    this.shadowZ = 0;
     // Sovereign's fall (PLAN.md 24/11): its view kept whole while the
     // ending holds it (keepFallen, render3d/endingScene.js), out of `views`
     // and of the burns.
@@ -627,13 +645,15 @@ export class EnemyMirror {
   *parts() {
     const { THREE, scene, seeded } = this;
     this.kit = createKit(THREE, scene, seeded, this.dissolve);
-    this.rockViews = createRockViews(this.kit);
+    this.rockViews ??= createRockViews(this.kit);
     yield;
     // Outlines and eyes/lenses/nodes draw batched (rimBatch.js,
     // glowBatch.js, packBatches): a view holds their anchors and colours.
     this.rimBatch = new RimBatch(THREE, scene);
     this.glows = new GlowBatch(THREE, scene);
     this.packView = (view) => this.packLive(view);
+    // the instanced kinds' bodies and their budgeted casters
+    this.instances = new MachineInstances(THREE, scene, seeded);
     this.recipeViews = createRecipeViews(this.kit);
     this.machineViews = createMachineViews(this.kit, this.recipeViews);
     this.heraldViews = createHeraldViews(this.kit, this.recipeViews);
@@ -714,49 +734,6 @@ export class EnemyMirror {
     return view;
   }
 
-  /**
-   * Loading-screen warm-up (Renderer3D.warmUp): views of `kind` in every look
-   * a run gives it (each rock variant, machines plain and Elite); `compile`
-   * runs over them as drawn, then burning (dissolve twins in), and the burn's
-   * end pools them, ready for the first spawns.
-   */
-  warm(kind, compile) {
-    const looks =
-      kind === 'asteroid'
-        ? Object.keys(VARIANT_LOOKS)
-        : kind.startsWith('boss') || kind.startsWith('herald')
-          ? [false]
-          : [false, true];
-    const views = looks.map((look, i) => {
-      const view = this.acquire(kind);
-      view.seed = i;
-      this.bind(view, { variant: look });
-      if (look === true) this.affixViews.showAll(view);
-      // the Bulwark's plate as broken: dark, a material only a fight shows
-      if (view.plateMesh && i > 0)
-        view.plateMesh.material = this.kit.darkMaterial;
-      return view;
-    });
-    compile();
-    views.forEach((view) => {
-      if (view.affix) view.affix.group.visible = false;
-    });
-    // a rock does not burn: it breaks (rockBreak.js)
-    views
-      .filter((view) => view.kind !== 'asteroid')
-      .forEach((view) =>
-        this.dissolve.start(
-          view,
-          this.kit.accentOf(view),
-          view.radius || 12,
-          this.breakOf(view)
-        )
-      );
-    compile();
-    this.dissolve.clear();
-    return views;
-  }
-
   kindOf(type, bossKind, heraldKind) {
     if (type === 'boss' && BOSS_VIEW_KINDS.has(`boss-${bossKind}`)) {
       return `boss-${bossKind}`;
@@ -779,41 +756,57 @@ export class EnemyMirror {
    * SHADOW_RADIUS. Call after `update`.
    */
   budgetShadows(x, z) {
-    const near = (this.shadowNear ??= []);
-    near.length = 0;
-    const consider = (view) => {
-      if (!view?.casters?.length) return;
-      const { position } = view.object;
-      view.shadowDistance = Math.hypot(position.x - x, position.z - z);
-      view.casters.forEach((mesh) => (mesh.castShadow = false));
-      // a phased Shade or a breaking machine casts none: the depth pass
-      // ignores the burn's shader
-      if (
-        view.shadowDistance <= SHADOW_RADIUS &&
-        !view.phased &&
-        !view.dissolve?.broken
-      ) {
-        near.push(view);
-      }
-    };
-    this.views.forEach(consider);
-    this.dissolve.slots.forEach((slot) => consider(slot.view));
-    near.sort((a, b) => a.shadowDistance - b.shadowDistance);
+    this.shadowNear.length = 0;
+    this.shadowX = x;
+    this.shadowZ = z;
+    this.views.forEach(this.considerShadow);
+    const { slots } = this.dissolve;
+    for (let i = 0; i < slots.length; i += 1)
+      this.considerShadow(slots[i].view);
+    const near = this.shadowNear;
     let left = SHADOW_CASTERS;
+    this.instances.beginCasts();
     for (let i = 0; i < near.length && left > 0; i += 1) {
       const { casters } = near[i];
       if (casters.length > left) continue;
-      casters.forEach((mesh) => (mesh.castShadow = true));
+      for (let j = 0; j < casters.length; j += 1) casters[j].castShadow = true;
+      // an undrawn proxy casts through the shadow-only instances
+      if (near[i].instance) this.instances.cast(near[i]);
       left -= casters.length;
     }
+    this.instances.endCasts();
+  }
+
+  // budgetShadows, one view: its casters off, and the view kept in
+  // `shadowNear`, nearest first, when it may cast. Inserted in place (equal
+  // distances in arrival order), so the frame sorts nothing new.
+  considerCaster(view) {
+    if (!view?.casters?.length) return;
+    // culled: its shadow falls nowhere in view (cull)
+    if (view.culled) return;
+    const { position } = view.object;
+    const d = Math.hypot(position.x - this.shadowX, position.z - this.shadowZ);
+    view.shadowDistance = d;
+    const { casters } = view;
+    for (let i = 0; i < casters.length; i += 1) casters[i].castShadow = false;
+    // a phased Shade or a breaking machine casts none: the depth pass
+    // ignores the burn's shader
+    if (d > SHADOW_RADIUS || view.phased || view.dissolve?.broken) return;
+    const near = this.shadowNear;
+    let i = near.length;
+    near.push(view);
+    for (; i > 0 && near[i - 1].shadowDistance > d; i -= 1) {
+      near[i] = near[i - 1];
+    }
+    near[i] = view;
   }
 
   /** Quality preset: baked surface maps on or off (one recompile each). */
   setSurfaceMaps(enabled) {
+    this.rockViews.setSurfaceMaps(enabled);
     const { quality } = this.kit;
     if (enabled === quality.surfaceMaps) return;
     quality.surfaceMaps = enabled;
-    this.rockViews.refreshSurfaceMaps();
     this.wardenViews.refreshSurfaceMaps();
   }
 
@@ -856,7 +849,8 @@ export class EnemyMirror {
       view.stamp = this.frame;
       view.radius = enemy.radius || 12;
       const { object } = view;
-      object.position.set(enemy.x - HALF_W, 0, enemy.y - HALF_H);
+      const at = poseOf(enemy);
+      object.position.set(sceneX(at.x), 0, sceneZ(at.y));
       const flash = enemy.getHitFlash();
       if (kind === 'asteroid') {
         this.rockViews.updateRock(view, enemy, time, flash);
@@ -867,23 +861,42 @@ export class EnemyMirror {
         warden = view;
       } else if (kind.startsWith('herald')) {
         this.heraldViews.updateHerald(view, enemy, time, flash);
-      } else this.updateMachine(view, enemy, time, flash);
+      } else {
+        this.updateMachine(view, enemy, time, flash);
+        this.cull(view, enemy, at);
+      }
     }
 
-    this.views.forEach((view, key) => {
-      if (view.stamp !== this.frame) {
-        if (this.dead.delete(key)) this.die(key, view);
-        else if (this.rockViews.crush(view, sparks)) {
-          this.views.delete(key);
-          this.pool(view);
-        } else this.release(key, view);
-      }
-    });
+    this.sparks = sparks;
+    this.views.forEach(this.sweepView);
     if (this.dead.size) this.dead.forEach(this.pruneDead);
     this.rockViews.updateBreaks(dt);
     this.rocks.end();
     this.packBatches();
     return warden;
+  }
+
+  // A machine off screen with its shadow (drawnView.js) is not drawn (no
+  // instance, outline or glow; a classic view hidden), but still posed every
+  // frame: back in view it is drawn where it is at once. Never culled: an
+  // Elite with affixes (its affix parts copy its hull's matrix, which a
+  // hidden view leaves as it was), bosses and Heralds (few, large, wide).
+  cull(view, enemy, at) {
+    const r = view.radius * MACHINE_BOUND;
+    view.culled =
+      !enemy.affixes?.length && !onScreen(at.x, at.y, r + shadowReach(r), r);
+    view.object.visible = view.instance || !view.culled;
+  }
+
+  // update, one view: one the simulation no longer has dies (killed),
+  // breaks apart (a crushed rock) or goes back to its pool.
+  sweep(view, key) {
+    if (view.stamp === this.frame) return;
+    if (this.dead.delete(key)) this.die(key, view);
+    else if (this.rockViews.crush(view, this.sparks)) {
+      this.views.delete(key);
+      this.pool(view);
+    } else this.release(key, view);
   }
 
   // The live views' outlines and glows, then the glows of the burning ones,
@@ -892,6 +905,7 @@ export class EnemyMirror {
   packBatches() {
     this.rimBatch.begin();
     this.glows.begin();
+    this.instances.begin();
     this.views.forEach(this.packView);
     const { slots } = this.dissolve;
     for (let i = 0; i < slots.length; i += 1) {
@@ -903,12 +917,16 @@ export class EnemyMirror {
     }
     this.rimBatch.end();
     this.glows.end();
+    this.instances.end();
   }
 
+  // A live view's outlines and glows, and an instanced one's meshes.
   packLive(view) {
-    const { rims, glows } = view;
-    if (!rims?.length && !glows?.length) return;
+    const { rims, glows, instance } = view;
+    if (!instance && !rims?.length && !glows?.length) return;
+    if (view.culled) return;
     view.object.updateMatrixWorld();
+    if (instance) this.instances.push(view);
     for (let i = 0; i < rims.length; i += 1) {
       const { anchor, points, color } = rims[i];
       if (!shown(anchor)) continue;
@@ -962,6 +980,15 @@ export class EnemyMirror {
   // breaks have their own pieces: only its final death bursts, bigger, lit.
   die(key, view) {
     this.views.delete(key);
+    // one culled off screen burns all the same, where it is (cull), its
+    // matrix taken now (a culled view's was left as it went)
+    if (view.culled) {
+      view.culled = false;
+      view.object.visible = true;
+      view.object.updateMatrixWorld();
+    }
+    // an instanced machine burns as a classic view, where its proxy stands
+    if (view.instance) this.setInstanced(view, false);
     if (view.kind === 'asteroid') {
       this.rockViews.crumble(view);
       this.pool(view);
@@ -979,8 +1006,8 @@ export class EnemyMirror {
     else this.dissolve.start(view, accent, view.radius, null);
     view.shotX = 0;
     view.shotY = 0;
-    const x = view.object.position.x + HALF_W;
-    const y = view.object.position.z + HALF_H;
+    const x = fieldX(view.object.position.x);
+    const y = fieldY(view.object.position.z);
     if (view.kind.startsWith('boss')) {
       this.bursts.spawn(x, y, view.radius, accent, WARDEN_BURST);
       this.bursts.flash(x, y, accent);
@@ -1016,6 +1043,11 @@ export class EnemyMirror {
   // own look lights or moves.
   updateMachine(view, enemy, time, flash) {
     const { object } = view;
+    // an Elite with affixes stays classic: its affix parts are its own (a
+    // plain one's gold is its glows' colour, its ring a shared part)
+    const instanced = INSTANCED_KINDS.has(view.kind) && !enemy.affixes?.length;
+    if (instanced !== Boolean(view.instance))
+      this.setInstanced(view, instanced);
     object.rotation.y = -hullHeading(view, enemy, time);
     view.vx = enemy.vx || 0;
     view.vy = enemy.vy || 0;
@@ -1036,6 +1068,14 @@ export class EnemyMirror {
       this.affixViews.updateAffixes(view, enemy, time);
     }
     view.look?.update?.(view, enemy, time, flash);
+  }
+
+  // An instanced kind's view as an undrawn proxy (out of the scene: the
+  // instances draw it, instancedMachines.js) or drawn as itself.
+  setInstanced(view, on) {
+    view.instance = on;
+    if (on) this.scene.remove(view.object);
+    else this.scene.add(view.object);
   }
 
   // Elite look and affix badges (enemies/affixes.js).
@@ -1063,6 +1103,7 @@ export class EnemyMirror {
 
   release(key, view) {
     view.object.visible = false;
+    view.culled = false;
     if (view.phased) this.machineViews.phaseShade(view, 0);
     if (view.telegraph) view.telegraph.group.visible = false;
     if (view.affix) view.affix.group.visible = false;
@@ -1101,5 +1142,6 @@ export class EnemyMirror {
     this.rocks.clear();
     this.rimBatch.clear();
     this.glows.clear();
+    this.instances.clear();
   }
 }

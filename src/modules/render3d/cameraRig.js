@@ -3,11 +3,11 @@
 // director's shot (core/cameraDirector.js, which may show past the field's
 // edge) with the strafe roll and a capped shake; in the classic mode the
 // dolly and the clamp to the field. Also the key light's shadow box and the
-// run's cinematics.
+// run's cinematics. The field (core/field.js) is read live; the shot never
+// shows more than the view (cameraShot.js CAMERA_VIEW).
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 import { createCameraScene, readCameraScene } from '../../core/camera.js';
-import { shotExtent } from '../../core/cameraShot.js';
+import { shotExtent, viewFrame } from '../../core/cameraShot.js';
 import {
   blendPose,
   cinematicFreezeFromUrl,
@@ -15,10 +15,12 @@ import {
 } from '../../core/cinematics.js';
 import { dampTo } from '../../core/dampTo.js';
 import { IS_DEV } from '../../core/env.js';
+import { field } from '../../core/field.js';
+import { poseOf } from '../../core/interpolation.js';
 import { getViewport } from '../../core/viewport.js';
 import { CAMERA_DIRECTOR } from '../../data/constants/camera.js';
 import { SHIP_MAX_SPEED } from '../../data/constants/physics.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { FOV, KEY_SHADOW } from './sceneSetup.js';
 import { sceneClock } from '../../core/sceneClock.js';
 
@@ -63,12 +65,17 @@ export function footprint(distance, aspect, out = {}) {
 }
 
 const UNIT = footprint(1, 1);
+const FRAME = { width: 0, height: 0 };
 
-/** The farthest the shot can sit with its footprint inside the field. */
+/**
+ * The farthest the shot can sit with its footprint inside the framed box
+ * (viewFrame: the field, or the view's size on a larger field).
+ */
 export function fieldFitDistance(aspect) {
+  const { width, height } = viewFrame(FRAME);
   return Math.min(
-    GAME_WIDTH / (2 * UNIT.halfWidth * aspect),
-    GAME_HEIGHT / (UNIT.up + UNIT.down)
+    width / (2 * UNIT.halfWidth * aspect),
+    height / (UNIT.up + UNIT.down)
   );
 }
 
@@ -92,6 +99,8 @@ export class CameraRig {
     this.lens = { tanV: TAN_V, aspect: 4 / 3, width: 0 };
     this.shot = { x: 0, y: 0, distance: 1, tilt: TILT, yaw: 0, roll: 0 };
     this.extent = {};
+    // The ship as drawn this frame (updateCamera).
+    this.ship = { x: 0, y: 0, rotation: 0 };
   }
 
   reset() {
@@ -150,8 +159,10 @@ export class CameraRig {
     snap,
     reducedMotion
   ) {
-    // Poses are interpolated by now (render → applyPoses), so is the scene.
-    const position = player?.position;
+    // The ship and the enemies are read as drawn (poseOf), and so is the
+    // director's scene: the camera follows the ship where it is drawn.
+    const position =
+      player?.position && poseOf(player.position, this.ship, player, 'angle');
     this.lens.aspect = t.camera.aspect;
     this.lens.width = getViewport().cssWidth;
     this.camera.setLens(this.lens);
@@ -167,6 +178,10 @@ export class CameraRig {
           enemies,
           xpOrbs
         );
+        // read live there: the drawn ship stands in
+        scene.x = position.x;
+        scene.y = position.y;
+        scene.heading = position.rotation || 0;
         this.camera.update(position.x, position.y, dt, scene);
       }
     }
@@ -184,8 +199,9 @@ export class CameraRig {
       for (let i = 0; i < enemies.length && !near; i += 1) {
         const e = enemies[i];
         if (!e || e.destroyed) continue;
-        const dx = e.x - position.x;
-        const dy = e.y - position.y;
+        const at = poseOf(e);
+        const dx = at.x - position.x;
+        const dy = at.y - position.y;
         const reach = COMBAT_RANGE + (e.radius || 0);
         near = dx * dx + dy * dy < reach * reach;
       }
@@ -210,8 +226,8 @@ export class CameraRig {
     const pose = this.cinematicPose(sceneClock.now()) || FOLLOW_POSE;
     const tilt = (pose.tilt * Math.PI) / 180;
     const range = distance * pose.distance;
-    const tx = cx - HALF_W - ox + pose.offsetX;
-    const tz = cy - HALF_H - oy + pose.offsetY;
+    const tx = sceneX(cx) - ox + pose.offsetX;
+    const tz = sceneZ(cy) - oy + pose.offsetY;
     t.backdrop.setWake(pose.wake);
     t.camera.position.set(
       tx,
@@ -263,8 +279,8 @@ export class CameraRig {
     const tilt = cine ? cine.tilt * DEG : shot.tilt;
     const yaw = cine ? 0 : shot.yaw;
     const range = shot.distance * (cine ? cine.distance : 1);
-    const tx = shot.x - HALF_W + (cine ? cine.offsetX : 0);
-    const tz = shot.y - HALF_H + (cine ? cine.offsetY : 0);
+    const tx = sceneX(shot.x) + (cine ? cine.offsetX : 0);
+    const tz = sceneZ(shot.y) + (cine ? cine.offsetY : 0);
     t.backdrop.setWake(cine ? cine.wake : 0);
     const across = range * Math.sin(tilt);
     t.camera.position.set(
@@ -325,9 +341,10 @@ export class CameraRig {
   // motion; the classic and static shots pass 0.
   updateRoll(player, dt, reducedMotion, rollMax) {
     let goal = 0;
-    const v = player?.velocity;
+    const v = player?.position && player.velocity;
     if (v && rollMax > 0 && !this.cinematic && !reducedMotion) {
-      const angle = player.angle || 0;
+      const { rotation } = poseOf(player.position, this.ship, player, 'angle');
+      const angle = rotation || 0;
       const sin = Math.sin(angle);
       const lateral = -v.vx * sin + v.vy * Math.cos(angle);
       const strafe = Math.max(
@@ -340,7 +357,7 @@ export class CameraRig {
   }
 
   // The follow point, kept so the frustum's footprint (footprint above)
-  // stays inside the 800×600 field: a safety net, as frameShot already has
+  // stays inside the field: a safety net, as frameShot already has
   // the logical camera clamp to the same reach. A footprint bigger than the
   // field (only past fieldFitDistance) is centred.
   clampToField(distance, aspect) {
@@ -350,14 +367,15 @@ export class CameraRig {
       aspect,
       this.clampedFootprint || (this.clampedFootprint = {})
     );
+    const { width, height } = field;
     out.x =
-      halfWidth * 2 >= GAME_WIDTH
-        ? GAME_WIDTH / 2
-        : Math.max(halfWidth, Math.min(GAME_WIDTH - halfWidth, this.camera.x));
+      halfWidth * 2 >= width
+        ? width / 2
+        : Math.max(halfWidth, Math.min(width - halfWidth, this.camera.x));
     out.y =
-      up + down >= GAME_HEIGHT
-        ? (up + GAME_HEIGHT - down) / 2
-        : Math.max(up, Math.min(GAME_HEIGHT - down, this.camera.y));
+      up + down >= height
+        ? (up + height - down) / 2
+        : Math.max(up, Math.min(height - down, this.camera.y));
     return out;
   }
 }

@@ -362,6 +362,44 @@ describe('ship engine', () => {
     expect(errors).not.toHaveBeenCalled();
   });
 
+  it("a journey's ship runs as the game's engine heard from the camera, and goes at its end", async () => {
+    const { context, eventBus, gains, sources, played, errors } =
+      await makeAudio();
+    const frame = (heard) => {
+      context.currentTime += STEP;
+      eventBus.emit('travel-engine', heard);
+    };
+    const loops = () => sources.filter((s) => s.loop).length;
+    const idle = loops();
+    const panners = () =>
+      context.createStereoPanner.mock.results.map((r) => r.value);
+
+    // The player's own engine has no listener on its path: only the
+    // journey's ship gets one.
+    const before = panners().length;
+    frame({ thrust: 0.5, level: 0.4, pitch: 1.2, pan: -0.3 });
+    expect(panners().length).toBe(before + 1);
+    // One more copy of the engine's loops, running at once: no ignition.
+    expect(loops()).toBe(idle * 2);
+    expect(played()).toEqual([]);
+    // Its listener: the camera's level, pan and Doppler, landed at once.
+    expect(gains.some((g) => g.gain.value === 0.4)).toBe(true);
+    expect(panners().some((p) => p.pan.value === -0.3)).toBe(true);
+    for (let i = 0; i < 30; i += 1) {
+      frame({ thrust: 1, level: 2, pitch: 1.2, pan: 0 });
+    }
+    const rates = sources
+      .slice(-idle)
+      .map((s) => s.playbackRate.value)
+      .filter((rate) => rate > 0);
+    expect(Math.max(...rates)).toBeGreaterThan(1.12); // the turbine's top × the Doppler
+    // The journey's end lets it go: the next journey's frames make a new one.
+    eventBus.emit('travel-moment', { id: 'end' });
+    frame({ thrust: 0.5, level: 0.4, pitch: 1, pan: 0 });
+    expect(loops()).toBe(idle * 3);
+    expect(errors).not.toHaveBeenCalled();
+  });
+
   it('a pause, and a step that never comes, stop it at rest without the cut-off', async () => {
     const { engine, errors, eventBus, fly, played } = await makeAudio();
     const bed = () =>

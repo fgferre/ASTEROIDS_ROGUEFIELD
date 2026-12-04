@@ -7,9 +7,6 @@ import * as VisualConstants from '../data/constants/visual.js';
 import * as AsteroidConfigs from '../data/enemies/asteroid-configs.js';
 import * as BossConfigs from '../data/enemies/boss.js';
 
-// === DIMENSÕES DO JOGO ===
-export const GAME_WIDTH = 800;
-export const GAME_HEIGHT = 600;
 export const DEFAULT_SAFE_SPAWN_DISTANCE = 300;
 export const PLAYER_SAFE_SPAWN_DISTANCE = 300;
 

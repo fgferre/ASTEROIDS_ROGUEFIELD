@@ -4,10 +4,9 @@ import {
   ASTEROID_HEALTH_SCALING,
   ASTEROID_SIZES,
   ASTEROID_ENTRY_ANGLE_VARIANCE,
-  GAME_HEIGHT,
-  GAME_WIDTH,
   SHIP_SIZE,
 } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import RandomService from '../../../core/RandomService.js';
 import { BaseEnemy } from '../base/BaseEnemy.js';
 import { wrapScreenEdges } from '../components/MovementComponent.js';
@@ -284,9 +283,9 @@ export class Asteroid extends BaseEnemy {
     const offscreenMargin = Math.max(0, Number(this.radius) || 0);
     const isOutsideScreen =
       this.x < -offscreenMargin ||
-      this.x > GAME_WIDTH + offscreenMargin ||
+      this.x > field.width + offscreenMargin ||
       this.y < -offscreenMargin ||
-      this.y > GAME_HEIGHT + offscreenMargin;
+      this.y > field.height + offscreenMargin;
 
     if (isOutsideScreen && !hasExplicitDirection && !options.spawnedBy) {
       const angleVariance = Number.isFinite(ASTEROID_ENTRY_ANGLE_VARIANCE)
@@ -303,8 +302,8 @@ export class Asteroid extends BaseEnemy {
               angleVariance -
             angleVariance;
       const targetAngle = Math.atan2(
-        GAME_HEIGHT / 2 - this.y,
-        GAME_WIDTH / 2 - this.x
+        field.halfHeight - this.y,
+        field.halfWidth - this.x
       );
       const entrySpeed = Math.max(1, Math.hypot(this.vx, this.vy));
       this.vx = Math.cos(targetAngle + angleOffset) * entrySpeed;

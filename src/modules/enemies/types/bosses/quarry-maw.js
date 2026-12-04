@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { pullRocks } from '../../boss/rockPull.js';
 import { BossEnemy } from '../BossEnemy.js';
@@ -42,7 +42,10 @@ export class SentinelQuarryMaw extends BossEnemy {
     this.bossKind = 'quarry-maw';
     this.tier = MAW.tier;
     this.subtitle = MAW.subtitle;
-    this.facing = Math.atan2(GAME_HEIGHT / 2 - this.y, GAME_WIDTH / 2 - this.x);
+    this.facing = Math.atan2(
+      field.halfHeight - this.y,
+      field.halfWidth - this.x
+    );
     this.rotation = this.facing;
     this.mawTimer = this.cycle().drift;
     return this;

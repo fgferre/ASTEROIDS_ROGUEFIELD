@@ -6,7 +6,7 @@
    menuTouch.css. */
 
 .menu-screen__content {
-  --edge: clamp(16px, 4vw, 64px);
+  --edge: clamp(16px, 4cqw, 64px);
   position: relative;
   width: 100%;
   height: 100%;
@@ -19,9 +19,12 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: clamp(16px, 4vh, 40px) max(var(--edge), env(safe-area-inset-right))
-    max(clamp(16px, 4vh, 40px), env(safe-area-inset-bottom))
+  padding: clamp(16px, 4cqh, 40px) max(var(--edge), env(safe-area-inset-right))
+    max(clamp(16px, 4cqh, 40px), env(safe-area-inset-bottom))
     max(var(--edge), env(safe-area-inset-left));
+  /* A step taller than its window scrolls: no control is ever out of reach
+     (a 568×320 phone's Flight deck, its Destination's three rows). */
+  overflow-y: auto;
 }
 
 .menu-step[hidden] {
@@ -82,7 +85,7 @@
   min-width: 16px;
   height: 16px;
   margin-left: var(--space-2);
-  font-size: 10px;
+  font-size: 11px;
   vertical-align: middle;
 }
 
@@ -102,7 +105,8 @@
   color: var(--bg);
 }
 
-/* What the pointed control does: one line, never empty (MainMenu.showHint). */
+/* What the pointed control does: one line, never empty (MainMenu.showHint);
+   beside Next, two lines where a narrow window has no room for one. */
 .menu-hint {
   min-height: 20px;
   margin: 0;
@@ -120,7 +124,7 @@ body[data-input-device='touch'] .menu-hint {
 
 .menu-label {
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.2em;
   color: var(--text-dim);
@@ -130,6 +134,9 @@ body[data-input-device='touch'] .menu-hint {
 /* ---------- 1 · the main menu ---------- */
 .menu-home {
   justify-content: center;
+  /* Centred while it fits; taller than the window, it starts at the top and
+     scrolls (an older browser keeps the plain centre). */
+  justify-content: safe center;
   gap: var(--space-5);
 }
 
@@ -280,7 +287,7 @@ body[data-input-device='touch'] .menu-hint {
 .menu-home__corner {
   position: absolute;
   left: max(var(--edge), env(safe-area-inset-left));
-  bottom: max(clamp(12px, 3vh, 32px), env(safe-area-inset-bottom));
+  bottom: max(clamp(12px, 3cqh, 32px), env(safe-area-inset-bottom));
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -314,7 +321,7 @@ body[data-input-device='touch'] .menu-hint {
 
 .menu-home .menu-version {
   right: max(var(--edge), env(safe-area-inset-right));
-  bottom: max(clamp(12px, 3vh, 32px), env(safe-area-inset-bottom));
+  bottom: max(clamp(12px, 3cqh, 32px), env(safe-area-inset-bottom));
 }
 
 /* The first-visit lines (ui/onboarding.js MENU_TIPS) under the buttons. */
@@ -414,7 +421,7 @@ body[data-input-device='touch'] .menu-hint {
   padding: 0;
   list-style: none;
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--text-dim);
@@ -488,11 +495,11 @@ body[data-input-device='touch'] .menu-hint {
 
 .menu-dest__body {
   display: flex;
-  flex: 1 1 auto;
+  /* Never squeezed under its rows into the Next bar: the step scrolls. */
+  flex: 1 0 auto;
   flex-direction: column;
   gap: var(--space-4);
   width: min(980px, 100%);
-  min-height: 0;
 }
 
 .menu-dest__ring {
@@ -505,7 +512,7 @@ body[data-input-device='touch'] .menu-hint {
 .prep-ring__label {
   margin: 0 0 var(--space-2);
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.2em;
   color: var(--text-dim);
@@ -557,7 +564,7 @@ body[data-input-device='touch'] .menu-hint {
 
 .menu-record__label {
   font-family: var(--font-display);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.18em;
   color: var(--text-dim);
   text-transform: uppercase;
@@ -591,6 +598,7 @@ body[data-input-device='touch'] .menu-hint {
 .menu-step__bar .menu-hint {
   flex: 1 1 auto;
   min-width: 0;
+  white-space: normal;
 }
 
 .menu-next {
@@ -625,6 +633,7 @@ body[data-input-device='touch'] .menu-hint {
 /* ---------- 3 · the Flight deck ---------- */
 .menu-deck {
   justify-content: center;
+  justify-content: safe center;
 }
 
 .menu-deck__panel {
@@ -721,7 +730,7 @@ body[data-input-device='touch'] .menu-hint {
 .menu-hull.is-locked::after {
   content: '🔒︎';
   margin-left: 6px;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 /* The difficulty: one segment each, the Pressure rungs in amber. */
@@ -743,7 +752,7 @@ body[data-input-device='touch'] .menu-hint {
   background: none;
   color: var(--text-dim);
   font: 700 var(--text-sm) var(--font-ui);
-  white-space: nowrap;
+  line-height: 1.1;
   cursor: pointer;
 }
 
@@ -821,25 +830,18 @@ body[data-input-device='touch'] .menu-hint {
 }
 
 .menu-pick small {
-  overflow: hidden;
   color: var(--text-dim);
   font-size: 12px;
   font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .menu-pick__value {
-  overflow: hidden;
   color: var(--accent);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .menu-pick.is-locked .menu-pick__value {
   color: var(--amber);
   font-weight: 600;
-  white-space: normal;
 }
 
 .menu-pick__go {
@@ -905,27 +907,29 @@ body[data-input-device='touch'] .menu-hint {
   overflow: auto;
 }
 
-/* ---------- where the 3D hull shows, per step (MenuHullPreview) ---------- */
+/* ---------- where the 3D hull shows, per step (MenuHullPreview) ----------
+   Beside the step's content, never over it: where the window leaves no room
+   beside it the box is narrow or empty and no hull is drawn. */
 .menu-hull-stage {
   position: absolute;
   top: 17%;
   right: 6%;
-  width: min(300px, 26vw);
-  height: clamp(90px, 20vh, 176px);
+  width: min(300px, 26cqw);
+  height: clamp(90px, 20cqh, 176px);
   pointer-events: none;
 }
 
-/* The Flight deck: the hull closer, beside the panel. */
+/* The Destination: right of its 980 px column. */
+.menu-screen__content[data-step='dest'] .menu-hull-stage {
+  left: calc(var(--edge) + 980px + var(--space-5));
+  width: auto;
+}
+
+/* The Flight deck: the hull closer, right of the panel. */
 .menu-screen__content[data-step='deck'] .menu-hull-stage {
   top: 8%;
   right: 5%;
   left: calc(var(--edge) + 640px);
   width: auto;
   height: 40%;
-}
-
-@media (max-width: 1100px) and (min-height: 501px) {
-  .menu-screen__content[data-step='deck'] .menu-hull-stage {
-    left: 62%;
-  }
 }

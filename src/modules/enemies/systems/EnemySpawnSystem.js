@@ -1,5 +1,5 @@
 import { ASTEROID_EDGE_SPAWN_MARGIN } from '../../../data/constants/gameplay.js';
-import { GAME_WIDTH, GAME_HEIGHT } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import {
   ASTEROID_VARIANTS,
   ASTEROID_VARIANT_CHANCES,
@@ -135,9 +135,7 @@ export class EnemySpawnSystem {
         configY: config.y,
       });
 
-      const fallbackX = Number.isFinite(config.x)
-        ? config.x
-        : (GAME_WIDTH || 800) / 2;
+      const fallbackX = Number.isFinite(config.x) ? config.x : field.halfWidth;
       const fallbackY = Number.isFinite(config.y) ? config.y : -100;
 
       boss.x = fallbackX;
@@ -192,7 +190,7 @@ export class EnemySpawnSystem {
     // past the edge it comes in through.
     const edge = ['left', 'right'].includes(config.entrance)
       ? config.entrance
-      : boss.x < (GAME_WIDTH || 800) / 2
+      : boss.x < field.halfWidth
         ? 'left'
         : 'right';
     const arrival = beginArrival(boss, BOSS_KINDS[bossKind].arrival, edge);
@@ -250,30 +248,30 @@ export class EnemySpawnSystem {
       case 0:
         x =
           spawnRandom && typeof spawnRandom.range === 'function'
-            ? spawnRandom.range(0, GAME_WIDTH)
-            : floatRandom.float() * GAME_WIDTH;
+            ? spawnRandom.range(0, field.width)
+            : floatRandom.float() * field.width;
         y = -margin;
         break;
       case 1:
-        x = GAME_WIDTH + margin;
+        x = field.width + margin;
         y =
           spawnRandom && typeof spawnRandom.range === 'function'
-            ? spawnRandom.range(0, GAME_HEIGHT)
-            : floatRandom.float() * GAME_HEIGHT;
+            ? spawnRandom.range(0, field.height)
+            : floatRandom.float() * field.height;
         break;
       case 2:
         x =
           spawnRandom && typeof spawnRandom.range === 'function'
-            ? spawnRandom.range(0, GAME_WIDTH)
-            : floatRandom.float() * GAME_WIDTH;
-        y = GAME_HEIGHT + margin;
+            ? spawnRandom.range(0, field.width)
+            : floatRandom.float() * field.width;
+        y = field.height + margin;
         break;
       default:
         x = -margin;
         y =
           spawnRandom && typeof spawnRandom.range === 'function'
-            ? spawnRandom.range(0, GAME_HEIGHT)
-            : floatRandom.float() * GAME_HEIGHT;
+            ? spawnRandom.range(0, field.height)
+            : floatRandom.float() * field.height;
         break;
     }
 

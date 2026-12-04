@@ -28,6 +28,8 @@ export const SPARK_KIND = Object.freeze({
 });
 
 // proposta 17/11 (efeito/impacto): per material, count / speed / life / drag.
+// Every pool below is a ring: when full, a new burst takes the oldest
+// pieces' slots (cut short), so the latest hit or kill always shows.
 const SPARK_POOL = 160;
 const KINDS = [
   // metal: the cone of 17/10, a little longer-lived
@@ -120,7 +122,8 @@ const EMBER_COOL = [0.55, 0.06, 0.01];
 const SHIELD_RGB = [0.35, 1.6, 1.9];
 const SHIELD_HOT = [1.6, 2.0, 2.0];
 
-// proposta 17/11: molten slag off struck metal, white-hot to dull red.
+// proposta 17/11: molten slag off struck metal, white-hot to dull red. A
+// ring, as the sparks'.
 const SLAG_POOL = 64;
 const SLAG_PER_HIT = 3;
 const SLAG_PER_KILL = 6;
@@ -138,7 +141,8 @@ const BURN_SLAG = [2, 4];
 const BLAST_RGB = [2.2, 0.85, 0.22];
 const GOLD_RGB = [1.9, 1.35, 0.3]; // linear, the Elite's gold
 
-// proposta 17/11: rock dust, matte grey puffs that drift off the hit.
+// proposta 17/11: rock dust, matte grey puffs that drift off the hit. A
+// ring, as the sparks'.
 const DUST_POOL = 48;
 const DUST_PER_HIT = 2;
 const DUST_LIFE = 0.7; // s
@@ -147,7 +151,8 @@ const DUST_SIZE = [5, 13]; // grows over its life
 const DUST_ALPHA = 0.42;
 const DUST_RGB = [0.16, 0.15, 0.14];
 
-// proposta 17/10: muzzle pulse.
+// proposta 17/10: muzzle pulse. A ring, as the sparks' (a pulse lives two
+// frames, so eight is never full in play).
 const MUZZLE_POOL = 8;
 const MUZZLE_FRAMES = 2;
 const MUZZLE_OFFSET = 20; // logical units ahead of the fire origin

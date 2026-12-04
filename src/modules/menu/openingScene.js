@@ -1,29 +1,28 @@
 // src/modules/menu/openingScene.js
 //
 // The opening scene behind the title (proposta 17/11): the place the pilot
-// arrives at, built from the game's own pieces — its space (nebula, stars,
-// dust: render3d/spaceField.js), the broken Ring (render3d/fieldBackdrop.js)
-// and its rocks with the light inside (render3d/enemies/rocks.js) — under
-// the game's lights, tone and bloom, in a world of its own. The menu's own
-// scene (the hull preview) draws over it, unchanged. Each time the game
-// opens it draws one of three shots, and the camera drifts slowly about it;
-// rocks of every size drift there and now and then one is hurled into
-// another (openingRocks.js). With reduced motion it all holds still.
+// arrives at, a stage of the game's own world (render3d/sceneSetup.js
+// setupWorldSteps, shared with a run: its space, the broken Ring, its rocks
+// with the light inside, its lights, skies and biome look), drawn by the
+// game's renderer through its one post chain (Renderer3D.renderStage) with
+// the menu's own scene (the hull preview) over it. Of its own it has only
+// its camera and shots, its rocks' choreography (openingRocks.js, posing
+// the world's rock views) and what it sets of the world while on screen
+// (enter/leave: Renderer3D.enterStage). Each time the game opens it draws
+// one of three shots, and the camera drifts slowly about it; rocks of every
+// size drift there and now and then one is hurled into another. With
+// reduced motion it all holds still.
 
 import { BIOMES } from '../../data/biomes.js';
 import { IS_DEV } from '../../core/env.js';
-import { KEY_LIGHT_DIR } from '../../data/constants/palette.js';
-import { colorOf } from '../render3d/batches.js';
-import { BiomeController } from '../render3d/biomes3d.js';
-import { createRockViews } from '../render3d/enemies/rocks.js';
+import { FOG_FADE_SECONDS } from '../render3d/enemyMirror.js';
 import { createOpeningRocks } from './openingRocks.js';
-import { FieldBackdrop } from '../render3d/fieldBackdrop.js';
-import { ringPoint } from '../render3d/ring/ringShape.js';
-import { BLOOM } from '../render3d/sceneSetup.js';
-import { CAMERA_FAR, SpaceField } from '../render3d/spaceField.js';
+import { RING, ringPoint } from '../render3d/ring/ringShape.js';
+import { wearSkies } from '../render3d/renderSetup.js';
+import { KEY_SHADOW } from '../render3d/sceneSetup.js';
+import { CAMERA_FAR } from '../render3d/spaceField.js';
 
 const DEG = Math.PI / 180;
-const KEY_ELEVATION = 40 * DEG;
 
 // The shots, one per direction (proposta 17/11). `biome`: whose sky, haze
 // and lights (src/data/biomes.js); `aim`: a point by the Ring [s along the
@@ -79,165 +78,47 @@ export function openingShotFromUrl() {
   return new URLSearchParams(window.location.search).get('abertura');
 }
 
-// How much the frame's edges darken (the game's soft vignette, NORTE §2).
-const VIGNETTE = 0.5;
-
-// Three's Linear and linear → sRGB after the bloom, as the game's composer ends.
-const OUTPUT_SHADER = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uVignette: { value: 0 },
-    uAspect: { value: 1 },
-    toneMappingExposure: { value: 1 },
-  },
-  vertexShader: `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`,
-  fragmentShader: `
-#include <tonemapping_pars_fragment>
-uniform sampler2D tDiffuse;
-uniform float uVignette;
-uniform float uAspect;
-varying vec2 vUv;
-void main() {
-  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
-  float edge = smoothstep(0.35, 1.1, length(p));
-  vec3 color = LinearToneMapping(texture2D(tDiffuse, vUv).rgb)
-    * (1.0 - uVignette * edge);
-  gl_FragColor = sRGBTransferOETF(vec4(color, 1.0));
-}`,
-};
-
 /**
- * The scene for the menu (its THREE, renderer, scene, camera), whose own
- * scene (the hull preview) draws over it; `random` a seeded () => [0, 1).
+ * The opening, a stage of the shared world `t` (Renderer3D.worldSteps: its
+ * THREE, scene, lights, backdrop, space, biomes, flash lights and rock
+ * views), for `menu` (its seeded swap, its own scene and camera, whose hull
+ * preview draws over it); `random` a seeded () => [0, 1).
  * One of SHOTS, drawn each time the game opens (the owner, 17/11: "vamos
  * sempre sortear qq um dos 3"), or `shotName`. A generator: each `yield`
  * a place the loading screen may repaint (MenuBackgroundSystem.preloadAssets
- * steps it, seeded); returns the scene.
+ * steps it, seeded); returns the stage's parts.
  */
-export function* createOpeningSceneSteps(menu, random, shotName = null) {
-  const { THREE, renderer, scene: overlayScene, camera: overlayCamera } = menu;
-  // Three draws its UUIDs from Math.random: new rocks and the Ring's levels
-  // of detail are built from the menu's seeded stream.
+export function* createOpeningSceneSteps(t, menu, random, shotName = null) {
+  const { THREE, scene, key, keyDir, backdrop, biomes, rockViews } = t;
+  const { scene: overlayScene, camera: overlayCamera } = menu;
+  // Three draws its UUIDs from Math.random: the rocks made later are made
+  // in the menu's seeded stream.
   const seeded = (fn) => menu.withSeededMathRandom(fn);
   const names = Object.keys(SHOTS);
   const name = SHOTS[shotName]
     ? shotName
     : names[Math.floor(random() * names.length)];
   const shot = SHOTS[name];
-  const world = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(shot.fov, 16 / 9, 5, CAMERA_FAR);
-
-  // The game's lights (sceneSetup.js): warm key from the upper left, cool
-  // fill, a hemisphere so the dark sides never go void.
-  const key = new THREE.DirectionalLight(
-    colorOf(THREE, '#fff1e2'),
-    1.6 * Math.PI
-  );
-  const keyDir = new THREE.Vector3(
-    KEY_LIGHT_DIR.x * Math.cos(KEY_ELEVATION),
-    Math.sin(KEY_ELEVATION),
-    KEY_LIGHT_DIR.y * Math.cos(KEY_ELEVATION)
-  );
-  const fill = new THREE.DirectionalLight(
-    colorOf(THREE, '#64748b'),
-    0.35 * Math.PI
-  );
-  fill.position.set(0.7, 0.3, 0.65);
-  const hemi = new THREE.HemisphereLight(
-    colorOf(THREE, '#2a3346'),
-    colorOf(THREE, '#050608'),
-    0.3 * Math.PI
-  );
-  world.add(key, key.target, fill, hemi);
-
-  const backdrop = new FieldBackdrop(THREE, world);
   const ring = backdrop.ring;
-  ring.follow = 0;
-  // The broken Ring only: the intact one belongs to the deepest place.
-  backdrop.structures.group.visible = false;
-  yield;
-  const space = new SpaceField(THREE, world);
-  // A lost graphics context that comes back finds the nebula's maps empty.
-  renderer.domElement.addEventListener('webglcontextrestored', () =>
-    space.invalidateBakes()
-  );
 
-  // The post chain: the world in linear HDR, the game's bloom, three's Linear
-  // and sRGB out, then the menu's scene over it and the edges smoothed.
-  const size = renderer.getDrawingBufferSize(new THREE.Vector2());
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat,
-    type: THREE.HalfFloatType,
+  // The menu's hull wears the hull's sky, as the ship does.
+  wearSkies(t, {
+    scene,
+    hullMaterials: menu.hullPreview.skyMaterials,
+    space: t.space,
   });
-  const composer = new THREE.EffectComposer(renderer, target);
-  // Sized in drawing-buffer pixels (setSize below), so at ratio 1: it takes
-  // the renderer's, the device's, and would draw the chain at twice the
-  // screen's width and height.
-  composer.setPixelRatio(1);
-  composer.addPass(new THREE.RenderPass(world, camera));
-  const bloomPass = new THREE.UnrealBloomPass(
-    new THREE.Vector2(size.x, size.y),
-    BLOOM.strength,
-    BLOOM.radius,
-    BLOOM.threshold
-  );
-  composer.addPass(bloomPass);
-  const output = new THREE.ShaderPass(OUTPUT_SHADER);
-  output.uniforms.uVignette.value = VIGNETTE;
-  output.uniforms.uAspect.value = size.x / size.y;
-  // The world's exposure is the menu renderer's (it tone-maps nothing itself).
-  Object.defineProperty(output.uniforms.toneMappingExposure, 'value', {
-    get: () => renderer.toneMappingExposure,
-  });
-  composer.addPass(output);
-  const overlayPass = new THREE.RenderPass(overlayScene, overlayCamera);
-  overlayPass.clear = false;
-  overlayPass.clearDepth = true;
-  composer.addPass(overlayPass);
-  // The last pass draws to the screen: it stays on at every quality (the
-  // menu's own pass alone would draw only the hull).
-  if (THREE.SMAAPass) composer.addPass(new THREE.SMAAPass());
 
-  const biomes = new BiomeController(THREE, {
-    key,
-    fill,
-    hemi,
-    hemiBase: hemi.intensity,
-    bloomPass,
-    bloomBase: BLOOM.strength,
-    backdrop,
-    space,
-  });
   const biome = BIOMES[shot.biome] ?? BIOMES[0];
-  biomes.update({ from: biome, to: biome, mix: 1 }, 0);
-
-  // The rocks: the game's instanced rock views, posed in front of the shot.
-  const kit = {
-    THREE,
-    scene: world,
-    mapSeed: 7.31,
-    quality: { surfaceMaps: true },
-    seeded: (build) => build(),
-  };
-  yield;
-  const rockViews = createRockViews(kit);
-  rockViews.refreshSurfaceMaps();
-  // A new rock names its mesh from Math.random: its making alone is seeded
-  // (the frames that make none enter no swap).
-  const makeRock = rockViews.createRock;
-  rockViews.createRock = () => seeded(makeRock);
+  const look = { from: biome, to: biome, mix: 1 };
+  // the far fragments stand where this look puts them (openingRocks.js)
+  biomes.update(look, 0);
   yield;
 
   const aim = new THREE.Vector3();
   const axis = new THREE.Vector3();
   const local = new THREE.Vector3();
+  // The camera about the shot's point by the Ring, held still (no follow).
   const pose = (az, el, d) => {
     const [s, r, y] = shot.aim;
     const [ax, , az0] = ringPoint(s, r, y);
@@ -250,6 +131,8 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
       y + d * Math.sin(el * DEG),
       az0 + flat * (Math.cos(az * DEG) * out[1] + Math.sin(az * DEG) * along[1])
     );
+    // where the Ring is drawn with no follow (ring/brokenRing.js update)
+    ring.object.position.fromArray(RING.centre).add(ring.offset);
     ring.object.updateMatrixWorld(true);
     aim.set(ax, y, az0);
     ring.object.localToWorld(aim);
@@ -259,53 +142,101 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
     camera.updateMatrixWorld();
   };
 
+  // What the opening sets of the world while on screen, and gives back.
+  const kept = {
+    follow: 0,
+    offset: new THREE.Vector3(),
+    turn: new THREE.Euler(),
+    size: new THREE.Vector3(),
+    debris: true,
+    key: new THREE.Vector3(),
+    target: new THREE.Vector3(),
+    box: [0, 0, 0, 0],
+  };
+  const shadow = key.shadow.camera;
+  const enter = () => {
+    kept.follow = ring.follow;
+    kept.offset.copy(ring.offset);
+    kept.turn.copy(ring.object.rotation);
+    kept.size.copy(ring.object.scale);
+    kept.debris = backdrop.debris.visible;
+    kept.key.copy(key.position);
+    kept.target.copy(key.target.position);
+    kept.box = [shadow.left, shadow.right, shadow.top, shadow.bottom];
+    // the Ring holds still under the shot, at its place in the field (a
+    // run's follows its camera; the story and the journey pose it their way)
+    ring.follow = 0;
+    ring.offset.set(0, 0, 0);
+    ring.object.rotation.set(-RING.tilt, 0, 0);
+    ring.object.scale.setScalar(1);
+    // its far fragments are drawn as rocks (openingRocks.js)
+    backdrop.debris.visible = false;
+    // no Dense Fog left over from a run
+    rockViews.updateFog(FOG_FADE_SECONDS, false, 0, 0);
+  };
+  const leave = () => {
+    ring.follow = kept.follow;
+    ring.offset.copy(kept.offset);
+    ring.object.rotation.copy(kept.turn);
+    ring.object.scale.copy(kept.size);
+    backdrop.debris.visible = kept.debris;
+    key.position.copy(kept.key);
+    key.target.position.copy(kept.target);
+    key.target.updateMatrixWorld();
+    [shadow.left, shadow.right, shadow.top, shadow.bottom] = kept.box;
+    shadow.updateProjectionMatrix();
+  };
+
   // The rocks' box hangs in the held shot, so the drift parallaxes it.
   pose(shot.az, shot.el, shot.d);
-  camera.aspect = size.x / size.y;
+  camera.aspect = t.canvas.width / Math.max(1, t.canvas.height);
   camera.updateProjectionMatrix();
   const rocks = createOpeningRocks({
     THREE,
-    world,
+    scene,
     frame: camera.matrixWorld,
     fov: shot.fov,
     aspect: camera.aspect,
     field: shot.field,
     rockViews,
+    flashes: t.flashes,
     random,
-    debris: backdrop.debris,
+    seeded,
+    farShare: backdrop.debrisShare,
   });
   const shake = new THREE.Vector3();
+  // the shadow box's centre: mid-box, ahead of the held shot
+  const middle = new THREE.Vector3(
+    0,
+    0,
+    -(shot.field.near + shot.field.far) / 2
+  ).applyMatrix4(camera.matrixWorld);
+  const halfBox =
+    Math.tan((shot.fov * DEG) / 2) *
+    shot.field.far *
+    Math.max(1, camera.aspect);
 
   let time = 0;
   let overlayHidden = false;
-  let drawn = false;
   return {
     name,
     // Its rocks, for captures (rocks.burstAt).
     rocks,
-    world,
     camera,
-    composer,
-    // The menu's adaptive quality (menu/adaptiveQuality.js, 0 low .. 3
-    // ultra): low drops the bloom.
-    setQuality(level) {
-      bloomPass.enabled = level > 0;
-    },
-    // The composer's own pixel ratio is 1: it takes the drawing buffer's
-    // size, not CSS pixels, or the menu would render at a fraction of them.
-    resize(width, height) {
-      const buffer = renderer.getDrawingBufferSize(new THREE.Vector2());
-      composer.setSize(buffer.x, buffer.y);
-      camera.aspect = width / Math.max(1, height);
-      camera.updateProjectionMatrix();
-      output.uniforms.uAspect.value = camera.aspect;
-    },
-    // While the menu is stopped (in play) its big targets shrink to 1x1;
-    // resize() brings them back, with no object rebuilt.
-    release() {
-      composer.setSize(1, 1);
-    },
-    update(dt, still) {
+    // its own things in the world, shown only while it is on screen
+    props: [rocks.effects],
+    enter,
+    leave,
+    // `height`: the chain's drawing pixels, `aspect` the canvas's shape
+    // (Renderer3D.renderStage).
+    update(dt, still, height, aspect) {
+      if (camera.aspect !== aspect) {
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+      }
+      biomes.update(look, 0);
+      // The broken Ring only: the intact one belongs to the deepest place.
+      backdrop.structures.group.visible = false;
       // Only the hull stays of the menu's own scene (its belt never spawns).
       if (!overlayHidden) {
         overlayHidden = true;
@@ -321,23 +252,31 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
         shot.el + el * Math.sin(k * 0.7 + 1),
         shot.d * (1 + d * Math.sin(k * 0.5))
       );
-      key.target.position.copy(aim);
-      key.target.updateMatrixWorld();
       if (shot.keyFrom) {
         // From the camera's side, as the game lights the Ring's own shots
         // (bootstrap/ringScene.js): the forms model from any view.
         const [x, y, z] = shot.keyFrom;
-        key.position
+        local
           .set(0, 0, 0)
           .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 0), x)
           .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 1), y)
           .addScaledVector(axis.setFromMatrixColumn(camera.matrixWorld, 2), z)
-          .setLength(1000)
-          .add(aim);
+          .normalize();
       } else {
-        key.position.copy(keyDir).multiplyScalar(1000).add(aim);
+        local.copy(keyDir);
       }
-      const height = composer.renderTarget1.height;
+      // The key's shadow box over the rocks' box, as the game's frames its
+      // field (cameraRig.js aimKeyShadow).
+      key.target.position.copy(middle);
+      key.target.updateMatrixWorld();
+      key.position.copy(local).multiplyScalar(KEY_SHADOW.distance).add(middle);
+      if (shadow.right !== halfBox) {
+        shadow.left = -halfBox;
+        shadow.right = halfBox;
+        shadow.top = halfBox;
+        shadow.bottom = -halfBox;
+        shadow.updateProjectionMatrix();
+      }
       const pointScale = height / (2 * Math.tan((camera.fov * DEG) / 2));
       rocks.update(dt, time, still, pointScale);
       // A hard hit shakes the camera a little.
@@ -348,22 +287,12 @@ export function* createOpeningSceneSteps(menu, random, shotName = null) {
         camera.position.add(shake);
         camera.updateMatrixWorld();
       }
-      space.update(400, 300, still ? 0 : dt, {
+      t.space.update(400, 300, still ? 0 : dt, {
         ship: null,
         shipLight: 0,
         pointScale,
         pixel: height / 900,
       });
-    },
-    // The first frame makes what three makes lazily (seeded, its names from
-    // Math.random); the next ones make nothing.
-    render() {
-      if (drawn) {
-        composer.render();
-        return;
-      }
-      drawn = true;
-      seeded(() => composer.render());
     },
   };
 }

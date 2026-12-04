@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ViewportScaling } from '../../../src/modules/ui/viewportScaling.js';
+import {
+  ViewportScaling,
+  menuScale,
+} from '../../../src/modules/ui/viewportScaling.js';
 
 describe('ViewportScaling', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -70,5 +73,50 @@ describe('ViewportScaling', () => {
     };
     // 1.2 is the size the instruments are drawn at (--hud-u = 1).
     expect([0.8, 1, 1.3].map(scaleAt)).toEqual(['0.960', '1.200', '1.560']);
+  });
+
+  it('scales the menu whole above the 1440×900 it was approved in, never below', () => {
+    const set = {};
+    vi.stubGlobal('window', {
+      innerWidth: 3840,
+      innerHeight: 2160,
+      devicePixelRatio: 1,
+      location: { search: '' },
+    });
+    vi.stubGlobal('document', {
+      documentElement: {
+        style: { setProperty: (name, value) => (set[name] = value) },
+      },
+    });
+    new ViewportScaling({
+      refs: { canvas: { width: 800, height: 600, style: {} } },
+      hud: () => null,
+    }).updateViewportScaling({ force: true });
+    expect(set['--menu-scale']).toBe('2.400');
+
+    expect(
+      [
+        [1440, 900],
+        [1920, 1080],
+        [2560, 1080],
+        [1366, 768],
+        [844, 390],
+      ].map(([w, h]) => menuScale(w, h))
+    ).toEqual([1, 1.2, 1.2, 1, 1]);
+    // Scaled, the box the menu lays out in is never under 1440×900, so no
+    // small-window rule (menuTouch.css and the like) applies to it.
+    for (const [w, h] of [
+      [1920, 970],
+      [2560, 1440],
+      [3440, 1440],
+      [3840, 2160],
+      [1600, 2400],
+      [5120, 1000],
+    ]) {
+      const scale = menuScale(w, h);
+      expect(scale).toBeGreaterThan(1);
+      expect(w / scale).toBeGreaterThanOrEqual(1440 - 1e-9);
+      expect(h / scale).toBeGreaterThanOrEqual(900 - 1e-9);
+    }
   });
 });

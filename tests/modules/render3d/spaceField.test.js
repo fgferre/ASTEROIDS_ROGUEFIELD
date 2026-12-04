@@ -155,6 +155,23 @@ describe('SpaceField', () => {
     ]);
   });
 
+  it('frees the mid keys when the quality drops to the far layer alone', () => {
+    const space = new SpaceField(THREE, new THREE.Scene());
+    const dispose = vi.fn();
+    space.midMap.keys[0].addEventListener('dispose', dispose);
+    space.setLayers(QUALITY_PRESETS.low.spaceLayers);
+    space.setLayers(QUALITY_PRESETS.low.spaceLayers);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(Number.isNaN(space.midMap.key)).toBe(true);
+  });
+
+  it('keeps the cloud atlas one byte a texel, its opacity in red', () => {
+    const space = new SpaceField(THREE, new THREE.Scene());
+    const { image, format } = space.cloudUniforms.uMap.value;
+    expect(format).toBe(THREE.RedFormat);
+    expect(image.data.length).toBe(image.width * image.height);
+  });
+
   it('draws the live layers by quality: far only on low, mid from medium, all from high', () => {
     const space = new SpaceField(THREE, new THREE.Scene());
     const shown = (level) => {

@@ -26,6 +26,15 @@ describe('PickupMirror', () => {
     expect(mirror.kinds.magnet.body.mesh.visible).toBe(false);
   });
 
+  // the old pool of 8 hid a ninth pickup on screen
+  it('draws every pickup on screen, far past its starting size', () => {
+    const mirror = new PickupMirror(THREE, new THREE.Scene());
+    const tokens = Array.from({ length: 40 }, (_, i) => token(i * 0.1));
+    mirror.update(tokens);
+    expect(mirror.kinds.pulse.body.mesh.count).toBe(40);
+    expect(mirror.kinds.pulse.light.mesh.count).toBe(40);
+  });
+
   it('blinks the light only in the last seconds', () => {
     const mirror = new PickupMirror(THREE, new THREE.Scene());
     const light = () => mirror.kinds.pulse.light.mesh.instanceColor.array[2];

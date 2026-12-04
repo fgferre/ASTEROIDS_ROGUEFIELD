@@ -12,7 +12,7 @@
 // camera reads `boss.arrival` (core/cameraDirector.js); the effects follow
 // 'boss-arrival-crossed' and 'boss-arrived'.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 
 // How it flies in: progress along the path over the travel (both 0..1).
 const MOTIONS = {
@@ -22,7 +22,7 @@ const MOTIONS = {
 };
 
 /** The edge a Warden comes in through: the side the ship is farther from. */
-export function arrivalEdge(shipX, fieldWidth = GAME_WIDTH) {
+export function arrivalEdge(shipX, fieldWidth = field.width) {
   return shipX > fieldWidth / 2 ? 'left' : 'right';
 }
 
@@ -34,10 +34,10 @@ export function arrivalEdge(shipX, fieldWidth = GAME_WIDTH) {
 export function beginArrival(boss, recipe, edge) {
   const to = { x: boss.x, y: boss.y };
   const past = boss.radius + recipe.start;
-  const fromX = edge === 'left' ? -past : GAME_WIDTH + past;
+  const fromX = edge === 'left' ? -past : field.width + past;
   // A curved path starts toward the field's middle row and swings out to
   // its spot.
-  const bow = to.y < GAME_HEIGHT / 2 ? recipe.curve : -recipe.curve;
+  const bow = to.y < field.halfHeight ? recipe.curve : -recipe.curve;
   const from = { x: fromX, y: to.y + bow };
   boss.arrival = {
     edge,
@@ -105,9 +105,9 @@ export function advanceArrival(boss, dt, emit) {
   boss.vy = dt > 0 ? (boss.y - y0) / dt : 0;
   boss.poseArrival(a.open, a.spin * a.open, dt);
 
-  const edgeX = a.edge === 'left' ? 0 : GAME_WIDTH;
+  const edgeX = a.edge === 'left' ? 0 : field.width;
   boss.arrivalBodies().forEach((body, i) => {
-    if (a.crossed[i] || body.x < 0 || body.x > GAME_WIDTH) return;
+    if (a.crossed[i] || body.x < 0 || body.x > field.width) return;
     a.crossed[i] = true;
     emit('boss-arrival-crossed', {
       enemy: boss,

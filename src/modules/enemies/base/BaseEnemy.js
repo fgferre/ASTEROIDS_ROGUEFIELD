@@ -25,7 +25,7 @@
  * ```
  */
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { resolveEventBus } from '../../../core/serviceUtils.js';
 import RandomService from '../../../core/RandomService.js';
 import { captureState, restoreState } from './enemyState.js';
@@ -650,22 +650,22 @@ export class BaseEnemy {
       return {
         left: bounds.left ?? 0,
         top: bounds.top ?? 0,
-        right: bounds.right ?? bounds.width ?? GAME_WIDTH,
-        bottom: bounds.bottom ?? bounds.height ?? GAME_HEIGHT,
+        right: bounds.right ?? bounds.width ?? field.width,
+        bottom: bounds.bottom ?? bounds.height ?? field.height,
         width:
-          bounds.width ?? (bounds.right ?? GAME_WIDTH) - (bounds.left ?? 0),
+          bounds.width ?? (bounds.right ?? field.width) - (bounds.left ?? 0),
         height:
-          bounds.height ?? (bounds.bottom ?? GAME_HEIGHT) - (bounds.top ?? 0),
+          bounds.height ?? (bounds.bottom ?? field.height) - (bounds.top ?? 0),
       };
     }
 
     return {
       left: 0,
       top: 0,
-      right: GAME_WIDTH,
-      bottom: GAME_HEIGHT,
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
+      right: field.width,
+      bottom: field.height,
+      width: field.width,
+      height: field.height,
     };
   }
 

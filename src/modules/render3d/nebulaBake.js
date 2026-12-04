@@ -116,6 +116,12 @@ export class DriftingMap {
     this.blend = 0;
   }
 
+  /** Frees the keys' GPU memory; the next update bakes them anew. */
+  release() {
+    this.keys.forEach((target) => target.dispose());
+    this.key = NaN;
+  }
+
   /** `bake(target, from, rows)` draws the material over those texel rows (all when rows is 0). */
   update(time, bake) {
     const { refresh, strips, size, keys } = this;

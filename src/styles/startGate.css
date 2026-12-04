@@ -58,19 +58,23 @@
   opacity: 0;
 }
 
+/* The title gate grows with the menu screens (--menu-scale, set by
+   ui/viewportScaling.js) by its own sizes, not by their zoom: the opening's
+   morph measures this title's letters by their font size (openingMorph.js
+   inkBox), which a zoom would leave unscaled. */
 .loading-screen__gate-title {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  margin-top: -100px;
+  gap: calc(var(--space-3) * var(--menu-scale, 1));
+  margin-top: calc(-100px * var(--menu-scale, 1));
   text-align: center;
   font-family: var(--font-display);
   text-shadow: 0 4px 22px #020711;
 }
 
 .loading-screen__gate-title span {
-  font-size: 22px;
+  font-size: calc(22px * var(--menu-scale, 1));
   font-weight: 500;
   letter-spacing: 0.65em;
   padding-left: 0.65em;
@@ -78,7 +82,7 @@
 }
 
 .loading-screen__gate-title strong {
-  font-size: clamp(28px, 7.5vw, 70px);
+  font-size: clamp(28px, 7.5vw, calc(70px * var(--menu-scale, 1)));
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -91,24 +95,24 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 13px;
+  gap: calc(13px * var(--menu-scale, 1));
 }
 
 .loading-screen__press-start {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: calc(17px * var(--menu-scale, 1));
   font-weight: 500;
   letter-spacing: 0.25em;
   color: var(--accent);
   background: transparent;
   border: 0;
-  padding: 14px 20px;
+  padding: calc(14px * var(--menu-scale, 1)) calc(20px * var(--menu-scale, 1));
   cursor: pointer;
   text-shadow: 0 0 18px rgba(0, 242, 255, 0.4);
 }
 
 .loading-screen__gate-action > span {
-  font-size: 13px;
+  font-size: calc(13px * var(--menu-scale, 1));
   letter-spacing: 0.1em;
   color: var(--text-dim);
 }

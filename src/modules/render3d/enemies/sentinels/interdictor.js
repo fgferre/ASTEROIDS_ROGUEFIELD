@@ -1,6 +1,7 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
+import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
-import { HALF_H, HALF_W, colorOf } from '../../batches.js';
+import { sceneX, sceneZ, colorOf } from '../../batches.js';
 import {
   RIM,
   CORE_COLD,
@@ -405,7 +406,7 @@ export default function createInterdictor(sk) {
     // On the field, in field px: the emitters (bodies and lit lenses, four
     // instances each), the fences and the beam.
     const field = new THREE.Group();
-    field.position.set(-HALF_W, 0, -HALF_H);
+    field.position.set(sceneX(0), 0, sceneZ(0));
     const emitters = new THREE.InstancedMesh(emitterBody, panelMaterial, 4);
     const lensMaterial = new THREE.MeshBasicMaterial({
       color: threat.clone(),
@@ -520,7 +521,9 @@ export default function createInterdictor(sk) {
     const { fences } = view.telegraph;
     const g = boss.grid;
     const u = fences.material.uniforms;
-    u.uTime.value = time;
+    // Wrapped, as the shield's: the crackle's hash takes floor(uTime * 30),
+    // and a session's seconds unwrapped wear its sin() down to banding.
+    u.uTime.value = time % 1000;
     if (!g) {
       commit(fences, 0);
       return;
@@ -575,9 +578,10 @@ export default function createInterdictor(sk) {
       .multiplyScalar([0.8 + 1.4 * k, 2.4, 2.8][mode]);
     u.uMode.value = mode;
     u.uK.value = k;
+    const at = poseOf(boss);
     const from = {
-      x: boss.x + Math.cos(l.angle) * MUZZLE * radius,
-      y: boss.y + Math.sin(l.angle) * MUZZLE * radius,
+      x: at.x + Math.cos(l.angle) * MUZZLE * radius,
+      y: at.y + Math.sin(l.angle) * MUZZLE * radius,
     };
     const half = [3, 4, (l.width || 24) * 0.75][mode];
     placeStrip(

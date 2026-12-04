@@ -16,7 +16,7 @@
 //
 // States: closed → claimed → opening → granting → spent.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { withAlpha } from '../../data/constants/palette.js';
 import { CHEST } from '../../data/pickups.js';
 import { pickChestCard } from './chestRewards.js';
@@ -58,8 +58,8 @@ export class Chests {
       tier,
       cards: jackpot ? CHEST.jackpotCards : CHEST.cards[tier],
       granted: 0,
-      x: clamp(x, margin, GAME_WIDTH - margin),
-      y: clamp(y, margin, GAME_HEIGHT - margin),
+      x: clamp(x, margin, field.width - margin),
+      y: clamp(y, margin, field.height - margin),
       age: 0,
       state: 'closed',
       timer: 0,

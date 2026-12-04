@@ -26,6 +26,21 @@ export const STORY_SKY = {
   scale: 5200,
 };
 
+// 01/12: the star's own lens (lens.js), warm and weaker than the signal's:
+// a thin streak through it and three faint ghosts, none where the Wake
+// stands in the first shot (the line from the star through the centre
+// crosses the hull from about 0.4 to 1.5). `far`: where the star is placed
+// for the lens, world units along its direction from the eye.
+export const SUN_LENS = {
+  far: 100000,
+  pieces: [
+    { shape: 'streak', at: 0, size: [1.8, 0.05], color: '#ffc896', alpha: 0.8 },
+    { shape: 'disc', at: 0.3, size: 0.035, color: '#ffb070', alpha: 0.07 },
+    { shape: 'hexagon', at: 1.72, size: 0.07, color: '#ff9c6a', alpha: 0.05 },
+    { shape: 'ring', at: 2.02, size: 0.13, color: '#ffcf9a', alpha: 0.04 },
+  ],
+};
+
 const VERTEX = `
 varying vec3 vDir;
 void main() {

@@ -180,11 +180,8 @@ describe('AudioSystem random scope synchronization', () => {
     await Promise.resolve();
 
     expect(initSpy).toHaveBeenCalledTimes(1);
-    expect(documentStub.removeEventListener).toHaveBeenCalledWith(
-      'pointerdown',
-      expect.any(Function),
-      true
-    );
+    // the listeners stay: they wake a context the browser puts to sleep later
+    expect(documentStub.removeEventListener).not.toHaveBeenCalled();
   });
 
   it('starts the menu track after init when the menu screen was already active', async () => {

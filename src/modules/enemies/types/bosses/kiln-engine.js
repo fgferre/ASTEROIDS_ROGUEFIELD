@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
@@ -158,9 +158,9 @@ export class SentinelKilnEngine extends BossEnemy {
     const width = TAU / count;
     const corners = [
       [0, 0],
-      [GAME_WIDTH, 0],
-      [0, GAME_HEIGHT],
-      [GAME_WIDTH, GAME_HEIGHT],
+      [field.width, 0],
+      [0, field.height],
+      [field.width, field.height],
     ];
     this.sectorSteps = cycle.sectorSteps;
     this.sectors = {
@@ -242,8 +242,8 @@ export class SentinelKilnEngine extends BossEnemy {
       });
     }
     return points.map(({ x, y }) => ({
-      x: clamp(x, edgeMargin, GAME_WIDTH - edgeMargin),
-      y: clamp(y, edgeMargin, GAME_HEIGHT - edgeMargin),
+      x: clamp(x, edgeMargin, field.width - edgeMargin),
+      y: clamp(y, edgeMargin, field.height - edgeMargin),
     }));
   }
 

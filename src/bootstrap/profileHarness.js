@@ -56,8 +56,7 @@
  */
 
 import { debugLog } from '../core/debugLogging.js';
-import { GAME_WIDTH } from '../core/GameConstants.js';
-import { applyBaseTransform } from '../core/viewport.js';
+import { HUD_WIDTH, applyBaseTransform } from '../core/viewport.js';
 import {
   freezeSpawner,
   jumpToLayer,
@@ -267,12 +266,12 @@ function paintCompletionOverlay(scenario, filename) {
     const text = `scenario complete — ${filename}`;
     applyBaseTransform(ctx);
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    ctx.fillRect(0, 0, GAME_WIDTH, 28);
+    ctx.fillRect(0, 0, HUD_WIDTH, 28);
     ctx.fillStyle = '#0f0';
     ctx.font = '14px monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, GAME_WIDTH / 2, 14);
+    ctx.fillText(text, HUD_WIDTH / 2, 14);
   } catch (error) {
     debugLog('[profileHarness] Could not paint completion overlay:', error);
   }

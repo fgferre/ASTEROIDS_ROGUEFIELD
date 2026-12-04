@@ -6,7 +6,7 @@
  * and ends, announced on the event bus.
  */
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import RandomService from '../../../core/RandomService.js';
 import { resolveService } from '../../../core/serviceUtils.js';
 import { clamp } from '../../../utils/mathHelpers.js';
@@ -164,8 +164,8 @@ export class LayerEvents {
     const angle = random.range(0, Math.PI * 2);
     const distance = random.range(minDistance, maxDistance);
     const bounds = this.enemySystem.getCachedWorld?.()?.getBounds?.() || {
-      width: GAME_WIDTH,
-      height: GAME_HEIGHT,
+      width: field.width,
+      height: field.height,
     };
     return {
       x: clamp(

@@ -31,6 +31,10 @@ export const REPLAY_VERSION = 14;
 // victory's Continue into the Deep Field at the step it was pressed at, and
 // the head start's Equip for me. Both
 // are optional, so a file without them (written before 28/11) still plays.
+// Likewise a run on a field other than today's 800×600 with wrap holds it
+// (`field`: width, height, edges; src/core/field.js), written only then: a
+// file without it (written before 30/11, or on today's field) plays on
+// today's, so the version stays.
 
 // One step of input. Movement fields are held state; the rest are presses
 // that happened since the previous step. Field order is the bit order of the
@@ -120,7 +124,7 @@ export function decodeInputFrame(mask, analog = []) {
  * sector run's sector id (a 'normal' run), null on any other. `hangar` is the run's
  * start-of-run Hangar setup (JSON-safe HangarService modifiers). `build` is
  * the build a sector run carried in (DeathSnapshot.captureBuild), null on
- * any other.
+ * any other. `field` is the run's field (src/core/field.js), null on today's.
  */
 export function createRecorder({
   seed,
@@ -131,6 +135,7 @@ export function createRecorder({
   sector = null,
   hangar = null,
   build = null,
+  field = null,
   stick = 'medium',
   version = REPLAY_VERSION,
 }) {
@@ -207,6 +212,7 @@ export function createRecorder({
           typeof entry === 'string' ? entry : { ...entry },
         ]),
         events: events.map((entry) => [...entry]),
+        ...(field === null ? {} : { field: { ...field } }),
       };
     },
   };
@@ -468,6 +474,15 @@ const progressionFields = (cardRanks) => {
   };
 };
 
+// A run's field: its size in whole units, with room to spare over any
+// stage, and one of the two kinds of edge (src/core/field.js).
+const REPLAY_FIELD_EDGES = Object.freeze(['wrap', 'walls']);
+const FIELD_FIELDS = {
+  width: (value) => Number.isInteger(value) && value >= 1 && value <= 1e5,
+  height: (value) => Number.isInteger(value) && value >= 1 && value <= 1e5,
+  edges: (value) => REPLAY_FIELD_EDGES.includes(value),
+};
+
 /** Checks a carried build; throws as a bad recording does. */
 export function checkBuild(build, cardRanks = null) {
   const wellFormed = hasFields(build, {
@@ -529,6 +544,8 @@ export function deserialize(text, { cardRanks = null } = {}) {
   }
   const events = data.events ?? [];
   checkEvents(events, data.steps);
+  const field = data.field ?? null;
+  if (field !== null && !hasFields(field, FIELD_FIELDS)) fail('field');
   return {
     version: data.version,
     seed: data.seed,
@@ -544,5 +561,6 @@ export function deserialize(text, { cardRanks = null } = {}) {
     inputs: data.inputs,
     upgrades,
     events,
+    ...(field === null ? {} : { field }),
   };
 }

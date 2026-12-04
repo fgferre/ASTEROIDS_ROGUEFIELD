@@ -1,4 +1,5 @@
 import * as CONSTANTS from '../../src/core/GameConstants.js';
+import { field } from '../../src/core/field.js';
 import { EnemySystem } from '../../src/modules/EnemySystem.js';
 import { GamePools } from '../../src/core/GamePools.js';
 import { createTestContainer } from './test-container.js';
@@ -107,12 +108,11 @@ export function createEnemySystemHarness(seed = TEST_SEED) {
     GamePools.destroy();
   }
 
-  const { GAME_WIDTH, GAME_HEIGHT } = CONSTANTS;
   const worldBounds = {
     left: 0,
     top: 0,
-    right: GAME_WIDTH,
-    bottom: GAME_HEIGHT,
+    right: field.width,
+    bottom: field.height,
   };
 
   const world = {
@@ -123,7 +123,7 @@ export function createEnemySystemHarness(seed = TEST_SEED) {
   };
 
   const player = {
-    position: { x: GAME_WIDTH / 2, y: GAME_HEIGHT / 2 },
+    position: { x: field.width / 2, y: field.height / 2 },
     velocity: { x: 0, y: 0 },
     getHullBoundingRadius: () => 20,
     takeDamage: () => {},

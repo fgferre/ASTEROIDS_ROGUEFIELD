@@ -200,6 +200,8 @@ export class MainMenu {
       else button.removeAttribute('aria-current');
     });
     this.refreshDest();
+    // what its launch shows is made ready first (Renderer3D)
+    this.emit('mode-picked', { mode: tab });
   }
 
   /** LB/RB, Q/E: the previous or next mode shown; its tab button. */
@@ -248,13 +250,7 @@ export class MainMenu {
     refs.playBtn.querySelector('.menu-entry__aside').textContent = words.aside;
     this.section('home').querySelector('.menu-hint').dataset.default =
       words.line;
-    const quick = resolveQuickLaunch(saved, {
-      records,
-      hangar,
-      hull: this.deck.hullSetting(),
-      preset: this.deck.preset(),
-      today: this.difficulty().todayKey(),
-    });
+    const quick = this.resolveQuick(saved, records);
     this.quick = quick;
     const { forcedDifficulty } = runModeFor({ daily: quick.mode === 'daily' });
     refs.quickDest.textContent = destinationText(quick, records);
@@ -268,6 +264,17 @@ export class MainMenu {
     // The Launch it repeats (services/session/menuButtons.js reads these).
     refs.quickBtn.dataset.source = menuMode(quick.mode).button;
     refs.quickBtn.dataset.sector = quick.sector ?? '';
+  }
+
+  /** What Quick Launch flies now (quickLaunch.js resolveQuickLaunch). */
+  resolveQuick(saved = loadLastLaunch(), records = loadRecords()) {
+    return resolveQuickLaunch(saved, {
+      records,
+      hangar: this.hangar(),
+      hull: this.deck.hullSetting(),
+      preset: this.deck.preset(),
+      today: this.difficulty().todayKey(),
+    });
   }
 
   /** The destination chosen on step 2, as Quick Launch's card names one. */

@@ -10,7 +10,7 @@
 
 import { BaseSystem } from '../../core/BaseSystem.js';
 import { requireService, resolveService } from '../../core/serviceUtils.js';
-import { GAME_WIDTH, GAME_HEIGHT } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { withAlpha } from '../../data/constants/palette.js';
 import {
   CHEST,
@@ -212,13 +212,13 @@ export class PickupSystem extends BaseSystem {
       pickup.vy *= damping;
       pickup.x += pickup.vx * deltaTime;
       pickup.y += pickup.vy * deltaTime;
-      if (pickup.x < margin || pickup.x > GAME_WIDTH - margin) {
+      if (pickup.x < margin || pickup.x > field.width - margin) {
         pickup.vx = -pickup.vx;
-        pickup.x = Math.min(GAME_WIDTH - margin, Math.max(margin, pickup.x));
+        pickup.x = Math.min(field.width - margin, Math.max(margin, pickup.x));
       }
-      if (pickup.y < margin || pickup.y > GAME_HEIGHT - margin) {
+      if (pickup.y < margin || pickup.y > field.height - margin) {
         pickup.vy = -pickup.vy;
-        pickup.y = Math.min(GAME_HEIGHT - margin, Math.max(margin, pickup.y));
+        pickup.y = Math.min(field.height - margin, Math.max(margin, pickup.y));
       }
 
       const dx = pickup.x - position.x;

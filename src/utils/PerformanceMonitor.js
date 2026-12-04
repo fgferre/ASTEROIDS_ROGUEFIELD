@@ -22,6 +22,7 @@
  */
 
 import { debugLog } from '../core/debugLogging.js';
+import { IS_DEV } from '../core/env.js';
 
 /** Saves a JSON string as a file download (browser only). */
 export function downloadJSON(filename, json) {
@@ -36,6 +37,50 @@ export function downloadJSON(filename, json) {
   // Later, not at once: some browsers (Safari) still read the file after
   // the click returns.
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+const RENDERER_INFO_MS = 500;
+const rendererInfoWrites = new WeakMap();
+
+/**
+ * Dev only: at most every half second, writes a renderer's `info` on its
+ * canvas as `data-renderer-info` (JSON: calls, triangles, textures,
+ * geometries, programs), for `npm run sonda` to read. Call it once per frame,
+ * after the frame's last pass; with `info.autoReset` on, the counts are only
+ * the last pass's.
+ */
+export function publishRendererInfo(canvas, renderer) {
+  if (!IS_DEV) return;
+  const now = performance.now();
+  if (now - (rendererInfoWrites.get(canvas) ?? -Infinity) < RENDERER_INFO_MS) {
+    return;
+  }
+  rendererInfoWrites.set(canvas, now);
+  const { render, memory, programs } = renderer.info;
+  canvas.dataset.rendererInfo = JSON.stringify({
+    calls: render.calls,
+    triangles: render.triangles,
+    textures: memory.textures,
+    geometries: memory.geometries,
+    programs: programs?.length ?? null,
+  });
+}
+
+const prepareWorst = new WeakMap();
+
+/**
+ * Dev only: the preparer's (render3d/prepare.js) longest single step since
+ * the canvas's `data-prepare-worst` was last read (the reader deletes it),
+ * as JSON { ms, job, phase, held } (`held`: finished at once under a held
+ * frame, not in a frame's budget), for `npm run sonda` to say what a long
+ * frame on a real machine spent in it.
+ */
+export function publishPrepareStep(canvas, step) {
+  if (!IS_DEV) return;
+  const shown = canvas.dataset.prepareWorst !== undefined;
+  if (shown && step.ms <= prepareWorst.get(canvas)) return;
+  prepareWorst.set(canvas, step.ms);
+  canvas.dataset.prepareWorst = JSON.stringify(step);
 }
 
 /** True when the URL asks for the frame-time panel (`?stats=1`). */
@@ -99,15 +144,9 @@ export class PerformanceMonitor {
     this.lastAutoLogTime = 0;
     this.sessionLogs = [];
 
-    // Phase timing (granular per-system metrics)
-    this.phaseTiming = {
-      background: { current: 0, history: [], avg: 0 },
-      entities: { current: 0, history: [], avg: 0 },
-      particles: { current: 0, history: [], avg: 0 },
-      ui: { current: 0, history: [], avg: 0 },
-      combat: { current: 0, history: [], avg: 0 },
-      effects: { current: 0, history: [], avg: 0 },
-    };
+    // Phase timing (granular per-system metrics): 'simulation' (the fixed
+    // steps of a frame) and 'render' (its draw) are timed by app.js.
+    this.phaseTiming = {};
     this.phaseHistoryLimit = 60;
     this.activeMeasures = new Map();
 
@@ -440,10 +479,7 @@ export class PerformanceMonitor {
     this.totalFrames = 0;
     this.warnings = [];
 
-    // Reset phase timing
-    for (const phase of Object.keys(this.phaseTiming)) {
-      this.phaseTiming[phase] = { current: 0, history: [], avg: 0 };
-    }
+    this.phaseTiming = {};
     this.activeMeasures.clear();
 
     debugLog('[PerformanceMonitor] Reset');
@@ -470,11 +506,21 @@ export class PerformanceMonitor {
 
     // Create phase entry if it doesn't exist
     if (!this.phaseTiming[label]) {
-      this.phaseTiming[label] = { current: 0, history: [], avg: 0 };
+      this.phaseTiming[label] = {
+        current: 0,
+        history: [],
+        avg: 0,
+        count: 0,
+        total: 0,
+        max: 0,
+      };
     }
 
     const phase = this.phaseTiming[label];
     phase.current = elapsed;
+    phase.count += 1;
+    phase.total += elapsed;
+    phase.max = Math.max(phase.max, elapsed);
     phase.history.push(elapsed);
 
     if (phase.history.length > this.phaseHistoryLimit) {
@@ -488,7 +534,9 @@ export class PerformanceMonitor {
 
   /**
    * Gets a breakdown of phase timings.
-   * @returns {Object} Object with phase names as keys and { current, avg } as values
+   * @returns {Object} Object with phase names as keys and { current, avg,
+   *   mean, max, count } as values: avg over the last 60 measures, mean and
+   *   max since the last reset()
    */
   getPhaseReport() {
     const report = {};
@@ -497,6 +545,9 @@ export class PerformanceMonitor {
         report[label] = {
           current: Number(data.current.toFixed(2)),
           avg: Number(data.avg.toFixed(2)),
+          mean: Number((data.total / data.count).toFixed(2)),
+          max: Number(data.max.toFixed(2)),
+          count: data.count,
         };
       }
     }

@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   StepInterpolator,
   TELEPORT_DISTANCE,
+  drawPoses,
   lerp,
   lerpAngle,
+  poseOf,
 } from '../../src/core/interpolation.js';
 
 function step(interp, captures) {
@@ -73,5 +75,40 @@ describe('StepInterpolator', () => {
     step(interp, [[a, 5, 0, 0]]);
     expect(interp.sample(b, 0, 0, 0, 0.5, {})).toBeNull();
     expect(interp.sample(a, 7, 0, 0, 0.5, {})).toBeNull();
+  });
+});
+
+describe('poseOf', () => {
+  it('reads the drawn pose only while a frame is drawn, live where sample() has none', () => {
+    const interp = new StepInterpolator();
+    const e = { x: 0, y: 0, rotation: 0 };
+    step(interp, [[e, 0, 0, 0]]);
+    Object.assign(e, { x: 10, y: 20, rotation: 1 });
+    step(interp, [[e, 10, 20, 1]]);
+    drawPoses(interp, 0.5);
+    expect(poseOf(e)).toEqual({ x: 5, y: 10, rotation: 0.5 });
+    expect(e).toEqual({ x: 10, y: 20, rotation: 1 });
+    // moved outside a step, or never captured: live
+    e.x = 12;
+    expect(poseOf(e).x).toBe(12);
+    expect(poseOf({ x: 3, y: 4 })).toEqual({ x: 3, y: 4, rotation: undefined });
+    e.x = 10;
+    drawPoses(null);
+    expect(poseOf(e)).toEqual({ x: 10, y: 20, rotation: 1 });
+  });
+
+  it('reads a heading kept on another object under another key (the ship)', () => {
+    const interp = new StepInterpolator();
+    const ship = { position: { x: 0, y: 0 }, angle: 0 };
+    step(interp, [[ship.position, 0, 0, 0]]);
+    Object.assign(ship.position, { x: 10, y: 20 });
+    ship.angle = 1;
+    step(interp, [[ship.position, 10, 20, 1]]);
+    drawPoses(interp, 0.5);
+    const out = {};
+    expect(poseOf(ship.position, out, ship, 'angle')).toBe(out);
+    expect(out).toEqual({ x: 5, y: 10, rotation: 0.5 });
+    expect(ship).toEqual({ position: { x: 10, y: 20 }, angle: 1 });
+    drawPoses(null);
   });
 });

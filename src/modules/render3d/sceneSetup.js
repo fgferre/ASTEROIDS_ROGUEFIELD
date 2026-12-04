@@ -1,35 +1,41 @@
-// The WebGL side of Renderer3D, built on its first render(): the renderer,
-// the scene and its lights, the composer (bloom, impact, sRGB out, SMAA),
-// the overlay scene, every mirror and batch, the shockwave pool and the DOM
-// flashes, returned as one kit (Renderer3D's `three`).
+// The WebGL side of Renderer3D, in three parts. First the screen
+// (setupScreen): the one renderer on the one canvas, the composer (bloom,
+// impact, sRGB out, SMAA) and the reflection skies. Then the world the menu's
+// opening and a run share (setupWorldSteps), built before the opening, in
+// slices: the scene and its lights, the space behind it, the broken Ring,
+// the rock views, the biome look and the flash lights; the opening is a
+// stage of it (Renderer3D.enterStage). Then, under the loading cover in
+// slices (setupThreeSteps), the run's own: the sectors' places (each built
+// when needed, places/placeSets.js), the overlay scene, every mirror and
+// batch, the field's border, the shockwave pool and the DOM flashes. Each part is added to the screen's kit, which
+// becomes Renderer3D's `three`. The renderer, the lights, the skies and the
+// post chain come from renderSetup.js.
 
-import { KEY_LIGHT_DIR, PALETTE } from '../../data/constants/palette.js';
-import THREE, { POINT_DECAY } from './three.js';
-import {
-  CapsuleBatch,
-  PointBatch,
-  RibbonBatch,
-  colorOf,
-  rgbOf,
-} from './batches.js';
+import { PALETTE } from '../../data/constants/palette.js';
+import THREE from './three.js';
+import { CapsuleBatch, PointBatch, RibbonBatch, rgbOf } from './batches.js';
 import { BiomeController } from './biomes3d.js';
 import { DebrisChunks } from './debrisChunks.js';
 import { DeathBursts } from './dissolve.js';
-import { buildEnemyMirror } from './enemyMirror.js';
+import { MAP_SEED, buildEnemyMirror } from './enemyMirror.js';
+import { createRockViews } from './enemies/rocks.js';
 import { FieldBackdrop } from './fieldBackdrop.js';
 import { HeartTokens, OrbCrystals } from './fieldTokens.js';
 import { createFieldVeil } from './fieldVeil.js';
 import { FlashLights, VeinLights } from './flashLights.js';
-import { SCENE_READ, createImpactPass } from './impactPass.js';
 import { PickupMirror } from './pickupMirror.js';
 import { ChestMirror } from './chestMirror.js';
 import { PlayerMirror } from './playerMirror.js';
+import { takeSceneSky } from './hullModel.js';
 import {
-  buildHullEnvironment,
-  retakeSceneSky,
-  takeSceneSky,
-  useHullEnvironment,
-} from './hullModel.js';
+  BLOOM,
+  buildPostChain,
+  buildSceneLights,
+  buildSkies,
+  createRenderer,
+  watchContextRestore,
+  wearSkies,
+} from './renderSetup.js';
 import { Blasts } from './blasts.js';
 import { ScorchDecals } from './scorchDecals.js';
 import { ShieldMirror } from './shieldMirror.js';
@@ -45,14 +51,6 @@ export const FOV = 20;
 // The lens the journey and the story scenes were made with: their shots set
 // the camera's own lens, and the points in them are sized for this one.
 export const SCENE_FOV = 38;
-const KEY_ELEVATION = (40 * Math.PI) / 180;
-export const BLOOM = { strength: 0.9, radius: 0.6, threshold: 0.75 };
-// The scene draws in linear HDR and is bloomed there; three's Linear curve
-// (the exposure and a clamp, no shoulder: the owner chose today's picture
-// over a curve's, 27/11) and sRGB come once, at the composer's end
-// (toneAtEnd).
-const EXPOSURE = 1;
-const WARDEN_LIGHT_DISTANCE = 420;
 const MAX_SHOCKWAVES = 25;
 // proposta 18/10: the key light's shadow box follows the camera target: the
 // light sits KEY_SHADOW.distance away along its direction, the box spans the
@@ -67,31 +65,6 @@ export const KEY_SHADOW = {
   max: 1400,
   bias: -0.0006,
   normalBias: 0.6,
-};
-
-// Last step of the composer, the tone curve (SCENE_READ) and linear → sRGB
-// (the passes work in linear HDR; three tone-maps and encodes only what it
-// draws to the screen), on frames the impact pass, which ends in the same
-// step, does not run.
-const OUTPUT_SHADER = {
-  uniforms: {
-    tDiffuse: { value: null },
-    tBloom: { value: null },
-    uBloom: { value: 0 },
-    toneMappingExposure: { value: 1 },
-  },
-  vertexShader: `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-}`,
-  fragmentShader: `
-${SCENE_READ}
-varying vec2 vUv;
-void main() {
-  gl_FragColor = sRGBTransferOETF(vec4(sceneAt(vUv), 1.0));
-}`,
 };
 
 // The quad turns to face the camera about the wave's centre, so from any
@@ -140,227 +113,235 @@ function bloomFromUrl() {
   }
 }
 
-// A point light that adds nothing at a pixel (the idle flash pool and the
-// Warden light sit at 0; past its range it fades to 0) skips the lit
-// materials' BRDF there: the same sum for less work on every lit pixel, and
-// a horde of machines is a lot of lit pixels (PLAN.md 0a.8). Before any
-// program compiles.
-function skipDarkPointLights(THREE) {
-  const chunk = THREE.ShaderChunk.lights_fragment_begin;
-  const start = chunk.indexOf('NUM_POINT_LIGHTS > 0');
-  const end = chunk.indexOf('#pragma unroll_loop_end', start);
-  THREE.ShaderChunk.lights_fragment_begin =
-    chunk.slice(0, start) +
-    chunk
-      .slice(start, end)
-      .replace('RE_Direct(', 'if ( directLight.visible ) RE_Direct(') +
-    chunk.slice(end);
-}
-
-// The bloom's last step, its half-res result blended over the whole scene
-// target, moves into the read of the pass after it (impactPass.js
-// SCENE_READ): one full-screen read and write less per frame at native
-// resolution, where a horde of lit machines already fills the GPU (PLAN.md
-// 0a.8). The bloom's copy draw is hidden; `passes` add its result on frames
-// it ran.
-function foldBloom(bloomPass, passes) {
-  bloomPass.blendMaterial.visible = false;
-  passes.forEach(({ uniforms }) => {
-    uniforms.tBloom.value = bloomPass.renderTargetsHorizontal[0].texture;
-    Object.defineProperty(uniforms.uBloom, 'value', {
-      get: () => (bloomPass.enabled ? 1 : 0),
-    });
+/**
+ * The screen (Renderer3D.screen), once a page and seeded: the renderer on
+ * #game-canvas, the post chain at the canvas's size and the two reflection
+ * skies (one generator: renderSetup.js buildSkies), which every stage wears
+ * (wearSkies) and a restored context rebuilds once for all. The kit the
+ * world and the run add theirs to (setupWorldSteps, setupThreeSteps); its
+ * size fields are sizeChain's.
+ */
+export function setupScreen(seeded) {
+  const canvas = document.getElementById('game-canvas');
+  const renderer = createRenderer(THREE, canvas);
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.type = THREE.PCFShadowMap; // soft since r182
+  const bloomUrl = bloomFromUrl();
+  const chain = buildPostChain(THREE, renderer, {
+    width: Math.max(1, canvas.width),
+    height: Math.max(1, canvas.height),
   });
-}
-
-// The composer's end steps (`passes`) tone-map with three's Linear (SCENE_READ)
-// at the renderer's exposure, read every frame: the ending sets it per shot,
-// and what three draws to the screen itself (the travel veil) gets the same.
-// Left out of three's own tone mapping, which would define the curve a
-// second time in one that draws to the screen (SMAA off).
-function toneAtEnd(renderer, passes) {
-  passes.forEach(({ material, uniforms }) => {
-    material.toneMapped = false;
-    Object.defineProperty(uniforms.toneMappingExposure, 'value', {
-      get: () => renderer.toneMappingExposure,
-    });
-  });
-}
-
-// After the sRGB step (`encoders`, one per frame) only SMAA reads the
-// picture: it waits in a target with no depth buffer instead of the
-// composer's second one, which carried a depth nobody reads. Half-float
-// still, so SMAA finds the same edges (an 8-bit one saves ~1 ms more at
-// 2560×1600 on an M1 but flips a few hundred edge pixels). The buffers no
-// longer swap: readBuffer stays the scene's, and SMAA, always last, reads
-// writeBuffer.
-function displayTarget(THREE, composer, encoders, smaaPass) {
-  const scene = composer.renderTarget1;
-  const display = new THREE.WebGLRenderTarget(scene.width, scene.height, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat,
-    type: THREE.HalfFloatType,
-    depthBuffer: false,
-  });
-  composer.renderTarget2.dispose();
-  composer.renderTarget2 = display;
-  composer.readBuffer = scene;
-  composer.writeBuffer = display;
-  [...encoders, smaaPass].forEach((pass) => {
-    pass.needsSwap = false;
-  });
-  smaaPass.render = (renderer, writeBuffer) =>
-    THREE.SMAAPass.prototype.render.call(
-      smaaPass,
-      renderer,
-      writeBuffer,
-      writeBuffer
-    );
+  const screen = {
+    THREE,
+    canvas,
+    renderer,
+    ...chain,
+    skies: buildSkies(THREE, renderer),
+    wearers: [],
+    bloomUrl: bloomUrl.enabled,
+    bloomScale: bloomUrl.scale,
+    bloomSet: bloomUrl.set,
+    width: 0,
+    height: 0,
+    canvasWidth: 0,
+    canvasHeight: 0,
+    scale: 1,
+  };
+  watchContextRestore(THREE, screen, seeded);
+  return screen;
 }
 
 // `seeded` runs object creation inside the menu's seeded Math.random swap
-// (Three.js draws UUIDs from it).
-export function setupThree(seeded) {
-  return drain(setupThreeSteps(seeded));
+// (Three.js draws UUIDs from it). A page with no menu (bootstrap/
+// ringScene.js) makes its screen and world here.
+export function setupThree(seeded, screen = setupScreen(seeded)) {
+  return drain(setupThreeSteps(seeded, screen));
 }
 
-// The same, a generator: each `yield` is a place the loading screen may
-// repaint (Renderer3D.setupSlice); the order of everything built is the one
-// above, so the seeded draws are too.
-export function* setupThreeSteps(seeded) {
-  skipDarkPointLights(THREE);
-  const canvas = document.getElementById('game-canvas');
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: false,
-    alpha: false,
-    powerPreference: 'high-performance',
-  });
-  renderer.setPixelRatio(1);
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.LinearToneMapping;
-  renderer.toneMappingExposure = EXPOSURE;
-  renderer.setClearColor(colorOf(THREE, PALETTE.background), 1);
-  renderer.info.autoReset = false;
-
+/**
+ * The world the menu's opening and a run share, on `screen` (setupScreen),
+ * once a page, as a generator (each `yield` a place the loading screen may
+ * repaint, each step seeded by its caller): the scene (its sky worn) and the
+ * game camera, the lights, the broken Ring with no place set yet
+ * (setupThreeSteps adds them), the space, the biome look, the flash lights
+ * and the rock views with their baked maps and instances. `shared` holds
+ * what it put in the scene: the stage protocol (Renderer3D.enterStage) hides
+ * everything else on a stage other than the game's. Returns `screen` with
+ * the world added.
+ */
+export function* setupWorldSteps(seeded, screen) {
   const scene = new THREE.Scene();
   // Far enough for the nebula from the high and the low shots (spaceField).
   const camera = new THREE.PerspectiveCamera(FOV, 4 / 3, 10, CAMERA_FAR);
 
-  // Key: warm white from upper-left (KEY_LIGHT_DIR), fixed in direction;
-  // on high/ultra it casts shadows between the 3D objects (applyShadows),
-  // its target following the camera (updateCamera). The fill and the
-  // environment keep the unlit sides readable.
-  const key = new THREE.DirectionalLight(
-    colorOf(THREE, '#fff1e2'),
-    1.6 * Math.PI
+  // The key is fixed in direction; on high/ultra it casts shadows between
+  // the 3D objects (applyShadows), its target following the camera
+  // (updateCamera). The fill and the environment keep the unlit sides
+  // readable.
+  const { key, keyDir, fill, hemi, wardenLight } = buildSceneLights(
+    THREE,
+    scene,
+    { shadow: KEY_SHADOW, warden: true }
   );
-  const keyDir = new THREE.Vector3(
-    KEY_LIGHT_DIR.x * Math.cos(KEY_ELEVATION),
-    Math.sin(KEY_ELEVATION),
-    KEY_LIGHT_DIR.y * Math.cos(KEY_ELEVATION)
-  );
-  key.position.copy(keyDir).multiplyScalar(KEY_SHADOW.distance);
-  key.shadow.bias = KEY_SHADOW.bias;
-  key.shadow.normalBias = KEY_SHADOW.normalBias;
-  key.shadow.camera.near = KEY_SHADOW.distance - KEY_SHADOW.depth;
-  key.shadow.camera.far = KEY_SHADOW.distance + KEY_SHADOW.depth;
-  renderer.shadowMap.type = THREE.PCFShadowMap; // soft since r182
-  // Fill: cool, from below-right; hemisphere keeps shadows from going void.
-  const fill = new THREE.DirectionalLight(
-    colorOf(THREE, PALETTE.neutral),
-    0.35 * Math.PI
-  );
-  fill.position.set(0.7, 0.3, 0.65);
-  const hemi = new THREE.HemisphereLight(
-    colorOf(THREE, '#2a3346'),
-    colorOf(THREE, '#050608'),
-    0.3 * Math.PI
-  );
-  const wardenLight = new THREE.PointLight(
-    colorOf(THREE, PALETTE.boss),
-    0,
-    WARDEN_LIGHT_DISTANCE,
-    POINT_DECAY
-  );
-  scene.add(key, key.target, fill, hemi, wardenLight);
-  const skies = buildSkies(THREE, renderer);
-  scene.environment = skies.scene;
-
-  const width = Math.max(1, canvas.width);
-  const height = Math.max(1, canvas.height);
-  const target = new THREE.WebGLRenderTarget(width, height, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat,
-    type: THREE.HalfFloatType,
-  });
-  const composer = new THREE.EffectComposer(renderer, target);
-  composer.addPass(new THREE.RenderPass(scene, camera));
-  const bloomUrl = bloomFromUrl();
-  const bloomPass = new THREE.UnrealBloomPass(
-    new THREE.Vector2(width, height),
-    BLOOM.strength * bloomUrl.scale,
-    BLOOM.radius,
-    BLOOM.threshold
-  );
-  bloomPass.blackMip = new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  bloomPass.blackMip.needsUpdate = true;
-  composer.addPass(bloomPass);
-  const impactPass = createImpactPass(THREE);
-  composer.addPass(impactPass);
-  // the impact pass ends in the sRGB step: one of the two runs, never both
-  const outputPass = new THREE.ShaderPass(OUTPUT_SHADER);
-  Object.defineProperty(outputPass, 'enabled', {
-    get: () => !impactPass.enabled,
-  });
-  composer.addPass(outputPass);
-  foldBloom(bloomPass, [impactPass, outputPass]);
-  toneAtEnd(renderer, [impactPass, outputPass]);
-  const smaaPass = new THREE.SMAAPass();
-  // its weights read only the edges' red and green: two bytes a pixel, not
-  // four (8-bit as in r128; three makes the target half-float since r158)
-  smaaPass._edgesRT.texture.type = THREE.UnsignedByteType;
-  smaaPass._edgesRT.texture.format = THREE.RGFormat;
-  smaaPass._edgesRT.texture.internalFormat = 'RG8';
-  composer.addPass(smaaPass);
-  displayTarget(THREE, composer, [impactPass, outputPass], smaaPass);
   yield;
-
-  // Drawn after the composer, never bloomed (the travel veil).
-  const overlay = new THREE.Scene();
-
-  const backdrop = new FieldBackdrop(THREE, scene);
+  const backdrop = new FieldBackdrop(THREE, scene, { places: false });
   yield;
   const space = new SpaceField(THREE, scene);
-  // The arena's border, shown when the camera looks past it (fieldVeil.js).
-  const veil = createFieldVeil(THREE, scene);
+  // the hulls that wear the hull's sky come with each stage (the ship's,
+  // the menu's)
+  wearSkies(screen, { scene, hullMaterials: [], space });
   const biomes = new BiomeController(THREE, {
     key,
     fill,
     hemi,
     hemiBase: hemi.intensity,
-    bloomPass,
-    bloomBase: BLOOM.strength * bloomUrl.scale,
+    bloomPass: screen.bloomPass,
+    bloomBase: BLOOM.strength * screen.bloomScale,
     backdrop,
     space,
   });
   const flashes = new FlashLights(THREE, scene);
+  yield;
+  const rockViews = createRockViews({
+    THREE,
+    scene,
+    seeded,
+    mapSeed: MAP_SEED,
+  });
+  return Object.assign(screen, {
+    scene,
+    camera,
+    key,
+    keyDir,
+    wardenLight,
+    wardenLightColor: wardenLight.color.clone(),
+    backdrop,
+    space,
+    biomes,
+    flashes,
+    rockViews,
+    // the Warden's light is a run's (dark on any other stage)
+    shared: new Set(scene.children.filter((child) => child !== wardenLight)),
+    onStage: null,
+    hid: [],
+  });
+}
+
+// What of the scene belongs to the shared world (setupWorldSteps): what it
+// put there, and the rock instances a break added since (rockInstances.js
+// addShape).
+function inWorld(t, object) {
+  return (
+    t.shared.has(object) ||
+    Object.values(t.rockViews.rocks.meshes).some((meshes) =>
+      meshes.includes(object)
+    )
+  );
+}
+
+/**
+ * The shared world `t` (setupWorldSteps) handed to stage `to` from the one
+ * it is set for (`t.onStage`; null is the game's: Renderer3D.enterStage,
+ * before each frame). A stage other than the
+ * game's (the menu's opening, MenuBackgroundSystem.stage) entering hides
+ * what belongs to a run, every child of the scene the world did not build
+ * (the field's border, the place sets, the run's bodies and effects), and
+ * darkens the run's lights, kept in the scene so the lit programs keep the
+ * run's light count (the ship's stand-in light takes its hidden light's
+ * place, as when it dies); then it shows its own `props` and sets what it
+ * wants of the shared things (`enter(t)`). Leaving, it puts back what it
+ * changed (`leave(t)`), hides its props, and the run's things come back as
+ * they were (`t.hid`: [object, field, value] triples). Either way the rocks
+ * drawn and breaking, the flash lights and the applied biome look go: the
+ * stage coming on screen draws its own.
+ */
+export function setStage(t, to) {
+  const from = t.onStage;
+  // the game's, unset or null, to the game's: nothing to hand over
+  if (to === from || !(to || from)) return;
+  t.onStage = to;
+  const { hid } = t;
+  if (from) {
+    from.leave(t);
+    from.props.forEach((prop) => (prop.visible = false));
+    for (let i = 0; i < hid.length; i += 3) hid[i][hid[i + 1]] = hid[i + 2];
+    hid.length = 0;
+  }
+  if (to) {
+    hideRun(t, to, hid);
+    clearScreenFlashes(t);
+  }
+  t.rockViews.rocks.clear();
+  t.flashes.clear();
+  t.biomes.applied = null;
+  if (to) {
+    to.props.forEach((prop) => (prop.visible = true));
+    to.enter(t);
+  }
+}
+
+// The damage flash and the boss's border over the canvas (fieldMirrors.js,
+// overlayMirror.js) are the run's frames' to drive: a run left in the middle
+// of one would leave it lit over the stage. Not there before the run's part
+// is built.
+function clearScreenFlashes(t) {
+  if (!t.flash) return;
+  t.flashAlpha = 0;
+  t.flash.style.opacity = '0';
+  t.bossFlashKey = '';
+  t.bossFlash.style.opacity = '0';
+}
+
+function hideRun(t, stage, hid) {
+  const keep = (object, field, value) => {
+    hid.push(object, field, object[field]);
+    object[field] = value;
+  };
+  const shipShown = t.player?.group.visible;
+  t.scene.children.forEach((child) => {
+    if (inWorld(t, child) || stage.props.includes(child)) return;
+    if (child.isLight) keep(child, 'intensity', 0);
+    else if (child.visible) keep(child, 'visible', false);
+  });
+  if (shipShown) keep(t.player.standIn, 'visible', true);
+}
+
+// The run's part, a generator on `screen` (setupScreen), on the shared world
+// (setupWorldSteps, built first when no menu did): each `yield` is a place
+// the loading screen may repaint (Renderer3D.setupSlice); the order of
+// everything built is the one above, so the seeded draws are too. Returns
+// `screen` with the run's kit added.
+export function* setupThreeSteps(seeded, screen) {
+  if (!screen.scene) yield* setupWorldSteps(seeded, screen);
+  const { canvas, scene, camera, keyDir, backdrop, space, flashes } = screen;
+
+  // Drawn after the composer, never bloomed (the travel veil).
+  const overlay = new THREE.Scene();
+
+  // the sectors' places, none built yet (Renderer3D wants them as needed)
+  backdrop.addPlaces(scene);
+  yield;
+  // The arena's border, shown when the camera looks past it (fieldVeil.js).
+  const veil = createFieldVeil(THREE, scene);
   const veins = new VeinLights(THREE, scene);
   const debris = new DebrisChunks(THREE, scene);
   const bodies = new WeaponBodies(THREE, scene);
   const bursts = new DeathBursts(debris, flashes);
   yield;
-  const enemies = yield* buildEnemyMirror(THREE, scene, seeded, bursts);
+  const enemies = yield* buildEnemyMirror(
+    THREE,
+    scene,
+    seeded,
+    bursts,
+    screen.rockViews
+  );
   yield;
   const player = new PlayerMirror(THREE, scene, seeded);
   // its own reflection sky (not the turret's: its dome mirrored the
   // softboxes vivid blue, 22/11)
   const hullMaterials = [...player.hullMaterials, player.canopyMaterial];
-  useHullEnvironment(hullMaterials, skies.hull);
+  wearSkies(screen, { scene, hullMaterials, space });
   takeSceneSky(scene, player.turretMaterials);
-  watchContextRestore(THREE, renderer, scene, space, hullMaterials, seeded);
   const pickups = new PickupMirror(THREE, scene);
   const chests = new ChestMirror(THREE, scene);
   const decals = new ScorchDecals(THREE, scene, camera);
@@ -421,31 +402,11 @@ export function* setupThreeSteps(seeded) {
   const bossFlash = flash.cloneNode();
   canvas.after(bossFlash);
 
-  return {
-    THREE,
-    canvas,
-    renderer,
-    scene,
-    camera,
-    composer,
-    bloomPass,
-    impactPass,
-    smaaPass,
-    bloomUrl: bloomUrl.enabled,
-    bloomScale: bloomUrl.scale,
-    bloomSet: bloomUrl.set,
+  return Object.assign(screen, {
     overlay,
     bossFlash,
     bossFlashKey: '',
-    key,
-    keyDir,
-    wardenLight,
-    wardenLightColor: wardenLight.color.clone(),
-    backdrop,
-    space,
     veil,
-    biomes,
-    flashes,
     veins,
     enemies,
     player,
@@ -468,90 +429,10 @@ export function* setupThreeSteps(seeded) {
     flash,
     flashAlpha: 0,
     flashEdges: false,
-    width: 0,
-    height: 0,
-    canvasWidth: 0,
-    canvasHeight: 0,
-    scale: 1,
     shotRgb: rgbOf(THREE, PALETTE.shot),
     threatRgb: rgbOf(THREE, PALETTE.threat),
     statusRgb: rgbOf(THREE, PALETTE.status),
     accentRgb: rgbOf(THREE, PALETTE.player),
     textRgb: rgbOf(THREE, PALETTE.text),
-  };
-}
-
-// After a lost graphics context comes back, what was generated on the GPU is
-// empty: the reflection maps (the scene's, the player hull's on its
-// `hullMaterials`) are built again, the nebula's maps bake again. Seeded, as
-// every build: three names what it makes with Math.random.
-export function watchContextRestore(
-  THREE,
-  renderer,
-  scene,
-  space,
-  hullMaterials,
-  seeded
-) {
-  renderer.domElement.addEventListener('webglcontextrestored', () =>
-    seeded(() => {
-      scene.environment?.dispose();
-      hullMaterials[0].envMap?.dispose();
-      const skies = buildSkies(THREE, renderer);
-      scene.environment = skies.scene;
-      retakeSceneSky(scene);
-      useHullEnvironment(hullMaterials, skies.hull);
-      space.invalidateBakes();
-    })
-  );
-}
-
-// The scene's and the player hull's reflection skies from one PMREMGenerator,
-// disposed once after both. Its blur planes are shared by every generator
-// and disposed with any; the renderer sends a geometry once per frame count,
-// which only Renderer3D's frame advances (info.autoReset is off), so a
-// second generator after a dispose in the same count drew unsent planes:
-// a black sky (22/11).
-function buildSkies(THREE, renderer) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const skies = {
-    scene: buildEnvironment(THREE, pmrem),
-    hull: buildHullEnvironment(THREE, pmrem),
-  };
-  pmrem.dispose();
-  return skies;
-}
-
-// A dim reflection environment so metal reads as metal: black below, a
-// cool sky, one warm patch where the key light is.
-function buildEnvironment(THREE, pmrem) {
-  const sky = new THREE.SphereGeometry(100, 32, 16);
-  const position = sky.getAttribute('position');
-  const colors = new Float32Array(position.count * 3);
-  const keyDir = new THREE.Vector3(
-    KEY_LIGHT_DIR.x * Math.cos(KEY_ELEVATION),
-    Math.sin(KEY_ELEVATION),
-    KEY_LIGHT_DIR.y * Math.cos(KEY_ELEVATION)
-  );
-  const dir = new THREE.Vector3();
-  for (let i = 0; i < position.count; i += 1) {
-    dir.fromBufferAttribute(position, i).normalize();
-    const up = Math.max(0, dir.y);
-    const warm = Math.pow(Math.max(0, dir.dot(keyDir)), 24);
-    colors[i * 3] = 0.03 * up + 0.3 * warm;
-    colors[i * 3 + 1] = 0.045 * up + 0.27 * warm;
-    colors[i * 3 + 2] = 0.07 * up + 0.24 * warm;
-  }
-  sky.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const envScene = new THREE.Scene();
-  envScene.add(
-    new THREE.Mesh(
-      sky,
-      new THREE.MeshBasicMaterial({
-        vertexColors: true,
-        side: THREE.BackSide,
-      })
-    )
-  );
-  return pmrem.fromScene(envScene, 0.02).texture;
+  });
 }

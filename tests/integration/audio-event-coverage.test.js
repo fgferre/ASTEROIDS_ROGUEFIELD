@@ -249,7 +249,7 @@ describe('the journey holds the music', () => {
     expect(audio.journeyCue.play).toHaveBeenCalledWith({ ...plan, chapter: 2 });
     expect(hold).toHaveBeenLastCalledWith(true);
 
-    eventBus.emit('travel-moment', { id: 'brake' });
+    eventBus.emit('travel-moment', { id: 'leap' });
     expect(audio.journeyCue.end).not.toHaveBeenCalled();
     eventBus.emit('travel-moment', { id: 'end' });
     expect(audio.journeyCue.end).toHaveBeenCalledTimes(1);
@@ -706,16 +706,18 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     expectDelegates('health-heart-collected', {}, 'playHeartPickup');
   });
 
-  it('travel-moment → its sample, the burn loop on and off, all off at the end', () => {
+  it('travel-moment → its sample, all off at the end; no burn loop', () => {
     expectDelegates(
       'travel-moment',
       { id: 'leap' },
       'playTravelMoment',
       (args) => expect(args[0]).toBe('leap')
     );
-    expectDelegates('travel-moment', { id: 'burn' }, 'playTravelBurn');
-    expectDelegates('travel-moment', { id: 'brake' }, 'stopTravelBurn');
     expectDelegates('travel-moment', { id: 'end' }, 'stopTravelSounds');
+    const { audio } = resolveRealAudioService();
+    expect(audio.sfxBus.playTravelBurn).toBeUndefined();
+    expect(audio.sfxBus.stopTravelBurn).toBeUndefined();
+    if (typeof audio.destroy === 'function') audio.destroy();
   });
 
   it('the journey ignites, but not right after the story’s launch did', () => {

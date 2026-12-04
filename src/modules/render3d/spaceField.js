@@ -11,7 +11,7 @@
 // nothing here is lit or takes shadows.
 
 import { createSeededRandom } from './asteroidMesh.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import {
   DriftingMap,
   FAR_BAKE_FRAGMENT,
@@ -602,13 +602,13 @@ function skyStars(THREE, material, random) {
   return points;
 }
 
-// Four lumpy cloud shapes in a 2×2 atlas (opacity in red): a few soft blobs
-// near each cell's centre under a round window that reaches zero inside the
-// cell, so linear filtering never pulls a neighbour in.
+// Four lumpy cloud shapes in a 2×2 atlas (opacity, one red byte a texel): a
+// few soft blobs near each cell's centre under a round window that reaches
+// zero inside the cell, so linear filtering never pulls a neighbour in.
 function cloudAtlas(THREE, random) {
   const cell = DUST_CLOUDS.texture;
   const size = cell * 2;
-  const data = new Uint8Array(size * size * 4);
+  const data = new Uint8Array(size * size);
   const values = new Float32Array(cell * cell);
   const { blobs, spread, radius, window } = CLOUD_SHAPE;
   for (let k = 0; k < 4; k += 1) {
@@ -635,13 +635,13 @@ function cloudAtlas(THREE, random) {
     const oy = Math.floor(k / 2) * cell;
     for (let y = 0; y < cell; y += 1) {
       for (let x = 0; x < cell; x += 1) {
-        const i = ((oy + y) * size + ox + x) * 4;
-        data[i] = Math.round((values[y * cell + x] / peak) * 255);
-        data[i + 3] = 255;
+        data[(oy + y) * size + ox + x] = Math.round(
+          (values[y * cell + x] / peak) * 255
+        );
       }
     }
   }
-  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  const texture = new THREE.DataTexture(data, size, size, THREE.RedFormat);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
@@ -1112,6 +1112,10 @@ export class SpaceField {
 
   /** The quality preset's `spaceLayers` (SPACE_LAYERS). */
   setLayers(count) {
+    // Below the mid plane its keys are never drawn: their memory goes back.
+    if (count < SPACE_LAYERS.mid && this.layerCount >= SPACE_LAYERS.mid) {
+      this.midMap.release();
+    }
     this.layerCount = count;
     this.clouds.visible = count >= SPACE_LAYERS.near;
     this.showPlanes();
@@ -1160,11 +1164,11 @@ export class SpaceField {
     this.pixel.value = pixel;
     const u = this.dustUniforms;
     u.uScale.value = pointScale;
-    u.uCenter.value.set(cx - HALF_W, cy - HALF_H);
+    u.uCenter.value.set(sceneX(cx), sceneZ(cy));
     this.cloudUniforms.uCenter.value.copy(u.uCenter.value);
     u.uShipGlow.value = ship
       ? DUST_LIGHT.base + DUST_LIGHT.perIntensity * shipLight
       : 0;
-    if (ship) u.uShip.value.set(ship.x - HALF_W, 0, ship.y - HALF_H);
+    if (ship) u.uShip.value.set(sceneX(ship.x), 0, sceneZ(ship.y));
   }
 }

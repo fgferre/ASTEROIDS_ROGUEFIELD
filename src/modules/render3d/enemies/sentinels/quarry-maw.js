@@ -1,4 +1,5 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
+import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
 import { colorOf } from '../../batches.js';
 import {
@@ -282,7 +283,10 @@ export default function createQuarryMaw(sk) {
   function updateQuarryMaw(view, boss, time) {
     const radius = boss.radius || 66;
     view.object.scale.setScalar(radius);
-    view.object.rotation.y = -(boss.facing ?? boss.rotation ?? 0);
+    // the sim keeps its facing equal to its rotation: drawn interpolated
+    const facing = boss.facing ?? boss.rotation;
+    const drawn = facing === boss.rotation ? poseOf(boss).rotation : facing;
+    view.object.rotation.y = -(drawn ?? 0);
     const open = clamp01(boss.jawOpen ?? 0);
     const swing = JAW_SWING * open * open * (3 - 2 * open);
     for (const { pivot, ram, side } of view.jaws) {

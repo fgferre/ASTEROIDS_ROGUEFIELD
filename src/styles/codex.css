@@ -1,7 +1,7 @@
 /* Codex */
 .codex-dialog {
-  width: min(760px, 94vw);
-  max-height: min(680px, 90vh);
+  width: min(760px, 94cqw);
+  max-height: min(680px, 90cqh);
 }
 
 .codex-count {

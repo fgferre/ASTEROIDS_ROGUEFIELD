@@ -84,14 +84,14 @@ varying vec3 vRockViewY;
 varying vec3 vRockViewZ;
 #endif
 #ifdef ROCK_SURFACE
-uniform sampler2D uRockRoughnessMap;
-uniform sampler2D uRockAoMap;
+uniform sampler2D uRockSurfaceMap;
 uniform float uRockAoIntensity;
 #endif
-// Triplanar sample of a grey map, planes blended by the object normal.
-float rockTriplanar(sampler2D map, vec3 p, vec3 w) {
-  return texture2D(map, p.zy).g * w.x + texture2D(map, p.xz).g * w.y
-    + texture2D(map, p.xy).g * w.z;
+// Triplanar sample of the surface map (R = AO, G = roughness), planes
+// blended by the object normal.
+vec2 rockTriplanar(sampler2D map, vec3 p, vec3 w) {
+  return texture2D(map, p.zy).rg * w.x + texture2D(map, p.xz).rg * w.y
+    + texture2D(map, p.xy).rg * w.z;
 }
 vec3 rockHash(vec3 p) {
   p = vec3(dot(p, vec3(127.1, 311.7, 74.7)), dot(p, vec3(269.5, 183.3, 246.1)),
@@ -233,8 +233,9 @@ export function patchRockShader(shader) {
       rockW /= rockW.x + rockW.y + rockW.z;
       #endif
       #ifdef ROCK_SURFACE
-      roughnessFactor *= rockTriplanar(uRockRoughnessMap, rockP, rockW);
-      float rockAo = rockTriplanar(uRockAoMap, rockP, rockW);
+      vec2 rockSurface = rockTriplanar(uRockSurfaceMap, rockP, rockW);
+      roughnessFactor *= rockSurface.y;
+      float rockAo = rockSurface.x;
       #endif`
     )
     .replace(
