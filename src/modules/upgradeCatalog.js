@@ -90,8 +90,9 @@ export function normalizeUpgradeDefinition(entry) {
     cursed: entry.cursed === true,
     // A card offered only when the offer can't be filled; never held.
     fallback: entry.fallback === true,
-    // Weapons it does nothing for: the new flight's draw leaves it out.
-    deadFor: asArray(entry.deadFor),
+    // Does nothing for a weapon that never aims (weaponAims): the new
+    // flight's draw leaves it out.
+    needsAim: entry.needsAim === true,
     // The weapon a weapon card swaps in.
     weaponId: typeof entry.weaponId === 'string' ? entry.weaponId : null,
     icon: entry.icon || '✨',
@@ -107,6 +108,7 @@ export function normalizeUpgradeDefinition(entry) {
     text,
     // Text for a weapon the card acts differently with (textForWeapon).
     weaponText: entry.weaponText ?? null,
+    // The weapons that read the base text on purpose (cardWeaponText test).
     levels,
   };
 }

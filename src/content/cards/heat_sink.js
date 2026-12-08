@@ -33,6 +33,14 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: [
+    'lance',
+    'scatter',
+    'arc-caster',
+    'furnace-corona',
+    'seeker-swarm',
+  ],
   // Damage in 30 s measured 26/11 (cumulative): Harmonic x1.08/1.17/1.26 (the
   // beam's 0.25 s wait does not shrink); Halo x1.04/1.08/1.13 (it fires
   // nothing: its "fire rate" is how soon a blade may cut the same enemy

@@ -355,12 +355,12 @@ describe('level-up offers', () => {
     const eligibleIds = (progression) =>
       progression.getEligibleUpgradeDefinitions().map(({ id }) => id);
 
-    it('no regular card is dead for any weapon now; the filter still drops a card with `deadFor` for the weapon held, never in the old flight or on the trail', () => {
+    it('no regular card is dead for any weapon now; the filter still drops a card that `needsAim` with a weapon that never aims, never in the old flight or on the trail', () => {
       const progression = createProgression(9);
       expect(
         progression.upgradeDefinitions.filter(
-          ({ id, deadFor }) =>
-            deadFor.length && !progression.pilotCardIds.includes(id)
+          ({ id, needsAim }) =>
+            needsAim && !progression.pilotCardIds.includes(id)
         )
       ).toEqual([]);
       [furnaceCard, haloCard, casterCard, swarmCard].forEach((card) => {
@@ -368,12 +368,22 @@ describe('level-up offers', () => {
         expect(eligibleIds(progression)).toContain('recoil_dampers');
         progression.appliedUpgrades.delete(card);
       });
-      const synthetic = { id: 'synthetic', deadFor: ['seeker-swarm'] };
-      progression.appliedUpgrades.set(swarmCard, 1);
-      expect(progression.isDeadForWeapon(synthetic)).toBe(true);
-      expect(
-        progression.isDeadForWeapon({ ...synthetic, deadFor: ['lance'] })
-      ).toBe(false);
+      const synthetic = { id: 'synthetic', needsAim: true };
+      expect(progression.isDeadForWeapon(synthetic)).toBe(false); // the Lance
+      [swarmCard, casterCard].forEach((card) => {
+        progression.appliedUpgrades.set(card, 1);
+        expect(progression.isDeadForWeapon(synthetic)).toBe(false);
+        progression.appliedUpgrades.delete(card);
+      });
+      [furnaceCard, haloCard].forEach((card) => {
+        progression.appliedUpgrades.set(card, 1);
+        expect(progression.isDeadForWeapon(synthetic)).toBe(true);
+        expect(
+          progression.isDeadForWeapon({ ...synthetic, needsAim: false })
+        ).toBe(false);
+        progression.appliedUpgrades.delete(card);
+      });
+      progression.appliedUpgrades.set(furnaceCard, 1);
       progression.pilotCardIds = [];
       expect(progression.isDeadForWeapon(synthetic)).toBe(false);
     });

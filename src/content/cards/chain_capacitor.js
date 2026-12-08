@@ -27,6 +27,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance'],
   // Who hits twice with each weapon (HitResolution), the Arc Caster's extra
   // jump (firePatterns.js), or the weapon's own version: the Scatter's volley
   // and the Harmonic's beam fire twice, a Seeker missile splits (proposta

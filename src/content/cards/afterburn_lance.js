@@ -46,6 +46,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance', 'seeker-swarm'],
   // The bonus rides a projectile's own hit (HitResolution): not the beam,
   // not the shrapnel.
   weaponText: {
