@@ -4,7 +4,7 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 71.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 74.**
 
 ## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
 
@@ -555,6 +555,15 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   conferido no mesmo iPhone simulado, ao lado do jogo publicado. Ele abriu a cópia consertada no Safari do iPhone dele
   em 4/12 e respondeu _"Toca"_. O ícone instalado na tela de início só mostra o conserto depois da publicação: fecha
   quando ele ouvir o som ali.
+
+- **(72)** Tiros dos chefes sem som (8/12, jogando a cópia de teste da 0.8.4): _"tem vários tipos de tiro no jogo que
+  não tem efeito sonoro. [...] Eu acho que não fica muito bacana não ter efeito sonoro nos tiros dos inimigos, né? Não
+  sei se são todos, não posso te dizer qual que tem, qual que não tem."_ Conferido no jogo rodando, ataque por ataque:
+  todos os inimigos comuns têm som; os mudos são de chefe (o leque e a rajada do Prime, o leque do Coro, o anel e as
+  placas do Null, as rajadas do Sovereign, a investida do Gatekeeper, os feixes travados do Interdictor, a escória do
+  Kiln Engine, as salvas de pedras do Quarry Maw, o aviso antes dos ataques de todos) e a parede de pedras do arauto
+  Dust. Nunca tiveram som: não é coisa que se perdeu. As últimas etapas de sete chefes ainda não foram ouvidas. Fecha
+  quando ele ouvir os sons novos no jogo, escolhidos por ele de ouvido.
 
 ## Modelos 3D (palavras dele, 12/11)
 
