@@ -100,6 +100,7 @@ export const NEXT = {
     "The Ring borrows the places' own plating bake for its close-up surface, and makes sure of it while the game loads (50 to 60 ms under the loading screen). A place leaving at arrival used to throw those two maps away with its own, and the Ring sent them to the graphics card again in the same frame: 35 ms with the processor slowed six times, nothing visible on a fast machine. A map the Ring wears is kept now.",
     "Plating was tried on the far Ring too (the opening, the ending, the matches' backdrop) and left out: there the Ring is a band a few pixels thick, nothing got better, and in one match the plates drew faint lines that made the backdrop busier.",
     "Recorded runs made before this version are refused, with the game's own notice: a win now gathers its spoils and the Hangar setup holds the retry part, so an older recording would no longer play back the same.",
+    "Above 1440×900, where the menu screens are zoomed, a browser that reports their boxes before the zoom (an older Safari, from before the standard's zoom) would have drawn the menu's 3D hull small and toward the top left, and the Hangar's picture small and blurred. The box the hull is framed into is now read right whichever way the browser reports it. Proved by a test and by imitating such a browser in Chrome, where the hull now lands on its stage; not tried on a real older Safari. Current browsers and phones draw exactly as before.",
   ],
 };
 
