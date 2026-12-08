@@ -297,6 +297,13 @@ export class SentinelInterdictor extends BossEnemy {
     this.locksLeft = spec.beams;
     this.lockAim = spec.aim;
     this.lockGap = 0;
+    // The cage warns: its sound (eventCues).
+    this.getEventBus()?.emit?.('boss-attack-started', {
+      enemy: this,
+      enemyId: this.id,
+      position: { x: this.x, y: this.y },
+      move: 'cage-warn',
+    });
   }
 
   /** True when its body lies outside the square of `size` round (x, y). */
@@ -530,6 +537,13 @@ export class SentinelInterdictor extends BossEnemy {
       if (l.timer <= 0) {
         l.phase = 'freeze';
         l.timer = l.duration = INTERDICTOR.lock.freeze;
+        // The beam locks: its sound (eventCues).
+        this.getEventBus()?.emit?.('boss-attack-started', {
+          enemy: this,
+          enemyId: this.id,
+          position: { x: this.x, y: this.y },
+          move: 'lock',
+        });
       }
     } else if (l.phase === 'freeze' && l.timer <= 0) {
       l.phase = 'burn';

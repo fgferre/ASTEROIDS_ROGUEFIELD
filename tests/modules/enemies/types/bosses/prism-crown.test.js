@@ -212,10 +212,15 @@ describe('Sentinel Prism Crown', () => {
     const { boss, eventBus } = createCrown();
     const attacks = () =>
       eventBus.emit.mock.calls.filter(
-        ([name]) => name === 'boss-attack-started'
+        ([name, payload]) => name === 'boss-attack-started' && !payload.move
       );
     runUntil(boss, () => boss.crownState === 'align');
     expect(attacks()).toHaveLength(0);
+    // The crown aligning names its warning move (its own sound).
+    expect(eventBus.emit).toHaveBeenCalledWith(
+      'boss-attack-started',
+      expect.objectContaining({ enemy: boss, move: 'align' })
+    );
     runUntil(boss, () => boss.crownState === 'fire');
     expect(boss.beams.phase).toBe('burn');
     expect(attacks()).toHaveLength(1);

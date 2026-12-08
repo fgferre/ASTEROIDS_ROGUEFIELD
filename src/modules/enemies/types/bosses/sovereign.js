@@ -581,6 +581,13 @@ export class Sovereign extends BossEnemy {
           this.volleyTimer = SOV.split.flipVolley;
         }
         this.sovState = 'split';
+        // The halves take their sides: its sound (eventCues).
+        this.getEventBus()?.emit?.('boss-attack-started', {
+          enemy: this,
+          enemyId: this.id,
+          position: { x: this.x, y: this.y },
+          move: 'split',
+        });
         Object.assign(s, { phase: 'turn', timer: 1, duration: 1 });
         Object.assign(b, { phase: 'solid', solid: 1, timer: 1, duration: 1 });
       }

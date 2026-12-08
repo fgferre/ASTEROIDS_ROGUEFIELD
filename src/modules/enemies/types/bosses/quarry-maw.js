@@ -347,6 +347,13 @@ export class SentinelQuarryMaw extends BossEnemy {
         vy: Math.sin(angle) * speed,
       });
     });
+    // The salvo leaves: its sound (eventCues).
+    this.getEventBus()?.emit?.('boss-attack-started', {
+      enemy: this,
+      enemyId: this.id,
+      position: { x: this.x, y: this.y },
+      move: 'eject',
+    });
   }
 }
 

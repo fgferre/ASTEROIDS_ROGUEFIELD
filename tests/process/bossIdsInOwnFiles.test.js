@@ -45,8 +45,8 @@ const ALLOWED = [
   ],
   [
     'src/data/audio/eventCues.js',
-    ['prime'],
-    "Prime's charge: its own sound cue",
+    ['prime', 'null', 'sovereign'],
+    "Prime's charge, the Null's ring opening with it, the Sovereign's cone (the Quarry Maw shares its telegraph): their sound cues",
   ],
   [
     'src/modules/enemies/types/BossEnemy.js',
