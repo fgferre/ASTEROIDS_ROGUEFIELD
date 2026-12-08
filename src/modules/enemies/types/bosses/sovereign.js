@@ -2,6 +2,7 @@ import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { pullRocks } from '../../boss/rockPull.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -38,21 +39,21 @@ const wrapAngle = (angle) => {
 //                    health lost in one assembly scraps it:
 //   stagger        — `stagger` s, open and still, then PROTECT.
 // Below the second threshold, both at once:
-//   split-windup   — the split line through it warns (`split.windup` s), the
-//                    REBUILD half toward the ship;
+//   split-windup   — the split line through it warns (`cycle.splitWindup`
+//                    s), the REBUILD half toward the ship;
 //   split          — the line turns `split.spin` rad/s. Hits from the REBUILD
 //                    half land in full, from the PROTECT half
 //                    `protectDamageFactor`; the REBUILD half pulls (rocks and
-//                    ship, within `split.range`) and assembles as above; the
+//                    ship, within `cycle.range`) and assembles as above; the
 //                    PROTECT half fires a lane volley every
-//                    `split.volleyEvery` s and carries a solid wall along its
+//                    `cycle.volleyEvery` s and carries a solid wall along its
 //                    middle. Each assembly done, and each one scrapped
 //                    (`split.scrapShare`), the orders change sides:
-//   split-flip     — `split.flipWindup` s: the line stops and warns, nothing
+//   split-flip     — `cycle.flipWindup` s: the line stops and warns, nothing
 //                    pulls, the wall warns along the middle of the half that
 //                    is REBUILD now; then `splitAngle` turns π at once (the
 //                    halves trade places), the wall is solid there and a lane
-//                    volley follows `split.flipVolley` s later.
+//                    volley follows `cycle.flipVolley` s later.
 // Shut (PROTECT), every hit lands `protectDamageFactor`.
 // What the view (and the later model) reads:
 //   order      — 'protect' | 'rebuild' | 'both' (third phase);
@@ -127,8 +128,9 @@ export class Sovereign extends BossEnemy {
     this.shieldUp = 0;
   }
 
+  // This stage's cycle (boss/phases.js: the stage rule).
   cycle() {
-    return SOV.cycle[Math.min(this.currentPhase, SOV.cycle.length - 1)];
+    return stageCycle(this, SOV);
   }
 
   /** Assembling: what it loses now counts toward a scrap. */
@@ -367,7 +369,8 @@ export class Sovereign extends BossEnemy {
 
   // A lane volley: `lanes.count` lines round `centre`, warning, then shots.
   beginLanes(centre) {
-    const { count, spread, warn, length, shots } = SOV.lanes;
+    const { count, spread, length, shots } = SOV.lanes;
+    const warn = this.cycle().laneWarn;
     this.beams = {
       type: 'eject',
       x: this.x,
@@ -462,7 +465,7 @@ export class Sovereign extends BossEnemy {
   /** True when `point` is in the REBUILD half, within the split's range. */
   inRebuildHalf(point, margin = 0) {
     const reach = Math.hypot(point.x - this.x, point.y - this.y);
-    return reach <= SOV.split.range + margin && this.sideOf(point) > 0;
+    return reach <= this.cycle().range + margin && this.sideOf(point) > 0;
   }
 
   // Rocks where `inside` holds are dragged to the hull and absorbed there
@@ -517,7 +520,7 @@ export class Sovereign extends BossEnemy {
   // The last phase's orders change sides: the line stops and warns, the wall
   // warns where it will stand, along the middle of today's REBUILD half.
   beginFlip() {
-    const { flipWindup } = SOV.split;
+    const { flipWindup } = this.cycle();
     this.sovState = 'split-flip';
     this.sovTimer = flipWindup;
     this.build = 0;
@@ -529,7 +532,7 @@ export class Sovereign extends BossEnemy {
 
   // The last phase: the REBUILD half toward the ship, the line warning.
   beginSplit() {
-    const { windup } = SOV.split;
+    const { splitWindup: windup, volleyEvery } = this.cycle();
     this.sovState = 'split-windup';
     this.order = 'both';
     this.sovTimer = windup;
@@ -539,7 +542,7 @@ export class Sovereign extends BossEnemy {
     this.assemblyDamage = 0;
     const bearing = this.shipAt ? this.bearingTo(this.shipAt) : this.facing;
     this.splitAngle = wrapAngle(bearing - HALF_PI);
-    this.volleyTimer = SOV.split.volleyEvery;
+    this.volleyTimer = volleyEvery;
     this.split = {
       type: 'split',
       x: this.x,
@@ -569,7 +572,9 @@ export class Sovereign extends BossEnemy {
   // PROTECT half fires its lanes; its wall runs along the PROTECT half's
   // middle. An assembly done (or scrapped) trades the halves (beginFlip).
   updateSplit(deltaTime, target) {
-    const { spin, volleyEvery, shipPull, build, escortCap } = SOV.split;
+    const { spin } = SOV.split;
+    const { volleyEvery, flipVolley, shipPull, build, escortCap } =
+      this.cycle();
     const s = this.split;
     const b = this.barrier;
     const flipping = this.sovState === 'split-flip';
@@ -578,7 +583,7 @@ export class Sovereign extends BossEnemy {
       if (this.sovTimer <= 0) {
         if (flipping) {
           this.splitAngle = wrapAngle(this.splitAngle + Math.PI);
-          this.volleyTimer = SOV.split.flipVolley;
+          this.volleyTimer = flipVolley;
         }
         this.sovState = 'split';
         // The halves take their sides: its sound (eventCues).

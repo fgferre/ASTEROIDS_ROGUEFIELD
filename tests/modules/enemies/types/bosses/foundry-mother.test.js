@@ -184,7 +184,11 @@ describe('Sentinel Foundry Mother', () => {
       const aim = target({ x: 400 + distance, y: 300 });
       runUntil(boss, () => boss.arms, aim);
       const reach = boss.arms.segments[0].outer;
-      run(boss, MOTHER.arms.warn + 0.3, target({ x: 400, y: 300 + distance }));
+      run(
+        boss,
+        MOTHER.cycle[0].armWarn + 0.3,
+        target({ x: 400, y: 300 + distance })
+      );
       expect(boss.arms.segments[1].outer).toBe(reach);
       return reach;
     };
@@ -203,7 +207,7 @@ describe('Sentinel Foundry Mother', () => {
       inner: MOTHER.arms.inner,
       outer: boss.armOuter,
     });
-    for (let t = 0; t < MOTHER.arms.warn - 0.05; t += STEP) {
+    for (let t = 0; t < MOTHER.cycle[0].armWarn - 0.05; t += STEP) {
       boss.handlePhaseIntro(STEP, onArm(boss));
     }
     expect(boss.arms.phase).toBe('warn');
@@ -244,18 +248,20 @@ describe('Sentinel Foundry Mother', () => {
     expect(boss.armAngle - second).toBeCloseTo(-swept, 1);
   });
 
-  it('below half health builds faster, sweeps wider, keeps one more escort and vents shorter', () => {
+  it('below half health sweeps wider, keeps one more escort, and the stage rule presses its timing', () => {
     const { boss } = createMother();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
     expect(boss.currentPhase).toBe(1);
     expect(boss.cycle()).toMatchObject({
-      build: 2.2,
+      drift: 0.8,
+      build: 3,
       escortCap: 5,
       sweepArc: 180,
-      sweepTime: 2,
-      vent: 2,
+      sweepTime: 1.6,
+      vent: 2.5,
     });
+    expect(boss.cycle().armWarn).toBeCloseTo(0.7 / Math.SQRT2);
 
     const step = () => boss.handlePhaseAssault(STEP, target());
     for (let t = 0; t < 20 && boss.foundryState !== 'assemble'; t += STEP) {
@@ -263,7 +269,7 @@ describe('Sentinel Foundry Mother', () => {
     }
     let building = 0;
     for (; boss.foundryState === 'assemble'; building += STEP) step();
-    expect(building).toBeCloseTo(MOTHER.bays.warn + 2.2, 1);
+    expect(building).toBeCloseTo(MOTHER.bays.warn + 3, 1);
     for (let t = 0; t < 5 && boss.arms?.phase !== 'sweep'; t += STEP) step();
     const from = boss.armAngle;
     while (boss.foundryState === 'sweep') step();

@@ -11,8 +11,8 @@
 // edge — through the doorway, as often as not), REST (cage down, emitters
 // docked, it cools: full damage), a drift toward mid-field, again. Not
 // resting, its shell lets `shellDamageFactor` through. Below
-// `phaseThresholds`: one more beam, a faster aim, a smaller, faster cage with
-// a narrower doorway, a shorter rest. Behavior:
+// `phaseThresholds`: one more beam, a smaller cage with a narrower doorway,
+// and the stage rule (boss/phases.js) presses its timing. Behavior:
 // src/modules/enemies/types/bosses/interdictor.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px. Numbers:
 // proposta 12/11 and 13/11 — the owner's play decides.
@@ -58,12 +58,8 @@ export default {
   // between four emitters the boss throws out (13/11, the owner: "como a
   // nave lança essa grade? ... tem que ter algo real e físico").
   grid: {
-    // proposta 13/11: s the emitters fly to the corners, then s the thin
-    // lines grow between them: the warning. At 1.0 + 0.6 the test pilot
-    // flew out across the lines before they were solid every time (16 of
-    // 16 won, no fence touched): the cage was a formality. 0.8 + 0.35 then
-    // 0.7 + 0.3.
-    deploy: 0.7,
+    // proposta 13/11: s the thin lines grow between the emitters, after
+    // their flight (the cycle's `deploy`): the rest of the warning.
     project: 0.3,
     // proposta 13/11: s, the cage is drawn round where the ship will be
     // this long ahead, at its speed (it flew out ahead of a cage drawn
@@ -105,7 +101,6 @@ export default {
   lock: {
     freeze: 0.4, // proposta 12/11: s, the line stops following
     burn: 0.6, // proposta 12/11: s
-    gap: 0.5, // proposta 12/11: s between one beam's end and the next aim
     width: 24, // proposta 12/11: px
     // proposta 12/11: was 0.15; a beam that landed took 7, less than a
     // drone's shot; proposta 13/11: 0.3 → 0.45, with the fence above, and
@@ -119,11 +114,13 @@ export default {
     maxSpeed: 60, // proposta 12/11: px/s
     arrive: 60, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The cycle per phase: the drift; the cage's side, the seconds it takes
-  // to close and its doorway's width; beams per cage and each one's aim;
-  // the rest. The first aim starts with the cage's warning.
-  // rest 3 and 2.4 (were 2.5 and 2): it was open a quarter of the time and
-  // the fight ran three minutes and more (12/11).
+  // The cycle: its first stage whole, then what the second adds (the stage
+  // rule, boss/phases.js): the drift; the cage's side, the seconds it takes
+  // to close and its doorway's width; beams per cage, each one's aim and the
+  // gap between them; the rest; the emitters' flight to the corners. The
+  // first aim starts with the cage's warning.
+  // rest 3 (was 2.5): it was open a quarter of the time and the fight ran
+  // three minutes and more (12/11).
   cycle: [
     // proposta 13/11: closeTime 3 → 2.4 with a doorway (was a whole side
     // open, and the pilot left by it before the cage was solid); sizes 360
@@ -136,19 +133,25 @@ export default {
       door: 120, // proposta 13/11: 100 → 120 (good pilot 12 of 24 at 100)
       beams: 2,
       aim: 1.0,
+      gap: 0.5, // proposta 12/11: s between one beam's end and the next aim
       rest: 3,
+      // proposta 13/11: s the emitters fly to the corners, then the lines
+      // grow (`grid.project`): the warning. At 1.0 + 0.6 the test pilot
+      // flew out across the lines before they were solid every time (16 of
+      // 16 won, no fence touched): the cage was a formality. 0.8 + 0.35
+      // then 0.7 + 0.3.
+      deploy: 0.7,
     },
-    // proposta 13/11: tighter and faster below half health
-    {
-      drift: 1.2,
-      size: 260,
-      closeTime: 2.0,
-      door: 100, // proposta 13/11: 80 → 100
-      beams: 3,
-      aim: 0.8,
-      rest: 2.4,
-    },
-  ], // proposta 12/11, 13/11
+    // proposta 13/11: tighter below half health
+    { size: 260, door: 100, beams: 3 }, // door: proposta 13/11, 80 → 100
+  ], // proposta 12/11, 13/11; the second stage's adds, proposta 8/12
+  // proposta 8/12 — the owner's play decides: the drift and the gap between
+  // beams are pace; the aim and the emitters' flight warn. The rest (it
+  // takes full damage), the cage's close, hold and fade and the beam's burn
+  // stay as written; the
+  // lines' growth (`grid.project`) and the beam's freeze are already under
+  // the warning floor.
+  timing: { pace: ['drift', 'gap'], warn: ['aim', 'deploy'] },
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [{ strategy: 'linear' }, { strategy: 'linear' }],
 };

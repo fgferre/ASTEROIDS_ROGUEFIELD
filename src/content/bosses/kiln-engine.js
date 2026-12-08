@@ -6,7 +6,8 @@
 // circles round where the ship is and is heading; each landing leaves a
 // burning pool), VENT (the fins open: the damage window), a drift toward
 // mid-field, again. Shut, its shell lets `shellDamageFactor` through. Below
-// `phaseThresholds`: one more step, one more slag shot, a shorter vent.
+// `phaseThresholds`: one more step, one more slag shot; the stage rule
+// (phases.js) shortens the drift and the warnings, never the vent.
 // Behavior: src/modules/enemies/types/bosses/kiln-engine.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -71,9 +72,12 @@ export default {
     maxSpeed: 60, // proposta 12/11: px/s
     arrive: 60, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The cycle per phase: the drift; the first wedge warning, the next ones'
-  // warning, each burn, how many times the pattern steps; slag shots, their
-  // flight (the marks' warning), how long a pool burns; the vent.
+  // The first stage's cycle (the stage rule, phases.js): the drift; the
+  // first wedge warning, the next ones' warning, each burn, how many times
+  // the pattern steps; slag shots, their flight (the marks' warning), how
+  // long a pool burns; the vent (the damage window: as written at every
+  // stage; a shorter one in a shorter cycle made it easier). The second
+  // stage steps once more and lobs one more shot.
   cycle: [
     {
       drift: 1.8,
@@ -86,18 +90,12 @@ export default {
       poolBurn: 4,
       vent: 3.6,
     },
-    {
-      drift: 1.4,
-      sectorWarn: 1.6,
-      sectorStepWarn: 1.1,
-      sectorBurn: 2.5,
-      sectorSteps: 2,
-      slagShots: 5,
-      slagFlight: 1.0,
-      poolBurn: 4,
-      vent: 3,
-    },
-  ], // proposta 12/11
+    { sectorSteps: 2, slagShots: 5 },
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: {
+    pace: ['drift'],
+    warn: ['sectorWarn', 'sectorStepWarn', 'slagFlight'],
+  }, // proposta 8/12 — the owner's play decides
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [{ strategy: 'linear' }, { strategy: 'linear' }],
 };

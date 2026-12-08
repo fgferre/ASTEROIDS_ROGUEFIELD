@@ -10,6 +10,50 @@
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
 import { emitInvulnerabilityState } from './invulnerability.js';
 
+// How a boss's stages press, one rule for every boss (Felipe, 8/12/2026, the
+// bosses page: "Claramente mais forte, o dobro"): the last stage presses
+// LAST_STAGE_PRESSURE times as hard as the first, the stages between in even
+// steps. A boss's `cycle` table holds its first stage whole; each later
+// entry lists only what that stage adds (another charge, another attack),
+// never a timing field. Its `timing` names which first-stage fields are
+// `pace` (rests and cooldowns: divided by the pressure) and which are `warn`
+// (warnings: divided by its square root, never under WARNING_FLOOR s); the
+// length of an attack or of an opening is neither and stays as written.
+// Numbers: proposta 8/12 — the owner's play decides.
+export const LAST_STAGE_PRESSURE = 2;
+export const WARNING_FLOOR = 0.45;
+
+export function stagePressure(boss) {
+  const last = Math.max(1, (boss.phaseCount || 1) - 1);
+  const stage = Math.min(Math.max(0, boss.currentPhase || 0), last);
+  return 1 + ((LAST_STAGE_PRESSURE - 1) * stage) / last;
+}
+
+// The stage's cycle: the first stage, what the stages up to this one added,
+// the timing scaled. Kept on the boss until its stage changes.
+export function stageCycle(boss, kind) {
+  const stage = Math.min(
+    Math.max(0, boss.currentPhase || 0),
+    kind.cycle.length - 1
+  );
+  if (boss._stageCycle && boss._stageCycleStage === stage) {
+    return boss._stageCycle;
+  }
+  const cycle = Object.assign({}, ...kind.cycle.slice(0, stage + 1));
+  const pressure = stagePressure(boss);
+  for (const key of kind.timing.pace) cycle[key] /= pressure;
+  for (const key of kind.timing.warn) {
+    const warn = cycle[key];
+    cycle[key] = Math.min(
+      warn,
+      Math.max(WARNING_FLOOR, warn / Math.sqrt(pressure))
+    );
+  }
+  boss._stageCycle = cycle;
+  boss._stageCycleStage = stage;
+  return cycle;
+}
+
 export function syncPhaseThresholds(boss, force = false) {
   const maxHealth = Number.isFinite(boss.maxHealth) ? boss.maxHealth : null;
   if (!Number.isFinite(maxHealth)) {

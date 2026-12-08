@@ -6,7 +6,8 @@
 // those paths while the whole crown turns slowly, so they sweep), REST (the
 // mirrors spread out and go dark: the damage window), a drift toward
 // mid-field, again. Not resting, its core lets `coreDamageFactor` through.
-// Below `phaseThresholds`: four mirrors, a faster sweep, a shorter rest.
+// Below `phaseThresholds`: four mirrors, a faster sweep; the stage rule
+// (phases.js) shortens the drift and the warning, never the rest.
 // Behavior: src/modules/enemies/types/bosses/prism-crown.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, degrees.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -70,13 +71,16 @@ export default {
     maxSpeed: 60, // proposta 12/11: px/s
     arrive: 60, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The cycle per phase: the drift; mirrors; the warning; the burn and how
-  // fast the crown turns meanwhile (°/s, its direction alternates by
-  // volley); the rest.
+  // The first stage's cycle (the stage rule, phases.js): the drift; mirrors;
+  // the warning; the burn and how fast the crown turns meanwhile (°/s, its
+  // direction alternates by volley); the rest (mirrors dark, the damage
+  // window: as written at every stage). The second stage adds a mirror and
+  // sweeps faster.
   cycle: [
     { drift: 1.6, mirrors: 3, warn: 1.2, burn: 2.2, sweep: 18, rest: 3.4 },
-    { drift: 1.2, mirrors: 4, warn: 1.2, burn: 2.2, sweep: 26, rest: 2.8 },
-  ], // proposta 12/11
+    { mirrors: 4, sweep: 26 },
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: { pace: ['drift'], warn: ['warn'] }, // proposta 8/12 — the owner's play decides
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [{ strategy: 'linear' }, { strategy: 'linear' }],
 };

@@ -39,15 +39,31 @@ export default {
   orbitSpeedPerLostCore: 0.35, // rad/s added per broken core
   singDuration: 6,
   dimDamageFactor: 0.25,
-  spreadProjectileCount: 5,
   spreadArc: 0.6,
-  spreadCooldown: 2.2,
   spreadVariance: 0.3,
-  spreadWindup: 0.45,
-  chorusInterval: 10,
-  chorusWindup: 1.1,
-  chorusShots: 3,
   chorusSpread: 0.07,
+  // Its stages (boss/phases.js stageCycle): the first whole, each later one
+  // only what it adds. The chorus fires `chorusShots` per living core and a
+  // core breaks at each stage, so each stage raises the shots to keep the
+  // chorus at 9 or more (3×3, 2×5, 1×9). `singDuration`, how long a core is
+  // the one to hit, is neither pace nor warning and stays as written.
+  // Numbers: proposta 8/12 — the owner's play decides.
+  cycle: [
+    {
+      spreadCooldown: 2.2,
+      spreadWindup: 0.45,
+      spreadProjectileCount: 5,
+      chorusInterval: 10,
+      chorusWindup: 1.1,
+      chorusShots: 3,
+    },
+    { chorusShots: 5 },
+    { chorusShots: 9 },
+  ],
+  timing: {
+    pace: ['spreadCooldown', 'chorusInterval'],
+    warn: ['spreadWindup', 'chorusWindup'],
+  },
   chorusProjectileSpeed: 300,
   movementPhases: [
     {

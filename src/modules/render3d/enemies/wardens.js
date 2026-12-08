@@ -1043,7 +1043,7 @@ export function createWardenViews(kit) {
       let opacity;
       if (state === 'windup') {
         const p = clamp01(
-          1 - (boss.pullStateTimer || 0) / WARDEN_KINDS.null.pullWindup
+          1 - (boss.pullStateTimer || 0) / boss.cycle().pullWindup
         );
         r = 260 - 170 * p + k * 30;
         opacity = 0.2 + 0.6 * p;

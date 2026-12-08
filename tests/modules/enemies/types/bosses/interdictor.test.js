@@ -130,7 +130,7 @@ describe('Sentinel Interdictor', () => {
     });
     runUntil(boss, () => boss.grid);
     const grid = boss.grid;
-    run(boss, INTERDICTOR.grid.deploy / 2, target(grid));
+    run(boss, INTERDICTOR.cycle[0].deploy / 2, target(grid));
     expect(boss.emitters.every((e) => !e.docked && e.lift > 0.5)).toBe(true);
     runUntil(boss, () => grid.phase === 'solid', target(grid));
     boss.emitters.forEach((e, i) => {
@@ -197,7 +197,7 @@ describe('Sentinel Interdictor', () => {
     const grid = boss.grid;
     const closed = (grid.open + 2) % 4;
     const fence = target(sideMiddle(grid, closed));
-    run(boss, INTERDICTOR.grid.deploy, fence);
+    run(boss, INTERDICTOR.cycle[0].deploy, fence);
     expect(hits(system, 'boss-barrier')).toBe(0);
 
     runUntil(boss, () => grid.phase === 'solid', target(grid));
@@ -376,11 +376,15 @@ describe('Sentinel Interdictor', () => {
     late.evaluatePhaseTransition();
     expect(late.currentPhase).toBe(1);
     expect(late.cycle()).toMatchObject({
+      drift: 0.8,
       size: INTERDICTOR.cycle[0].size - 40,
+      closeTime: 2.4,
+      door: 100,
       beams: 3,
-      aim: 0.8,
-      rest: 2.4,
+      gap: 0.25,
+      rest: 3,
     });
+    expect(late.cycle().aim).toBeCloseTo(1 / Math.SQRT2);
     expect(count(late)).toBe(3);
   });
 

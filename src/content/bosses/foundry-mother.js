@@ -10,8 +10,9 @@
 // `sweepTime`, the direction alternating each cycle; they hurt only the
 // ship), VENT (the arms hang, the shell is open: full damage), a drift toward
 // mid-field, again. Shut, its shell lets `shellDamageFactor` through. Below
-// `phaseThresholds`: faster builds, a wider sweep, one more escort, a
-// shorter vent. Behavior: src/modules/enemies/types/bosses/foundry-mother.js;
+// `phaseThresholds`: a wider sweep and one more escort, and the stage rule
+// (boss/phases.js) presses its timing. Behavior:
+// src/modules/enemies/types/bosses/foundry-mother.js;
 // listed by src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px,
 // degrees. Numbers: proposta 12/11 — the owner's play decides.
 export default {
@@ -79,10 +80,6 @@ export default {
     lead: 80,
     maxReach: 420,
     width: 70, // proposta 12/11: degrees, each segment
-    // proposta 12/11: s shown before they swing; was 1.0, and the arm's
-    // leading edge reaches a ship mid-swing a quarter second later: a pilot
-    // building-side always flew clear of it.
-    warn: 0.7,
     reachSpeed: 3, // proposta 12/11: armReach (0..1) per s
     // proposta 12/11: was 0.15; a caught ship lost 7-21 a fight, nothing a
     // health pickup did not undo before the next sweep. proposta 13/11: was
@@ -97,8 +94,10 @@ export default {
     maxSpeed: 60, // proposta 12/11: px/s
     arrive: 60, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The cycle per phase: the drift; how long a bay builds; its escorts alive
-  // at most; the arms' swing (degrees) and its time; the vent.
+  // The cycle: its first stage whole, then what the second adds (the stage
+  // rule, boss/phases.js): the drift; how long a bay builds; its escorts
+  // alive at most; the arms' swing (degrees) and its time; the vent; the
+  // arms shown before they swing.
   cycle: [
     {
       drift: 1.6,
@@ -107,16 +106,17 @@ export default {
       sweepArc: 120,
       sweepTime: 1.6,
       vent: 2.5,
+      // proposta 12/11: s shown before they swing; was 1.0, and the arm's
+      // leading edge reaches a ship mid-swing a quarter second later: a
+      // pilot building-side always flew clear of it.
+      armWarn: 0.7,
     },
-    {
-      drift: 1.2,
-      build: 2.2,
-      escortCap: 5,
-      sweepArc: 180,
-      sweepTime: 2,
-      vent: 2,
-    },
-  ], // proposta 12/11
+    { escortCap: 5, sweepArc: 180 },
+  ], // proposta 12/11; the second stage's adds, proposta 8/12
+  // proposta 8/12 — the owner's play decides: the drift is pace, the arms'
+  // warning warns; the swing, the vent, the bays' opening and the build
+  // (open, it takes full damage) stay as written.
+  timing: { pace: ['drift'], warn: ['armWarn'] },
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [{ strategy: 'linear' }, { strategy: 'linear' }],
 };

@@ -1,6 +1,7 @@
 import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -59,7 +60,7 @@ export class SentinelKilnEngine extends BossEnemy {
   }
 
   cycle() {
-    return KILN.cycle[Math.min(this.currentPhase, KILN.cycle.length - 1)];
+    return stageCycle(this, KILN);
   }
 
   get venting() {

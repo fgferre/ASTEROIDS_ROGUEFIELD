@@ -145,12 +145,13 @@ describe('Sentinel Kiln Engine', () => {
     expect(hit()).toBeCloseTo(100 * KILN.shellDamageFactor);
   });
 
-  it('below half health burns three times, lobs one more shot and vents shorter', () => {
+  it('below half health burns three times, lobs one more shot, vents as long', () => {
     const { boss } = createKiln();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
     expect(boss.currentPhase).toBe(1);
-    expect(boss.cycle().vent).toBeLessThan(KILN.cycle[0].vent);
+    expect(boss.cycle().vent).toBe(KILN.cycle[0].vent);
+    expect(boss.cycle().drift).toBeLessThan(KILN.cycle[0].drift);
 
     let burns = 0;
     let phase = null;

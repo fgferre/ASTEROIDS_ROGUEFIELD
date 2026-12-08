@@ -47,6 +47,37 @@ export default {
     // which is `look` of the way from its spot to the Warden.
     shot: { tilt: [62, 66], turn: [-28, -8], distance: [760, 620], look: 0.4 },
   },
+  // Its stages (boss/phases.js stageCycle): the first whole, each later one
+  // only what it adds. The fan from the start; the volley and the minions
+  // join at the second; the charge at the third, and while a charge is under
+  // way the fan and the volley wait. Timers and counts here; how fast and how
+  // wide the shots fly is `config` below. Numbers: proposta 8/12 — the
+  // owner's play decides.
+  cycle: [
+    {
+      fan: true,
+      spreadCooldown: 2.4,
+      spreadWindup: 0.35,
+      spreadProjectileCount: 7,
+      volleyCooldown: 1.35,
+      volleyBurstSize: 5,
+      spawnCooldown: 6.5,
+      chargeCooldown: 6.2,
+      chargeWindup: 0.6,
+      chargeProjectileCount: 10,
+    },
+    { volley: true, minions: true },
+    { charge: true },
+  ],
+  timing: {
+    pace: [
+      'spreadCooldown',
+      'volleyCooldown',
+      'spawnCooldown',
+      'chargeCooldown',
+    ],
+    warn: ['spreadWindup', 'chargeWindup'],
+  },
   config: {
     key: 'boss',
     displayName: 'Warden Prime',
@@ -58,26 +89,19 @@ export default {
     acceleration: 120,
     contactDamage: 45,
     projectileDamage: 35,
-    spreadProjectileCount: 7,
     spreadProjectileSpeed: 260,
-    spreadCooldown: 2.4,
     spreadVariance: 0.45,
     spreadArc: 0.85,
     spreadAngleVariance: 0.12,
-    volleyBurstSize: 5,
     volleyShotDelay: 0.16,
-    volleyCooldown: 1.35,
     volleyVariance: 0.2,
     volleyProjectileSpeed: 320,
     volleySpread: 0.12,
     minionTypes: ['drone', 'hunter'],
-    spawnCooldown: 6.5,
     spawnVariance: 1.1,
-    chargeCooldown: 6.2,
     chargeDuration: 1.1,
     chargeRecovery: 1.4,
     chargeSpeedMultiplier: 3.1,
-    chargeProjectileCount: 10,
     chargeProjectileSpeed: 420,
     chargeProjectileVariance: 0.08,
     chargeAimVariance: 0.18,

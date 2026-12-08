@@ -54,7 +54,8 @@ describe('Warden Null', () => {
         ([name]) => name === 'boss-attack-started'
       );
     let sawWindup = false;
-    for (let t = 0; t < NULL.firstPullDelay + NULL.pullWindup; t += STEP) {
+    const windup = boss.cycle().pullWindup;
+    for (let t = 0; t < NULL.firstPullDelay + windup; t += STEP) {
       boss.handlePhaseAssault(STEP, null);
       if (boss.pullState === 'windup') {
         sawWindup = true;
@@ -85,32 +86,48 @@ describe('Warden Null', () => {
     expect(boss.telegraph).toMatchObject({ type: 'charge', tone: 'dark' });
   });
 
-  it('phase 3 sheds the plates and charges every finaleChargeCadence seconds', () => {
-    const { boss, eventBus } = createNull();
+  it('phase 3 sheds the plates, keeps pulling and charges behind a bigger ring', () => {
+    const { boss, eventBus, xpOrbs } = createNull();
     boss.takeDamage(boss.maxHealth * 0.7);
     expect(boss.currentPhase).toBe(2);
     expect(boss.shellShed).toBe(true);
 
     const target = { position: { x: 700, y: 300 } };
     const starts = [];
+    const rings = [];
     let time = 0;
     for (let i = 0; i < 15 * 60; i += 1) {
       eventBus.emit.mockClear();
       boss.handlePhaseFinale(STEP, target);
       time += STEP;
-      const announced = eventBus.emit.mock.calls.some(
+      const calls = eventBus.emit.mock.calls;
+      if (
+        calls.some(
+          ([name, p]) =>
+            name === 'boss-telegraph' && p.telegraph.type === 'charge'
+        )
+      ) {
+        starts.push(time);
+      }
+      const ring = calls.filter(
         ([name, p]) =>
-          name === 'boss-telegraph' && p.telegraph.type === 'charge'
-      );
-      if (announced) starts.push(time);
+          name === 'enemy-fired' && p.projectile.pattern === 'charge-burst'
+      ).length;
+      if (ring) rings.push(ring);
     }
 
-    expect(starts.length).toBeGreaterThanOrEqual(3);
+    const { chargeCooldown, chargeWindup } = boss.cycle();
+    const loop =
+      chargeCooldown + chargeWindup + boss.chargeDuration + boss.chargeRecovery;
+    expect(starts.length).toBeGreaterThanOrEqual(2);
     for (let i = 1; i < starts.length; i += 1) {
-      expect(starts[i] - starts[i - 1]).toBeCloseTo(
-        NULL.finaleChargeCadence,
-        1
-      );
+      expect(starts[i] - starts[i - 1]).toBeCloseTo(loop, 1);
     }
+    expect(rings.length).toBeGreaterThanOrEqual(2);
+    for (const ring of rings) {
+      expect(ring).toBe(NULL.cycle[2].chargeProjectileCount);
+      expect(ring).toBeGreaterThan(NULL.cycle[0].chargeProjectileCount);
+    }
+    expect(xpOrbs.startGlobalPull.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -84,13 +84,13 @@ describe('Warden Choir', () => {
     expect(boss.telegraph).toMatchObject({ type: 'chorus' });
     expect(boss.telegraph.lines).toHaveLength(3);
     eventBus.emit.mockClear();
-    run(boss, CHOIR.chorusWindup + STEP, target);
+    run(boss, CHOIR.cycle[0].chorusWindup + STEP, target);
 
     const shots = eventBus.emit.mock.calls.filter(
       ([name, payload]) =>
         name === 'enemy-fired' && payload.projectile.pattern === 'chorus'
     );
-    expect(shots).toHaveLength(3 * CHOIR.chorusShots);
+    expect(shots).toHaveLength(3 * CHOIR.cycle[0].chorusShots);
     const origins = new Set(
       shots.map(
         ([, p]) => `${Math.round(p.position.x)},${Math.round(p.position.y)}`
@@ -98,5 +98,30 @@ describe('Warden Choir', () => {
     );
     expect(origins.size).toBe(3);
     expect(boss.telegraph).toBeNull();
+  });
+
+  it('fires a chorus of nine shots or more at every stage, one core fewer each', () => {
+    const { boss, eventBus } = createChoir();
+    const target = { position: { x: 400, y: 560 } };
+    const chorus = () => {
+      boss.spreadTimer = 1e9; // fan out of the way
+      boss.chorusTimer = 0;
+      eventBus.emit.mockClear();
+      run(boss, CHOIR.cycle[0].chorusWindup + 2 * STEP, target);
+      return eventBus.emit.mock.calls.filter(
+        ([name, payload]) =>
+          name === 'enemy-fired' && payload.projectile.pattern === 'chorus'
+      ).length;
+    };
+
+    const shots = [chorus()];
+    for (const share of [0.4, 0.3]) {
+      boss.invulnerable = false;
+      boss.takeDamage(boss.maxHealth * share);
+      shots.push(chorus());
+    }
+
+    expect(boss.currentPhase).toBe(2);
+    expect(shots).toEqual([9, 10, 9]);
   });
 });

@@ -1,6 +1,7 @@
 import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { BossEnemy } from '../BossEnemy.js';
 
 const CROWN = BOSS_KINDS['prism-crown'];
@@ -97,7 +98,7 @@ export class SentinelPrismCrown extends BossEnemy {
   }
 
   cycle() {
-    return CROWN.cycle[Math.min(this.currentPhase, CROWN.cycle.length - 1)];
+    return stageCycle(this, CROWN);
   }
 
   get resting() {

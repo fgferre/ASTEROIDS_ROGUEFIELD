@@ -1,5 +1,6 @@
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -24,8 +25,8 @@ const wrapAngle = (angle) => {
 //              assembly scraps the units (no spawn), and it reels:
 //   stagger  — `stagger` s, still and shut; its next vent is `scrapVent` s
 //              longer;
-//   sweep    — two opposite arms show their ring segments for `arms.warn` s,
-//              placed so the ship sits mid-swing and reaching `arms.lead` px
+//   sweep    — two opposite arms show their ring segments for
+//              `cycle.armWarn` s, placed so the ship sits mid-swing and reaching `arms.lead` px
 //              past the ship's distance (within `arms.outer`..`maxReach`),
 //              then swing `cycle.sweepArc`
 //              degrees in `cycle.sweepTime` s (direction alternating each
@@ -91,8 +92,9 @@ export class SentinelFoundryMother extends BossEnemy {
     this.burnTimer = 0;
   }
 
+  // This stage's cycle (boss/phases.js: the stage rule).
   cycle() {
-    return MOTHER.cycle[Math.min(this.currentPhase, MOTHER.cycle.length - 1)];
+    return stageCycle(this, MOTHER);
   }
 
   get exposed() {
@@ -272,7 +274,8 @@ export class SentinelFoundryMother extends BossEnemy {
   // SWEEP: arm 0 starts half a swing behind the ship's bearing, so the ship
   // sits mid-swing; the direction alternates each cycle.
   beginSweep(cycle, position) {
-    const { warn, outer, lead, maxReach } = MOTHER.arms;
+    const { outer, lead, maxReach } = MOTHER.arms;
+    const warn = cycle.armWarn;
     const turn = this.sweeps % 2 === 0 ? 1 : -1;
     const bearing = position
       ? Math.atan2(position.y - this.y, position.x - this.x)

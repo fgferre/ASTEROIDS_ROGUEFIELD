@@ -59,7 +59,7 @@ const splitBoss = () => {
   boss.currentPhase = 2;
   boss.beginSplit();
   boss.splitAngle = 0;
-  run(boss, SOV.split.windup + STEP, target({ x: 400, y: 450 }));
+  run(boss, boss.cycle().splitWindup + STEP, target({ x: 400, y: 450 }));
   boss.splitAngle = 0;
   return made;
 };
@@ -190,6 +190,13 @@ describe('Sovereign', () => {
     expect(boss.split).toMatchObject({ type: 'split', phase: 'warn' });
     expect(boss.barrier).toMatchObject({ type: 'barrier', ray: true });
     expect(boss.telegraph).toBeNull();
+    // the stage rule gives its last stage the split's timing it had by hand
+    const last = boss.cycle();
+    expect(last.splitWindup).toBeCloseTo(1.5);
+    expect(last.flipWindup).toBeCloseTo(1.4);
+    expect(last.volleyEvery).toBeCloseTo(2.3);
+    expect(last.flipVolley).toBeCloseTo(0.8);
+    expect(last.escortCap).toBe(3);
   });
 
   it('fires lanes in its second phase while the wall holds', () => {
@@ -259,7 +266,7 @@ describe('Sovereign', () => {
     expect(boss.shielded(hit.hitPosition)).toBe(false);
 
     const held = boss.splitAngle;
-    run(boss, SOV.split.flipWindup, target(below));
+    run(boss, boss.cycle().flipWindup, target(below));
     expect(boss.sovState).toBe('split');
     expect(Math.cos(boss.splitAngle - held)).toBeLessThan(-0.9);
     expect(boss.barrier.phase).toBe('solid');

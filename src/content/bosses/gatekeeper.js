@@ -6,7 +6,8 @@
 // LANE (a strip toward the ship, then the dash along it), RECOVER (plate
 // lowered, back turned: the damage window), a drift, again. The plate soaks
 // hits on its front arc unless it is recovering. Below `phaseThresholds`:
-// two charges in a row and a shorter barrier warning.
+// two charges in a row; the stage rule (phases.js) shortens the drift and
+// the warnings.
 // Behavior: src/modules/enemies/types/bosses/gatekeeper.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -66,8 +67,10 @@ export default {
     speed: 560, // proposta 12/11: px/s
     distance: 560, // proposta 12/11: px, unless the field edge comes first
   },
-  // The cycle per phase: the drift (reposition), the barrier's warning and
-  // hold, each strip's warning, charges in a row, the recovery.
+  // The first stage's cycle (the stage rule, phases.js): the drift
+  // (reposition), the barrier's warning and hold, each strip's warning,
+  // charges in a row, the recovery (plate lowered, the damage window: as
+  // written at every stage). The second stage charges twice.
   cycle: [
     {
       drift: 2.2,
@@ -77,15 +80,12 @@ export default {
       charges: 1,
       recover: 2.5,
     },
-    {
-      drift: 1.5,
-      barrierWindup: 0.8,
-      barrier: 4.5,
-      laneWindup: 0.7,
-      charges: 2,
-      recover: 2.5,
-    },
-  ], // proposta 12/11
+    { charges: 2 },
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: {
+    pace: ['drift'],
+    warn: ['barrierWindup', 'laneWindup'],
+  }, // proposta 8/12 — the owner's play decides
   movementPhases: [
     {
       strategy: 'seeking',

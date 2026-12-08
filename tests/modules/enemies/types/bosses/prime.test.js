@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import WardenPrime from '../../../../../src/modules/enemies/types/bosses/prime.js';
+
+const PRIME = WARDEN_KINDS.prime;
+const STEP = 1 / 60;
+const target = { position: { x: 700, y: 300 } };
+
+const createPrime = () => {
+  const eventBus = { on: vi.fn(), off: vi.fn(), emit: vi.fn() };
+  const boss = new WardenPrime({ dependencies: { eventBus }, time: 0 });
+  boss.initialize({ id: 'prime-test', x: 400, y: 300, wave: 5 });
+  const spawnMinion = vi
+    .spyOn(boss, 'spawnMinion')
+    .mockImplementation(() => {});
+  return { boss, eventBus, spawnMinion };
+};
+
+const nextStage = (boss, share) => {
+  boss.invulnerable = false;
+  boss.takeDamage(boss.maxHealth * share);
+};
+
+const patterns = (eventBus) =>
+  new Set(
+    eventBus.emit.mock.calls
+      .filter(([name]) => name === 'enemy-fired')
+      .map(([, p]) => p.projectile.pattern)
+  );
+
+describe('Warden Prime', () => {
+  it('keeps every attack of the stage before and adds the next', () => {
+    const { boss, eventBus, spawnMinion } = createPrime();
+    const play = () => {
+      eventBus.emit.mockClear();
+      spawnMinion.mockClear();
+      for (let t = 0; t < 14; t += STEP) boss.updateAttacks(STEP, target);
+      return [
+        [...patterns(eventBus)].sort(),
+        spawnMinion.mock.calls.length > 0,
+      ];
+    };
+
+    const stages = [play()];
+    nextStage(boss, 0.4);
+    stages.push(play());
+    nextStage(boss, 0.3);
+    stages.push(play());
+
+    expect(boss.currentPhase).toBe(2);
+    expect(stages).toEqual([
+      [['spread'], false],
+      [['spread', 'volley'], true],
+      [['charge-burst', 'spread', 'volley'], true],
+    ]);
+  });
+
+  it("starts a stage at that stage's pace", () => {
+    const { boss } = createPrime();
+    nextStage(boss, 0.7);
+
+    const first = PRIME.cycle[0];
+    expect(boss.chargeCooldown).toBeCloseTo(first.chargeCooldown / 2);
+    expect(boss.chargeTimer).toBeCloseTo(first.chargeCooldown / 2);
+    expect(boss.spreadCooldown).toBeCloseTo(first.spreadCooldown / 2);
+    expect(boss.chargeWindup).toBe(boss.cycle().chargeWindup);
+    expect(boss.chargeWindup).toBeLessThan(first.chargeWindup);
+  });
+
+  it('one telegraph at a time: a charge waits for the fan, the fan for the charge', () => {
+    const { boss, eventBus } = createPrime();
+    nextStage(boss, 0.7);
+    boss.volleyTimer = 1e9;
+
+    // The fan is being announced: the charge due now waits for it.
+    boss.spreadTimer = 0;
+    boss.updateAttacks(STEP, target);
+    expect(boss.telegraph).toMatchObject({ type: 'fan' });
+    boss.chargeTimer = 0;
+    boss.updateAttacks(STEP, target);
+    expect(boss.chargeState).toBe('idle');
+    for (let t = 0; t < boss.spreadWindup + 2 * STEP; t += STEP) {
+      boss.updateAttacks(STEP, target);
+    }
+    expect(boss.chargeState).toBe('windup');
+    expect(boss.telegraph).toMatchObject({ type: 'charge' });
+
+    // The charge is under way: the fan and the volley due now wait for it.
+    boss.spreadTimer = 0;
+    boss.volleyTimer = 0;
+    const during = new Set();
+    while (boss.chargeState !== 'idle') {
+      eventBus.emit.mockClear();
+      boss.updateAttacks(STEP, target);
+      if (boss.chargeState !== 'idle') {
+        for (const pattern of patterns(eventBus)) during.add(pattern);
+      }
+    }
+    expect(during).toEqual(new Set(['charge-burst']));
+    expect(boss.telegraph).toMatchObject({ type: 'fan' });
+  });
+});

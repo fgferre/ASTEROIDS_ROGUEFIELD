@@ -1,6 +1,7 @@
 import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
 import { BossEnemy } from '../BossEnemy.js';
 import { distanceToSegment, segmentToEdge } from './prism-crown.js';
@@ -65,7 +66,7 @@ export function cageFences(x, y, size, open, door) {
 //   drift — it steers toward mid-field, the cage down, its emitters docked;
 //   grid  — it stops and throws its four emitters out to the corners of a
 //           square of `cycle.size` px round where the ship will be in
-//           `grid.lead` s (kept inside the field): they fly `grid.deploy` s, anchor, and project thin lines
+//           `grid.lead` s (kept inside the field): they fly `cycle.deploy` s, anchor, and project thin lines
 //           for `grid.project` s (the warning); then the cage is solid:
 //           three fences and, in the side that faces the boss, two stubs
 //           round a doorway `cycle.door` px wide. Solid, it closes in round
@@ -76,7 +77,7 @@ export function cageFences(x, y, size, open, door) {
 //           A solid fence touched hurts once (then none for `grid.grace` s)
 //           and pushes the ship back; squeezed between two, it is spat out
 //           of the doorway (rocks, enemies and bullets ignore the fences). From the warning on it fires `cycle.beams` locked
-//           beams one after another, `lock.gap` s apart: each aims at the
+//           beams one after another, `cycle.gap` s apart: each aims at the
 //           ship for `cycle.aim` s, freezes for `lock.freeze` s, then burns
 //           along the frozen line to the field's edge for `lock.burn` s (a
 //           tick every `burnTick` s while the ship's centre is within
@@ -152,10 +153,9 @@ export class SentinelInterdictor extends BossEnemy {
     this.emitters = [];
   }
 
+  // This stage's cycle (boss/phases.js: the stage rule).
   cycle() {
-    return INTERDICTOR.cycle[
-      Math.min(this.currentPhase, INTERDICTOR.cycle.length - 1)
-    ];
+    return stageCycle(this, INTERDICTOR);
   }
 
   get resting() {
@@ -270,7 +270,8 @@ export class SentinelInterdictor extends BossEnemy {
         this.openSide = i;
       }
     });
-    const { deploy, project } = INTERDICTOR.grid;
+    const { deploy } = spec;
+    const { project } = INTERDICTOR.grid;
     this.gridState = 'grid';
     this.recall = null;
     this.grid = {
@@ -551,7 +552,7 @@ export class SentinelInterdictor extends BossEnemy {
     } else if (l.phase === 'burn' && l.timer <= 0) {
       this.lock = null;
       this.locksLeft -= 1;
-      this.lockGap = INTERDICTOR.lock.gap;
+      this.lockGap = this.cycle().gap;
     }
   }
 

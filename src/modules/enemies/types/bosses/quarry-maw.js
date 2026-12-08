@@ -1,5 +1,6 @@
 import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { stageCycle } from '../../boss/phases.js';
 import { pullRocks } from '../../boss/rockPull.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -63,7 +64,7 @@ export class SentinelQuarryMaw extends BossEnemy {
   }
 
   cycle() {
-    return MAW.cycle[Math.min(this.currentPhase, MAW.cycle.length - 1)];
+    return stageCycle(this, MAW);
   }
 
   get jawsOpen() {

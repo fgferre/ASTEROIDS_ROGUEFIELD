@@ -4,7 +4,8 @@
 // the jaws open and pull: rocks in the cone are swallowed, the ship is drawn
 // gently in, the open core takes full damage), EJECT (the jaws shut, it turns
 // to the ship and spits what it ate as a fan of small rocks), a drift, again.
-// Below `phaseThresholds` one phase change: a faster cycle, a wider fan.
+// Below `phaseThresholds` one phase change: the stage rule speeds the cycle
+// (phases.js), and it spits twice, wider, with a heavy rock.
 // Behavior: src/modules/enemies/types/bosses/quarry-maw.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -56,14 +57,14 @@ export default {
   mouthReach: 34, // proposta 12/11: px round the open mouth that hurt
   mouthDamageFactor: 0.6, // proposta 12/11: of contactDamage
   eject: { max: 8, size: 'small', heavySize: 'medium' }, // proposta 12/11
-  // The cycle per phase: drift (recovery), the intake's warning and pull,
-  // the eject's warning; the fan's arc, its fewest rocks and their speed.
-  // `shipPull` (px/s²; the ship thrusts 280) draws the ship in. `salvos`
-  // fans leave one after another, `salvoGap` s apart, each aimed through the
-  // gaps of the one before; `heavy` rocks at a fan's centre are bigger ones
-  // that break into more. The second phase (owner, 12/11: "não inova, não
-  // fica mais difícil… 3 asteroides que são muito fáceis de destruir") spits
-  // twice, faster, with a heavy rock, and pulls harder.
+  // The first stage's cycle (the stage rule, phases.js): drift (recovery),
+  // the intake's warning and pull, the eject's warning; the fan's arc, its
+  // fewest rocks and their speed. `shipPull` (px/s²; the ship thrusts 280)
+  // draws the ship in. `salvos` fans leave one after another, `salvoGap` s
+  // apart (the next fan's lines show meanwhile), each aimed through the gaps
+  // of the one before; `heavy` rocks at a fan's centre are bigger ones that
+  // break into more. The intake is the open mouth, the damage window: as
+  // written at every stage.
   cycle: [
     {
       drift: 2.4,
@@ -75,23 +76,25 @@ export default {
       ejectSpeed: 170,
       shipPull: 90,
       salvos: 1,
-      salvoGap: 0,
+      salvoGap: 0.55,
       heavy: 0,
     },
+    // The second stage (owner, 12/11: "não inova, não fica mais difícil… 3
+    // asteroides que são muito fáceis de destruir") spits twice, more rocks,
+    // wider and faster, with a heavy one, and pulls harder.
     {
-      drift: 1.4,
-      intakeWindup: 1.0,
-      intake: 2.6,
-      ejectWindup: 0.7,
-      fanArc: 1.5,
+      salvos: 2,
+      heavy: 1,
       ejectMin: 5,
+      fanArc: 1.5,
       ejectSpeed: 230,
       shipPull: 150,
-      salvos: 2,
-      salvoGap: 0.55,
-      heavy: 1,
     },
-  ], // proposta 12/11
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: {
+    pace: ['drift'],
+    warn: ['intakeWindup', 'ejectWindup'],
+  }, // proposta 8/12 — the owner's play decides
   movementPhases: [
     {
       strategy: 'seeking',

@@ -130,6 +130,7 @@ describe('Sentinel Quarry Maw', () => {
 
     expect(boss.currentPhase).toBe(1);
     expect(boss.cycle().drift).toBeLessThan(MAW.cycle[0].drift);
+    expect(boss.cycle().intake).toBe(MAW.cycle[0].intake);
     expect(boss.cycle().fanArc).toBeGreaterThan(MAW.cycle[0].fanArc);
     boss.invulnerable = false;
     boss.takeDamage(boss.maxHealth * 0.3);
@@ -138,8 +139,8 @@ describe('Sentinel Quarry Maw', () => {
 
   it('spits twice in its second phase: more rocks, faster, a heavy one, the second fan through the gaps', () => {
     const { boss, system } = createMaw();
-    const second = MAW.cycle[1];
     boss.currentPhase = 1;
+    const second = boss.cycle();
     boss.beginEject(second);
     system.acquireEnemyViaFactory.mockClear();
     const rocks = () =>

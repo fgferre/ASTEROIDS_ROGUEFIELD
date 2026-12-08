@@ -183,12 +183,13 @@ describe('Sentinel Prism Crown', () => {
     expect(hit()).toBeCloseTo(100 * CROWN.coreDamageFactor);
   });
 
-  it('below half health turns four mirrors faster and rests shorter', () => {
+  it('below half health turns four mirrors faster and rests as long', () => {
     const { boss } = createCrown();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
     expect(boss.currentPhase).toBe(1);
-    expect(boss.cycle().rest).toBeLessThan(CROWN.cycle[0].rest);
+    expect(boss.cycle().rest).toBe(CROWN.cycle[0].rest);
+    expect(boss.cycle().drift).toBeLessThan(CROWN.cycle[0].drift);
     expect(boss.cycle().sweep).toBeGreaterThan(CROWN.cycle[0].sweep);
 
     for (let t = 0; t < 20 && !boss.beams; t += STEP) {

@@ -2,6 +2,7 @@ import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { angleBetween } from '../../base/frontalShield.js';
 import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
+import { stageCycle } from '../../boss/phases.js';
 import { BossEnemy } from '../BossEnemy.js';
 
 const GATE = BOSS_KINDS.gatekeeper;
@@ -83,7 +84,7 @@ export class SentinelGatekeeper extends BossEnemy {
   }
 
   cycle() {
-    return GATE.cycle[Math.min(this.currentPhase, GATE.cycle.length - 1)];
+    return stageCycle(this, GATE);
   }
 
   get recovering() {
