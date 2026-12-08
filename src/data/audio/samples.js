@@ -113,6 +113,10 @@ export const SAMPLE_CUES = deepFreeze({
   // A Warden's signature attack, by its kind (eventCues `boss-attack-started`,
   // and Prime's charge and the Choir's chorus from their shots; auditions
   // 13/11 and 14/11). Gains, cap 1 and gaps in the manifest: propostas.
+  // Its other moves by the move's name (`boss-attack-started` with a `move`,
+  // and the boss shot and telegraph rows): provisional picks of 8/12, the
+  // owner chooses by ear (.planning/som-chefes/provisorio.md). A burst of
+  // shots plays once: warden-volley's gap outlasts the burst.
   playBossAttack: {
     pick: {
       path: 'kind',
@@ -127,6 +131,15 @@ export const SAMPLE_CUES = deepFreeze({
         prime: 'prime-charge',
         choir: 'choir-chorus',
         null: 'null-pull',
+        volley: 'warden-volley',
+        windup: 'warden-telegraph',
+        align: 'warden-telegraph',
+        'cage-warn': 'warden-telegraph',
+        lock: 'interdictor-lock',
+        slag: 'kiln-engine-slag',
+        eject: 'quarry-maw-eject',
+        dash: 'gatekeeper-dash',
+        split: 'sovereign-protect',
       },
     },
     bus: 'ambient',

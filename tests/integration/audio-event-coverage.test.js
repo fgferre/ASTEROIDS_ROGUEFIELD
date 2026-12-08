@@ -465,7 +465,73 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     );
   });
 
-  it('Prime’s charge and the Choir’s chorus play their attack from their shots; nothing else does', () => {
+  it('a boss’s plain shots play its volley, the Null’s charge opens with Prime’s, a fan’s wedge stays silent', () => {
+    const shot = (bossKind, meta) => ({
+      enemyType: 'boss',
+      enemy: { type: 'boss', bossKind, x: 200, y: 300 },
+      position: { x: 200, y: 300 },
+      meta,
+    });
+    const kindOf = (event, payload) => {
+      const { audio, eventBus } = resolveRealAudioService();
+      const attack = vi.spyOn(audio.sfxBus, 'playBossAttack');
+      const drone = vi.spyOn(audio.sfxBus, 'playDroneFire');
+      eventBus.emit(event, payload);
+      expect(drone).not.toHaveBeenCalled();
+      const kinds = attack.mock.calls.map(([options]) => options.kind);
+      vi.restoreAllMocks();
+      audio.destroy();
+      return kinds;
+    };
+    for (const meta of [
+      { pattern: 'spread' },
+      { pattern: 'volley' },
+      { pattern: 'lane' },
+      { pattern: 'charge-burst', stage: 'end' },
+    ]) {
+      expect(kindOf('enemy-fired', shot('prime', meta)), meta.pattern).toEqual([
+        'volley',
+      ]);
+    }
+    expect(
+      kindOf(
+        'enemy-fired',
+        shot('null', { pattern: 'charge-burst', stage: 'start' })
+      )
+    ).toEqual(['prime']);
+
+    const warn = (type, bossKind = 'prime') => ({
+      enemy: { type: 'boss', bossKind, x: 200, y: 300 },
+      telegraph: { type },
+    });
+    expect(kindOf('boss-telegraph', warn('charge'))).toEqual(['windup']);
+    expect(kindOf('boss-telegraph', warn('lane', 'gatekeeper'))).toEqual([
+      'windup',
+    ]);
+    expect(kindOf('boss-telegraph', warn('intake', 'sovereign'))).toEqual([
+      'windup',
+    ]);
+    expect(kindOf('boss-telegraph', warn('fan'))).toEqual([]);
+    expect(kindOf('boss-telegraph', warn('intake', 'quarry-maw'))).toEqual([]);
+  });
+
+  it('a boss-attack-started naming a move plays the move’s sample, not the boss’s signature', () => {
+    expectDelegates(
+      'boss-attack-started',
+      {
+        enemy: { type: 'boss', bossKind: 'interdictor', x: 760, y: 300 },
+        position: { x: 760, y: 300 },
+        move: 'lock',
+      },
+      'playBossAttack',
+      ([options]) => {
+        expect(options.kind).toBe('lock');
+        expect(options.pan).toBeGreaterThan(0);
+      }
+    );
+  });
+
+  it('Prime’s charge and the Choir’s chorus play their attack from their shots', () => {
     const shot = (bossKind, meta) => ({
       enemyType: 'boss',
       enemy: { type: 'boss', bossKind, x: 200, y: 300 },
@@ -487,21 +553,6 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
       'playBossAttack',
       ([options]) => expect(options.kind).toBe('choir')
     );
-
-    const { audio, eventBus } = resolveRealAudioService();
-    const attack = vi.spyOn(audio.sfxBus, 'playBossAttack');
-    eventBus.emit(
-      'enemy-fired',
-      shot('prime', { pattern: 'charge-burst', stage: 'end' })
-    );
-    eventBus.emit(
-      'enemy-fired',
-      shot('null', { pattern: 'charge-burst', stage: 'start' })
-    );
-    eventBus.emit('enemy-fired', shot('prime', { pattern: 'volley' }));
-    expect(attack).not.toHaveBeenCalled();
-    attack.mockRestore();
-    audio.destroy();
   });
 
   it('ram-charged → playRamCharge', () => {

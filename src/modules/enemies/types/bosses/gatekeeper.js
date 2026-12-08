@@ -299,6 +299,13 @@ export class SentinelGatekeeper extends BossEnemy {
     this.facing = this.lane.angle;
     this.telegraph.charging = true;
     this.telegraph.timer = 0;
+    // The dash: its sound (eventCues).
+    this.getEventBus()?.emit?.('boss-attack-started', {
+      enemy: this,
+      enemyId: this.id,
+      position: { x: this.x, y: this.y },
+      move: 'dash',
+    });
   }
 
   // Along the strip, on it: whatever pushed it this frame, it is put back on

@@ -331,7 +331,7 @@ describe('sample layer', () => {
       readFileSync(new URL(`${SFX}manifest.json`, import.meta.url), 'utf8')
     );
     const kinds = Object.entries(SAMPLE_CUES.playBossAttack.pick.samples);
-    expect(kinds).toHaveLength(10);
+    expect(kinds).toHaveLength(19);
 
     for (const [kind, id] of kinds) {
       const entry = manifest[id];
@@ -543,6 +543,25 @@ describe('sample layer', () => {
     });
     expect(sources).toHaveLength(2);
     expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 3.5]);
+  });
+
+  it("a Warden's burst of plain shots plays its volley once, though the game calls it once per shot", async () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL(`${SFX}manifest.json`, import.meta.url), 'utf8')
+    );
+    const entry = manifest['warden-volley'];
+    const { bus, context, sources } = makeBus();
+    await bus.samples.load(fetchFor({ 'warden-volley': entry }));
+    // Prime's volley: five shots 0.16 s apart (content/bosses/prime.js);
+    // then the Sovereign's lanes, three shots 0.12 s apart (sovereign.js),
+    // the next lanes 1.17 s after (its stage 2, the shortest cycle).
+    [0, 0.16, 0.32, 0.48, 0.64, 3, 3.12, 3.24, 4.17, 4.29, 4.41].forEach(
+      (time) => {
+        context.currentTime = time;
+        bus.playBossAttack({ kind: 'volley', pan: 0, distance: null });
+      }
+    );
+    expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 3, 4.17]);
   });
 
   it('the sfx folder stays within its size budget', () => {

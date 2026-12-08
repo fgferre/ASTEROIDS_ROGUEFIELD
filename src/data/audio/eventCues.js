@@ -106,13 +106,95 @@ export const AUDIO_EVENT_CUES = Object.freeze([
     cue: 'playEnemyTelegraph',
     at: 'source',
   },
+  // A Warden's warning before a big move: the charge's lane (Prime, Null),
+  // the Gatekeeper's strip, the Sovereign's cone. Not the fan's wedge.
+  {
+    on: 'boss-telegraph',
+    type: 'boss',
+    when: { 'telegraph.type': 'charge' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'windup' },
+  },
+  {
+    on: 'boss-telegraph',
+    type: 'boss',
+    when: { 'telegraph.type': 'lane' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'windup' },
+  },
+  {
+    on: 'boss-telegraph',
+    type: 'boss',
+    when: { 'telegraph.type': 'intake', 'enemy.bossKind': 'sovereign' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'windup' },
+  },
   // A Warden's signature attack (the Maw's intake, the Kiln's wedges
-  // igniting, ...): its kind's own sample, at the boss.
+  // igniting, ...): its kind's own sample, at the boss; any other move it
+  // names (the Interdictor's lock, the Kiln's slag, ...): the move's.
   {
     on: 'boss-attack-started',
     cue: 'playBossAttack',
+    unless: 'move',
     at: 'source',
     fields: { kind: 'enemy.bossKind' },
+  },
+  {
+    on: 'boss-attack-started',
+    cue: 'playBossAttack',
+    when: 'move',
+    at: 'source',
+    fields: { kind: 'move' },
+  },
+  // A Warden's plain shots (the fans, Prime's volley, the end of a charge's
+  // ring, the Sovereign's lanes): one sample per burst (its gap). The Null's
+  // charge opens with Prime's.
+  {
+    on: 'enemy-fired',
+    type: 'boss',
+    when: { 'meta.pattern': 'spread' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'volley' },
+  },
+  {
+    on: 'enemy-fired',
+    type: 'boss',
+    when: { 'meta.pattern': 'volley' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'volley' },
+  },
+  {
+    on: 'enemy-fired',
+    type: 'boss',
+    when: { 'meta.pattern': 'lane' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'volley' },
+  },
+  {
+    on: 'enemy-fired',
+    type: 'boss',
+    when: { 'meta.pattern': 'charge-burst', 'meta.stage': 'end' },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'volley' },
+  },
+  {
+    on: 'enemy-fired',
+    type: 'boss',
+    when: {
+      'enemy.bossKind': 'null',
+      'meta.pattern': 'charge-burst',
+      'meta.stage': 'start',
+    },
+    cue: 'playBossAttack',
+    at: 'source',
+    set: { kind: 'prime' },
   },
   // Prime's charge and the Choir's chorus go live with a ring or a volley of
   // shots (enemy-fired, one per shot): the attack's sample, once (its gap).

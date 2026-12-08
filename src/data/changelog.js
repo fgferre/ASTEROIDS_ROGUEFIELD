@@ -45,6 +45,7 @@ export const NEXT = {
     "Playing by touch, a gear in the top-left corner opens Settings while the cards or the ending's choice are on screen. A keyboard had F10 and a controller had View for this; a phone or a tablet had no way in.", // not confirmed
     "When a sector's boss falls, its chest, its tokens and the hearts on the field fly to the ship along with the experience, and the victory screen waits for them: none of the spoils is left behind.", // not confirmed
     'Going on to the next sector, the ship keeps the hull and the retries it had left, where both came back whole. A new run from the map still starts whole, with one retry.', // not confirmed
+    "The bosses' attacks that fired in silence have sounds now: the big bosses' fans, volleys and rings, the Interdictor's locking beams, the Kiln Engine's slag, the Quarry Maw's rock salvos, the Gatekeeper's dash, the Sovereign's split, and a warning before each boss's big move.", // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed

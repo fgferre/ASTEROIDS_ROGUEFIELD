@@ -261,6 +261,13 @@ export class SentinelKilnEngine extends BossEnemy {
         burn: cycle.poolBurn,
       });
     }
+    // The slag is thrown (its file carries the landing): its sound (eventCues).
+    this.getEventBus()?.emit?.('boss-attack-started', {
+      enemy: this,
+      enemyId: this.id,
+      position: { x: this.x, y: this.y },
+      move: 'slag',
+    });
   }
 
   // Each pool: flying (warn) → burning → gone.
