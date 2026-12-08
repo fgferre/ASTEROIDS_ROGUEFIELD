@@ -7,7 +7,6 @@
 
 import { RUN_FINAL_LAYER } from '../../data/constants/gameplay.js';
 import { BOSS_RUSH_LAYERS } from '../../data/layers.js';
-import { PICKUP_KINDS } from '../../data/pickups.js';
 import { nextSector } from '../../data/sectors.js';
 import { loadRecords, updateRecords } from '../runRecords.js';
 import { resolveService } from '../../core/serviceUtils.js';
@@ -17,12 +16,16 @@ import { FIRST_RUN_MODE } from '../../core/runMode.js';
 // up to the cap.
 const GAME_OVER_SCREEN_DELAY_MS = 3000;
 const GAME_OVER_SCREEN_MAX_DELAY_MS = 6500; // proposta 18/10
-// The win leaves time to gather the spoils: every orb flies to the ship (a
-// Magnet's pull) and the break timer counts the seconds down to the screen.
-// Nothing hurts the ship meanwhile: it is invulnerable until the screen can
-// open (the cap).
+// The win leaves time to gather the spoils: every orb, token, heart and chest
+// flies to the ship (PickupSystem.gatherSpoils) and the break timer counts
+// the seconds down to the screen, which never opens before they are all in.
+// Nothing hurts the ship meanwhile (its hull goes on to the next sector): it
+// is invulnerable for the spoils and the whole cap after them, more than the
+// screen can take, since the play never runs faster than the wall clock.
 const VICTORY_SPOILS_SECONDS = 6; // proposta 12/11 (2.5 s: the owner could not gather anything)
 const VICTORY_SCREEN_MAX_DELAY_MS = 9000; // proposta 12/11
+const VICTORY_GUARD_SECONDS =
+  VICTORY_SPOILS_SECONDS + VICTORY_SCREEN_MAX_DELAY_MS / 1000;
 // The spoils' seconds run on the simulation's clock, the one the pull moves
 // on: a tab that stops drawing holds the screen back with them. This is how
 // often it is looked at.
@@ -93,15 +96,11 @@ export class RunEnd {
     resolveService('enemies', this.services)?.waveManager?.holdWaves(
       VICTORY_SPOILS_SECONDS
     );
-    const { pullSpeed, pullAcceleration } = PICKUP_KINDS.magnet;
-    resolveService('xp-orbs', this.services)?.startGlobalPull(
-      VICTORY_SPOILS_SECONDS,
-      pullSpeed,
-      pullAcceleration
-    );
+    const pickups = resolveService('pickups', this.services);
+    pickups.gatherSpoils(VICTORY_SPOILS_SECONDS);
     this.setSessionState('victory', { reason: 'final-boss-defeated' });
     resolveService('player', this.services).guardSteadily(
-      VICTORY_SCREEN_MAX_DELAY_MS / 1000
+      VICTORY_GUARD_SECONDS
     );
     this.eventBus.emit('run-won', {
       wave: payload.wave,
@@ -125,7 +124,9 @@ export class RunEnd {
       this.emitScreenChanged('victory', { source: 'run-won', data });
     };
     // Then a line on air may hold it, up to the cap's remainder.
-    const spent = () => world.runClock() - clearTime >= VICTORY_SPOILS_SECONDS;
+    const spent = () =>
+      world.runClock() - clearTime >= VICTORY_SPOILS_SECONDS &&
+      !pickups.spoilsPending();
     const wait = () => {
       if (!spent()) {
         this.gameOverScreenTimeoutId = setTimeout(wait, SPOILS_CHECK_MS);

@@ -320,6 +320,23 @@ describe('the card choices owed at the death', () => {
     expect(enemies.waveManager.currentWave).toBe(1);
   });
 
+  it('brings no Retry back in the next sector once it is spent; a new launch has one', () => {
+    const { game } = quietRun({ sector: 'debris-wake' });
+    const { retry } = game.session;
+    dieAndRetry(game);
+    expect(retry.getRetryCount()).toBe(0);
+
+    game.session.startNewRun({
+      source: 'test',
+      sector: 'salvage-lanes',
+      carry: true,
+    });
+    expect(retry.getRetryCount()).toBe(0);
+
+    game.session.startNewRun({ source: 'test', sector: 'salvage-lanes' });
+    expect(retry.getRetryCount()).toBe(1);
+  });
+
   it('owes nothing more after the card is taken and the ship dies again', () => {
     const { game, dealt } = quietRun();
     const { progression } = game.services;

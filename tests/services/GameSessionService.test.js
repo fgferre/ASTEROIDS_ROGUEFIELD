@@ -106,6 +106,11 @@ function createServiceHarness(options = {}) {
     startGlobalPull: vi.fn(),
   };
   const healthHearts = { reset: vi.fn() };
+  const pickups = {
+    reset: vi.fn(),
+    gatherSpoils: vi.fn(),
+    spoilsPending: () => false,
+  };
   const effects = {
     reset: vi.fn(),
     createEpicShipExplosion: vi.fn(),
@@ -130,6 +135,7 @@ function createServiceHarness(options = {}) {
       physics,
       'xp-orbs': xpOrbs,
       healthHearts,
+      pickups,
       world,
       effects,
       combat,

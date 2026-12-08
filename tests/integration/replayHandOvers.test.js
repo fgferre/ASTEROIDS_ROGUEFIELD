@@ -406,6 +406,36 @@ describe('a whole recording for every run', () => {
     expect(replayed).toEqual(recorded);
   });
 
+  it('a sector run carried in at part hull and no Retry left starts its replay the same', () => {
+    const starts = [];
+    const { recorded, replayed, recording } = recordAndReplay({
+      steps: 600,
+      act: deathsAt(),
+      start: (game) => {
+        game.session.startNewRun({ source: 'test', sector: 'debris-wake' });
+        game.services.player.health = 37;
+        game.session.retry.setRetryCount(0);
+        game.session.startNewRun({
+          source: 'victory-next-btn',
+          sector: 'salvage-lanes',
+          carry: true,
+        });
+      },
+      setup: (game) =>
+        starts.push({
+          health: game.services.player.health,
+          retries: game.session.retry.getRetryCount(),
+        }),
+    });
+    expect(recording.build).toMatchObject({ health: 37, retries: 0 });
+    expect(starts).toEqual([
+      { health: 37, retries: 0 },
+      { health: 37, retries: 0 },
+    ]);
+    expect(recorded.health).toBeLessThan(recorded.maxHealth);
+    expect(replayed).toEqual(recorded);
+  });
+
   it("a carried build short of the next sector's head start plays back its picks", () => {
     const { recorded, replayed, recording } = recordAndReplay({
       steps: 600,

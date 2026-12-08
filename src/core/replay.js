@@ -34,7 +34,9 @@ export const REPLAY_VERSION = 14;
 // Likewise a run on a field other than today's 800×600 with wrap holds it
 // (`field`: width, height, edges; src/core/field.js), written only then: a
 // file without it (written before 30/11, or on today's field) plays on
-// today's, so the version stays.
+// today's, so the version stays. So does a carried build's hull and retries
+// left (`health`, `retries`, since 8/12): a build without them starts full,
+// with one Retry.
 
 // One step of input. Movement fields are held state; the rest are presses
 // that happened since the previous step. Field order is the bit order of the
@@ -483,15 +485,25 @@ const FIELD_FIELDS = {
   edges: (value) => REPLAY_FIELD_EDGES.includes(value),
 };
 
+// What a build carried since 8/12 also holds: the hull it had and the
+// retries left. A build without them (written before) starts full, with one.
+const BUILD_CARRIED_SINCE_8_12 = {
+  health: isAmount(0, 5000),
+  retries: isWhole(99),
+};
+
 /** Checks a carried build; throws as a bad recording does. */
 export function checkBuild(build, cardRanks = null) {
-  const wellFormed = hasFields(build, {
+  const fields = {
     progression: (value) => hasFields(value, progressionFields(cardRanks)),
     // A hull's whole: 100 a hull, times its Hangar plating and its cards.
     maxHealth: isAmount(1, 5000),
     upgrades: (value) => value === null || isTextList(value),
-  });
-  if (!wellFormed) fail('build');
+  };
+  for (const [key, valid] of Object.entries(BUILD_CARRIED_SINCE_8_12)) {
+    if (isObject(build) && key in build) fields[key] = valid;
+  }
+  if (!hasFields(build, fields)) fail('build');
 }
 
 /**

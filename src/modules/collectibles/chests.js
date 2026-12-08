@@ -191,6 +191,17 @@ export class Chests {
     if (this.opening === chest) this.opening = null;
   }
 
+  /**
+   * The win's spoils are spent (PickupSystem.settleSpoils): every chest not
+   * yet spent grants the cards it has left at once, and the field keeps none.
+   */
+  settle() {
+    for (const chest of this.list) {
+      while (chest.state !== 'spent') this.grantCard(chest);
+    }
+    this.reset();
+  }
+
   /** Plain snapshots: `open` 0..1 as the lid opens, `fade` 0..1 once spent. */
   snapshots() {
     return this.list.map((chest) => ({

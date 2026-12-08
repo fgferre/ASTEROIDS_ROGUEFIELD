@@ -333,7 +333,9 @@ describe('a carried build and the hand-overs', () => {
       },
     },
     maxHealth: 140,
+    health: 90,
     upgrades: null,
+    retries: 0,
   });
   const made = () => {
     const recorder = createRecorder({
@@ -362,6 +364,13 @@ describe('a carried build and the hand-overs', () => {
     expect(player.takeEvent()).toEqual({ step: 20, type: 'retry' });
     expect(player.takeEvent()).toEqual({ step: 30, type: 'continue' });
     expect(player.takeEvent()).toBeNull();
+  });
+
+  it('reads a build written before its hull and Retries went with it', () => {
+    const json = made();
+    delete json.build.health;
+    delete json.build.retries;
+    expect(deserialize(json, { cardRanks: ranks }).build).toEqual(json.build);
   });
 
   it('keeps the build as the run started with it', () => {
@@ -428,6 +437,9 @@ describe('a carried build and the hand-overs', () => {
     ['a key no build writes', (b) => (b.progression.damage = 9)],
     ['a key missing', (b) => delete b.progression.owed],
     ['ship cards that are not names', (b) => (b.upgrades = [1])],
+    ['a hull left below nothing', (b) => (b.health = -1)],
+    ['half a Retry', (b) => (b.retries = 0.5)],
+    ['a thousand Retries', (b) => (b.retries = 1000)],
   ])('rejects a build with %s', (_name, damage) => {
     const json = made();
     damage(json.build);

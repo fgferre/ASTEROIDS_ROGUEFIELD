@@ -228,6 +228,46 @@ describe('sector runs', () => {
     expect(progression.banishedUpgrades.size).toBe(0);
   });
 
+  it('carries the hull the win left, hearts the spoils brought in, and the Retry into the next sector only', () => {
+    const game = createHeadlessGame();
+    const { player } = game.services;
+    game.session.startNewRun({ source: 'test', sector: 'prime-gate' });
+    player.setInvulnerableTimer(1e9);
+    let hearts = 0;
+    game.eventBus.on('health-heart-collected', () => (hearts += 1));
+    let atScreen = null;
+    game.eventBus.on('screen-changed', ({ screen }) => {
+      if (screen === 'victory') atScreen = player.health;
+    });
+    startOnLayer(game, 5);
+    killBoss(game, { wait: false });
+    // Hurt at the Warden's death; the hearts it drops fly in.
+    player.health = Math.round(player.maxHealth * 0.1);
+    for (let step = 0; step < SPOILS_STEPS && atScreen === null; step += 1) {
+      game.step();
+      vi.advanceTimersByTime(1000 / 60);
+    }
+    expect(hearts).toBeGreaterThan(0);
+    expect(game.services.healthHearts.hearts).toEqual([]);
+    expect(atScreen).toBeLessThan(player.maxHealth);
+    expect(game.session.retry.getRetryCount()).toBe(1);
+
+    game.session.startNewRun({
+      source: 'test',
+      sector: 'salvage-lanes',
+      carry: true,
+    });
+    expect(player.health).toBe(atScreen);
+    expect(game.session.retry.getRetryCount()).toBe(1);
+    // Nothing on the way in mends it (a hull card picked then adds its own).
+    for (let step = 0; step < 5; step += 1) game.step();
+    expect(player.health).toBe(atScreen);
+
+    game.session.startNewRun({ source: 'test', sector: 'salvage-lanes' });
+    expect(player.health).toBe(player.maxHealth);
+    expect(game.session.retry.getRetryCount()).toBe(1);
+  });
+
   it('carries the card choices a win left unmade and holds the first layer for them', () => {
     const game = createHeadlessGame();
     const { enemies, progression } = game.services;

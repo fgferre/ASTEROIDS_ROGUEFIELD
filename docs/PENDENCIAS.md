@@ -4,7 +4,7 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 71.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 74.**
 
 ## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
 
@@ -538,6 +538,20 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   não achou nada errado para quem joga. Ninguém conferiu: o cartão final da campanha e o Boss Rush num replay em
   navegador (só por teste), um controle e um celular de verdade, e com que frequência a falha do som acontece num
   aparelho real.
+
+- **(71)** Fim de setor: o espólio, o retry e a vida (8/12, jogando a cópia de teste da 0.8.4): _"quando as fases
+  terminam e tá dando aquele contador, né? Não dá tempo suficiente para coletar, às vezes, os espólios depois que a gente
+  mata o inimigo final. Eu acho que tinha que ter um pouco mais de tempo antes desse menu entrar. [...] E também volta o
+  retry, né? O retry ele não deveria voltar, não deveria resetar esse retry. A não ser que a pessoa compre novos retries
+  na loja, né? Outra coisa que eu percebo é que a vida da nave também volta para 100%."_ À pergunta do que zerar no
+  próximo setor: _"Só vida e retry"_. Medido no jogo rodando (5 partidas, quadro a quadro): a experiência chega toda à
+  nave em ~2 s; o que ficava para trás eram o baú do chefe, as 2 fichas e os corações, que não andavam — por isso subir
+  a contagem de 2,5 para 6 s em 12/11 não tinha resolvido. Feito no ramo `fim-de-setor/espolio-retry-vida`: baú, fichas
+  e corações voam para a nave com a experiência, a tela espera por eles e, se o tempo acabar, as cartas do baú são
+  entregues do mesmo jeito; no "próximo setor" a nave leva a vida e os retries que tinha (partida nova do mapa: vida
+  cheia e 1 retry). O pedido literal era mais tempo: a contagem ficou como estava. A vida viajar é leitura minha da
+  frase dele. Números de sensação novos: o baú voa a 0,6 do passo das fichas; a proteção da nave vai de 9 para 15 s.
+  Falta o item de retry na loja. Fecha quando ele jogar.
 
 ## Som (palavras dele, 19/11)
 

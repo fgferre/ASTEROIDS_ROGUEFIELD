@@ -41,6 +41,8 @@ export const NEXT = {
     "The menu screens fit the screen: on a screen bigger than a laptop's (Full HD, 1440p, 4K, ultrawide) the title screen, the menu, the Hangar, Settings, Codex & Log and the pilots are drawn larger, in the same proportions as on a laptop, where they used to keep one size and huddle in a corner (on a 4K screen, a small corner of it).", // not confirmed
     "In the story's launch and on every journey between sectors the ship's engine is the game's own engine now, heard from the camera: loud when the jet is big and close, loudest as the ship passes in front of the camera, with the pitch falling as it goes by, quiet when it coasts, and silent through a jump's white flash. One steady rumble used to play through most of the journey, and the pass in front of the camera had no engine sound.",
     "Playing by touch, a gear in the top-left corner opens Settings while the cards or the ending's choice are on screen. A keyboard had F10 and a controller had View for this; a phone or a tablet had no way in.", // not confirmed
+    "When a sector's boss falls, its chest, its tokens and the hearts on the field fly to the ship along with the experience, and the victory screen waits for them: none of the spoils is left behind.", // not confirmed
+    'Going on to the next sector, the ship keeps the hull and the retries it had left, where both came back whole. A new run from the map still starts whole, with one retry.', // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed

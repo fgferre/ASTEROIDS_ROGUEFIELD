@@ -473,6 +473,18 @@ export default class GameSessionService {
       );
     }
 
+    // `carry` (the victory screen's next sector): the ship keeps its build,
+    // its hull and the retries it has left, as they stood when the screen
+    // opened (the play stops there: what the spoils' hearts mended counts);
+    // a replay of such a run starts from the build it recorded.
+    const build = replay
+      ? replayBuild
+      : carry
+        ? {
+            ...this.snapshots.captureBuild(),
+            retries: this.retry.getRetryCount(),
+          }
+        : null;
     this.quitExplosion.cancel();
     this.retry.clearRetryCountdownTimers();
     this.runEnd.clearPendingGameOverTransition();
@@ -480,19 +492,14 @@ export default class GameSessionService {
     this.retry.isRetryCountdownActive = false;
     this.snapshots.clearDeathSnapshot();
     this.retry.hideRetryCountdown();
-    this.retry.setRetryCount(1);
+    // A build carried before the retries went with it (an older recording):
+    // the run's one.
+    this.retry.setRetryCount(build?.retries ?? 1);
     this.retry.setRetryButtonEnabled(true);
 
     this.runEnd.endless = false;
     this.runEnd.bossRushWardens = 0;
     updateRecords({ newRun: true });
-    // `carry` (the victory screen's next sector): the ship keeps its build;
-    // a replay of such a run starts from the build it recorded.
-    const build = replay
-      ? replayBuild
-      : carry
-        ? this.snapshots.captureBuild()
-        : null;
     // Before the reset: the first layer's rock count already follows it.
     const waveManager = resolveService('enemies', this.services)?.waveManager;
     if (waveManager) {
