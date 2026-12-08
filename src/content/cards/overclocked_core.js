@@ -27,6 +27,14 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: [
+    'lance',
+    'scatter',
+    'arc-caster',
+    'furnace-corona',
+    'seeker-swarm',
+  ],
   // Damage in 30 s measured 26/11 (see heat_sink.js).
   weaponText: {
     harmonic: {

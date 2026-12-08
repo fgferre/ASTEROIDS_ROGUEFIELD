@@ -33,6 +33,7 @@ import {
   quietWorld,
 } from '../__helpers__/cardScene.js';
 import { trailSteps } from '../../src/data/upgrades/index.js';
+import { weaponAims } from '../../src/data/weapons.js';
 import { PROBES } from '../__helpers__/cardProbes.js';
 import { verdict } from '../__helpers__/cardVerdict.js';
 import { resolveService } from '../../src/core/serviceUtils.js';
@@ -305,7 +306,7 @@ const POLICIES = [
 ];
 
 // Why this option could do nothing here, from the catalog's data (empty: fine).
-function deadReasons(state, id, deadFor) {
+function deadReasons(state, id) {
   const card = CARDS.get(id);
   const held = state.held[id] ?? 0;
   const reasons = [];
@@ -347,8 +348,8 @@ function deadReasons(state, id, deadFor) {
   if (state.slotsFull && held === 0 && !state.pilot.includes(id)) {
     reasons.push('new card with the slots full');
   }
-  if (deadFor?.includes(state.weapon) && state.pilot.length > 0) {
-    reasons.push(`declared dead for ${state.weapon}`);
+  if (card.needsAim && !weaponAims(state.weapon) && state.pilot.length > 0) {
+    reasons.push(`needs aim, ${state.weapon} never aims`);
   }
   return reasons;
 }
@@ -411,17 +412,13 @@ function drawFailures(seeds) {
       const state = snapshot(scene, level);
       for (const id of ids) {
         options += 1;
-        const reasons = deadReasons(state, id, CARDS.get(id).deadFor);
+        const reasons = deadReasons(state, id);
         if (reasons.length) note(state, id, '', reasons);
       }
       // A chest at this level (granted, not chosen), before the pick.
       const chest = pickChestCard(progression, rng);
       if (chest) {
-        const reasons = deadReasons(
-          state,
-          chest.id,
-          CARDS.get(chest.id).deadFor
-        );
+        const reasons = deadReasons(state, chest.id);
         if (reasons.length) note(state, chest.id, ' [chest]', reasons);
       }
       if (!ids.length) continue;

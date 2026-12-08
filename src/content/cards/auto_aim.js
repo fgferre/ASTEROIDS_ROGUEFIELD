@@ -4,8 +4,8 @@
 // cards' own conversation settles where it sits in a run.
 export default {
   id: 'auto_aim',
-  // Weapons it does nothing for (the draw leaves it out).
-  deadFor: ['furnace-corona', 'shard-halo'],
+  // Does nothing for a weapon that never aims (the draw leaves it out).
+  needsAim: true,
   newFlight: true,
   order: 46,
   category: 'offense',
@@ -32,7 +32,9 @@ export default {
       },
     ],
   },
-  // With a weapon that never aims it goes in on its own (deadFor): what it is
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance', 'harmonic', 'scatter', 'arc-caster', 'seeker-swarm'],
+  // With a weapon that never aims it goes in on its own (needsAim): what it is
   // there, where the build shows it.
   weaponText: {
     'shard-halo': {

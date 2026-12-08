@@ -24,6 +24,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance', 'harmonic'],
   // The Furnace's ring reaches past Multishot's cap (firePatterns.js).
   weaponText: {
     // proposta 17/11

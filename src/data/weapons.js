@@ -69,6 +69,17 @@ export function firePattern(weapon, pattern) {
   return weapon.fire.find((entry) => entry.pattern === pattern) ?? null;
 }
 
+// The fire patterns that never read the aim: they strike round the ship
+// (fireOrbit, fireAura). Every other pattern fires along the aim or at a lock.
+const AIMLESS_PATTERNS = new Set(['orbit', 'aura']);
+
+/** Whether aiming changes anything for weapon `id`: some form fires along it. */
+export function weaponAims(id) {
+  return Object.values(WEAPON_FORMS[id]).some((form) =>
+    form?.fire.some(({ pattern }) => !AIMLESS_PATTERNS.has(pattern))
+  );
+}
+
 // How a lance looks before any evolution. `trailLength`, `width` and
 // `headLength` are multipliers; an evolution overrides colours and
 // multiplies the rest.

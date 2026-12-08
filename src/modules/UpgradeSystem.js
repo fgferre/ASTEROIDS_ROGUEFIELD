@@ -26,7 +26,7 @@ import {
 import { BaseSystem } from '../core/BaseSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { BASE_MODIFIERS } from '../data/hangar.js';
-import { DEFAULT_WEAPON_ID } from '../data/weapons.js';
+import { DEFAULT_WEAPON_ID, weaponAims } from '../data/weapons.js';
 import { MAGNETISM_FORCE } from '../data/constants/gameplay.js';
 import {
   DEFAULT_UPGRADE_CATEGORY,
@@ -121,7 +121,7 @@ class UpgradeSystem extends BaseSystem {
 
   // At run start, after the reset: the contract's starting piloting card,
   // rank 1, when the trail would offer it now; otherwise nothing.
-  // A trail step declared dead for the weapon in hand (`deadFor`: the Auto
+  // A trail step dead for the weapon in hand (isDeadForWeapon: the Auto
   // Turret for weapons that never aim) is never offered: on the trail's turn
   // it goes in as the starting card does, and the same offer shows the next
   // step (the coordinator's ruling, 26/11, on Felipe's rule that no card is
@@ -413,12 +413,14 @@ class UpgradeSystem extends BaseSystem {
     return weaponCard?.weaponId ?? DEFAULT_WEAPON_ID;
   }
 
-  // A card declared to do nothing for the weapon in hand (`deadFor`), read
-  // again at every offer: never drawn in the new flight; a trail step of it
-  // is installed instead (installDeadTrailSteps).
-  isDeadForWeapon({ deadFor }) {
+  // A card that does nothing for the weapon in hand (`needsAim` with a weapon
+  // that never aims), read again at every offer: never drawn in the new
+  // flight; a trail step of it is installed instead (installDeadTrailSteps).
+  isDeadForWeapon({ needsAim }) {
     return (
-      this.pilotCardIds.length > 0 && deadFor.includes(this.currentWeaponId())
+      this.pilotCardIds.length > 0 &&
+      needsAim &&
+      !weaponAims(this.currentWeaponId())
     );
   }
 
