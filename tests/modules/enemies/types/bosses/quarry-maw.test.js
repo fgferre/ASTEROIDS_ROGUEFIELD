@@ -134,11 +134,11 @@ describe('Sentinel Quarry Maw', () => {
     expect(spat(20)).toBe(MAW.eject.max);
   });
 
-  it('changes phase once at half health: a faster cycle, a wider fan', () => {
+  it('changes phase once at its mark: a faster cycle, a wider fan', () => {
     const { boss } = createMaw();
     boss.jawOpen = 1;
 
-    boss.takeDamage(boss.maxHealth * 0.45);
+    boss.takeDamage(boss.maxHealth * (0.95 - boss.phaseThresholds[0]));
     expect(boss.currentPhase).toBe(0);
     boss.takeDamage(boss.maxHealth * 0.1);
 

@@ -33,7 +33,7 @@ function roomAhead(x, y, ux, uy, margin) {
 //   barrier-windup — it stops; the barrier warns (solid 0) across the field;
 //   lane-windup    — the barrier is solid; a strip toward the ship warns;
 //   charging       — the dash along the strip, to its end (field edge or
-//                    `charge.distance`); below half health a second strip
+//                    `charge.distance`); past its stage mark a second strip
 //                    and dash follow at once;
 //   recover        — plate lowered, still: full damage from any side;
 //   then the reposition again. The barrier keeps its own clock: it holds

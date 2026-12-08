@@ -22,6 +22,7 @@ export class WardenChoir extends BossEnemy {
       ...config,
       displayName: CHOIR.displayName,
       healthFactor: CHOIR.healthFactor,
+      phaseThresholds: CHOIR.phaseThresholds,
       radius: CHOIR.radius,
       spreadArc: CHOIR.spreadArc,
       spreadVariance: CHOIR.spreadVariance,

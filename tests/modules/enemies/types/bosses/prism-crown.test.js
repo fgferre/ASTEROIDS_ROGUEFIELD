@@ -215,7 +215,7 @@ describe('Sentinel Prism Crown', () => {
     expect(hit()).toBeCloseTo(100 * CROWN.coreDamageFactor);
   });
 
-  it('below half health turns four mirrors faster and rests as long', () => {
+  it('past its stage mark turns four mirrors faster and rests as long', () => {
     const { boss } = createCrown();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();

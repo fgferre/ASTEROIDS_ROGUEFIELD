@@ -63,7 +63,7 @@ describe('Warden Choir', () => {
     boss.updateChoir(1, null);
     const slowSpin = boss.orbitAngle - before;
 
-    boss.takeDamage(boss.maxHealth * 0.4);
+    boss.takeDamage(boss.maxHealth * (1.05 - boss.phaseThresholds[0]));
 
     expect(boss.currentPhase).toBe(1);
     expect(boss.cores.map((core) => core.alive)).toEqual([false, true, true]);
@@ -115,7 +115,8 @@ describe('Warden Choir', () => {
     };
 
     const shots = [chorus()];
-    for (const share of [0.4, 0.3]) {
+    const [first, second] = boss.phaseThresholds;
+    for (const share of [1.05 - first, first - second]) {
       boss.invulnerable = false;
       boss.takeDamage(boss.maxHealth * share);
       shots.push(chorus());

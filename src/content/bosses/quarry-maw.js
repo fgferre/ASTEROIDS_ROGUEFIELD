@@ -28,7 +28,9 @@ export default {
   // XP on top of the type-wide boss drop (RewardManager, the same for every
   // boss): 100 + 500 = 600, 60 % of a Warden's 500 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.55],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, jaws flung open, they slam shut when it

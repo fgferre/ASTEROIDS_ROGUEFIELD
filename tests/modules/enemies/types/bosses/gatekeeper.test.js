@@ -185,7 +185,7 @@ describe('Sentinel Gatekeeper', () => {
     expect(boss.shieldUp).toBeLessThan(0.5);
   });
 
-  it('below half health charges twice in a row after a shorter warning', () => {
+  it('past its stage mark charges twice in a row after a shorter warning', () => {
     const { boss } = createGate();
     boss.takeDamage(boss.maxHealth * 0.55);
     expect(boss.currentPhase).toBe(1);

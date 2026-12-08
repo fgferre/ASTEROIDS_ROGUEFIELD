@@ -22,6 +22,7 @@ export class WardenNull extends BossEnemy {
       ...config,
       displayName: NULL.displayName,
       healthFactor: NULL.healthFactor,
+      phaseThresholds: NULL.phaseThresholds,
       radius: NULL.radius,
       components: config.components ?? wardenComponents('null'),
     });

@@ -35,7 +35,7 @@ describe('Warden Null', () => {
 
   it('phase 2 opens the shell and inverts the XP pull after a ring', () => {
     const { boss, eventBus, xpOrbs } = createNull();
-    boss.takeDamage(boss.maxHealth * 0.4);
+    boss.takeDamage(boss.maxHealth * (1.05 - boss.phaseThresholds[0]));
     expect(boss.currentPhase).toBe(1);
 
     for (let t = 0; t < NULL.openDuration + 0.05; t += STEP) {
@@ -80,7 +80,10 @@ describe('Warden Null', () => {
     const { boss } = createNull();
     boss.chargeTimer = 0;
 
-    boss.handlePhaseIntro(STEP, { position: { x: 700, y: 300 }, aim: { x: 700, y: 300 } });
+    boss.handlePhaseIntro(STEP, {
+      position: { x: 700, y: 300 },
+      aim: { x: 700, y: 300 },
+    });
 
     expect(boss.chargeState).toBe('windup');
     expect(boss.telegraph).toMatchObject({ type: 'charge', tone: 'dark' });

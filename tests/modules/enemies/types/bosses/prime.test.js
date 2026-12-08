@@ -43,9 +43,10 @@ describe('Warden Prime', () => {
     };
 
     const stages = [play()];
-    nextStage(boss, 0.4);
+    const [first, second] = boss.phaseThresholds;
+    nextStage(boss, 1.05 - first); // just past its first mark
     stages.push(play());
-    nextStage(boss, 0.3);
+    nextStage(boss, first - second);
     stages.push(play());
 
     expect(boss.currentPhase).toBe(2);

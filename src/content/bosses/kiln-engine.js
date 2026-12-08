@@ -32,7 +32,9 @@ export default {
   radius: 72, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.76],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, the fins flung open, shut when it stops.

@@ -55,7 +55,10 @@ describe('boss attack telegraphs', () => {
     boss.chargeTimer = 0;
     boss.updateChargeState(1 / 60, target);
 
-    boss.updateChargeState(1 / 60, { position: { x: 100, y: 500 }, aim: { x: 100, y: 500 } });
+    boss.updateChargeState(1 / 60, {
+      position: { x: 100, y: 500 },
+      aim: { x: 100, y: 500 },
+    });
 
     expect(boss.telegraph.angle).toBeCloseTo(Math.PI / 2, 5);
     expect(boss.rotation).toBeCloseTo(Math.PI / 2, 5);

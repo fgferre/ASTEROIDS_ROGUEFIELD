@@ -15,6 +15,9 @@ export default {
       '<circle r="13" fill="none" stroke-width="2"/><circle r="7"/><circle class="eye" r="3"/>',
   },
   healthFactor: 1.35, // proposta 20/10: explained in prime.js
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.8, 0.63],
   // Its entrance, the weight: slow and heavy with its plates spread wide,
   // and they shut at once when it stops. The camera hugs the field. The
   // fields are explained in prime.js. Numbers: proposta 19/10.

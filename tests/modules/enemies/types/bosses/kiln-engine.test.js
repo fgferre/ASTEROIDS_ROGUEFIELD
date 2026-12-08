@@ -159,7 +159,7 @@ describe('Sentinel Kiln Engine', () => {
     expect(hit()).toBeCloseTo(100 * KILN.shellDamageFactor);
   });
 
-  it('below half health burns three times, lobs one more shot, vents as long', () => {
+  it('past its stage mark burns three times, lobs one more shot, vents as long', () => {
     const { boss } = createKiln();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();

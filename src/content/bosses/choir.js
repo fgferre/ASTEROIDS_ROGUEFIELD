@@ -15,6 +15,9 @@ export default {
       '<circle cy="-8" r="4.5"/><circle cx="7" cy="5" r="4.5"/><circle cx="-7" cy="5" r="4.5"/><circle class="eye" cy="-8" r="2"/>',
   },
   healthFactor: 1.1, // proposta 20/10: explained in prime.js
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.9, 0.6],
   // Its entrance, the choir gathers: a curve in, spinning, the three cores
   // far apart (each lights the edge as it crosses), then they draw in. The
   // fields are explained in prime.js. Numbers: proposta 19/10.

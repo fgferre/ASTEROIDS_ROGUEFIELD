@@ -279,7 +279,7 @@ describe('Sentinel Foundry Mother', () => {
     expect(boss.armAngle - second).toBeCloseTo(-swept, 1);
   });
 
-  it('below half health sweeps wider, keeps one more escort, and the stage rule presses its timing', () => {
+  it('past its stage mark sweeps wider, keeps one more escort, and the stage rule presses its timing', () => {
     const { boss } = createMother();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();

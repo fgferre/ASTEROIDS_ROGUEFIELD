@@ -29,7 +29,9 @@ export default {
   radius: 70, // proposta 12/11
   // XP on top of the type-wide boss drop, like Quarry Maw's: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.7],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, the plate flung open (lowered), raised

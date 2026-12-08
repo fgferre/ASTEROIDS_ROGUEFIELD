@@ -628,9 +628,7 @@ export class Sovereign extends BossEnemy {
       0,
       HALF_PI - (spread * (count - 1)) / 2 - LANE_MARGIN
     );
-    const off = this.aimAt
-      ? wrapAngle(this.bearingTo(this.aimAt) - middle)
-      : 0;
+    const off = this.aimAt ? wrapAngle(this.bearingTo(this.aimAt) - middle) : 0;
     return middle + Math.max(-room, Math.min(room, off));
   }
 }

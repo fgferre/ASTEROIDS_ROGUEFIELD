@@ -1,7 +1,5 @@
 // src/modules/ui/hud/hudCommon.js
 
-import { BOSS_CONFIG } from '../../../data/constants/visual.js';
-
 export const FADE_OUT_MS = 300;
 export const FEED_MAX_ROWS = 4;
 // HUD.md: an on-demand instrument fades to 60 % after 4 s without change.
@@ -50,13 +48,9 @@ export function onDemand(el) {
  * Boss bar segments left → right ({ left, width } in %, state). Health
  * drains right to left, so phase 0 is the rightmost segment; segments to
  * its right are spent, to its left still ahead. Boundaries come from the
- * Warden's phase thresholds when they match the count, else equal parts.
+ * boss's own phase thresholds when they match the count, else equal parts.
  */
-export function bossSegments(
-  phaseCount,
-  phase,
-  thresholds = BOSS_CONFIG.phaseThresholds
-) {
+export function bossSegments(phaseCount, phase, thresholds = []) {
   const total = Math.max(1, Math.floor(Number(phaseCount) || 1));
   const bounds =
     Array.isArray(thresholds) && thresholds.length === total - 1
