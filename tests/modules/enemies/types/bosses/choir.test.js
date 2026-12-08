@@ -75,7 +75,7 @@ describe('Warden Choir', () => {
 
   it('announces the chorus with one line per core, then fires from each', () => {
     const { boss, eventBus } = createChoir();
-    const target = { position: { x: 400, y: 560 } };
+    const target = { position: { x: 400, y: 560 }, aim: { x: 400, y: 560 } };
     boss.spreadTimer = 1e9; // fan out of the way
     boss.chorusTimer = 0;
 
@@ -102,7 +102,7 @@ describe('Warden Choir', () => {
 
   it('fires a chorus of nine shots or more at every stage, one core fewer each', () => {
     const { boss, eventBus } = createChoir();
-    const target = { position: { x: 400, y: 560 } };
+    const target = { position: { x: 400, y: 560 }, aim: { x: 400, y: 560 } };
     const chorus = () => {
       boss.spreadTimer = 1e9; // fan out of the way
       boss.chorusTimer = 0;

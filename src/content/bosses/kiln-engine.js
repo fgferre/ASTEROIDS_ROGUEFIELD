@@ -3,8 +3,9 @@
 // SECTORS (it stops; the field round it splits into `sectors.count` wedges
 // and every other one burns: marked, then hot for a while, then the pattern
 // steps one wedge over and burns again), SLAG (it lobs shots at marked
-// circles round where the ship is and is heading; each landing leaves a
-// burning pool), VENT (the fins open: the damage window), a drift toward
+// circles round where the stage aims, phases.js stageLead: at the ship in
+// the first stage, ahead of it in the last; each landing leaves a burning
+// pool), VENT (the fins open: the damage window), a drift toward
 // mid-field, again. Shut, its shell lets `shellDamageFactor` through. Below
 // `phaseThresholds`: one more step, one more slag shot; the stage rule
 // (phases.js) shortens the drift and the warnings, never the vent.
@@ -63,7 +64,6 @@ export default {
   slag: {
     radius: 55, // proposta 12/11: px, the pool
     damageFactor: 0.15, // proposta 12/11
-    lead: 0.6, // proposta 12/11: s, the middle one lands ahead of the ship
     spread: 110, // proposta 12/11: px, the others round it
     edgeMargin: 30, // proposta 12/11: px, landings stay inside the field
   },

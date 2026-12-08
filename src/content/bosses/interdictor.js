@@ -61,10 +61,6 @@ export default {
     // proposta 13/11: s the thin lines grow between the emitters, after
     // their flight (the cycle's `deploy`): the rest of the warning.
     project: 0.3,
-    // proposta 13/11: s, the cage is drawn round where the ship will be
-    // this long ahead, at its speed (it flew out ahead of a cage drawn
-    // round where it was)
-    lead: 0.5,
     // proposta 13/11: s it holds closed before it collapses (was a fixed
     // solid hold per phase)
     hold: 0.4,

@@ -37,7 +37,9 @@ function roomAhead(x, y, ux, uy, margin) {
 //                    and dash follow at once;
 //   recover        — plate lowered, still: full damage from any side;
 //   then the reposition again. The barrier keeps its own clock: it holds
-//   `cycle.barrier` s once solid, then fades.
+//   `cycle.barrier` s once solid, then fades. The barrier and the strips
+//   are laid toward where the stage aims (boss/phases.js stageLead); the
+//   plate turns to the ship.
 // What the view reads:
 //   facing    — radians, where the plate looks (also `rotation`);
 //   shieldUp  — 0..1, the plate raised (1) or lowered (0);
@@ -137,6 +139,7 @@ export class SentinelGatekeeper extends BossEnemy {
 
   updateGate(deltaTime, target) {
     const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.gateTimer -= deltaTime;
     switch (this.gateState) {
@@ -152,7 +155,7 @@ export class SentinelGatekeeper extends BossEnemy {
             position: { x: this.x, y: this.y },
           });
           this.chargesLeft = cycle.charges;
-          this.beginLane(cycle, position);
+          this.beginLane(cycle, aim);
         }
         break;
       case 'lane-windup':
@@ -164,7 +167,7 @@ export class SentinelGatekeeper extends BossEnemy {
       case 'charging':
         this.chargeAlong(deltaTime);
         if (this.lane.travelled >= this.lane.length) {
-          this.endCharge(cycle, position);
+          this.endCharge(cycle, aim);
         }
         break;
       case 'recover':
@@ -177,7 +180,7 @@ export class SentinelGatekeeper extends BossEnemy {
         break;
       default:
         this.turnTo(position, GATE.turnRate, deltaTime);
-        if (this.gateTimer <= 0 && position) this.beginBarrier(cycle, position);
+        if (this.gateTimer <= 0 && aim) this.beginBarrier(cycle, aim);
         break;
     }
     this.moveShield(this.recovering ? 0 : 1, deltaTime);

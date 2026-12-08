@@ -5,6 +5,11 @@ import {
   WARDEN_KINDS,
 } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelKilnEngine from '../../../../../src/modules/enemies/types/bosses/kiln-engine.js';
 
 const KILN = BOSS_KINDS['kiln-engine'];
@@ -24,6 +29,15 @@ const createKiln = (x = 400, y = 300) => {
 
 const target = (position = SHIP, velocity = { vx: 0, vy: 0 }) => ({
   position: { ...position },
+  aim: { ...position },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -163,6 +177,22 @@ describe('Sentinel Kiln Engine', () => {
     }
     expect(burns).toBe(3);
     expect(boss.pools).toHaveLength(KILN.cycle[0].slagShots + 1);
+  });
+
+  it('lands its middle slag on the ship in its first stage, ahead of it in its last', () => {
+    const middleSlag = (stage) => {
+      const { boss } = createKiln();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, SHIP, { vx: 0, vy: 200 });
+      runUntil(boss, () => boss.kilnState === 'slag', flying);
+      return boss.pools[0];
+    };
+
+    expect(middleSlag(0)).toMatchObject(SHIP);
+    expect(middleSlag(KILN.phaseCount - 1)).toMatchObject({
+      x: SHIP.x,
+      y: SHIP.y + 200 * LAST_STAGE_LEAD,
+    });
   });
 
   it('speaks its own lines by kind', () => {

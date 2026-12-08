@@ -145,7 +145,7 @@ export class SentinelPrismCrown extends BossEnemy {
   }
 
   updateCrown(deltaTime, target) {
-    const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.crownTimer -= deltaTime;
     switch (this.crownState) {
@@ -174,7 +174,7 @@ export class SentinelPrismCrown extends BossEnemy {
         break;
       default:
         driftToCentre(this, deltaTime, CROWN.drift);
-        if (this.crownTimer <= 0 && position) this.align(cycle, position);
+        if (this.crownTimer <= 0 && aim) this.align(cycle, aim);
         break;
     }
     this.moveCrown(this.resting ? 1 : 0, deltaTime);
@@ -216,7 +216,8 @@ export class SentinelPrismCrown extends BossEnemy {
   }
 
   // ALIGN: the volley's bend, then the turn that brings mirror 0's beam
-  // closest to the ship; the crown is closed in for it.
+  // closest to where the stage aims (boss/phases.js stageLead); the crown is
+  // closed in for it.
   align(cycle, ship) {
     this.crownState = 'align';
     this.crownTimer = cycle.warn;

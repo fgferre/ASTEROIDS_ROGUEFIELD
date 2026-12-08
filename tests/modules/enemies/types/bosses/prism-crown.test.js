@@ -5,6 +5,11 @@ import {
   WARDEN_KINDS,
 } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelPrismCrown, {
   distanceToSegment,
   segmentToEdge,
@@ -27,7 +32,16 @@ const createCrown = (x = 400, y = 300) => {
 
 const target = (position = SHIP) => ({
   position: { ...position },
+  aim: { ...position },
   player: { velocity: { vx: 0, vy: 0 } },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
+  player: { velocity },
 });
 
 const run = (boss, seconds, aim = target()) => {
@@ -96,6 +110,24 @@ describe('Sentinel Prism Crown', () => {
     run(boss, beams.duration - 0.05);
     expect(boss.beams.phase).toBe('warn');
     expect(system.applyDirectDamageToPlayer).not.toHaveBeenCalled();
+  });
+
+  it('aligns its first beam on the ship in its first stage, ahead of it in its last', () => {
+    // how far mirror 0's beam passes from `point` once it aligns
+    const miss = (stage, point) => {
+      const { boss } = createCrown();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, SHIP, { vx: -300, vy: 0 });
+      runUntil(boss, () => boss.beams, flying);
+      const s = boss.beams.segments[1];
+      return distanceToSegment(point.x, point.y, s.x1, s.y1, s.x2, s.y2);
+    };
+    const ahead = { x: SHIP.x - 300 * LAST_STAGE_LEAD, y: SHIP.y };
+    const last = CROWN.phaseCount - 1;
+
+    expect(miss(0, SHIP)).toBeLessThan(5);
+    expect(miss(last, ahead)).toBeLessThan(5);
+    expect(miss(last, SHIP)).toBeGreaterThan(CROWN.beam.width);
   });
 
   it('fires along the shown paths, hurting a ship on a beam and not one between', () => {

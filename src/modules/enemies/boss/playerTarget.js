@@ -1,11 +1,12 @@
 // src/modules/enemies/boss/playerTarget.js
 //
-// Where the player is, for the Warden's aim: the enemy system's cached player
-// and its position snapshot, with fallbacks to the player's own fields, and a
-// one-time log for each way the lookup fails. Acts on the boss passed first
-// (its system and its log flags).
+// Where the player is, for a boss's moves and aim: the enemy system's cached
+// player and its position snapshot, with fallbacks to the player's own
+// fields, and a one-time log for each way the lookup fails. Acts on the boss
+// passed first (its system and its log flags).
 
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
+import { stageLead } from './phases.js';
 
 // The ship's hull when the player does not say (px).
 export const SHIP_REACH = 16;
@@ -46,7 +47,22 @@ export function resolvePlayerTarget(boss) {
   // Built only while the development log listens: this runs every frame.
   if (GameDebugLogger.isEnabled) logTargetLookup(boss, player, position);
 
-  return { player, position: position || null };
+  return {
+    player,
+    position: position || null,
+    aim: position
+      ? aimAhead(position, player?.velocity, stageLead(boss))
+      : null,
+  };
+}
+
+// Where the boss's attacks aim (boss/phases.js stageLead): the ship's
+// position `lead` s along its velocity. Movement follows `position`.
+export function aimAhead(position, velocity, lead) {
+  return {
+    x: position.x + (velocity?.vx || 0) * lead,
+    y: position.y + (velocity?.vy || 0) * lead,
+  };
 }
 
 function logTargetLookup(boss, player, position) {

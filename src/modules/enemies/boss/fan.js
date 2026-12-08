@@ -6,12 +6,12 @@
 // (WardenChoir) still fires from the one that sings.
 
 // The fan is announced by a wedge for `spreadWindup` seconds, then fired
-// at the player's position at that moment.
+// where the stage aims (boss/phases.js stageLead) at that moment.
 export function updateSpreadCycle(boss, deltaTime, target) {
   if (boss.spreadWindupTimer > 0) {
     boss.spreadWindupTimer -= deltaTime;
-    if (target?.position) {
-      boss.chargeAimAngle = boss.angleTo(target.position);
+    if (target?.aim) {
+      boss.chargeAimAngle = boss.angleTo(target.aim);
       if (boss.telegraph?.type === 'fan') {
         const origin = boss.attackOrigin();
         boss.telegraph.x = origin.x;
@@ -22,8 +22,8 @@ export function updateSpreadCycle(boss, deltaTime, target) {
     }
     if (boss.spreadWindupTimer <= 0) {
       boss.clearTelegraph();
-      if (target?.position) {
-        fireSpreadPattern(boss, target.position);
+      if (target?.aim) {
+        fireSpreadPattern(boss, target.aim);
       }
       boss.spreadTimer = boss.computeSpreadCooldown();
     }
@@ -31,15 +31,15 @@ export function updateSpreadCycle(boss, deltaTime, target) {
   }
 
   boss.spreadTimer -= deltaTime;
-  if (boss.spreadTimer <= 0 && target?.position) {
+  if (boss.spreadTimer <= 0 && target?.aim) {
     const windup = Math.max(0, boss.spreadWindup || 0);
     if (windup <= 0) {
-      fireSpreadPattern(boss, target.position);
+      fireSpreadPattern(boss, target.aim);
       boss.spreadTimer = boss.computeSpreadCooldown();
       return;
     }
     boss.spreadWindupTimer = windup;
-    boss.chargeAimAngle = boss.angleTo(target.position);
+    boss.chargeAimAngle = boss.angleTo(target.aim);
     const origin = boss.attackOrigin();
     boss.setTelegraph({
       type: 'fan',

@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import Sovereign from '../../../../../src/modules/enemies/types/bosses/sovereign.js';
 
 const SOV = BOSS_KINDS.sovereign;
@@ -39,6 +44,15 @@ const createSovereign = (rocks = []) => {
 
 const target = (position = SHIP, velocity = { vx: 0, vy: 0 }) => ({
   position: { ...position },
+  aim: { ...position },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -212,6 +226,27 @@ describe('Sovereign', () => {
     expect(fired()).toBe(0);
     runUntil(boss, () => boss.beams === null);
     expect(fired()).toBe(SOV.lanes.count * SOV.lanes.shots);
+  });
+
+  it('fires its lanes at the ship in its first stage, ahead of it in its last', () => {
+    const { boss } = createSovereign();
+    runUntil(
+      boss,
+      () => boss.beams !== null,
+      leadTarget(boss, SHIP, { vx: 0, vy: 300 })
+    );
+    const { lines } = boss.beams;
+    // the middle lane, from (400, 300) to the ship at (650, 300)
+    expect(lines[(lines.length - 1) / 2].angle).toBeCloseTo(0);
+
+    // last stage: the ship in the PROTECT half (above it), flying right
+    const split = splitBoss().boss;
+    const ship = { x: 400, y: 150 };
+    split.handlePhaseFinale(STEP, leadTarget(split, ship, { vx: 200, vy: 0 }));
+    split.splitAngle = 0;
+    expect(split.protectLaneCentre()).toBeCloseTo(
+      Math.atan2(ship.y - 300, 200 * LAST_STAGE_LEAD)
+    );
   });
 
   it('in the last phase takes full damage from the REBUILD half only, and pulls only there', () => {

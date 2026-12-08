@@ -26,7 +26,9 @@ const wrapAngle = (angle) => {
 //                   the fan;
 //   then the fan: what it swallowed (min..max) as small field rocks, and the
 //   drift again. The phase change (phaseThresholds) speeds the cycle and
-//   widens the fan. Shut plates soak `closedDamageFactor`.
+//   widens the fan. Shut plates soak `closedDamageFactor`. The cone and the
+//   fan turn to where the stage aims (boss/phases.js stageLead); the drift
+//   turns to the ship.
 export class SentinelQuarryMaw extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
@@ -121,12 +123,13 @@ export class SentinelQuarryMaw extends BossEnemy {
 
   updateMaw(deltaTime, target) {
     const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.mawTimer -= deltaTime;
     switch (this.mawState) {
       case 'intake-windup':
         this.holdStill(deltaTime);
-        this.turnTo(position, MAW.turnRate, deltaTime);
+        this.turnTo(aim, MAW.turnRate, deltaTime);
         this.aimCone();
         if (this.mawTimer <= 0) {
           this.mawState = 'intake';
@@ -153,7 +156,7 @@ export class SentinelQuarryMaw extends BossEnemy {
       case 'eject-windup':
         this.holdStill(deltaTime);
         this.moveJaws(0, deltaTime);
-        this.turnTo(position, MAW.ejectTurnRate, deltaTime);
+        this.turnTo(aim, MAW.ejectTurnRate, deltaTime);
         this.aimFan(cycle);
         if (this.mawTimer <= 0) {
           this.eject(cycle);

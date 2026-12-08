@@ -11,8 +11,8 @@ export function updateChargeState(boss, deltaTime, target) {
       // Slow to a near stop, keep tracking the player, show the lane.
       boss.vx *= Math.max(0, 1 - 6 * deltaTime);
       boss.vy *= Math.max(0, 1 - 6 * deltaTime);
-      if (target?.position) {
-        boss.chargeAimAngle = boss.angleTo(target.position);
+      if (target?.aim) {
+        boss.chargeAimAngle = boss.angleTo(target.aim);
         boss.rotation = boss.chargeAimAngle;
         if (boss.telegraph?.type === 'charge') {
           boss.telegraph.angle = boss.chargeAimAngle;
@@ -52,7 +52,7 @@ export function updateChargeState(boss, deltaTime, target) {
 }
 
 export function beginCharge(boss, target) {
-  const aimPosition = target?.position || null;
+  const aimPosition = target?.aim || null;
   boss.chargeAimAngle = aimPosition ? boss.angleTo(aimPosition) : 0;
 
   // The phase movement would steer and cap the dash; drift on vx/vy instead

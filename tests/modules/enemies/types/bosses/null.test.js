@@ -80,7 +80,7 @@ describe('Warden Null', () => {
     const { boss } = createNull();
     boss.chargeTimer = 0;
 
-    boss.handlePhaseIntro(STEP, { position: { x: 700, y: 300 } });
+    boss.handlePhaseIntro(STEP, { position: { x: 700, y: 300 }, aim: { x: 700, y: 300 } });
 
     expect(boss.chargeState).toBe('windup');
     expect(boss.telegraph).toMatchObject({ type: 'charge', tone: 'dark' });
@@ -92,7 +92,7 @@ describe('Warden Null', () => {
     expect(boss.currentPhase).toBe(2);
     expect(boss.shellShed).toBe(true);
 
-    const target = { position: { x: 700, y: 300 } };
+    const target = { position: { x: 700, y: 300 }, aim: { x: 700, y: 300 } };
     const starts = [];
     const rings = [];
     let time = 0;

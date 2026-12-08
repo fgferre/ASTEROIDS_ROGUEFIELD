@@ -4,6 +4,11 @@ import {
   BOSS_KINDS,
   WARDEN_KINDS,
 } from '../../../../../src/data/enemies/boss.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelQuarryMaw from '../../../../../src/modules/enemies/types/bosses/quarry-maw.js';
 
 const MAW = BOSS_KINDS['quarry-maw'];
@@ -39,6 +44,15 @@ const createMaw = (rocks = []) => {
 
 const target = (velocity = { vx: 0, vy: 0 }) => ({
   position: { ...SHIP },
+  aim: { ...SHIP },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, velocity) => ({
+  position: { ...SHIP },
+  aim: aimAhead(SHIP, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -163,6 +177,29 @@ describe('Sentinel Quarry Maw', () => {
     }
     expect(rocks()).toHaveLength(second.ejectMin * 2 - 1);
     expect(boss.mawState).toBe('drift');
+  });
+
+  it('spits its fan at the ship in its first stage, ahead of it in its last', () => {
+    const fanAngle = (stage) => {
+      const { boss, system } = createMaw();
+      boss.currentPhase = stage;
+      boss.beginEject(boss.cycle());
+      const aim = leadTarget(boss, { vx: 0, vy: 300 });
+      for (let t = 0; t < boss.cycle().ejectWindup + 0.05; t += STEP) {
+        boss.updateMaw(STEP, aim);
+      }
+      const angles = system.acquireEnemyViaFactory.mock.calls
+        .filter(([type]) => type === 'asteroid')
+        .map(([, rock]) => Math.atan2(rock.vy, rock.vx));
+      return angles.reduce((sum, a) => sum + a, 0) / angles.length;
+    };
+
+    expect(fanAngle(0)).toBeCloseTo(0, 2);
+    // the ship at (700, 300), the Maw at (400, 300)
+    expect(fanAngle(MAW.phaseCount - 1)).toBeCloseTo(
+      Math.atan2(300 * LAST_STAGE_LEAD, 300),
+      2
+    );
   });
   it('announces its attack once, as the jaws open on the intake', () => {
     const maw = createMaw();

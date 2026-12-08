@@ -106,7 +106,7 @@ export class SentinelKilnEngine extends BossEnemy {
   }
 
   updateKiln(deltaTime, target) {
-    const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.kilnTimer -= deltaTime;
     switch (this.kilnState) {
@@ -130,7 +130,7 @@ export class SentinelKilnEngine extends BossEnemy {
         break;
       default:
         driftToCentre(this, deltaTime, KILN.drift);
-        if (this.kilnTimer <= 0 && position) this.beginSectors(cycle, position);
+        if (this.kilnTimer <= 0 && aim) this.beginSectors(cycle, aim);
         break;
     }
     this.moveFins(this.venting ? 1 : 0, deltaTime);
@@ -151,8 +151,8 @@ export class SentinelKilnEngine extends BossEnemy {
     this.ventOpen += Math.max(-step, Math.min(step, goal - this.ventOpen));
   }
 
-  // HEAT SECTORS: wedge 0 is centred on the ship and burns first, so the
-  // ship has to move from where it stands.
+  // HEAT SECTORS: wedge 0 is centred where the stage aims (boss/phases.js
+  // stageLead) and burns first, so the ship has to move.
   beginSectors(cycle, position) {
     this.kilnState = 'sectors';
     const { count } = KILN.sectors;
@@ -222,18 +222,17 @@ export class SentinelKilnEngine extends BossEnemy {
     return Boolean(s) && (this.sectorAt(point) + s.offset) % 2 === 0;
   }
 
-  // SLAG: the middle shot lands where the ship is heading, the others round
-  // it, the first of them on its heading; all inside the field.
+  // SLAG: the middle shot lands where the stage aims (boss/phases.js
+  // stageLead), the others round it, the first of them on the ship's
+  // heading; all inside the field.
   slagTargets(count, target) {
-    const ship = target?.position ?? { x: this.x, y: this.y };
+    const { x: cx, y: cy } = target?.aim ?? { x: this.x, y: this.y };
     const velocity = target?.player?.velocity ?? { vx: 0, vy: 0 };
-    const { lead, spread, edgeMargin } = KILN.slag;
-    const cx = ship.x + (velocity.vx || 0) * lead;
-    const cy = ship.y + (velocity.vy || 0) * lead;
+    const { spread, edgeMargin } = KILN.slag;
     const moving = Math.hypot(velocity.vx || 0, velocity.vy || 0) > 1;
     const heading = moving
       ? Math.atan2(velocity.vy, velocity.vx)
-      : Math.atan2(ship.y - this.y, ship.x - this.x);
+      : Math.atan2(cy - this.y, cx - this.x);
     const points = [{ x: cx, y: cy }];
     for (let i = 1; i < count; i += 1) {
       const angle = heading + ((i - 1) * TAU) / (count - 1);

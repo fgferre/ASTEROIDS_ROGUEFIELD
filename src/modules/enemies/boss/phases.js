@@ -23,6 +23,18 @@ import { emitInvulnerabilityState } from './invulnerability.js';
 export const LAST_STAGE_PRESSURE = 2;
 export const WARNING_FLOOR = 0.45;
 
+// Where a boss aims, the same rule (Felipe, 8/12/2026: "Aprende no meio da
+// luta"): its first stage aims at the ship where it is; from the next stage
+// on it aims where the ship will be, LAST_STAGE_LEAD s ahead in its last
+// stage and in even steps before it. Numbers: proposta 8/12.
+export const LAST_STAGE_LEAD = 0.5;
+
+export function stageLead(boss) {
+  return (
+    (LAST_STAGE_LEAD * (stagePressure(boss) - 1)) / (LAST_STAGE_PRESSURE - 1)
+  );
+}
+
 export function stagePressure(boss) {
   const last = Math.max(1, (boss.phaseCount || 1) - 1);
   const stage = Math.min(Math.max(0, boss.currentPhase || 0), last);

@@ -6,6 +6,11 @@ import {
   WARDEN_KINDS,
 } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelInterdictor from '../../../../../src/modules/enemies/types/bosses/interdictor.js';
 
 const INTERDICTOR = BOSS_KINDS.interdictor;
@@ -25,7 +30,16 @@ const createInterdictor = (x = 400, y = 300) => {
 
 const target = (position = SHIP) => ({
   position: { ...position },
+  aim: { ...position },
   player: { velocity: { vx: 0, vy: 0 } },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
+  player: { velocity },
 });
 
 const run = (boss, seconds, aim = target()) => {
@@ -94,14 +108,26 @@ describe('Sentinel Interdictor', () => {
     expect(boss.grid.closeTime).toBe(INTERDICTOR.cycle[0].closeTime);
   });
 
-  it('draws the cage round where a moving ship is heading', () => {
-    const { boss } = createInterdictor();
-    const flying = target({ x: 100, y: 100 });
-    flying.player.velocity = { vx: 0, vy: 200 };
-    runUntil(boss, () => boss.grid, flying);
-    expect(boss.grid.y).toBeCloseTo(100 + 200 * INTERDICTOR.grid.lead);
-    // kept inside the field
-    expect(boss.grid.x).toBeCloseTo(boss.grid.size / 2);
+  it('cages and locks on the ship in its first stage, ahead of it in its last', () => {
+    const ship = { x: 100, y: 150 };
+    const aimed = (stage) => {
+      const { boss } = createInterdictor();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, ship, { vx: 0, vy: 200 });
+      runUntil(boss, () => boss.lock, flying);
+      // kept inside the field
+      expect(boss.grid.x).toBeCloseTo(boss.grid.size / 2);
+      const lockAt = (y) => Math.atan2(y - boss.y, ship.x - boss.x);
+      return { cage: boss.grid.y, lock: boss.lock.angle, lockAt };
+    };
+
+    const first = aimed(0);
+    expect(first.cage).toBeCloseTo(ship.y);
+    expect(first.lock).toBeCloseTo(first.lockAt(ship.y));
+    const ahead = ship.y + 200 * LAST_STAGE_LEAD;
+    const last = aimed(INTERDICTOR.phaseCount - 1);
+    expect(last.cage).toBeCloseTo(ahead);
+    expect(last.lock).toBeCloseTo(last.lockAt(ahead));
   });
 
   it('slides the cage clear of its own body, so that it can close', () => {

@@ -5,7 +5,7 @@ import WardenPrime from '../../../../../src/modules/enemies/types/bosses/prime.j
 
 const PRIME = WARDEN_KINDS.prime;
 const STEP = 1 / 60;
-const target = { position: { x: 700, y: 300 } };
+const target = { position: { x: 700, y: 300 }, aim: { x: 700, y: 300 } };
 
 const createPrime = () => {
   const eventBus = { on: vi.fn(), off: vi.fn(), emit: vi.fn() };

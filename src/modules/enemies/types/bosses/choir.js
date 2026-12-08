@@ -193,12 +193,12 @@ export class WardenChoir extends BossEnemy {
     if (this.spreadWindupTimer > 0) return false;
 
     this.chorusTimer -= deltaTime;
-    if (this.chorusTimer > 0 || !target?.position) return false;
+    if (this.chorusTimer > 0 || !target?.aim) return false;
 
     this.chorusWindupTimer = chorusWindup;
     this.setTelegraph({
       type: 'chorus',
-      focus: { x: target.position.x, y: target.position.y },
+      focus: { x: target.aim.x, y: target.aim.y },
       lines: this.cores
         .filter((core) => core.alive)
         .map((core) => ({ x: core.x, y: core.y, angle: 0, length: 0 })),

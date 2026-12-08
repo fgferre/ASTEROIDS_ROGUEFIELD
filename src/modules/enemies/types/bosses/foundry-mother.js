@@ -166,17 +166,17 @@ export class SentinelFoundryMother extends BossEnemy {
   }
 
   updateFoundry(deltaTime, target) {
-    const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.foundryTimer -= deltaTime;
     switch (this.foundryState) {
       case 'assemble':
         this.holdStill(deltaTime);
-        this.updateBays(deltaTime, cycle, position);
+        this.updateBays(deltaTime, cycle, aim);
         break;
       case 'stagger':
         this.holdStill(deltaTime);
-        if (this.foundryTimer <= 0) this.beginSweep(cycle, position);
+        if (this.foundryTimer <= 0) this.beginSweep(cycle, aim);
         break;
       case 'sweep':
         this.holdStill(deltaTime);
@@ -191,8 +191,8 @@ export class SentinelFoundryMother extends BossEnemy {
         break;
       default:
         driftToCentre(this, deltaTime, MOTHER.drift);
-        if (this.foundryTimer <= 0 && position) {
-          this.beginAssembly(cycle, position);
+        if (this.foundryTimer <= 0 && aim) {
+          this.beginAssembly(cycle, aim);
         }
         break;
     }
@@ -226,13 +226,13 @@ export class SentinelFoundryMother extends BossEnemy {
   }
 
   // ASSEMBLE: a bay opens only if its escort stays inside the cap.
-  beginAssembly(cycle, position) {
+  beginAssembly(cycle, aim) {
     const room = cycle.escortCap - this.escortsAlive();
     this.bayCount = this.minionTypes.length
       ? Math.max(0, Math.min(BAYS, room))
       : 0;
     if (!this.bayCount) {
-      this.beginSweep(cycle, position);
+      this.beginSweep(cycle, aim);
       return;
     }
     this.foundryState = 'assemble';
@@ -244,7 +244,7 @@ export class SentinelFoundryMother extends BossEnemy {
 
   // The doors open over the warning, then each open bay builds; done, one
   // escort per bay and the sweep.
-  updateBays(deltaTime, cycle, position) {
+  updateBays(deltaTime, cycle, aim) {
     const open = this.bays.slice(0, this.bayCount);
     if (this.assemblyStage === 'warn') {
       const opened = clamp01(1 - this.foundryTimer / MOTHER.bays.warn);
@@ -260,7 +260,7 @@ export class SentinelFoundryMother extends BossEnemy {
       bay.progress = 0;
       this.spawnMinion();
     }
-    this.beginSweep(cycle, position);
+    this.beginSweep(cycle, aim);
   }
 
   // Hit hard enough while building: the units are scrapped and it reels.
@@ -271,18 +271,17 @@ export class SentinelFoundryMother extends BossEnemy {
     this.ventBonus = MOTHER.scrapVent;
   }
 
-  // SWEEP: arm 0 starts half a swing behind the ship's bearing, so the ship
-  // sits mid-swing; the direction alternates each cycle.
-  beginSweep(cycle, position) {
+  // SWEEP: arm 0 starts half a swing behind the bearing of where the stage
+  // aims (boss/phases.js stageLead), so the ship sits mid-swing; the
+  // direction alternates each cycle.
+  beginSweep(cycle, aim) {
     const { outer, lead, maxReach } = MOTHER.arms;
     const warn = cycle.armWarn;
     const turn = this.sweeps % 2 === 0 ? 1 : -1;
-    const bearing = position
-      ? Math.atan2(position.y - this.y, position.x - this.x)
+    const bearing = aim
+      ? Math.atan2(aim.y - this.y, aim.x - this.x)
       : this.armAngle;
-    const distance = position
-      ? Math.hypot(position.x - this.x, position.y - this.y)
-      : 0;
+    const distance = aim ? Math.hypot(aim.x - this.x, aim.y - this.y) : 0;
     this.armOuter = Math.min(maxReach, Math.max(outer, distance + lead));
     this.foundryState = 'sweep';
     this.foundryTimer = warn;

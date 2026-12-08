@@ -5,12 +5,19 @@ import {
   WARDEN_KINDS,
 } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
 import SentinelGatekeeper from '../../../../../src/modules/enemies/types/bosses/gatekeeper.js';
 import {
   barrierHits,
   barrierOffset,
 } from '../../../../../src/modules/enemies/boss/barrier.js';
-import { SHIP_REACH } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import {
+  SHIP_REACH,
+  aimAhead,
+} from '../../../../../src/modules/enemies/boss/playerTarget.js';
 
 const GATE = BOSS_KINDS.gatekeeper;
 const STEP = 1 / 60;
@@ -35,6 +42,15 @@ const createGate = (x = 400, y = 300) => {
 
 const target = (position = SHIP, velocity = { vx: 0, vy: 0 }) => ({
   position: { ...position },
+  aim: { ...position },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -185,6 +201,21 @@ describe('Sentinel Gatekeeper', () => {
       state = boss.gateState;
     }
     expect(charges).toBe(2);
+  });
+
+  it('lays its strip at the ship in its first stage, ahead of it in its last', () => {
+    const stripAngle = (stage) => {
+      const { boss } = createGate();
+      boss.currentPhase = stage;
+      runUntil(boss, 'lane-windup', leadTarget(boss, SHIP, { vx: 0, vy: 300 }));
+      return boss.telegraph.angle;
+    };
+
+    // the Gatekeeper at (400, 300), the ship at (700, 300)
+    expect(stripAngle(0)).toBeCloseTo(0);
+    expect(stripAngle(GATE.phaseCount - 1)).toBeCloseTo(
+      Math.atan2(300 * LAST_STAGE_LEAD, 300)
+    );
   });
 
   it('speaks its own lines by kind', () => {

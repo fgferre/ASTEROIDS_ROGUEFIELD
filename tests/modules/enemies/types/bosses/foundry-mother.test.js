@@ -5,6 +5,11 @@ import {
   WARDEN_KINDS,
 } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelFoundryMother from '../../../../../src/modules/enemies/types/bosses/foundry-mother.js';
 
 const MOTHER = BOSS_KINDS['foundry-mother'];
@@ -38,7 +43,16 @@ const createMother = (x = 400, y = 300) => {
 
 const target = (position = SHIP) => ({
   position: { ...position },
+  aim: { ...position },
   player: { velocity: { vx: 0, vy: 0 } },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
+  player: { velocity },
 });
 
 const run = (boss, seconds, aim = target()) => {
@@ -196,6 +210,23 @@ describe('Sentinel Foundry Mother', () => {
     expect(reachFor(100)).toBe(outer);
     expect(reachFor(280)).toBeCloseTo(280 + lead, 0);
     expect(reachFor(380)).toBe(maxReach);
+  });
+
+  it('centres its swing on the ship in its first stage, ahead of it in its last', () => {
+    const swingMiddle = (stage) => {
+      const { boss } = createMother();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, SHIP, { vx: 0, vy: -300 });
+      runUntil(boss, () => boss.arms, flying);
+      return boss.sweepFrom + boss.sweepArc / 2;
+    };
+    // the Mother at (400, 300), the ship at (650, 420)
+    const bearing = (y) => Math.atan2(y - 300, SHIP.x - 400);
+
+    expect(swingMiddle(0)).toBeCloseTo(bearing(SHIP.y));
+    expect(swingMiddle(MOTHER.phaseCount - 1)).toBeCloseTo(
+      bearing(SHIP.y - 300 * LAST_STAGE_LEAD)
+    );
   });
 
   it('hurts a ship inside a swinging arm, not one outside or during the warning', () => {
