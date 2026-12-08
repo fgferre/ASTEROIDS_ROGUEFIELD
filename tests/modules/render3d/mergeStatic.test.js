@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { mergeStatic } from '../../../src/modules/render3d/mergeStatic.js';
+import {
+  mergeStatic,
+  mergeStaticSteps,
+} from '../../../src/modules/render3d/mergeStatic.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
 describe('mergeStatic', () => {
@@ -30,6 +33,29 @@ describe('mergeStatic', () => {
     }
     expect(color.getZ(boxCount)).toBe(1);
     expect(color.getX(total - 1)).toBe(0);
+  });
+
+  it('merges in slices too, the same vertices as at once', () => {
+    const parts = Array.from({ length: 40 }, (_, i) => ({
+      geometry: new THREE.SphereGeometry(1, 24, 16),
+      color: new THREE.Color(i / 40, 0, 1),
+      position: [i, 0, 0],
+      flat: i % 2 === 0,
+    }));
+    const steps = mergeStaticSteps(THREE, parts);
+    let slices = 0;
+    let step = steps.next();
+    while (!step.done) {
+      slices += 1;
+      step = steps.next();
+    }
+    const once = mergeStatic(THREE, parts);
+    expect(slices).toBeGreaterThan(1);
+    ['position', 'normal', 'color', 'uv'].forEach((name) =>
+      expect(step.value.getAttribute(name).array, name).toEqual(
+        once.getAttribute(name).array
+      )
+    );
   });
 
   it('gives flat parts one face normal per triangle', () => {

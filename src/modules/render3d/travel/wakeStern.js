@@ -398,10 +398,14 @@ function buildUnderside(kit) {
   );
 }
 
-export function buildStern(kit) {
+// A generator: a `yield` between its parts (the story's build, wake.js).
+export function* buildStern(kit) {
   buildBlock(kit);
+  yield;
   buildUnderside(kit);
+  yield;
   const bridge = buildBridge(kit);
+  yield;
   const engines = buildEngines(kit);
   return { bridge, engines };
 }

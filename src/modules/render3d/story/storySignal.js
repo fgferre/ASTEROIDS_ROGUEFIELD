@@ -8,7 +8,7 @@
 // textures, so they hold without bloom (?quality=low); a lens's glare
 // (lens.js) rides with them.
 
-import { Lens, glowSprite, paintTexture } from './lens.js';
+import { Lens, glowSprite, paintTextureSteps } from './lens.js';
 
 // The signal: where it stands, its tint, the size of each sprite (world
 // units; it is seen from 15000–19000 away), its pulse's period (s).
@@ -57,12 +57,15 @@ function spikes(angles, length, width, n) {
   };
 }
 
-/** The star: a group at its place, with its sprites to play. */
-export function buildSignal(THREE) {
+/**
+ * The star: a group at its place, with its sprites to play. A generator: a
+ * `yield` every few rows of its textures (the story's build).
+ */
+export function* buildSignal(THREE) {
   const tint = [151, 234, 255];
   const core = glowSprite(
     THREE,
-    paintTexture(THREE, 128, tint, (x, y) => {
+    yield* paintTextureSteps(THREE, 128, tint, (x, y) => {
       const r = Math.hypot(x, y);
       return (
         Math.exp(-((r / 0.06) ** 2)) +
@@ -76,7 +79,7 @@ export function buildSignal(THREE) {
   const quarter = Math.PI / 2;
   const cross = glowSprite(
     THREE,
-    paintTexture(
+    yield* paintTextureSteps(
       THREE,
       512,
       tint,
@@ -88,7 +91,7 @@ export function buildSignal(THREE) {
   const eighth = Math.PI / 4;
   const between = glowSprite(
     THREE,
-    paintTexture(
+    yield* paintTextureSteps(
       THREE,
       256,
       tint,

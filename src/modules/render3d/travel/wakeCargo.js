@@ -70,7 +70,8 @@ const TARP = '#6c6a4c';
 const TANK = '#c8c5bb';
 const GLASS = '#8fd4ff';
 
-export function buildCargoDeck(kit) {
+// A generator: a `yield` between its sections (the story's build, wake.js).
+export function* buildCargoDeck(kit) {
   const { THREE, V, add, box, prism, cross, plate, crate, tube, lathe } = kit;
   const { pool, lamp, railing, paint, random } = kit;
   const metal = { shine: STEEL };
@@ -198,6 +199,7 @@ export function buildCargoDeck(kit) {
   const inStair = (x0, x1) =>
     STAIRS.some(([t, f]) => x1 > Math.min(t, f) && x0 < Math.max(t, f));
 
+  yield;
   // --- The spine --------------------------------------------------------------
   hull(
     cross(
@@ -284,6 +286,7 @@ export function buildCargoDeck(kit) {
     smooth: true,
   });
 
+  yield;
   // --- Cargo floor --------------------------------------------------------------
   BAYS.forEach(([b0, b1]) => {
     B(b0, b1, F, F + 0.08, -6.3, 6.3, mid);
@@ -293,6 +296,7 @@ export function buildCargoDeck(kit) {
     }
   });
 
+  yield;
   // --- Walkways, edge beams, the catwalk and stairs below -------------------
   // The walkway, open where a stair goes down through it; tread plates.
   const [s0, s1] = STAIR_Z;
@@ -406,6 +410,7 @@ export function buildCargoDeck(kit) {
     rod(a, b, 0.035, yellow, both);
   });
 
+  yield;
   // --- The armoured end frames ----------------------------------------------------
   const endOutline = portal(6.9, 8.25, F - 1.3, TOP, 7.4, 1.5, 1.25);
   const endHoles = [1, -1].flatMap((s) => [
@@ -449,6 +454,7 @@ export function buildCargoDeck(kit) {
     });
   });
 
+  yield;
   // --- The gantries -------------------------------------------------------------
   const outline = portal(LEG[0], LEG[1], F, TOP, CROWN, 1.3, 0.45);
   const holes = [1, -1].flatMap((s) => [
@@ -527,6 +533,7 @@ export function buildCargoDeck(kit) {
     });
   });
 
+  yield;
   // --- Containers in their cells --------------------------------------------------
   const tint = () => {
     const css = C.cargo[Math.floor(random() * C.cargo.length)];
@@ -648,6 +655,7 @@ export function buildCargoDeck(kit) {
     });
   }
 
+  yield;
   // --- The overhead bridge crane on rails along the gantry tops, parked ----------
   const [r0, r1] = [BAYS[0][0], BAYS[3][1]];
   B(r0, r1, CROWN + 0.08, CROWN + 0.5, 4.3, 4.75, dark, both);
@@ -672,6 +680,7 @@ export function buildCargoDeck(kit) {
     spill: 0,
   });
 
+  yield;
   // --- The boom crane on the forward end frame, a container on its hook -------
   const [loadX, , loadZ] = slot(CRANE_AT);
   const P = V(18.0, 7.6, -5.45);
@@ -808,6 +817,7 @@ export function buildCargoDeck(kit) {
     })
   );
 
+  yield;
   // --- The hangar under the spine: the drones leave by its forward mouth -------
   const shell = [
     [-3.9, -6.4],

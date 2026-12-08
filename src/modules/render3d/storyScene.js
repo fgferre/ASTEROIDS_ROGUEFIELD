@@ -185,6 +185,7 @@ export class StoryScene {
     this.sky = buildStorySky(THREE);
     this.sky.mesh.visible = true;
     scene.add(this.sky.mesh);
+    yield;
     this.wake = yield* buildWakeSteps(THREE);
     scene.add(this.wake.group);
     this.wake.group.updateMatrixWorld(true);
@@ -204,15 +205,19 @@ export class StoryScene {
     this.bay = new THREE.PointLight(0xe0edff, 0, 900, POINT_DECAY);
     this.bay.position.copy(this.hangar).add(new THREE.Vector3(120, -60, 0));
     scene.add(this.bay);
-    this.star = buildSignal(THREE);
+    yield;
+    this.star = yield* buildSignal(THREE);
     this.signal = this.star.group;
     scene.add(this.signal);
+    yield;
     // The game's own asteroids (story/storyRocks.js).
     this.rocks = buildFieldRocks(THREE, this.t.rockViews);
     scene.add(this.rocks.group);
+    yield;
     // What hides the signal's glare: the Wake and the rocks (they only
     // turn about their centres).
     this.blockers = Lens.blockersOf(THREE, [this.wake.group, this.rocks.group]);
+    yield;
     // The low star's own lens, in the first shot only (hidden till then:
     // the ending draws this scene without frame()).
     this.sunLens = new Lens(THREE, SUN_LENS.pieces);

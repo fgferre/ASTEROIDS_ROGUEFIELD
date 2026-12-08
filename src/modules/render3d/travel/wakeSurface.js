@@ -25,12 +25,6 @@ export const mix = (a, b, t) => a + (b - a) * t;
 // How many values a slice of a bake computes before it yields (the
 // loader's few milliseconds a frame).
 const SLICE = 8192;
-// A generator run to its end at once: its value.
-function done(steps) {
-  let step = steps.next();
-  while (!step.done) step = steps.next();
-  return step.value;
-}
 
 // Periodic value noise in 0..1 over (u, v) in [0, 1): `cells`² seeded
 // lattice points, wrapped; a `yield` every SLICE of them.
@@ -77,7 +71,6 @@ function* fbmSteps(random, cells, octaves) {
     return sum / total;
   };
 }
-const fbm = (random, cells, octaves) => done(fbmSteps(random, cells, octaves));
 
 // Bare surfaces under the paint (sRGB, 0..1).
 const STEEL = [0.3, 0.31, 0.33];
@@ -122,6 +115,15 @@ function each(s, x0, y0, x1, y1, tile, fn) {
       if (!tile && (x < 0 || x >= n)) continue;
       fn(wrap(x, n) + row, x, y);
     }
+  }
+}
+// The same, a `yield` after each band of rows (about SLICE texels); `s`
+// needs only its `size` (story/lens.js paints its sprites with it).
+export function* eachSteps(s, x0, y0, x1, y1, tile, fn) {
+  const rows = Math.max(1, Math.floor(SLICE / Math.max(1, x1 - x0)));
+  for (let y = Math.floor(y0); y < y1; y += rows) {
+    each(s, x0, y, x1, Math.min(y + rows, y1), tile, fn);
+    yield;
   }
 }
 
@@ -298,10 +300,6 @@ function* finishSteps(
     normalMap: texture(normal, false),
     finishMap: rough ? texture(finishMap, false) : null,
   };
-}
-// finishSteps at once.
-function finish(THREE, s, options) {
-  return done(finishSteps(THREE, s, options));
 }
 
 // The tile split into plates of mixed sizes (texel rectangles).
@@ -551,15 +549,16 @@ export const CARGO_FACES = Object.freeze({
 /**
  * One cargo container: its long corrugated side (the lower half), its door
  * end and its roof (the upper half, CARGO_FACES), framed in rails and corner
- * posts, with stencilled marks, chipped paint and rust run down.
+ * posts, with stencilled marks, chipped paint and rust run down. A
+ * generator: a `yield` every few rows of a face and between the passes.
  */
-export function bakeWakeCargo(THREE, seed, size = 512) {
+export function* bakeWakeCargoSteps(THREE, seed, size = 512) {
   const random = createSeededRandom(seed);
   const s = sheet(size);
   const k = size / 512;
-  const chips = fbm(random, 30, 4);
-  const rustAt = fbm(random, 8, 3);
-  const blotch = fbm(random, 6, 3);
+  const chips = yield* fbmSteps(random, 30, 4);
+  const rustAt = yield* fbmSteps(random, 8, 3);
+  const blotch = yield* fbmSteps(random, 6, 3);
   const rect = ([u0, v0, u1, v1]) => [
     u0 * size,
     v0 * size,
@@ -568,9 +567,9 @@ export function bakeWakeCargo(THREE, seed, size = 512) {
   ];
   // A framed face; `ribs` runs its corrugation ('x': ribs side by side
   // along x, 'y': stacked), `period` texels apart.
-  const face = (bounds, frame, ribs, period, depth) => {
+  function* face(bounds, frame, ribs, period, depth) {
     const [x0, y0, x1, y1] = rect(bounds);
-    each(s, x0, y0, x1, y1, false, (i, x, y) => {
+    yield* eachSteps(s, x0, y0, x1, y1, false, (i, x, y) => {
       const d = Math.min(
         x + 0.5 - x0,
         x1 - x - 0.5,
@@ -596,11 +595,17 @@ export function bakeWakeCargo(THREE, seed, size = 512) {
       s.shade[i] *= 0.86 + blotch(u, v) * 0.2;
     });
     return [x0, y0, x1, y1];
-  };
+  }
   const frame = 9 * k;
   // --- The long side ---
   {
-    const [x0, y0, x1, y1] = face(CARGO_FACES.side, frame, 'x', 17 * k, 0.8);
+    const [x0, y0, x1, y1] = yield* face(
+      CARGO_FACES.side,
+      frame,
+      'x',
+      17 * k,
+      0.8
+    );
     const h = y1 - y0;
     label(
       s,
@@ -646,9 +651,10 @@ export function bakeWakeCargo(THREE, seed, size = 512) {
       );
     }
   }
+  yield;
   // --- The door end: two leaves, four lock rods ---
   {
-    const [x0, y0, x1, y1] = face(
+    const [x0, y0, x1, y1] = yield* face(
       CARGO_FACES.end,
       frame + 2 * k,
       'y',
@@ -697,15 +703,22 @@ export function bakeWakeCargo(THREE, seed, size = 512) {
       );
     }
   }
+  yield;
   // --- The roof: shallow ribs, dirtier ---
   {
-    const [x0, y0, x1, y1] = face(CARGO_FACES.top, frame, 'x', 22 * k, 0.4);
-    each(s, x0, y0, x1, y1, false, (i, x, y) => {
+    const [x0, y0, x1, y1] = yield* face(
+      CARGO_FACES.top,
+      frame,
+      'x',
+      22 * k,
+      0.4
+    );
+    yield* eachSteps(s, x0, y0, x1, y1, false, (i, x, y) => {
       s.shade[i] *= 0.7 + blotch(y / size, x / size) * 0.35;
       s.dirt[i] = 0.3;
     });
   }
-  return finish(THREE, s, { strength: 2.2 * k, tile: false });
+  return yield* finishSteps(THREE, s, { strength: 2.2 * k, tile: false });
 }
 
 /** A soft round glow (white, alpha falling from the centre): light pools. */
