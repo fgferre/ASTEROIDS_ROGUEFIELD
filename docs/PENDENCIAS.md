@@ -4,7 +4,7 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 74.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 75.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
 
 ## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
 
@@ -703,3 +703,19 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   finas). O quadro custa cerca de 5% a mais neste Mac (medido lado a lado), jogo pronto um pouco antes (0,1 a 0,4 s).
   Junto (auditoria 8, B3): durante a partida a tela do menu deixa de segurar cerca de 380 MB da placa. Fecha quando
   ele jogar a versão nova.
+
+## Auditoria de fora (palavras dele, 8/12)
+
+- **(74)** Auditoria do Antigravity (modelo Carbon) sobre o candidato da 0.8.4, colada por ele em 8/12: _"fez uma
+  auditoria muito comprehensive do nosso projeto e gerou um relatório que acho que vai ajudar muito a gente melhorar
+  as bases para continuar desenvolvendo a nossa app, para arrumar a arquitetura antes da gente continuar gastando
+  muitos tokens com coisas que talvez a gente gastaria menos com a casa arrumada [...] E eu queria que você
+  coordenasse isso e setasse as prioridades, que a gente não vai publicar nada enquanto a gente não tiver com todos os
+  pontos que esse relatório e todos os trabalhos que a gente tem em aberto nesse momento feitos, para eu ver como é
+  que vai estar a próxima versão. Antes mesmo da 084, eu quero fazer tudo isso. Eu quero que a 084 seja um marco."_
+  Cada ponto é conferido no jogo rodando antes de virar trabalho (a auditoria leu a cópia de antes da junção de 8/12,
+  e parte dos números dela vem de sondas que falharam no próprio registro dela). Feito até aqui: os trabalhos abertos
+  juntos no ramo `marco/0.8.4` (fim de setor, sons dos chefes, vozes, música das viagens); a ferramenta de captura e
+  de sonda volta a abrir o navegador neste Mac. Perguntado a ele em 8/12, sem resposta ainda: o botão de copiar
+  diagnóstico no jogo publicado (parente do botão de salvar replay que ele recusou em 25/11) e as arenas maiores que
+  a tela (nenhum setor usa hoje). O número da versão fica 0.8.4, palavra dele nesta mensagem.
