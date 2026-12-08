@@ -19,7 +19,7 @@
 import { BaseSystem } from '../core/BaseSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
 import { createRandomHelpers } from '../utils/randomHelpers.js';
-import { MenuHullPreview } from './MenuHullPreview.js';
+import { MenuHullPreview, stageBox } from './MenuHullPreview.js';
 import { buildSceneLights } from './render3d/renderSetup.js';
 import THREE from './render3d/three.js';
 import { orbitCamera } from './menu/cameraOrbit.js';
@@ -527,7 +527,7 @@ class MenuBackgroundSystem extends BaseSystem {
   copyHangarStage() {
     const target = this.hangarStage;
     const source = this.canvas;
-    const stage = target?.getBoundingClientRect();
+    const stage = target && stageBox(target);
     const view = source.getBoundingClientRect();
     if (!stage?.width || !view.width) return;
     const scale = source.width / view.width;

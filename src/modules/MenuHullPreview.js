@@ -33,6 +33,7 @@ import {
   throatGeometry,
 } from './render3d/hullModel.js';
 import * as hullLivery from './render3d/hullLivery.js';
+import { menuScale } from './ui/viewportScaling.js';
 
 // The menu shows each hull as it starts a run.
 const BASE_LEVELS = Object.freeze({ thruster: 0, rcs: 0, braking: 0 });
@@ -87,6 +88,25 @@ function patchHull(shader) {
       totalEmissiveRadiance += diffuseColor.rgb * ${STUDIO_STRENGTH} * studio
         * (1.0 - 0.6 * metalnessFactor);`
     );
+}
+
+/**
+ * The box of a stage element (one of the menu screens') in window px. Under
+ * the menu's zoom (--menu-scale above 1, menu.css) current engines give
+ * getBoundingClientRect already zoomed, WebKit before the standard's zoom
+ * before it: offsetWidth, never zoomed, tells which.
+ */
+export function stageBox(element) {
+  const rect = element.getBoundingClientRect();
+  const scale = menuScale(window.innerWidth, window.innerHeight);
+  const ratio = rect.width / element.offsetWidth;
+  const k = Math.abs(ratio - 1) < Math.abs(ratio - scale) ? scale : 1;
+  return {
+    left: rect.left * k,
+    top: rect.top * k,
+    width: rect.width * k,
+    height: rect.height * k,
+  };
 }
 
 export class MenuHullPreview {
@@ -277,7 +297,7 @@ export class MenuHullPreview {
    */
   update(dt, stageElement, reducedMotion) {
     const { THREE, camera } = this;
-    const stage = stageElement?.getBoundingClientRect();
+    const stage = stageElement && stageBox(stageElement);
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     if (!this.hull || !(stage?.width >= MIN_STAGE_WIDTH)) {
       this.root.visible = false;
