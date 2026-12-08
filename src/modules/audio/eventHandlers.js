@@ -203,12 +203,14 @@ export const AUDIO_EVENT_HANDLERS = {
 
   // The journey's score (./journeyCue.js), the recording of the destination
   // sector's chapter (the run's sector, set as it started), plays alone, the
-  // layers held down; at its end (or a skip) the sector's music comes in.
+  // layers held down; at the journey's end (or a skip), or as the file runs
+  // out before it, the sector's music comes in.
   journeyPlanned(audio, payload) {
     // The story's music already plays it on (storyScore).
     if (audio.storyScored) return;
     const chapter = sectorById(audio.sectorScore.sectorId)?.chapter;
-    if (audio.journeyCue.play({ ...payload, chapter })) {
+    const onRunOut = () => audio.sectorScore.holdForJourney(false);
+    if (audio.journeyCue.play({ ...payload, chapter, onRunOut })) {
       audio.sectorScore.holdForJourney(true);
     }
   },
