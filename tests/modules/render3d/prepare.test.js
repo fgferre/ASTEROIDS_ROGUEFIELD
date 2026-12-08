@@ -342,6 +342,28 @@ describe('prepare: a piece of the world made ready in the background', () => {
     expect(preparer.jobs).toHaveLength(0);
   });
 
+  it('waits out a lost context, then compiles again what a job had made', () => {
+    const time = clock();
+    const { gl } = rendererDouble(time);
+    let lost = false;
+    gl.getContext = () => ({ isContextLost: () => lost });
+    const scene = new THREE.Scene();
+    const { preparer } = preparerOn(gl, scene);
+    const job = preparer.prepare(spec(scene, 3));
+    // a phase a call
+    while (job.phase !== 'upload') preparer.slice(job, 1000);
+    const made = gl.compiled.length;
+    lost = true;
+    for (let i = 0; i < 20; i += 1) preparer.step(0);
+    expect(job.phase).toBe('upload');
+    lost = false;
+    preparer.restart();
+    expect(job.phase).toBe('compile');
+    while (!preparer.isReady(job)) preparer.step(0);
+    // every mesh compiled once more in each variant, built once
+    expect(gl.compiled.length - made).toBe(made);
+  });
+
   it('gives each build its own stream, whatever was drawn before', () => {
     // three names what it makes from Math.random: the stream's draws
     const uuid = () => new THREE.Group().uuid;

@@ -139,6 +139,72 @@ export function queueWarmUp(r) {
   rankQueue(r);
 }
 
+/**
+ * `r` (its preparer made) makes ready again on `canvas`'s restored context
+ * (rewarm). Before, under the loading cover, a restore has its skies back
+ * only (renderSetup.js watchContextRestore, which runs this one seeded).
+ */
+export function watchRestore(r, canvas) {
+  canvas.addEventListener('webglcontextrestored', () => rewarm(r));
+}
+
+/**
+ * A lost graphics context come back (watchRestore): every program, texture
+ * and buffer is gone, and three
+ * makes each again at its first draw, a fight's next boss or burn linking
+ * on the spot. What the warm-up made ready is made ready again by the
+ * preparer, in its frames' budget, from what is kept (nothing is built
+ * again): the jobs under way compile again; everything in the scene (the
+ * pooled views, the places, the ship, the batches), the burns' stand-ins,
+ * the danger looks and the impact pass (drawn only on a kick) in one job,
+ * first; the story's jobs anew. The Wake's sun draws its shadow again and
+ * the ending warms again on the way to it.
+ */
+export function rewarm(r) {
+  const { preparer, three: t, warmQueue: q } = r;
+  if (r.story?.rig) r.story.rig.sun.shadow.needsUpdate = true;
+  r.endingWarmed = null;
+  preparer.restart();
+  const ready = (job) => preparer.isReady(job);
+  const kept = [];
+  if (q) {
+    q.kinds.forEach((job) => ready(job) && kept.push(...job.thing.standIns));
+    if (ready(q.looks)) kept.push(q.looks.thing);
+  }
+  const scene = preparer.prepare(restoredJob(t, kept));
+  preparer.first([scene]);
+  if (q) {
+    q.story = q.story.map((job, i) =>
+      ready(job) ? preparer.prepare(storyJob(r, i === 0)) : job
+    );
+  }
+}
+
+// The scene as it is, with what was made ready apart from it (`kept`) and a
+// stand-in of the impact pass in a hidden group of it until ready.
+function restoredJob(t, kept) {
+  const { THREE } = t;
+  return {
+    id: 'restored',
+    maps: true,
+    *build() {
+      const group = new THREE.Group();
+      group.visible = false;
+      const quad = new THREE.PlaneGeometry(2, 2);
+      group.add(...kept, new THREE.Mesh(quad, t.impactPass.material));
+      t.scene.add(group);
+      yield;
+      return group;
+    },
+    objects: () => [t.scene],
+    onReady: (group) => {
+      group.removeFromParent();
+      group.children.at(-1).geometry.dispose();
+      group.clear();
+    },
+  };
+}
+
 // The jobs a run in `mode` needs before its sector shows from layer `from`
 // on (its first sector by default): its enemies, then its bosses and
 // Heralds, and their danger looks.

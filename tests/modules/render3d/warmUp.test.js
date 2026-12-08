@@ -30,6 +30,7 @@ import {
   compileScene,
   createPreparer,
   warmEnding,
+  watchRestore,
 } from '../../../src/modules/render3d/warmUp.js';
 import { createEventBusMock } from '../../__helpers__/mocks.js';
 import { createCanvasDocumentStub } from '../../__helpers__/stubs.js';
@@ -619,6 +620,48 @@ describe('Renderer3D.warmUp', () => {
     renderer.playEndingBeat('twin', 1000, 'severance');
     expect(renderer.ending.warm).toHaveBeenCalledTimes(1);
     expect(renderer.ending.start).toHaveBeenCalledTimes(2);
+  });
+
+  it('a restored context makes ready again what the warm-up made, building nothing again', async () => {
+    const { renderer, compiled } = warmable({ parallel: true });
+    const { enemies, scene } = renderer.three;
+    await cover(renderer);
+    renderer.preparer.drain();
+    const create = vi.spyOn(enemies, 'create');
+    const pools = [...enemies.pools.values()].map((pool) => pool.length);
+    const twins = [];
+    enemies.pools.forEach((pool) =>
+      pool.forEach((view) => view.dissolve?.twins.forEach((t) => twins.push(t)))
+    );
+    const looks = [...compiled].filter((material) => material.uniforms?.uWarn);
+    renderer.endingWarmed = {};
+    // the new context knows no program
+    compiled.clear();
+    const canvas = new EventTarget();
+    watchRestore(renderer, canvas);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    const ids = renderer.preparer.jobs.map((job) => job.id);
+    expect(ids).toEqual(['restored', 'story', 'story:ship-out']);
+    renderer.preparer.drain();
+    expect(renderer.preparer.jobs).toHaveLength(0);
+    scene.traverse((object) => {
+      if (object.material) expect(compiled.has(object.material)).toBe(true);
+    });
+    renderer.story.scene.traverse((object) => {
+      if (object.material) expect(compiled.has(object.material)).toBe(true);
+    });
+    expect(twins.length).toBeGreaterThan(0);
+    twins.forEach((twin) => expect(compiled.has(twin)).toBe(true));
+    looks.forEach((look) => expect(compiled.has(look)).toBe(true));
+    // nothing built again, nothing left in the scene, the pools as they were
+    expect(create).not.toHaveBeenCalled();
+    expect([...enemies.pools.values()].map((pool) => pool.length)).toEqual(
+      pools
+    );
+    scene.traverse((object) =>
+      expect(object.material?.dissolveKey).toBeUndefined()
+    );
+    expect(renderer.endingWarmed).toBe(null);
   });
 
   it('compiles every preset program variant, the current preset last', () => {

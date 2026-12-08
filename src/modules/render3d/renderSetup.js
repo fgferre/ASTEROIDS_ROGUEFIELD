@@ -151,22 +151,40 @@ export function wearSkies(screen, { scene, hullMaterials, space }) {
 // After a lost graphics context comes back, what was generated on the GPU is
 // empty: the two reflection maps are built again, with one generator, and
 // every stage that wears them (wearSkies) takes the new ones; the nebulas'
-// maps bake again. Seeded, as every build: three names what it makes with
-// Math.random.
+// maps bake again. Seeded, as every build, and the whole restore with it:
+// three names what it makes with Math.random, and its own handler (listening
+// since the renderer was made) builds its shadow map's materials anew. A
+// capture listener runs first at the canvas: it stops the event and
+// dispatches a copy inside one seeded call, where three's handler, this one
+// and the warm-up's (warmUp.js rewarm) run.
 export function watchContextRestore(THREE, screen, seeded) {
-  screen.renderer.domElement.addEventListener('webglcontextrestored', () =>
-    seeded(() => {
-      screen.skies.scene.dispose();
-      screen.skies.hull.dispose();
-      screen.skies = buildSkies(THREE, screen.renderer);
-      screen.wearers.forEach(({ scene, hullMaterials, space }) => {
-        scene.environment = screen.skies.scene;
-        retakeSceneSky(scene);
-        useHullEnvironment(hullMaterials, screen.skies.hull);
-        space.invalidateBakes();
-      });
-    })
+  const canvas = screen.renderer.domElement;
+  let copying = false;
+  canvas.addEventListener(
+    'webglcontextrestored',
+    (event) => {
+      if (copying) return;
+      event.stopImmediatePropagation();
+      copying = true;
+      try {
+        seeded(() => canvas.dispatchEvent(new Event(event.type)));
+      } finally {
+        copying = false;
+      }
+    },
+    true
   );
+  canvas.addEventListener('webglcontextrestored', () => {
+    screen.skies.scene.dispose();
+    screen.skies.hull.dispose();
+    screen.skies = buildSkies(THREE, screen.renderer);
+    screen.wearers.forEach(({ scene, hullMaterials, space }) => {
+      scene.environment = screen.skies.scene;
+      retakeSceneSky(scene);
+      useHullEnvironment(hullMaterials, screen.skies.hull);
+      space.invalidateBakes();
+    });
+  });
 }
 
 // A dim reflection environment so metal reads as metal: black below, a

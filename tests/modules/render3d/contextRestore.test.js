@@ -17,9 +17,10 @@ describe('a restored graphics context', () => {
     const scene = new THREE.Scene();
     const space = new SpaceField(THREE, scene);
     space.setLayers(QUALITY_PRESETS.low.spaceLayers);
-    const listeners = {};
+    const restored = () =>
+      renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
     const renderer = {
-      domElement: { addEventListener: (name, fn) => (listeners[name] = fn) },
+      domElement: new EventTarget(),
       getRenderTarget: () => null,
       setRenderTarget: vi.fn(),
       render: vi.fn(),
@@ -89,7 +90,7 @@ describe('a restored graphics context', () => {
     scene.onBeforeRender(renderer, scene, camera);
     expect(farBakes()).toBe(1);
 
-    listeners.webglcontextrestored();
+    restored();
     expect(seeded).toHaveBeenCalledTimes(1);
     expect(scene.environment.fresh).toBe(true);
     expect(first.dispose).toHaveBeenCalled();
@@ -107,6 +108,34 @@ describe('a restored graphics context', () => {
     expect(pmrem).toHaveBeenCalledTimes(1);
     scene.onBeforeRender(renderer, scene, camera);
     expect(farBakes()).toBe(2);
+  });
+
+  it("runs three's own restore, and every other listener, once and seeded", () => {
+    const canvas = new EventTarget();
+    const screen = { renderer: { domElement: canvas }, wearers: [] };
+    let inSeeded = false;
+    const seeded = (fn) => {
+      inSeeded = true;
+      try {
+        return fn();
+      } finally {
+        inSeeded = false;
+      }
+    };
+    screen.skies = { scene: { dispose() {} }, hull: { dispose() {} } };
+    // Called with `new`: a function, not an arrow.
+    const fake = Object.assign(Object.create(THREE), {
+      PMREMGenerator: function () {
+        return { fromScene: () => ({ texture: {} }), dispose() {} };
+      },
+    });
+    watchContextRestore(fake, screen, seeded);
+    // three's handler (its shadow map's materials, named with Math.random)
+    // and the warm-up's: the capture listener runs before them at the canvas
+    const seen = [];
+    canvas.addEventListener('webglcontextrestored', () => seen.push(inSeeded));
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(seen).toEqual([true]);
   });
 
   it("draws the story's Wake in the field's current sky, not the one before a restore", () => {
