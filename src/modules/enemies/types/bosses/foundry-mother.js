@@ -53,6 +53,7 @@ export class SentinelFoundryMother extends BossEnemy {
       ...config,
       displayName: MOTHER.displayName,
       healthFactor: MOTHER.healthFactor,
+      damageFactor: MOTHER.damageFactor,
       radius: MOTHER.radius,
       rewards: MOTHER.rewards,
       phaseThresholds: MOTHER.phaseThresholds,

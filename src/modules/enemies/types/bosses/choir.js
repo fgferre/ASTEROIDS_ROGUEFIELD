@@ -20,15 +20,16 @@ export class WardenChoir extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
       ...config,
+      bossKind: 'choir',
       displayName: CHOIR.displayName,
       healthFactor: CHOIR.healthFactor,
+      damageFactor: CHOIR.damageFactor,
       phaseThresholds: CHOIR.phaseThresholds,
       radius: CHOIR.radius,
       spreadArc: CHOIR.spreadArc,
       spreadVariance: CHOIR.spreadVariance,
       components: config.components ?? wardenComponents('choir'),
     });
-    this.bossKind = 'choir';
     this.subtitle = CHOIR.subtitle;
     this.cores = [];
     for (let i = 0; i < CHOIR.coreCount; i += 1) {

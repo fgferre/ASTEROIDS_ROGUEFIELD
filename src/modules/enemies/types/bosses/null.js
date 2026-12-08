@@ -22,13 +22,14 @@ export class WardenNull extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
       ...config,
+      bossKind: 'null',
       displayName: NULL.displayName,
       healthFactor: NULL.healthFactor,
+      damageFactor: NULL.damageFactor,
       phaseThresholds: NULL.phaseThresholds,
       radius: NULL.radius,
       components: config.components ?? wardenComponents('null'),
     });
-    this.bossKind = 'null';
     this.subtitle = NULL.subtitle;
     this.plates = [];
     for (let i = 0; i < NULL.plateCount; i += 1) {

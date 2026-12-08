@@ -55,6 +55,7 @@ export class SentinelGatekeeper extends BossEnemy {
       ...config,
       displayName: GATE.displayName,
       healthFactor: GATE.healthFactor,
+      damageFactor: GATE.damageFactor,
       radius: GATE.radius,
       rewards: GATE.rewards,
       phaseThresholds: GATE.phaseThresholds,

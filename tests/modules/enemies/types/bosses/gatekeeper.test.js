@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import {
   LAST_STAGE_LEAD,
@@ -67,16 +64,15 @@ const onBarrier = (b, along) => ({
 });
 
 describe('Sentinel Gatekeeper', () => {
-  it('is a Sentinel boss with 80 % of Prime’s health on its layer', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createGate();
-    const prime =
-      1500 * 1.2 ** (GATE.layer - 1) * WARDEN_KINDS.prime.healthFactor;
+    const base = 1500 * 1.2 ** (GATE.layer - 1);
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('gatekeeper');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Gatekeeper');
-    expect(boss.maxHealth).toBe(Math.ceil(prime * 0.8));
+    expect(boss.maxHealth).toBe(Math.ceil(base * GATE.healthFactor));
   });
 
   it('bars the field with a gap away from the ship, wherever they stand', () => {

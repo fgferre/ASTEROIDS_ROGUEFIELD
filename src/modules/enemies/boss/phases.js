@@ -7,6 +7,7 @@
 // names: EnemySnapshots and the tests call them, and WardenChoir and WardenNull
 // extend advancePhase, which evaluatePhaseTransition calls through the boss.
 
+import { bossRung } from '../../../data/sectors.js';
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
 import { emitInvulnerabilityState } from './invulnerability.js';
 
@@ -42,18 +43,26 @@ export function stagePressure(boss) {
 }
 
 // The stage's cycle: the first stage, what the stages up to this one added,
-// the timing scaled. Kept on the boss until its stage changes.
+// the timing scaled: pace by the stage's pressure times the boss's campaign
+// step (src/data/sectors.js bossRung), warnings by the stage's pressure only.
+// Kept on the boss until its stage or its kind changes.
 export function stageCycle(boss, kind) {
   const stage = Math.min(
     Math.max(0, boss.currentPhase || 0),
     kind.cycle.length - 1
   );
-  if (boss._stageCycle && boss._stageCycleStage === stage) {
+  // (a Sentinel names its kind after BossEnemy's own setup has read a cycle)
+  if (
+    boss._stageCycle &&
+    boss._stageCycleStage === stage &&
+    boss._stageCycleKind === boss.bossKind
+  ) {
     return boss._stageCycle;
   }
   const cycle = Object.assign({}, ...kind.cycle.slice(0, stage + 1));
   const pressure = stagePressure(boss);
-  for (const key of kind.timing.pace) cycle[key] /= pressure;
+  const pace = pressure * bossRung(boss.bossKind);
+  for (const key of kind.timing.pace) cycle[key] /= pace;
   for (const key of kind.timing.warn) {
     const warn = cycle[key];
     cycle[key] = Math.min(
@@ -63,6 +72,7 @@ export function stageCycle(boss, kind) {
   }
   boss._stageCycle = cycle;
   boss._stageCycleStage = stage;
+  boss._stageCycleKind = boss.bossKind;
   return cycle;
 }
 

@@ -24,8 +24,8 @@ export default {
       '<rect x="5" y="-13" width="5" height="26"/><circle cx="-1" cy="-10" r="4"/><circle cx="-1" cy="10" r="4"/><rect x="-12" y="-6" width="11" height="12"/><rect class="eye" x="-11" y="-2" width="4" height="4"/>',
   },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
-  // 80 % of Warden Prime's health on the same layer (prime.js).
   healthFactor: 0.8, // proposta 12/11
+  damageFactor: 0.6, // proposta 8/12: explained in prime.js
   radius: 70, // proposta 12/11
   // XP on top of the type-wide boss drop, like Quarry Maw's: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11

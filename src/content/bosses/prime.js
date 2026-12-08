@@ -24,7 +24,12 @@ export default {
   // Its health is config.health × healthScaling per layer past the first ×
   // this, the same whatever cards the run owns: aimed at a 60-90 s fight on
   // its layer. Numbers: proposta 20/10 — the owner's play decides.
-  healthFactor: 1.0, // proposta 20/10
+  healthFactor: 1.81, // proposta 8/12: was 1.0; its fight back to its length
+  // Its hits (contact and shots, and what is counted from them) are
+  // config.contactDamage and config.projectileDamage × this: set per boss so
+  // a fight costs the hull its place in the campaign asks (src/data/sectors.js
+  // bossRung). Numbers: proposta 8/12, measured — the owner's play decides.
+  damageFactor: 0.2,
   // Its entrance, the charge: straight in and fast with its ring flung open,
   // a hard stop inside the field, the ring slams shut. Every Warden has one
   // (CONTENT.md "Boss"; modules/enemies/boss/arrival.js). Seconds are on
@@ -59,10 +64,16 @@ export default {
       spreadCooldown: 2.4,
       spreadWindup: 0.35,
       spreadProjectileCount: 7,
-      volleyCooldown: 1.35,
+      // the volley comes in stage 2, the charge in stage 3: their pace here
+      // is the one they had there, times that stage's pressure (1.5, 2)
+      // (proposta 8/12: they were written as here at 1.35 and 6.2)
+      volleyCooldown: 2.0,
       volleyBurstSize: 5,
+      // the minions keep one pace, not pressed: faster ones dragged stage 2
+      // past two minutes (the pilot shooting minions, not Prime) and cost
+      // more hull than Prime's own shots (measured 8/12)
       spawnCooldown: 6.5,
-      chargeCooldown: 6.2,
+      chargeCooldown: 12.4,
       chargeWindup: 0.6,
       chargeProjectileCount: 10,
     },
@@ -70,12 +81,7 @@ export default {
     { charge: true },
   ],
   timing: {
-    pace: [
-      'spreadCooldown',
-      'volleyCooldown',
-      'spawnCooldown',
-      'chargeCooldown',
-    ],
+    pace: ['spreadCooldown', 'volleyCooldown', 'chargeCooldown'],
     warn: ['spreadWindup', 'chargeWindup'],
   },
   config: {

@@ -38,6 +38,7 @@ export class SentinelQuarryMaw extends BossEnemy {
       ...config,
       displayName: MAW.displayName,
       healthFactor: MAW.healthFactor,
+      damageFactor: MAW.damageFactor,
       radius: MAW.radius,
       rewards: MAW.rewards,
       phaseThresholds: MAW.phaseThresholds,
@@ -362,11 +363,12 @@ export class SentinelQuarryMaw extends BossEnemy {
     }));
   }
 
-  // What it ate, spat back as ordinary field rocks (they pay when broken).
+  // What it ate, spat back as ordinary field rocks (they pay when broken);
+  // their hit on the ship counts with its damage factor, as its own does.
   eject(cycle) {
     const speed = cycle.ejectSpeed;
     for (const { angle, size, x, y } of this.ejectSalvo(cycle)) {
-      this.spawnChild('asteroid', {
+      const rock = this.spawnChild('asteroid', {
         size,
         variant: 'common',
         x,
@@ -374,6 +376,7 @@ export class SentinelQuarryMaw extends BossEnemy {
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
       });
+      if (rock) rock.damageFactor = this.damageFactor;
     }
     // The salvo leaves: its sound (eventCues).
     this.getEventBus()?.emit?.('boss-attack-started', {

@@ -24,9 +24,8 @@ export default {
       '<path d="M0,-15 L2.5,-10 L0,-5 L-2.5,-10Z"/><path d="M0,-15 L2.5,-10 L0,-5 L-2.5,-10Z" transform="rotate(120)"/><path d="M0,-15 L2.5,-10 L0,-5 L-2.5,-10Z" transform="rotate(240)"/><circle class="eye" r="3"/>',
   },
   layer: 10, // proposta 12/11: the layer it fights on (health scales by it)
-  // 70 % of Warden Choir's health on the same layer: Choir is Prime's base ×
-  // its 1.1 (choir.js), so 0.7 × 1.1.
-  healthFactor: 0.77, // proposta 12/11
+  healthFactor: 0.862, // proposta 8/12: was 0.77; its fight back to its length
+  damageFactor: 3, // proposta 8/12: explained in prime.js
   radius: 70, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11

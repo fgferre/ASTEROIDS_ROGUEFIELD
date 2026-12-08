@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { BOSS_KINDS } from '../../../../src/data/enemies/boss.js';
+import {
+  BOSS_KINDS,
+  bossKindForLayer,
+} from '../../../../src/data/enemies/boss.js';
+import { SECTORS, bossRung } from '../../../../src/data/sectors.js';
 import {
   LAST_STAGE_PRESSURE,
   WARNING_FLOOR,
@@ -9,7 +13,11 @@ import {
 } from '../../../../src/modules/enemies/boss/phases.js';
 
 const KIND = {
-  cycle: [{ rest: 4, warn: 1.2, short: 0.4, burn: 2, charges: 1 }, {}, { charges: 2 }],
+  cycle: [
+    { rest: 4, warn: 1.2, short: 0.4, burn: 2, charges: 1 },
+    {},
+    { charges: 2 },
+  ],
   timing: { pace: ['rest'], warn: ['warn', 'short'] },
 };
 const boss = (currentPhase, phaseCount = 3) => ({ currentPhase, phaseCount });
@@ -34,6 +42,16 @@ describe('the stage rule', () => {
     expect(stageCycle(boss(2), kind).warn).toBe(WARNING_FLOOR);
   });
 
+  it("multiplies the boss's campaign step into the pressure", () => {
+    const kind = 'null';
+    const first = stageCycle(
+      { currentPhase: 0, phaseCount: 3, bossKind: kind },
+      KIND
+    );
+    expect(first.rest).toBeCloseTo(4 / bossRung(kind));
+    expect(first.burn).toBe(2);
+  });
+
   it('keeps what every earlier stage added', () => {
     expect(stageCycle(boss(1), KIND).charges).toBe(1);
     expect(stageCycle(boss(2), KIND).charges).toBe(2);
@@ -53,5 +71,37 @@ describe('the stage rule', () => {
         for (const key of timed) expect(later, `${id}`).not.toHaveProperty(key);
       }
     }
+  });
+});
+
+describe('the campaign step', () => {
+  // The boss that ends each sector, in campaign order, with its chapter.
+  const ends = SECTORS.map((sector, i) => ({
+    chapter: sector.chapter,
+    rung: bossRung(sector.boss ?? bossKindForLayer(sector.layers[1])),
+    i,
+  }));
+
+  it('rises inside a chapter and starts each chapter with a breath', () => {
+    for (const [a, b] of ends.slice(1).map((end, i) => [ends[i], end])) {
+      if (a.chapter === b.chapter) expect(b.rung).toBeGreaterThan(a.rung);
+      else expect(b.rung).toBeLessThan(a.rung);
+    }
+  });
+
+  it('starts every chapter above the start of the one before', () => {
+    const starts = ends.filter(
+      (end, i) => i === 0 || ends[i - 1].chapter !== end.chapter
+    );
+    starts
+      .slice(1)
+      .forEach((s, i) => expect(s.rung).toBeGreaterThan(starts[i].rung));
+    expect(starts[0].rung).toBe(1);
+  });
+
+  it('gives every boss kind a step', () => {
+    for (const kind of Object.keys(BOSS_KINDS))
+      expect(bossRung(kind)).toBeGreaterThanOrEqual(1);
+    expect(new Set(ends.map((end) => end.rung)).size).toBe(ends.length);
   });
 });

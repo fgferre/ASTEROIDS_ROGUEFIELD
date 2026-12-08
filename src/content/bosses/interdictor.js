@@ -29,9 +29,8 @@ export default {
       '<rect x="-15" y="-15" width="2" height="30"/><rect x="-15" y="-15" width="30" height="2"/><rect x="13" y="-15" width="2" height="30"/><rect x="-7" y="-4" width="14" height="8"/><circle class="eye" r="2"/>',
   },
   layer: 15, // proposta 12/11: the layer it fights on (health scales by it)
-  // 60 % of Warden Null's health on the same layer: Null is Prime's base ×
-  // its 1.35 (null.js), so 0.6 × 1.35.
-  healthFactor: 0.81, // proposta 12/11
+  healthFactor: 0.891, // proposta 8/12: was 0.81; its fight back to its length
+  damageFactor: 1.94, // proposta 8/12: explained in prime.js
   radius: 72, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11

@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import {
   LAST_STAGE_LEAD,
   stageLead,
@@ -63,16 +60,15 @@ const runUntil = ({ boss, step }, state, aim = target()) => {
 };
 
 describe('Sentinel Quarry Maw', () => {
-  it('is a Sentinel boss with 70 % of Prime’s health on its layer', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createMaw();
-    const prime =
-      1500 * 1.2 ** (MAW.layer - 1) * WARDEN_KINDS.prime.healthFactor;
+    const base = 1500 * 1.2 ** (MAW.layer - 1);
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('quarry-maw');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Quarry Maw');
-    expect(boss.maxHealth).toBe(Math.ceil(prime * 0.7));
+    expect(boss.maxHealth).toBe(Math.ceil(base * MAW.healthFactor));
   });
 
   it('swallows the rocks its intake pulls in, paying nothing', () => {
@@ -150,6 +146,17 @@ describe('Sentinel Quarry Maw', () => {
     boss.invulnerable = false;
     boss.takeDamage(boss.maxHealth * 0.3);
     expect(boss.currentPhase).toBe(1);
+  });
+
+  it('throws rocks that hit with its damage factor', () => {
+    const { boss, system } = createMaw();
+    system.acquireEnemyViaFactory.mockClear();
+    boss.eject(boss.cycle());
+    const rocks = system.acquireEnemyViaFactory.mock.results.map(
+      (r) => r.value
+    );
+    expect(rocks.length).toBeGreaterThan(0);
+    for (const rock of rocks) expect(rock.damageFactor).toBe(MAW.damageFactor);
   });
 
   it('spits twice in its second phase: more rocks, faster, a heavy one, the second fan through the gaps', () => {

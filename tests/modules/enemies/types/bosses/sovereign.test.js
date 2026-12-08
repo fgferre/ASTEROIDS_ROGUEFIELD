@@ -6,6 +6,7 @@ import {
   stageLead,
 } from '../../../../../src/modules/enemies/boss/phases.js';
 import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import Sovereign from '../../../../../src/modules/enemies/types/bosses/sovereign.js';
 
 const SOV = BOSS_KINDS.sovereign;
@@ -204,12 +205,14 @@ describe('Sovereign', () => {
     expect(boss.split).toMatchObject({ type: 'split', phase: 'warn' });
     expect(boss.barrier).toMatchObject({ type: 'barrier', ray: true });
     expect(boss.telegraph).toBeNull();
-    // the stage rule gives its last stage the split's timing it had by hand
+    // the stage rule gives its last stage the split's warnings it had by
+    // hand, and its pace that times its campaign step
     const last = boss.cycle();
+    const step = bossRung('sovereign');
     expect(last.splitWindup).toBeCloseTo(1.5);
     expect(last.flipWindup).toBeCloseTo(1.4);
-    expect(last.volleyEvery).toBeCloseTo(2.3);
-    expect(last.flipVolley).toBeCloseTo(0.8);
+    expect(last.volleyEvery).toBeCloseTo(2.3 / step);
+    expect(last.flipVolley).toBeCloseTo(0.8 / step);
     expect(last.escortCap).toBe(3);
   });
 

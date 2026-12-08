@@ -38,6 +38,7 @@ export default {
   // stage (the-crucible.js) won fights ran 167-220 s, short of the Wardens'
   // margin; at 0.6, 185-238 s, good bot 11 of 24 (was 19), average 3 of 12
   healthFactor: 0.6,
+  damageFactor: 0.2, // proposta 8/12: explained in prime.js
   radius: 84, // proposta 12/11
   // XP on top of the type-wide boss drop, like the Sentinels'.
   rewards: { xp: 300 }, // proposta 12/11

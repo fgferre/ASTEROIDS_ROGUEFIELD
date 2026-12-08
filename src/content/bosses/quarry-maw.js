@@ -22,8 +22,8 @@ export default {
       '<path d="M-12,-9 L2,-11 L12,-3 L3,-3 L-3,-5 L-12,-5Z"/><path d="M-12,9 L2,11 L12,3 L3,3 L-3,5 L-12,5Z"/><circle class="eye" cx="3" r="2.5"/>',
   },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
-  // 70 % of Warden Prime's health on the same layer (prime.js).
-  healthFactor: 0.7, // proposta 12/11
+  healthFactor: 0.592, // proposta 8/12: was 0.7; its fight back to its length
+  damageFactor: 0.44, // proposta 8/12: explained in prime.js
   radius: 66, // proposta 12/11
   // XP on top of the type-wide boss drop (RewardManager, the same for every
   // boss): 100 + 500 = 600, 60 % of a Warden's 500 + 500.

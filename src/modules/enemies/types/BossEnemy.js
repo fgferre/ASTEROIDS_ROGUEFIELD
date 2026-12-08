@@ -192,7 +192,9 @@ export class BossEnemy extends BaseEnemy {
     const defaults = BOSS_DEFAULTS;
 
     this.type = 'boss';
-    this.bossKind = 'prime';
+    // A Warden names its kind here, so its first stage reads its own step
+    // (boss/phases.js stageCycle) before its own setup runs.
+    this.bossKind = config.bossKind ?? 'prime';
     this.displayName = config.displayName ?? defaults.displayName;
     this.subtitle = WARDEN_KINDS.prime.subtitle;
     this.addTag('boss');
@@ -224,11 +226,15 @@ export class BossEnemy extends BaseEnemy {
 
     this.speed = config.speed ?? defaults.speed ?? 60;
     this.acceleration = config.acceleration ?? defaults.acceleration ?? 120;
+    // Its body's hits on the ship count with it too (physics/PlayerContact).
+    const damageFactor = (this.damageFactor =
+      config.damageFactor ?? WARDEN_KINDS.prime.damageFactor);
     this.contactDamage = Math.round(
-      config.contactDamage ?? defaults.contactDamage ?? 45
+      (config.contactDamage ?? defaults.contactDamage ?? 45) * damageFactor
     );
     this.projectileDamage = Math.round(
-      config.projectileDamage ?? defaults.projectileDamage ?? 35
+      (config.projectileDamage ?? defaults.projectileDamage ?? 35) *
+        damageFactor
     );
 
     this.safeDistance = Number.isFinite(config.safeDistance)

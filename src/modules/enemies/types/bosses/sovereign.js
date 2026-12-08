@@ -82,6 +82,7 @@ export class Sovereign extends BossEnemy {
       ...config,
       displayName: SOV.displayName,
       healthFactor: SOV.healthFactor,
+      damageFactor: SOV.damageFactor,
       radius: SOV.radius,
       rewards: SOV.rewards,
       phaseThresholds: SOV.phaseThresholds,

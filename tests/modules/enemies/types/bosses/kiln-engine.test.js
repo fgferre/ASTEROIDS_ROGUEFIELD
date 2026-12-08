@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import {
   LAST_STAGE_LEAD,
@@ -62,10 +59,9 @@ const inWedge = (boss, i, distance = 150) => {
 };
 
 describe('Sentinel Kiln Engine', () => {
-  it('is a Sentinel boss with 55 % of Warden Choir’s health on layer 10', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createKiln();
     const base = 1500 * 1.2 ** (KILN.layer - 1);
-    const choir = base * WARDEN_KINDS.choir.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('kiln-engine');
@@ -73,7 +69,6 @@ describe('Sentinel Kiln Engine', () => {
     expect(boss.displayName).toBe('Kiln Engine');
     expect(KILN.layer).toBe(10);
     expect(boss.maxHealth).toBe(Math.ceil(base * KILN.healthFactor));
-    expect(boss.maxHealth / choir).toBeCloseTo(0.55, 3);
   });
 
   it('burns the ship only in a hot wedge, only while burning, a tick at a time', () => {

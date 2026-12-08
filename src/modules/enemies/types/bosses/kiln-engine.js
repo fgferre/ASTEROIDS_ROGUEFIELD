@@ -33,6 +33,7 @@ export class SentinelKilnEngine extends BossEnemy {
       ...config,
       displayName: KILN.displayName,
       healthFactor: KILN.healthFactor,
+      damageFactor: KILN.damageFactor,
       radius: KILN.radius,
       rewards: KILN.rewards,
       phaseThresholds: KILN.phaseThresholds,

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import WardenChoir from '../../../../../src/modules/enemies/types/bosses/choir.js';
 
 const CHOIR = WARDEN_KINDS.choir;
@@ -18,6 +19,13 @@ const run = (boss, seconds, target = null) => {
 };
 
 describe('Warden Choir', () => {
+  it("starts at its own campaign step, not Prime's", () => {
+    const { boss } = createChoir();
+    expect(boss.spreadCooldown).toBeCloseTo(
+      CHOIR.cycle[0].spreadCooldown / bossRung('choir')
+    );
+  });
+
   it('is a boss with three orbiting cores', () => {
     const { boss } = createChoir();
 

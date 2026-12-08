@@ -66,6 +66,7 @@ export class SentinelPrismCrown extends BossEnemy {
       ...config,
       displayName: CROWN.displayName,
       healthFactor: CROWN.healthFactor,
+      damageFactor: CROWN.damageFactor,
       radius: CROWN.radius,
       rewards: CROWN.rewards,
       phaseThresholds: CROWN.phaseThresholds,

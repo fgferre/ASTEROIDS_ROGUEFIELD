@@ -1,15 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import {
   LAST_STAGE_LEAD,
   stageLead,
 } from '../../../../../src/modules/enemies/boss/phases.js';
 import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import SentinelFoundryMother from '../../../../../src/modules/enemies/types/bosses/foundry-mother.js';
 
 const MOTHER = BOSS_KINDS['foundry-mother'];
@@ -82,17 +80,15 @@ const onArm = (boss, distance = 150) => {
 };
 
 describe('Sentinel Foundry Mother', () => {
-  it('is a Sentinel boss with 55 % of Warden Null’s health on layer 15', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createMother();
     const base = 1500 * 1.2 ** (MOTHER.layer - 1);
-    const warden = base * WARDEN_KINDS.null.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('foundry-mother');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Foundry Mother');
     expect(boss.maxHealth).toBe(Math.ceil(base * MOTHER.healthFactor));
-    expect(boss.maxHealth / warden).toBeCloseTo(0.55, 3);
     expect(boss.minionTypes).toEqual(['drone']);
   });
 
@@ -297,8 +293,11 @@ describe('Sentinel Foundry Mother', () => {
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
     expect(boss.currentPhase).toBe(1);
+    // pace: the stage's pressure (2) times its campaign step
+    expect(boss.cycle().drift).toBeCloseTo(
+      MOTHER.cycle[0].drift / (2 * bossRung('foundry-mother'))
+    );
     expect(boss.cycle()).toMatchObject({
-      drift: 0.8,
       build: 3,
       escortCap: 5,
       sweepArc: 180,

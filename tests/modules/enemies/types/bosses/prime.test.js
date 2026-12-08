@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import WardenPrime from '../../../../../src/modules/enemies/types/bosses/prime.js';
 
 const PRIME = WARDEN_KINDS.prime;
@@ -30,6 +31,13 @@ const patterns = (eventBus) =>
   );
 
 describe('Warden Prime', () => {
+  it('scales its contact and its shots by its damage factor', () => {
+    const boss = new WardenPrime({ dependencies: { eventBus: { emit() {} } } });
+    boss.initialize({ x: 400, y: 300, wave: 5, damageFactor: 0.5 });
+    expect(boss.contactDamage).toBe(Math.round(45 * 0.5));
+    expect(boss.projectileDamage).toBe(Math.round(35 * 0.5));
+  });
+
   it('keeps every attack of the stage before and adds the next', () => {
     const { boss, eventBus, spawnMinion } = createPrime();
     const play = () => {
@@ -62,9 +70,10 @@ describe('Warden Prime', () => {
     nextStage(boss, 0.7);
 
     const first = PRIME.cycle[0];
-    expect(boss.chargeCooldown).toBeCloseTo(first.chargeCooldown / 2);
-    expect(boss.chargeTimer).toBeCloseTo(first.chargeCooldown / 2);
-    expect(boss.spreadCooldown).toBeCloseTo(first.spreadCooldown / 2);
+    const pace = 2 * bossRung('prime'); // the last stage, its campaign step
+    expect(boss.chargeCooldown).toBeCloseTo(first.chargeCooldown / pace);
+    expect(boss.chargeTimer).toBeCloseTo(first.chargeCooldown / pace);
+    expect(boss.spreadCooldown).toBeCloseTo(first.spreadCooldown / pace);
     expect(boss.chargeWindup).toBe(boss.cycle().chargeWindup);
     expect(boss.chargeWindup).toBeLessThan(first.chargeWindup);
   });

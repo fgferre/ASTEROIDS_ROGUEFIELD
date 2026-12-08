@@ -14,7 +14,8 @@ export default {
     glyph:
       '<circle cy="-8" r="4.5"/><circle cx="7" cy="5" r="4.5"/><circle cx="-7" cy="5" r="4.5"/><circle class="eye" cy="-8" r="2"/>',
   },
-  healthFactor: 1.1, // proposta 20/10: explained in prime.js
+  healthFactor: 1.354, // proposta 8/12: was 1.1; its fight back to its length
+  damageFactor: 0.5, // proposta 8/12: explained in prime.js
   // proposta 8/12: where each stage starts, so the last stage lasts at
   // least as long as the first (kill rates measured per stage)
   phaseThresholds: [0.9, 0.6],

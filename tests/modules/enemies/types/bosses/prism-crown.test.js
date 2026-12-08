@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import {
   LAST_STAGE_LEAD,
@@ -73,17 +70,15 @@ describe('Sentinel Prism Crown', () => {
     expect(corner.y2).toBeCloseTo(600);
   });
 
-  it('is a Sentinel boss with 70 % of Warden Choir’s health on layer 10', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createCrown();
     const base = 1500 * 1.2 ** (CROWN.layer - 1);
-    const choir = base * WARDEN_KINDS.choir.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('prism-crown');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Prism Crown');
     expect(boss.maxHealth).toBe(Math.ceil(base * CROWN.healthFactor));
-    expect(boss.maxHealth / choir).toBeCloseTo(0.7, 3);
   });
 
   it('shows three separated paths, one through the ship, and hurts nothing while warning', () => {

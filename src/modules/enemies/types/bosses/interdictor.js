@@ -108,6 +108,7 @@ export class SentinelInterdictor extends BossEnemy {
       ...config,
       displayName: INTERDICTOR.displayName,
       healthFactor: INTERDICTOR.healthFactor,
+      damageFactor: INTERDICTOR.damageFactor,
       radius: INTERDICTOR.radius,
       rewards: INTERDICTOR.rewards,
       phaseThresholds: INTERDICTOR.phaseThresholds,

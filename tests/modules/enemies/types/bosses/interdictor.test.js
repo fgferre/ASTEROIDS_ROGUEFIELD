@@ -1,16 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { field } from '../../../../../src/core/field.js';
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
 import {
   LAST_STAGE_LEAD,
   stageLead,
 } from '../../../../../src/modules/enemies/boss/phases.js';
 import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import SentinelInterdictor from '../../../../../src/modules/enemies/types/bosses/interdictor.js';
 
 const INTERDICTOR = BOSS_KINDS.interdictor;
@@ -69,17 +67,15 @@ const sideMiddle = (grid, i) => {
 };
 
 describe('Sentinel Interdictor', () => {
-  it('is a Sentinel boss with 60 % of Warden Null’s health on layer 15', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createInterdictor();
     const base = 1500 * 1.2 ** (INTERDICTOR.layer - 1);
-    const warden = base * WARDEN_KINDS.null.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('interdictor');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Interdictor');
     expect(boss.maxHealth).toBe(Math.ceil(base * INTERDICTOR.healthFactor));
-    expect(boss.maxHealth / warden).toBeCloseTo(0.6, 3);
   });
 
   it('cages the ship with a doorway in the side that faces it, the first one wider', () => {
@@ -401,13 +397,16 @@ describe('Sentinel Interdictor', () => {
     late.health = late.maxHealth * 0.45;
     late.evaluatePhaseTransition();
     expect(late.currentPhase).toBe(1);
+    for (const key of ['drift', 'gap']) {
+      expect(late.cycle()[key]).toBeCloseTo(
+        INTERDICTOR.cycle[0][key] / (2 * bossRung('interdictor'))
+      );
+    }
     expect(late.cycle()).toMatchObject({
-      drift: 0.8,
       size: INTERDICTOR.cycle[0].size - 40,
       closeTime: 2.4,
       door: 100,
       beams: 3,
-      gap: 0.25,
       rest: 3,
     });
     expect(late.cycle().aim).toBeCloseTo(1 / Math.SQRT2);
