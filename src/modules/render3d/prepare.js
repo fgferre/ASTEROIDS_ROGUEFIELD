@@ -177,6 +177,8 @@ export class Preparer {
    * owed job past its grace (see PREPARE).
    */
   step(frameMs = 0) {
+    // a lost context takes nothing: a job would end ready, nothing made
+    if (this.renderer.getContext?.().isContextLost()) return;
     this.owe();
     if (frameMs >= PREPARE.longMs || this.jobs.length === 0) return;
     const until = performance.now() + PREPARE.budgetMs;
@@ -253,6 +255,21 @@ export class Preparer {
     return Boolean(
       this.renderer.extensions?.has('KHR_parallel_shader_compile')
     );
+  }
+
+  /**
+   * The graphics context came back (warmUp.js rewarm): what the jobs under
+   * way had compiled, uploaded and drawn is gone, so each past its build
+   * compiles again. A compile the driver held settles once the context is
+   * back (three's new state no longer knows its program), so `pending`
+   * comes down on its own.
+   */
+  restart() {
+    this.jobs.forEach((job) => {
+      if (job.phase === 'build') return;
+      job.phase = 'compile';
+      job.at = 0;
+    });
   }
 
   /** `job` is no longer wanted: nothing more is done for it. */

@@ -9,7 +9,8 @@
  *          http://localhost:5500/ASTEROIDS_ROGUEFIELD/; desktop=force,
  *          debugLogging=0 and quality=high are added (high pinned, so the
  *          automatic preset does not move mid-sample and counts compare).
- * --so     one stage only: carregamento, menu, partida, horda or jornada.
+ * --so     one stage only: carregamento, menu, partida, horda, jornada or
+ *          contexto.
  * --saida  also write the results as JSON to this file.
  *
  * Stages (each with its own time limit: one that runs out is reported as
@@ -55,6 +56,21 @@
  *                Here the counts are the point: programs compiled, textures
  *                and geometries added during the moment are what loading on
  *                demand changes, and they are the same on any machine.
+ *  contexto     the graphics context lost and restored in a fight
+ *                (?content=enemies/drone&count=60, as a phone's screen lock
+ *                or a laptop's sleep does): once the programs stop growing
+ *                (the warm-up's queue done), WEBGL_lose_context loses it,
+ *                restores it a second later, and the stage reads the
+ *                programs before, just after and once back (or at its
+ *                limit), the first frame after the restore, the worst
+ *                frame after that one up to 5 s past the programs' return,
+ *                and the page's console errors from the loss on. A warning
+ *                flags any error, programs not back to CONTEXT_BACK_SHARE of
+ *                their count before the loss (what the world no longer holds
+ *                is not made again: the loading compiled the ship's other
+ *                hulls, gone since; about a tenth of the count on 8/12, not
+ *                traced one by one), or a long frame after the first (that
+ *                first one draws everything on screen anew).
  *
  * Where the numbers come from (dev builds only; the published game exposes
  * none of it): the frame interval, worst frame and the 'simulation' and
@@ -82,7 +98,14 @@ import { writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { loadChromium } from './playwright.mjs';
 
-const STAGES = ['carregamento', 'menu', 'partida', 'horda', 'jornada'];
+const STAGES = [
+  'carregamento',
+  'menu',
+  'partida',
+  'horda',
+  'jornada',
+  'contexto',
+];
 const HELP = `Uso: npm run sonda -- [--url <endereco>] [--so ${STAGES.join('|')}] [--saida <arquivo.json>]`;
 
 const { values: opts } = parseArgs({
@@ -126,6 +149,17 @@ const ARRIVAL_TAIL_MS = 5000;
 const BOSS_ID = 'prime';
 const BOSS_SPAWN_LIMIT_MS = 60000;
 const BOSS_ARRIVAL_LIMIT_MS = 60000;
+// The contexto stage: programs steady this long before the loss, the
+// restore a second after it, programs back within the limit, and the frame
+// past the first one after the restore that counts as long.
+const CONTEXT_COUNT = 60;
+const CONTEXT_STEADY_MS = 3000;
+const CONTEXT_STEADY_LIMIT_MS = 90000;
+const CONTEXT_LOST_MS = 1000;
+const CONTEXT_BACK_LIMIT_MS = 30000;
+const CONTEXT_LONG_FRAME_MS = 50;
+const CONTEXT_BACK_SHARE = 0.85;
+const CONTEXT_TAIL_MS = 5000;
 const JOURNEY_EVENTS = [
   'game-started',
   'cinematic-started',
@@ -619,6 +653,129 @@ async function bossEntrance(browser, results) {
   }
 }
 
+// The page's programs count (publishRendererInfo), null before the first.
+const programsOf = (page) =>
+  page.evaluate(() => {
+    const raw = document.getElementById('game-canvas').dataset.rendererInfo;
+    return raw ? JSON.parse(raw).programs : null;
+  });
+
+// The worst frame among `frames` that start after `from`, but the first.
+function worstAfterFirst(frames, from) {
+  const after = frames.filter((t) => t >= from);
+  let worst = null;
+  for (let i = 2; i < after.length; i++) {
+    worst = Math.max(worst ?? 0, after[i] - after[i - 1]);
+  }
+  return worst;
+}
+
+// A fight's context lost and restored (see the header).
+async function contextLoss(browser, results) {
+  const stage = 'contexto';
+  const { context, page } = await openPage(browser);
+  const errors = [];
+  let watching = false;
+  page.on('console', (message) => {
+    if (watching && message.type() === 'error') {
+      errors.push(message.text().split('\n')[0]);
+    }
+  });
+  try {
+    const sample = await withLimit(
+      LOAD_LIMIT_MS + CONTEXT_STEADY_LIMIT_MS + CONTEXT_BACK_LIMIT_MS,
+      async () => {
+        await page.addInitScript(() => {
+          window.__frames = [];
+          const frame = (t) => {
+            window.__frames.push(t);
+            requestAnimationFrame(frame);
+          };
+          requestAnimationFrame(frame);
+        });
+        await page.goto(
+          address({
+            content: 'enemies/drone',
+            count: String(CONTEXT_COUNT),
+          }),
+          { waitUntil: 'load' }
+        );
+        await page.waitForFunction(
+          () =>
+            (window.performanceMonitor?.phaseTiming.simulation?.count ?? 0) > 0,
+          null,
+          { timeout: 0, polling: 250 }
+        );
+        // the warm-up's queue goes on in play: its programs stop growing
+        let before = null;
+        let steadySince = Date.now();
+        const until = Date.now() + CONTEXT_STEADY_LIMIT_MS;
+        while (Date.now() - steadySince < CONTEXT_STEADY_MS) {
+          if (Date.now() > until) break;
+          await page.waitForTimeout(500);
+          const programs = await programsOf(page);
+          if (programs !== before) {
+            before = programs;
+            steadySince = Date.now();
+          }
+        }
+        watching = true;
+        const restoredAt = await page.evaluate(async (lostMs) => {
+          const gl = document
+            .getElementById('game-canvas')
+            .getContext('webgl2');
+          const loss = gl.getExtension('WEBGL_lose_context');
+          loss.loseContext();
+          await new Promise((resolve) => setTimeout(resolve, lostMs));
+          const at = performance.now();
+          loss.restoreContext();
+          return at;
+        }, CONTEXT_LOST_MS);
+        await page.waitForTimeout(600);
+        const just = await programsOf(page);
+        const backBy = Date.now() + CONTEXT_BACK_LIMIT_MS;
+        let after = just;
+        const back = () => after >= before * CONTEXT_BACK_SHARE;
+        while (Date.now() < backBy && !back()) {
+          await page.waitForTimeout(500);
+          after = await programsOf(page);
+        }
+        const backAt = await page.evaluate(() => performance.now());
+        // the rest of the re-warm (textures, uploads) goes on after
+        await page.waitForTimeout(CONTEXT_TAIL_MS);
+        const frames = await page.evaluate(() => window.__frames);
+        const first = frames.findIndex((t) => t >= restoredAt);
+        return {
+          programsBefore: before,
+          programsJust: just,
+          programsAfter: after,
+          backMs: back() ? backAt - restoredAt : null,
+          firstFrameMs:
+            first > 0 && frames[first + 1]
+              ? frames[first + 1] - frames[first]
+              : null,
+          laterWorstMs: worstAfterFirst(frames, restoredAt),
+        };
+      }
+    );
+    results.push({ stage, ...sample, errors });
+  } catch (error) {
+    results.push({ stage, failed: failure(error) });
+  } finally {
+    await context.close();
+  }
+}
+
+function contextTable(r) {
+  if (r.failed) return `contexto: FALHOU: ${r.failed}`;
+  return [
+    `contexto: programas ${count(r.programsBefore)} antes, ${count(r.programsJust)} logo apos, ${count(r.programsAfter)} depois`,
+    `(de volta em ${r.backMs == null ? 'nao voltou' : `${(r.backMs / 1000).toFixed(1)} s`});`,
+    `primeiro quadro ${ms(r.firstFrameMs)} ms, pior depois dele ${ms(r.laterWorstMs)} ms;`,
+    `erros no console ${r.errors.length}`,
+  ].join(' ');
+}
+
 const NOT_READ = 'n/d';
 const ms = (value) => (value == null ? NOT_READ : value.toFixed(1));
 const count = (value) => (value == null ? NOT_READ : String(value));
@@ -715,6 +872,7 @@ const browser = await chromium.launch({
 });
 const results = [];
 const moments = [];
+const restores = [];
 try {
   await flow(browser, results);
   if (wanted('horda')) await horde(browser, results);
@@ -722,6 +880,7 @@ try {
     await journey(browser, moments);
     await bossEntrance(browser, moments);
   }
+  if (wanted('contexto')) await contextLoss(browser, restores);
 } finally {
   await browser.close();
 }
@@ -733,6 +892,25 @@ if (moments.length) {
   if (boss && !boss.letterbox) {
     console.log(
       'AVISO: chefe: a entrada tocou sem as barras (a camera nao a filmou).'
+    );
+  }
+}
+for (const r of restores) {
+  console.log(`\n${contextTable(r)}`);
+  if (r.failed) continue;
+  if (r.errors.length) {
+    console.log(
+      `AVISO: contexto: ${r.errors.length} erro(s) no console desde a perda, o primeiro: ${r.errors[0]}`
+    );
+  }
+  if (!(r.programsAfter >= r.programsBefore * CONTEXT_BACK_SHARE)) {
+    console.log(
+      `AVISO: contexto: os programas nao voltaram (${count(r.programsAfter)} de ${count(r.programsBefore)}): o que o aquecimento preparou compila no meio do jogo.`
+    );
+  }
+  if (r.laterWorstMs > CONTEXT_LONG_FRAME_MS) {
+    console.log(
+      `AVISO: contexto: um quadro de ${ms(r.laterWorstMs)} ms depois do primeiro apos a volta (limite ${CONTEXT_LONG_FRAME_MS} ms).`
     );
   }
 }
@@ -749,9 +927,13 @@ console.log(
 if (opts.saida) {
   writeFileSync(
     opts.saida,
-    `${JSON.stringify({ url: opts.url, at: new Date().toISOString(), results, moments }, null, 2)}\n`
+    `${JSON.stringify({ url: opts.url, at: new Date().toISOString(), results, moments, restores }, null, 2)}\n`
   );
 }
-if (results.some((r) => r.failed) || moments.some((r) => r.unreached)) {
+if (
+  results.some((r) => r.failed) ||
+  moments.some((r) => r.unreached) ||
+  restores.some((r) => r.failed)
+) {
   process.exitCode = 1;
 }

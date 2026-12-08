@@ -85,6 +85,7 @@ import {
   readySector,
   readyStory,
   warmEnding,
+  watchRestore,
   warmUp,
 } from './warmUp.js';
 
@@ -724,6 +725,7 @@ class Renderer3D extends BaseSystem {
     this.ending = new EndingScene(t, this.eventBus, this.story);
     this.three = t;
     this.preparer = createPreparer(this, t);
+    watchRestore(this, t.canvas);
     t.backdrop.places.prepareWith(this.preparer);
     this.applyQuality();
   }
