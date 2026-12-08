@@ -551,7 +551,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   entregues do mesmo jeito; no "próximo setor" a nave leva a vida e os retries que tinha (partida nova do mapa: vida
   cheia e 1 retry). O pedido literal era mais tempo: a contagem ficou como estava. A vida viajar é leitura minha da
   frase dele. Números de sensação novos: o baú voa a 0,6 do passo das fichas; a proteção da nave vai de 9 para 15 s.
-  Falta o item de retry na loja. Fecha quando ele jogar.
+  O item de retry da loja é o "Emergency Reserve" do Hangar: +1 retry por partida, permanente, 300 de preço
+  como proposta (número dele). Fecha quando ele jogar.
 
 ## Som (palavras dele, 19/11)
 

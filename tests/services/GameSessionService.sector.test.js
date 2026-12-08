@@ -11,6 +11,7 @@ import { loadRecords } from '../../src/services/runRecords.js';
 import { createHeadlessGame } from '../__helpers__/headlessGame.js';
 import { installDomStubs } from '../__helpers__/domStubs.js';
 import { sectorById } from '../../src/data/sectors.js';
+import { resolveService } from '../../src/core/serviceUtils.js';
 
 const SPAWN_STEPS = 20 * 60;
 const KILL_STEPS = 10 * 60;
@@ -266,6 +267,26 @@ describe('sector runs', () => {
     game.session.startNewRun({ source: 'test', sector: 'salvage-lanes' });
     expect(player.health).toBe(player.maxHealth);
     expect(game.session.retry.getRetryCount()).toBe(1);
+  });
+
+  it('gives a fresh run one more Retry with the Emergency Reserve, and a carried start keeps its own', () => {
+    const game = createHeadlessGame();
+    const { retry } = game.session;
+    game.session.startNewRun({ source: 'test', sector: 'salvage-lanes' });
+    expect(retry.getRetryCount()).toBe(1);
+
+    resolveService('hangar', game.session.services).owned['emergency-reserve'] =
+      true;
+    game.session.startNewRun({ source: 'test', sector: 'salvage-lanes' });
+    expect(retry.getRetryCount()).toBe(2);
+
+    retry.setRetryCount(0);
+    game.session.startNewRun({
+      source: 'test',
+      sector: 'salvage-lanes',
+      carry: true,
+    });
+    expect(retry.getRetryCount()).toBe(0);
   });
 
   it('carries the card choices a win left unmade and holds the first layer for them', () => {

@@ -23,7 +23,9 @@
 // sentences), and NEXT is left empty.
 
 export const NEXT = {
-  new: [],
+  new: [
+    'The Hangar sells a permanent part that gives one more retry per run.', // not confirmed
+  ],
   improved: [
     "The menu and the Hangar are now drawn exactly the way the game is, by the same code: the same colours and contrast, the game's fine grain and soft dark corners, rocks that catch the sky's light, and a ship in the Hangar lit as in play, its engine glowing.", // not confirmed
     'The menu now follows your graphics settings, as the game does: Quality, Post-Processing, Bloom, Bloom Intensity and Antialiasing change the menu too, and the automatic quality watches the menu as well, so a slow machine is no longer made to draw the title screen at full cost. What it settles on in the menu carries into the run.', // not confirmed
@@ -96,6 +98,7 @@ export const NEXT = {
     "The ending's views of the freighter at home leave out the 11 of the opening's 24 rocks they would see against her hull (one sat against her stern, one peeked from behind her): the opening's own shots keep all 24 where Felipe approved them.",
     "The Ring borrows the places' own plating bake for its close-up surface, and makes sure of it while the game loads (50 to 60 ms under the loading screen). A place leaving at arrival used to throw those two maps away with its own, and the Ring sent them to the graphics card again in the same frame: 35 ms with the processor slowed six times, nothing visible on a fast machine. A map the Ring wears is kept now.",
     "Plating was tried on the far Ring too (the opening, the ending, the matches' backdrop) and left out: there the Ring is a band a few pixels thick, nothing got better, and in one match the plates drew faint lines that made the backdrop busier.",
+    "Recorded runs made before this version are refused, with the game's own notice: a win now gathers its spoils and the Hangar setup holds the retry part, so an older recording would no longer play back the same.",
   ],
 };
 

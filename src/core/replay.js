@@ -10,8 +10,8 @@
 // integers replay exactly. Dependency-free on purpose:
 // the browser (F9 download, `?replay=`) and the headless tests share it.
 
-export const REPLAY_VERSION = 14;
-// Recordings before version 14 are refused, as they no longer play back the
+export const REPLAY_VERSION = 15;
+// Recordings before version 15 are refused, as they no longer play back the
 // same: 8 drew its random streams from the page's boot seed, before 9 none
 // stored the run's Hangar setup, in 9 a pad's left stick held back fired the
 // dash forward and its D-pad lost thrust while the right stick aimed
@@ -22,7 +22,9 @@ export const REPLAY_VERSION = 14;
 // went off the step it appeared, without its blast, and Seeker Swarm
 // missiles chased enemies already released, at the field's corner (outside
 // audit 7, 25/11), and in 13 a pickup dropped while another was being
-// collected in the same step was lost (found with outside audit 10, 28/11).
+// collected in the same step was lost (found with outside audit 10, 28/11),
+// and in 14 a win left the tokens, the hearts and the chest where they lay
+// (8/12).
 // Since 12 a recording also holds the strafe (Z and C, the
 // strafe hold); a pad's left stick pushed sideways strafes the start's
 // flight. Since 14 it may also hold the build a sector run carried in
@@ -34,9 +36,7 @@ export const REPLAY_VERSION = 14;
 // Likewise a run on a field other than today's 800×600 with wrap holds it
 // (`field`: width, height, edges; src/core/field.js), written only then: a
 // file without it (written before 30/11, or on today's field) plays on
-// today's, so the version stays. So does a carried build's hull and retries
-// left (`health`, `retries`, since 8/12): a build without them starts full,
-// with one Retry.
+// today's, so the version stays.
 
 // One step of input. Movement fields are held state; the rest are presses
 // that happened since the previous step. Field order is the bit order of the
@@ -372,6 +372,7 @@ const HANGAR_FIELDS = {
   dashCooldownMultiplier: isMultiplier,
   pickupRadiusMultiplier: isMultiplier,
   extraRerolls: isCount,
+  extraRetries: isCount,
   extraBanishes: isCount,
   holds: isCount,
   openCards: isTextList,
@@ -485,13 +486,6 @@ const FIELD_FIELDS = {
   edges: (value) => REPLAY_FIELD_EDGES.includes(value),
 };
 
-// What a build carried since 8/12 also holds: the hull it had and the
-// retries left. A build without them (written before) starts full, with one.
-const BUILD_CARRIED_SINCE_8_12 = {
-  health: isAmount(0, 5000),
-  retries: isWhole(99),
-};
-
 /** Checks a carried build; throws as a bad recording does. */
 export function checkBuild(build, cardRanks = null) {
   const fields = {
@@ -499,10 +493,10 @@ export function checkBuild(build, cardRanks = null) {
     // A hull's whole: 100 a hull, times its Hangar plating and its cards.
     maxHealth: isAmount(1, 5000),
     upgrades: (value) => value === null || isTextList(value),
+    // The hull it had and the retries left.
+    health: isAmount(0, 5000),
+    retries: isWhole(99),
   };
-  for (const [key, valid] of Object.entries(BUILD_CARRIED_SINCE_8_12)) {
-    if (isObject(build) && key in build) fields[key] = valid;
-  }
   if (!hasFields(build, fields)) fail('build');
 }
 

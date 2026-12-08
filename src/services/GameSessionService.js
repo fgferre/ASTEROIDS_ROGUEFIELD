@@ -492,9 +492,10 @@ export default class GameSessionService {
     this.retry.isRetryCountdownActive = false;
     this.snapshots.clearDeathSnapshot();
     this.retry.hideRetryCountdown();
-    // A build carried before the retries went with it (an older recording):
-    // the run's one.
-    this.retry.setRetryCount(build?.retries ?? 1);
+    this.retry.setRetryCount(
+      build?.retries ??
+        1 + resolveService('hangar', this.services).getModifiers().extraRetries
+    );
     this.retry.setRetryButtonEnabled(true);
 
     this.runEnd.endless = false;

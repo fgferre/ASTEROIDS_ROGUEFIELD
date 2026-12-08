@@ -492,6 +492,8 @@ describe('a whole recording for every run', () => {
       },
       maxHealth: live.services.player.maxHealth,
       upgrades: null,
+      health: live.services.player.maxHealth,
+      retries: 1,
     };
     expect(cards.length).toBeGreaterThan(20);
     expect(parseRecording(JSON.stringify(json)).build).toEqual(json.build);

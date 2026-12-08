@@ -51,6 +51,7 @@ export function runSalvage({
 export const BASE_MODIFIERS = deepFreeze({
   hullMultiplier: 1,
   extraRerolls: 0,
+  extraRetries: 0,
   extraBanishes: 0,
   dashCooldownMultiplier: 1,
   pickupRadiusMultiplier: 1,
@@ -74,6 +75,13 @@ export const HANGAR_ITEMS = deepFreeze([
     effect: '+1 reroll per run',
     cost: 150, // proposta 18/10
     modifiers: { extraRerolls: 1 },
+  },
+  {
+    id: 'emergency-reserve',
+    name: 'Emergency Reserve',
+    effect: '+1 retry per run',
+    cost: 300, // proposta 8/12
+    modifiers: { extraRetries: 1 },
   },
   {
     id: 'field-ledger',

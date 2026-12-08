@@ -38,12 +38,12 @@ describe('Hangar screen', () => {
   const cardOf = (hangar, id) =>
     hangarItemMarkup(hangar.getItems().find((item) => item.id === id));
 
-  it('lists the seven upgrades and the Salvage balance', () => {
+  it('lists the eight upgrades and the Salvage balance', () => {
     localStorage.setItem(HANGAR_STORAGE_KEY, JSON.stringify({ salvage: 130 }));
     const hangar = new HangarService({ ...stubs, eventBus: new EventBus() });
     const markup = hangar.getItems().map(hangarItemMarkup).join('');
 
-    expect(markup.match(/<li /g)).toHaveLength(7);
+    expect(markup.match(/<li /g)).toHaveLength(8);
     expect(markup).toContain('Solar Slicer Hull');
     expect(markup).toContain('Bastion Hull');
     expect(salvageBalanceText(hangar.salvage)).toBe('Salvage 130');

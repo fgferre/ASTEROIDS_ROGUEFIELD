@@ -535,6 +535,11 @@ const HANGAR_CASES = {
     rerolls,
     (a) => a + 1,
   ],
+  'emergency-reserve': [
+    'Retries the run starts with',
+    (s) => s.game.session.retry.getRetryCount(),
+    (a) => a + 1,
+  ],
   'field-ledger': [
     'banishes the level-up screen grants',
     banishes,

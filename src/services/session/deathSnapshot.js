@@ -87,12 +87,8 @@ export class DeathSnapshot {
     });
     if (build.upgrades) player.upgrades = [...build.upgrades];
     if (build.maxHealth > 0) player.maxHealth = build.maxHealth;
-    // A build carried before the hull went with it (an older recording)
-    // starts full; a wrecked one keeps a sliver.
-    player.health = Math.min(
-      player.maxHealth,
-      Math.max(1, build.health ?? player.maxHealth)
-    );
+    // A wrecked build keeps a sliver.
+    player.health = Math.min(player.maxHealth, Math.max(1, build.health));
     progression.emitExperienceChanged();
   }
 

@@ -199,6 +199,7 @@ describe('deserialize rejects damaged recordings', () => {
       hangar: {
         hullMultiplier: 1.05,
         extraRerolls: 1,
+        extraRetries: 1,
         extraBanishes: 0,
         dashCooldownMultiplier: 0.9,
         pickupRadiusMultiplier: 1,
@@ -364,13 +365,6 @@ describe('a carried build and the hand-overs', () => {
     expect(player.takeEvent()).toEqual({ step: 20, type: 'retry' });
     expect(player.takeEvent()).toEqual({ step: 30, type: 'continue' });
     expect(player.takeEvent()).toBeNull();
-  });
-
-  it('reads a build written before its hull and Retries went with it', () => {
-    const json = made();
-    delete json.build.health;
-    delete json.build.retries;
-    expect(deserialize(json, { cardRanks: ranks }).build).toEqual(json.build);
   });
 
   it('keeps the build as the run started with it', () => {

@@ -141,7 +141,11 @@ function createServiceHarness(options = {}) {
       combat,
       renderer,
       difficulty: new DifficultyService({ settings, bootSeed: 1 }),
-      hangar: { useReplaySetup: vi.fn(), hullFor: (hullId) => hullId },
+      hangar: {
+        useReplaySetup: vi.fn(),
+        hullFor: (hullId) => hullId,
+        getModifiers: () => ({ extraRetries: 0 }),
+      },
     },
   });
 
