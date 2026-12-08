@@ -70,12 +70,8 @@ export class BrokenRing {
     const { material, uniforms } = ringMaterial(THREE, true);
     this.material = material;
     this.uniforms = uniforms;
+    // the places' plating, kept for the page's life (surfaces.js)
     const { map, normalMap } = drain(surfaceMaps(THREE, 'plating'));
-    // Worn for the page's life: a place set leaving keeps them on the GPU
-    // (placeSets.js), or the Ring would upload them again the next frame.
-    [map, normalMap].forEach((texture) => {
-      texture.userData.kept = true;
-    });
     uniforms.uPlateMap.value = map;
     uniforms.uPlateNormal.value = normalMap;
     this.follow = RING.follow;

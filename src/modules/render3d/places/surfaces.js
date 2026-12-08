@@ -17,10 +17,10 @@
 // (how much of its contrast it drops under the arena), and for a material
 // in layers a `grain`: the normal of its layers in the part's own axes,
 // which every face of the part then takes its u along (laySurface) }.
-// A family's maps stay baked in memory for the life of the page (about half
-// a megabyte each); their copies on the GPU go with the set that uploaded
-// them (placeSets.dispose) and upload again with the next set that wears
-// them.
+// A family's maps, and the neutral ones, live for the page (about half a
+// megabyte each, in memory and on the GPU): marked `userData.kept`, so a set
+// leaving (placeSets.dispose) never frees what the next set, or the broken
+// Ring (ring/brokenRing.js), still wears.
 
 import { WAKE_PLATING, bakeWakeHullSteps } from '../travel/wakeSurface.js';
 import { bakeStoneSteps } from './stoneSurface.js';
@@ -91,6 +91,12 @@ export function setSurfaceRelief(on) {
 /** A family's relief as the matte takes it now. */
 export const reliefOf = (maps) => (relief ? maps.relief : 0);
 
+// Worn for the page's life: never freed with a set (above).
+function kept(texture) {
+  texture.userData.kept = true;
+  return texture;
+}
+
 // A 1×1 texture of one RGBA texel.
 function texel(THREE, rgba, srgb) {
   const texture = new THREE.DataTexture(
@@ -101,7 +107,7 @@ function texel(THREE, rgba, srgb) {
   );
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
-  return texture;
+  return kept(texture);
 }
 
 /** The maps of no family: all paint, flat, no relief. */
@@ -118,13 +124,20 @@ export function neutralSurface(THREE) {
 
 /**
  * The maps of `family` (SURFACES), baked the first time a set asks (a
- * generator: a `yield` between the bake's slices), then kept for every set.
+ * generator: a `yield` between the bake's slices), then kept for every set
+ * and the page's life.
  */
 export function* surfaceMaps(THREE, family) {
   if (!baked.has(family)) {
     const { bake, relief, calm } = SURFACES[family];
     const { map, normalMap } = yield* bake(THREE);
-    baked.set(family, { map, normalMap, relief, calm, on: 1 });
+    baked.set(family, {
+      map: kept(map),
+      normalMap: kept(normalMap),
+      relief,
+      calm,
+      on: 1,
+    });
   }
   return baked.get(family);
 }

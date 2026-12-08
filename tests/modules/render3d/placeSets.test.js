@@ -10,10 +10,12 @@ import {
   placesWanted,
 } from '../../../src/modules/render3d/places/placeSets.js';
 import { Preparer } from '../../../src/modules/render3d/prepare.js';
+import { surfaceMaps } from '../../../src/modules/render3d/places/surfaces.js';
 import { setStage } from '../../../src/modules/render3d/sceneSetup.js';
 import { travelLeg } from '../../../src/modules/render3d/travelScene.js';
 import { buildWake } from '../../../src/modules/render3d/travel/wake.js';
 import THREE from '../../../src/modules/render3d/three.js';
+import { drain } from '../../../src/core/seededMathRandom.js';
 
 // three's own program keys (WebGLPrograms) as a renderer drawing into the
 // composer's target would make them, in a scene with a key light casting
@@ -292,6 +294,25 @@ describe('place sets built on demand', () => {
     playSector('salvage-lanes');
     expect(ownDisposed).toHaveBeenCalled();
     expect(keptDisposed).not.toHaveBeenCalled();
+  });
+
+  it("leaving, keeps its family's maps: the next set wearing them shows them", () => {
+    const { places, playSector } = rendererWithPlaces();
+    playSector('dense-core');
+    for (let i = 0; i < 200000 && places.baking.size; i += 1) {
+      places.preparer.step(0);
+    }
+    const stone = drain(surfaceMaps(THREE, 'stone'));
+    const worn = places.built
+      .get('dense-core')
+      .materials.filter((m) => m.placeSurfaceMap === stone.map);
+    expect(worn.length).toBeGreaterThan(0);
+    const disposed = [stone.map, stone.normalMap].map((map) =>
+      vi.spyOn(map, 'dispose')
+    );
+    places.dispose('dense-core');
+    expect(places.built.has('dense-core')).toBe(false);
+    disposed.forEach((spy) => expect(spy).not.toHaveBeenCalled());
   });
 
   it('keeps a place while it shows, and lets it go after', () => {

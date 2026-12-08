@@ -770,7 +770,8 @@ export function createPlaceKit(
       settledAt = Infinity;
       const maps = family ? yield* surfaceMaps(THREE, family) : surface;
       // own keys of the matte, so the loader uploads them in its textures
-      // phase and placeSets.dispose frees them with the set
+      // phase (placeSets.dispose leaves them: they live for the page,
+      // surfaces.js)
       if (family) {
         materials.forEach((material) => {
           if (material.userData.placeKind !== 'matte') return;

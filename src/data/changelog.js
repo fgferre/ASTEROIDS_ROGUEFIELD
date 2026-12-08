@@ -100,6 +100,7 @@ export const NEXT = {
     "The Ring borrows the places' own plating bake for its close-up surface, and makes sure of it while the game loads (50 to 60 ms under the loading screen). A place leaving at arrival used to throw those two maps away with its own, and the Ring sent them to the graphics card again in the same frame: 35 ms with the processor slowed six times, nothing visible on a fast machine. A map the Ring wears is kept now.",
     "Plating was tried on the far Ring too (the opening, the ending, the matches' backdrop) and left out: there the Ring is a band a few pixels thick, nothing got better, and in one match the plates drew faint lines that made the backdrop busier.",
     "Recorded runs made before this version are refused, with the game's own notice: a win now gathers its spoils and the Hangar setup holds the retry part, so an older recording would no longer play back the same.",
+    "The places' stone (Crystal Choir, Dense Core, Warden's Reach) is now kept for the whole visit as the plating already was, decided where both are baked: a stone place leaving used to throw away the two stone maps the next place still wore (Crystal Choir at the arrival in Dense Core), to be sent to the graphics card again at their next draw. Measured on the Mac on that journey, three runs each: both maps freed at the arrival before, none after; no new upload was seen within 40 seconds of the arrival before the change, so its frame cost was not measured (16.8 ms the worst frame around the arrival either way).",
   ],
 };
 
