@@ -72,7 +72,7 @@ As viagens ligam esses pontos: a nave vista por trás, o Anel crescendo, e um sa
 
 Viagem 1 → 2
 
-- WAKE: `Something out there is still sorting the wreckage. Abandoned places don't do that.`
+- WAKE: `That voice keeps counting everything out here. Abandoned places don't do that.`
 - THE RING: `Lane assignment: none. Proceed uncounted. Briefly.`
 
 **2. Salvage Lanes** (chefe: Gatekeeper)
@@ -96,7 +96,7 @@ Viagem 2 → 3
 
 Viagem 3 → 4 (fim do capítulo)
 
-- WAKE: `We're through. The heat is deeper in. That's what we came for.`
+- WAKE: `We're through. Deeper in, the Ring still burns. That heat is the power we came for.`
 - THE RING: `One hull past the gate. The record does not have a word for you.`
 
 ## Capítulo II — The Dense Core
@@ -111,7 +111,7 @@ Viagem 3 → 4 (fim do capítulo)
 Viagem 4 → 5
 
 - WAKE: `Reactor crew is cheering. Every furnace you put out, our lights get steadier.`
-- WAKE: `Odd thing. The cracks out there got wider when it went cold.`
+- WAKE: `Odd thing. When that furnace went cold, the cracks out there got wider.`
 
 **5. Crystal Choir** (chefe: Prism Crown)
 
@@ -136,7 +136,7 @@ Viagem 5 → 6
 Viagem 6 → 7 (fim do capítulo)
 
 - WAKE: `We have the power we came for. We could turn back now.`
-- WAKE: `...the signal moved. It's calling from further in. It's calling us by name.`
+- WAKE: `But the signal moved deeper in. And now it carries our name. The Wake.`
 
 ## Capítulo III — The Warden's Reach
 
@@ -149,8 +149,8 @@ Viagem 6 → 7 (fim do capítulo)
 
 Viagem 7 → 8
 
-- WAKE: `It builds the same machine forever. Nobody told it to stop. Nobody was left to.`
-- THE RING: `Quarantine ahead. Drawn by the operators. Not drawn against you. Against us.`
+- WAKE: `That foundry builds the same ship forever. Nobody was left to tell it to stop.`
+- THE RING: `Quarantine ahead. Drawn by the operators who ran us. Not against you. Against us.`
 
 **8. Quarantine Grid** (chefe: The Interdictor)
 
@@ -161,8 +161,8 @@ Viagem 7 → 8
 
 Viagem 8 → 9
 
-- WAKE: `They broke their own Ring. On purpose. And put a guard on the pieces.`
-- WAKE: `Pilot... I think we're the thing the guard was for.`
+- WAKE: `The operators broke their own Ring. On purpose. Then left a guard on the pieces.`
+- WAKE: `Pilot... a guard, on a broken Ring. I think it's waiting for someone like us.`
 
 **9. Null Boundary** (chefe: Warden Null)
 

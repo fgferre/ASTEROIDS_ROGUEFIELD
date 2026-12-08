@@ -13,7 +13,11 @@ import manifest from '../../../src/public/audio/voice/manifest.json' with { type
 import { STORY } from '../../../src/data/story.js';
 import { SECTORS } from '../../../src/data/sectors.js';
 import { BIOMES } from '../../../src/data/biomes.js';
-import { TRAVEL } from '../../../src/core/cinematics.js';
+import {
+  STORY_LINE_LEAD_MS,
+  STORY_SHOT_MS,
+  TRAVEL,
+} from '../../../src/core/cinematics.js';
 import { runModeFor } from '../../../src/core/runMode.js';
 import { sceneClock } from '../../../src/core/sceneClock.js';
 import {
@@ -48,7 +52,8 @@ import { createAudioContextStub } from '../../__helpers__/stubs.js';
 
 const VOICE_DIR = new URL('../../../src/public/audio/voice/', import.meta.url)
   .pathname;
-const VOICE_BUDGET_BYTES = 6 * 1024 * 1024;
+// 8 MB since the Wake's and the Ring's new voices (0.8.4): about 7.5 MB.
+const VOICE_BUDGET_BYTES = 8 * 1024 * 1024;
 
 // Every line the game can say, through the same builders it uses.
 function everyLine() {
@@ -127,6 +132,14 @@ describe('recorded lines (src/public/audio/voice)', () => {
       .filter(([, recording]) => !lines.some((l) => voiceFor(l) === recording))
       .map(([id]) => id);
     expect(stale).toEqual([]);
+  });
+
+  it('every line of the Wake and the Ring is said by its recording', () => {
+    const voiced = [STORY.speaker.wake, STORY.speaker.ring];
+    const silent = everyLine()
+      .filter((l) => voiced.includes(l.speaker) && !voiceFor(l))
+      .map((l) => l.key);
+    expect(silent).toEqual([]);
   });
 
   it('the voice folder stays within its size budget', () => {
@@ -244,6 +257,18 @@ describe('the journey fits its spoken lines', () => {
       const duration = travelDurationMs(lines);
       expect(duration).toBeGreaterThanOrEqual(spoken);
       expect(duration).toBeGreaterThanOrEqual(before);
+    });
+  });
+});
+
+describe('the story fits its spoken lines', () => {
+  it("each line's recording ends 300 ms before its shot's cut", () => {
+    prologueTransmissions().forEach((line, i) => {
+      const voice = voiceFor(line);
+      expect(voice).toBeTruthy();
+      expect(
+        STORY_LINE_LEAD_MS + voice.seconds * 1000 + 300
+      ).toBeLessThanOrEqual(STORY_SHOT_MS[i]);
     });
   });
 });
