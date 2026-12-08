@@ -78,7 +78,8 @@ export default {
     outer: 300,
     // proposta 12/11: the arms reach `lead` px past the ship's distance when
     // the warning starts, never under `outer` nor past `maxReach` (was a
-    // fixed 300: standing off answered it, 11/12 good wins).
+    // fixed 300: standing off answered it, 11/12 good wins). A ship that has
+    // kept far (boss/habits.js, proposta 8/12) is reached past `maxReach`.
     lead: 80,
     maxReach: 420,
     width: 70, // proposta 12/11: degrees, each segment

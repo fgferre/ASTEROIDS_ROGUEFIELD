@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
+import { FAR_HABIT } from '../../../../../src/modules/enemies/boss/habits.js';
 import WardenNull from '../../../../../src/modules/enemies/types/bosses/null.js';
 
 const NULL = WARDEN_KINDS.null;
@@ -87,6 +88,44 @@ describe('Warden Null', () => {
 
     expect(boss.chargeState).toBe('windup');
     expect(boss.telegraph).toMatchObject({ type: 'charge', tone: 'dark' });
+  });
+
+  it('aims a shot of each ring at a ship that has kept far, not before', () => {
+    // the field's farthest point from a Null at mid-field; its rings'
+    // shots fall 45° apart, so before the habit none flies at the ship
+    const ship = { x: 0, y: 0 };
+    const ringsAt = (habit) => {
+      const { boss, eventBus } = createNull();
+      boss.system.getCachedPlayer = () => ({
+        position: { ...ship },
+        velocity: { vx: 0, vy: 0 },
+      });
+      boss.chargeTimer = FAR_HABIT + 1;
+      const misses = [];
+      for (let t = 0; t < FAR_HABIT + 4; t += STEP) {
+        eventBus.emit.mockClear();
+        if (habit) boss.onUpdate(STEP);
+        else boss.handlePhaseIntro(STEP, { position: ship, aim: ship });
+        const ring = eventBus.emit.mock.calls.filter(
+          ([name, p]) =>
+            name === 'enemy-fired' && p.meta.pattern === 'charge-burst'
+        );
+        if (!ring.length) continue;
+        const { x, y } = ring[0][1].position;
+        const bearing = Math.atan2(ship.y - y, ship.x - x);
+        const off = (angle) =>
+          Math.abs(
+            Math.atan2(Math.sin(angle - bearing), Math.cos(angle - bearing))
+          );
+        misses.push(Math.min(...ring.map(([, p]) => off(p.projectile.angle))));
+      }
+      return misses;
+    };
+
+    const learned = ringsAt(true);
+    expect(learned.length).toBe(2); // as the dash starts and as it ends
+    for (const miss of learned) expect(miss).toBeLessThan(1e-9);
+    for (const miss of ringsAt(false)) expect(miss).toBeGreaterThan(0.05);
   });
 
   it('phase 3 sheds the plates, keeps pulling and charges behind a bigger ring', () => {

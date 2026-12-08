@@ -16,6 +16,8 @@ const TAU = Math.PI * 2;
 //             for `pullDuration` s (sparks fly away from the ship).
 //   phase 3 — the plates are shed, the core is exposed; the pull goes on and
 //             the charge's ring of shots grows.
+// At every phase, a ship that has kept far (boss/habits.js) gets one shot of
+// each ring aimed at it: its rings no longer fall between.
 export class WardenNull extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
@@ -49,6 +51,7 @@ export class WardenNull extends BossEnemy {
     this.pullState = 'idle';
     this.pullStateTimer = 0;
     this.pullTimer = 0;
+    this.chargeRingAt = null;
   }
 
   enterPhase() {
@@ -87,6 +90,8 @@ export class WardenNull extends BossEnemy {
       if (open) this.updatePlateHazards(target);
     }
     if (pull) this.updatePull(deltaTime);
+    this.chargeRingAt =
+      target?.habits?.far && target.aim ? this.angleTo(target.aim) : null;
     this.updateChargeState(deltaTime, target);
   }
 

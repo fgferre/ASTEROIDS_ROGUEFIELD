@@ -3,7 +3,8 @@
 // The charge (phase 3): idle -> windup (the lane telegraph) -> charging (the
 // dash, with a ring of shots as it starts and as it ends) -> recover -> idle.
 // The functions act on the boss passed first; the idle state starts a charge
-// through boss.beginCharge, which WardenNull extends.
+// through boss.beginCharge, which WardenNull extends. A boss that sets
+// `chargeRingAt` (an angle) turns the ring so one shot flies along it.
 
 export function updateChargeState(boss, deltaTime, target) {
   switch (boss.chargeState) {
@@ -100,7 +101,10 @@ export function triggerChargeBurst(boss, stage) {
 
   const count = Math.max(1, Math.floor(boss.chargeProjectileCount));
   const angleStep = (Math.PI * 2) / count;
-  const baseOffset = boss.sampleVariance(boss.chargeProjectileVariance);
+  const variance = boss.sampleVariance(boss.chargeProjectileVariance);
+  const baseOffset = Number.isFinite(boss.chargeRingAt)
+    ? boss.chargeRingAt
+    : variance;
 
   for (let i = 0; i < count; i += 1) {
     const angle = baseOffset + i * angleStep;

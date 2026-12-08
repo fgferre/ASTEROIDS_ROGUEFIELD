@@ -23,6 +23,7 @@ import * as Volley from '../boss/volley.js';
 import * as Charge from '../boss/charge.js';
 import * as Minions from '../boss/minions.js';
 import * as PlayerTarget from '../boss/playerTarget.js';
+import * as Habits from '../boss/habits.js';
 import * as DamageFlash from '../boss/damageFlash.js';
 import { advanceArrival, arrivalRemaining } from '../boss/arrival.js';
 
@@ -467,6 +468,9 @@ export class BossEnemy extends BaseEnemy {
     this.updateFeedbackState(deltaTime);
 
     const target = PlayerTarget.resolvePlayerTarget(this);
+    // What it has learned of the ship's habits (boss/habits.js), on the
+    // target every boss reads.
+    target.habits = Habits.watchHabits(this, target.position, deltaTime);
 
     // Prime runs the same three; the other bosses each have their own.
     switch (this.currentPhase) {
@@ -806,6 +810,7 @@ export class BossEnemy extends BaseEnemy {
     DamageFlash.resetFeedbackState(this);
     this.arrival = null;
     this.intangible = false;
+    Habits.forgetHabits(this);
 
     this.phaseColors = [...(BOSS_DEFAULTS.phaseColors || ['#ff6b6b'])];
     this.rewards = { ...BOSS_DEFAULTS.rewards };

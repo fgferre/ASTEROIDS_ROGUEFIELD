@@ -10,6 +10,7 @@ import {
 } from '../../../../../src/modules/enemies/boss/phases.js';
 import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelQuarryMaw from '../../../../../src/modules/enemies/types/bosses/quarry-maw.js';
+import { ASTEROID_SIZES } from '../../../../../src/core/GameConstants.js';
 
 const MAW = BOSS_KINDS['quarry-maw'];
 const STEP = 1 / 60;
@@ -177,6 +178,43 @@ describe('Sentinel Quarry Maw', () => {
     }
     expect(rocks()).toHaveLength(second.ejectMin * 2 - 1);
     expect(boss.mawState).toBe('drift');
+  });
+
+  it('bears every salvo’s rocks apart, the centre one at the mouth, each warned from where it is born', () => {
+    // born on one point, they knocked each other off their lines
+    for (const stage of [0, 1]) {
+      for (let swallowed = 0; swallowed <= MAW.eject.max; swallowed += 1) {
+        for (const salvo of [0, 1]) {
+          const { boss, system } = createMaw();
+          boss.currentPhase = stage;
+          boss.swallowed = swallowed;
+          boss.beginEject(boss.cycle());
+          boss.salvo = salvo;
+          boss.aimFan(boss.cycle());
+          system.acquireEnemyViaFactory.mockClear();
+          boss.eject(boss.cycle());
+          const rocks = system.acquireEnemyViaFactory.mock.calls.map(
+            ([, rock]) => rock
+          );
+          rocks.forEach((a, i) => {
+            const line = boss.telegraph.lines[i];
+            expect([line.x, line.y]).toEqual([a.x, a.y]);
+            expect(line.angle).toBeCloseTo(Math.atan2(a.vy, a.vx));
+            for (const b of rocks.slice(i + 1)) {
+              expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+                ASTEROID_SIZES[a.size] + ASTEROID_SIZES[b.size]
+              );
+            }
+          });
+          if (rocks.length % 2) {
+            const centre = rocks[(rocks.length - 1) / 2];
+            expect(centre.x).toBeCloseTo(boss.mouthPoint().x);
+            expect(centre.y).toBeCloseTo(boss.mouthPoint().y);
+            expect(Math.atan2(centre.vy, centre.vx)).toBeCloseTo(boss.facing);
+          }
+        }
+      }
+    }
   });
 
   it('spits its fan at the ship in its first stage, ahead of it in its last', () => {

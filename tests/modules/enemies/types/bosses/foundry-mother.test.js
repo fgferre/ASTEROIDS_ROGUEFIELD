@@ -212,6 +212,19 @@ describe('Sentinel Foundry Mother', () => {
     expect(reachFor(380)).toBe(maxReach);
   });
 
+  it('reaches a ship that has kept far past its most reach, and burns it', () => {
+    const { boss, system } = createMother();
+    // the farthest point of the field from a Mother at mid-field
+    const corner = { ...target({ x: 0, y: 0 }), habits: { far: true } };
+    runUntil(boss, () => boss.arms, corner);
+    expect(boss.arms.segments[0].outer).toBeCloseTo(500 + MOTHER.arms.lead, 0);
+    runUntil(boss, () => boss.foundryState === 'vent', corner);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.objectContaining({ cause: 'boss-arm' })
+    );
+  });
+
   it('centres its swing on the ship in its first stage, ahead of it in its last', () => {
     const swingMiddle = (stage) => {
       const { boss } = createMother();
