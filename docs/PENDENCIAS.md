@@ -716,6 +716,9 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   Cada ponto é conferido no jogo rodando antes de virar trabalho (a auditoria leu a cópia de antes da junção de 8/12,
   e parte dos números dela vem de sondas que falharam no próprio registro dela). Feito até aqui: os trabalhos abertos
   juntos no ramo `marco/0.8.4` (fim de setor, sons dos chefes, vozes, música das viagens); a ferramenta de captura e
-  de sonda volta a abrir o navegador neste Mac. Perguntado a ele em 8/12, sem resposta ainda: o botão de copiar
-  diagnóstico no jogo publicado (parente do botão de salvar replay que ele recusou em 25/11) e as arenas maiores que
-  a tela (nenhum setor usa hoje). O número da versão fica 0.8.4, palavra dele nesta mensagem.
+  de sonda volta a abrir o navegador neste Mac. Respondido por ele em 8/12: a ordem proposta está aprovada (ferramenta
+  de medição; o que o jogador sente; chefes e som por um caminho só; casa arrumada; vozes e ele joga tudo); o botão
+  de copiar diagnóstico no jogo publicado _"Não entra"_ (fica a decisão de novembro de não pôr ferramenta técnica na
+  tela do jogador); as arenas maiores que a tela ficam _"para o dia em que formos desenhar o primeiro setor/modo de
+  mapa grande"_, com uma linha no BACKLOG. O número da versão fica 0.8.4. A memória num iPhone de verdade ele testa
+  jogando; daqui mede-se a contagem de geometrias e texturas ao atravessar setores seguidos.
