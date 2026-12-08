@@ -10,27 +10,33 @@
 // they show without bloom (?quality=low). They fade as the point nears the
 // frame's edge, leaves it, or goes behind something solid (`blockers`).
 
+import { drain } from '../../../core/seededMathRandom.js';
+import { eachSteps } from '../travel/wakeSurface.js';
+
 // A square of `n` texels: white light tinted toward `tint` away from the
 // centre, its strength (alpha) from `strength(x, y)` (−1..1 each).
 export function paintTexture(THREE, n, tint, strength) {
+  return drain(paintTextureSteps(THREE, n, tint, strength));
+}
+
+/** The same, a generator: a `yield` every few rows (eachSteps). */
+export function* paintTextureSteps(THREE, n, tint, strength) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d');
   const image = g.createImageData(n, n);
   const [tr, tg, tb] = tint;
-  for (let j = 0; j < n; j += 1) {
-    for (let i = 0; i < n; i += 1) {
-      const x = ((i + 0.5) / n) * 2 - 1;
-      const y = ((j + 0.5) / n) * 2 - 1;
-      const a = Math.min(1, strength(x, y));
-      const w = Math.min(1, Math.hypot(x, y) * 6);
-      const k = (j * n + i) * 4;
-      image.data[k] = 255 + (tr - 255) * w;
-      image.data[k + 1] = 255 + (tg - 255) * w;
-      image.data[k + 2] = 255 + (tb - 255) * w;
-      image.data[k + 3] = a * 255;
-    }
-  }
+  yield* eachSteps({ size: n }, 0, 0, n, n, false, (texel, i, j) => {
+    const x = ((i + 0.5) / n) * 2 - 1;
+    const y = ((j + 0.5) / n) * 2 - 1;
+    const a = Math.min(1, strength(x, y));
+    const w = Math.min(1, Math.hypot(x, y) * 6);
+    const k = texel * 4;
+    image.data[k] = 255 + (tr - 255) * w;
+    image.data[k + 1] = 255 + (tg - 255) * w;
+    image.data[k + 2] = 255 + (tb - 255) * w;
+    image.data[k + 3] = a * 255;
+  });
   g.putImageData(image, 0, 0);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;

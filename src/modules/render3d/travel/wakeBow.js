@@ -83,7 +83,8 @@ const KEEL = pairs([
   -3.6, -6.2, -3.8, -6.9, -3, -7.6, 3, -7.6, 3.8, -6.9, 3.6, -6.2,
 ]);
 
-export function buildBow(kit) {
+// A generator: a `yield` between its parts (the story's build, wake.js).
+export function* buildBow(kit) {
   const { V, add, box, body, tube, lamp, paint, random } = kit;
   add('hull', body(BOW.map((s) => octagon(V, s))), paint(C.dark));
   const greys = [C.light, C.light, C.grey, C.light];
@@ -106,8 +107,11 @@ export function buildBow(kit) {
     M,
   };
   buildFlank(kit, t);
+  yield;
   buildNose(kit, t);
+  yield;
   buildBelly(kit, t);
+  yield;
   buildDeck(kit, t);
 }
 

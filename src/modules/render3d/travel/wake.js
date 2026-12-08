@@ -17,7 +17,7 @@ import { buildCargoDeck } from './wakeCargo.js';
 import { createKit } from './wakeParts.js';
 import { buildStern } from './wakeStern.js';
 import {
-  bakeWakeCargo,
+  bakeWakeCargoSteps,
   bakeWakeGlow,
   bakeWakeHullSteps,
   wakePaint,
@@ -52,26 +52,30 @@ export function buildWake(THREE) {
 // warm-up's story job, warmUp.js), in the same order, so the same seeded draws.
 export function* buildWakeSteps(THREE) {
   const kit = createKit(THREE, SEED, TILE);
-  buildBow(kit);
-  const places = { ...buildCargoDeck(kit), ...buildStern(kit) };
+  yield* buildBow(kit);
+  yield;
+  const deck = yield* buildCargoDeck(kit);
+  yield;
+  const places = { ...deck, ...(yield* buildStern(kit)) };
   yield;
 
   const group = new THREE.Group();
   group.name = 'wake';
-  const painted = (set, maps) => {
-    const mesh = new THREE.Mesh(kit.merged(set), wakePaint(THREE, maps));
+  function* painted(set, maps) {
+    const geometry = yield* kit.mergedSteps(set);
+    const mesh = new THREE.Mesh(geometry, wakePaint(THREE, maps));
     mesh.name = set;
     // For a scene that lights it with a shadow-casting light.
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);
-  };
-  painted('hull', yield* bakeWakeHullSteps(THREE, SEED));
+  }
+  yield* painted('hull', yield* bakeWakeHullSteps(THREE, SEED));
   yield;
   // Two wearings of the container, so no two neighbours chip alike.
-  painted('cargo', bakeWakeCargo(THREE, SEED + 1));
+  yield* painted('cargo', yield* bakeWakeCargoSteps(THREE, SEED + 1));
   yield;
-  painted('cargoB', bakeWakeCargo(THREE, SEED + 2));
+  yield* painted('cargoB', yield* bakeWakeCargoSteps(THREE, SEED + 2));
   yield;
 
   const glow = bakeWakeGlow(THREE);
@@ -107,13 +111,12 @@ export function* buildWakeSteps(THREE) {
     group.add(kind);
     return kind;
   };
-  const lights = {
-    windows: light('windows'),
-    lamps: light('lamps'),
-    floods: light('floods'),
-    beacons: light('beacons'),
-    engines: [0, 1, 2].map((i) => light(`engine${i}`)),
-  };
+  const lights = {};
+  for (const set of ['windows', 'lamps', 'floods', 'beacons']) {
+    lights[set] = light(set);
+    yield;
+  }
+  lights.engines = [0, 1, 2].map((i) => light(`engine${i}`));
   const anchor = (name, [x, y, z]) => {
     const object = new THREE.Object3D();
     object.name = name;

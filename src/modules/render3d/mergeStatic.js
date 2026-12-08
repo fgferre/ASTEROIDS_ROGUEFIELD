@@ -8,19 +8,29 @@
 // metalness; 0 on the other parts: the material's own) that patchShine
 // reads, so steel and paint share one draw.
 
+import { drain } from '../../core/seededMathRandom.js';
+
+// How many vertices a slice of a merge places before it yields (a long
+// build's few milliseconds a frame: the story's Wake, travel/wake.js).
+const SLICE = 8192;
+
 /**
  * parts: [{ geometry, color?, shine?, flat?, position?: [x, y, z],
  *           scale?: number | [x, y, z], rotationY? }]
  */
 export function mergeStatic(THREE, parts) {
-  const sources = parts.map((part) =>
-    part.geometry.index ? part.geometry.toNonIndexed() : part.geometry
-  );
-  const total = sources.reduce(
-    (sum, g) => sum + g.getAttribute('position').count,
+  return drain(mergeStaticSteps(THREE, parts));
+}
+
+/** The same, a generator: a `yield` after every few parts (SLICE vertices). */
+export function* mergeStaticSteps(THREE, parts) {
+  const total = parts.reduce(
+    (sum, { geometry: g }) =>
+      sum + (g.index ? g.index.count : g.getAttribute('position').count),
     0
   );
-  const every = (name) => sources.every((g) => g.getAttribute(name));
+  const every = (name) =>
+    parts.every((part) => part.geometry.getAttribute(name));
   const uvNames = ['uv'].filter(every);
   const colored = parts.some((part) => part.color);
   const position = new Float32Array(total * 3);
@@ -41,8 +51,11 @@ export function mergeStatic(THREE, parts) {
   const c = new THREE.Vector3();
   const white = new THREE.Color(1, 1, 1);
   let offset = 0;
-  parts.forEach((part, p) => {
-    const g = sources[p];
+  let placed = 0;
+  for (const part of parts) {
+    const g = part.geometry.index
+      ? part.geometry.toNonIndexed()
+      : part.geometry;
     const scale = part.scale ?? 1;
     matrix.compose(
       v.fromArray(part.position || [0, 0, 0]).clone(),
@@ -86,7 +99,12 @@ export function mergeStatic(THREE, parts) {
       }
     });
     offset += pos.count;
-  });
+    placed += pos.count;
+    if (placed >= SLICE) {
+      placed = 0;
+      yield;
+    }
+  }
 
   const merged = new THREE.BufferGeometry();
   merged.setAttribute('position', new THREE.BufferAttribute(position, 3));

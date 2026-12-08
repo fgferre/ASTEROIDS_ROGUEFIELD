@@ -112,8 +112,9 @@ function placeAnchors(THREE, haze) {
 }
 
 // The textures a material owns: its maps and its uniforms' (the scene's sky
-// it took is the scene's; a map marked `userData.kept` is worn by something
-// that outlives the sets, the broken Ring's plating: ring/brokenRing.js).
+// it took is the scene's; a map marked `userData.kept` lives for the page,
+// worn by other sets and the broken Ring: the surface families' maps,
+// places/surfaces.js).
 function ownTextures(material) {
   const found = new Set();
   const own = (value) => {

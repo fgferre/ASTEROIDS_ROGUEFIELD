@@ -10,7 +10,7 @@
 import { createSeededRandom } from '../asteroidMesh.js';
 import { colorOf } from '../batches.js';
 import { skin, slab } from '../enemies/shapes.js';
-import { mergeStatic } from '../mergeStatic.js';
+import { mergeStatic, mergeStaticSteps } from '../mergeStatic.js';
 import { BEACON_GAIN, WAKE_COLORS } from './wakeHull.js';
 import { CARGO_FACES } from './wakeSurface.js';
 
@@ -366,6 +366,8 @@ export function createKit(THREE, seed, tile) {
   };
 
   const merged = (set) => mergeStatic(THREE, sets[set] || []);
+  // the same, a generator (mergeStaticSteps): for a set too big for a frame
+  const mergedSteps = (set) => mergeStaticSteps(THREE, sets[set] || []);
   return {
     THREE,
     V,
@@ -388,6 +390,7 @@ export function createKit(THREE, seed, tile) {
     armour,
     cuts,
     merged,
+    mergedSteps,
     sets,
   };
 }
