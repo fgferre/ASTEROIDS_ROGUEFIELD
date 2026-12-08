@@ -809,7 +809,7 @@
     "origins": [
       {
         "file": "warden-volley/1.mp3",
-        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 5, 8 steps, cfg 1.0, prompt: TrackType: SFX. A heavy steel cannon battery firing one short low burst through a rusted metal barrel, with a gritty electric buzz. One dull thump, 0.4 seconds, fast decay. Close mic, dry, no reverb.; cut 0.5 s (pico); candidate A, provisional pick 8/12 (the owner chooses by ear)"
+        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 5, 8 steps, cfg 1.0, prompt: TrackType: SFX. A heavy steel cannon battery firing one short low burst through a rusted metal barrel, with a gritty electric buzz. One dull thump, 0.4 seconds, fast decay. Close mic, dry, no reverb.; cut 0.5 s (pico); candidate A, chosen by the owner by ear 8/12"
       }
     ]
   },
@@ -823,7 +823,7 @@
     "origins": [
       {
         "file": "interdictor-lock/1.mp3",
-        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 5, 16 steps, cfg 1.5, prompt: TrackType: SFX. A heavy industrial welding torch igniting with a loud snap and a harsh buzzing burn. Short, 0.6 seconds. Close mic, dry.; cut 0.7 s (pico); candidate A, provisional pick 8/12 (the owner chooses by ear)"
+        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 5, 16 steps, cfg 1.5, prompt: TrackType: SFX. A heavy industrial welding torch igniting with a loud snap and a harsh buzzing burn. Short, 0.6 seconds. Close mic, dry.; cut 0.7 s (pico); candidate A, chosen by the owner by ear 8/12"
       }
     ]
   },
@@ -837,7 +837,7 @@
     "origins": [
       {
         "file": "kiln-engine-slag/1.mp3",
-        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), two takes layered (throw at 0 s: seed 4, 8 steps, cfg 1.0, prompt: TrackType: SFX. Heavy lumps of molten metal flung from a furnace with a thick wet whoosh, then splashing and hissing on stone one second later. 1.3 seconds. Close mic, dry.; cut 0.85 s | landing onset at 1.0 s: seed 1, 8 steps, cfg 1.0, prompt: TrackType: SFX. Molten metal splashing onto cold stone: a heavy wet splat followed by a loud steam hiss and crackling sizzle. 0.6 seconds. Close mic, dry.; cut 0.6 s); finished at 1.513 s; candidate C, provisional pick 8/12 (the owner chooses by ear)"
+        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), two takes layered (throw at 0 s: seed 4, 8 steps, cfg 1.0, prompt: TrackType: SFX. Heavy lumps of molten metal flung from a furnace with a thick wet whoosh, then splashing and hissing on stone one second later. 1.3 seconds. Close mic, dry.; cut 0.85 s | landing onset at 1.0 s: seed 1, 8 steps, cfg 1.0, prompt: TrackType: SFX. Molten metal splashing onto cold stone: a heavy wet splat followed by a loud steam hiss and crackling sizzle. 0.6 seconds. Close mic, dry.; cut 0.6 s); finished at 1.513 s; candidate C, chosen by the owner by ear 8/12"
       }
     ]
   },
@@ -851,7 +851,7 @@
     "origins": [
       {
         "file": "quarry-maw-eject/1.mp3",
-        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 3, 8 steps, cfg 1.0, prompt: TrackType: SFX. A giant steel shovel slamming down and flinging a load of gravel: one hard metallic bang, then stones rattling away. 0.7 seconds. Close mic, dry.; cut 0.7 s (pico); candidate B, provisional pick 8/12 (the owner chooses by ear)"
+        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 3, 8 steps, cfg 1.0, prompt: TrackType: SFX. A giant steel shovel slamming down and flinging a load of gravel: one hard metallic bang, then stones rattling away. 0.7 seconds. Close mic, dry.; cut 0.7 s (pico); candidate B, chosen by the owner by ear 8/12"
       }
     ]
   },
@@ -865,7 +865,7 @@
     "origins": [
       {
         "file": "gatekeeper-dash/1.mp3",
-        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 2, 16 steps, cfg 1.5, prompt: TrackType: SFX. A heavy steel freight container sliding fast along iron rails: a scraping metallic rush with clanking, passing by quickly. 0.9 seconds. Close mic, light room.; cut 0.9 s (inicio); candidate A, provisional pick 8/12 (the owner chooses by ear)"
+        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 2, 16 steps, cfg 1.5, prompt: TrackType: SFX. A heavy steel freight container sliding fast along iron rails: a scraping metallic rush with clanking, passing by quickly. 0.9 seconds. Close mic, light room.; cut 0.9 s (inicio); candidate A, chosen by the owner by ear 8/12"
       }
     ]
   },
@@ -879,7 +879,7 @@
     "origins": [
       {
         "file": "warden-telegraph/1.mp3",
-        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 4, 8 steps, cfg 1.0, prompt: TrackType: SFX. A low warning horn from a massive iron engine, swelling slowly upward in pitch with a rough metallic buzz. 1 second. Close mic, dry.; cut 1.0 s (fim); candidate A, provisional pick 8/12 (the owner chooses by ear)"
+        "origin": "Stable Audio 3 Small SFX (Stability AI Community License), seed 4, 8 steps, cfg 1.0, prompt: TrackType: SFX. A low warning horn from a massive iron engine, swelling slowly upward in pitch with a rough metallic buzz. 1 second. Close mic, dry.; cut 1.0 s (fim); candidate A, chosen by the owner by ear 8/12"
       }
     ]
   }

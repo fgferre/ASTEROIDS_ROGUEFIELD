@@ -562,13 +562,14 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   todos os inimigos comuns têm som; os mudos são de chefe (o leque e a rajada do Prime, o leque do Coro, o anel e as
   placas do Null, as rajadas do Sovereign, a investida do Gatekeeper, os feixes travados do Interdictor, a escória do
   Kiln Engine, as salvas de pedras do Quarry Maw, o aviso antes dos ataques de todos) e a parede de pedras do arauto
-  Dust. Nunca tiveram som: não é coisa que se perdeu. Ligado no ramo `som/tiros-dos-chefes` (8/12): seis
-  sons novos (tiros dos chefes grandes, feixe do Interdictor, escória do Kiln Engine, pedras do Quarry Maw, investida
-  do Gatekeeper, aviso antes do golpe grande) mais dois reaproveitados, com a sugestão de cada um como provisório; todas
-  as etapas de todos os chefes conferidas no jogo rodando, som por ataque. Ainda mudos: a parede de pedras do arauto
-  Dust (entra junto com a regravação das partidas de referência) e os avisos menores (a cunha do leque, a sucção e o
-  aviso de cuspida do Quarry Maw, o anel de puxão do Null, a parede, o puxão e a montagem do Sovereign). Os volumes são
-  proposta. Fecha quando ele ouvir os sons novos no jogo, escolhidos por ele de ouvido.
+  Dust. Nunca tiveram som: não é coisa que se perdeu. Ligado no ramo `som/tiros-dos-chefes` (8/12): seis sons novos
+  (tiros dos chefes grandes, feixe do Interdictor, escória do Kiln Engine, pedras do Quarry Maw, investida do
+  Gatekeeper, aviso antes do golpe grande) mais dois reaproveitados, escolhidos por ele na página de escuta em 8/12
+  (os seis que eram a sugestão: baque de canhão, estalo de solda, arremesso longo e respingo, pá de aço e cascalho,
+  aço raspando nos trilhos, buzina grave que sobe); todas as etapas de todos os chefes conferidas no jogo rodando, som
+  por ataque. Ainda mudos: a parede de pedras do arauto Dust (entra junto com a regravação das partidas de referência)
+  e os avisos menores (a cunha do leque, a sucção e o aviso de cuspida do Quarry Maw, o anel de puxão do Null, a
+  parede, o puxão e a montagem do Sovereign). Os volumes são proposta. Fecha quando ele ouvir os sons no jogo.
 
 ## Modelos 3D (palavras dele, 12/11)
 
