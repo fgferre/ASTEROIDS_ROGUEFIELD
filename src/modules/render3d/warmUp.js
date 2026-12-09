@@ -459,7 +459,10 @@ function drawEverything(r) {
     r.showStage(t.scene, t.camera, null);
     // Seeded: the shadow pass names its depth material with a Math.random
     // UUID the first time it draws.
-    r.seeded(() => t.composer.render(0));
+    r.seeded(() => {
+      t.composer.render(0);
+      drawEndsToScreen(t);
+    });
     t.renderer.render(t.overlay, t.camera);
   } finally {
     for (let i = 0; i < saved.length; i += 3) {
@@ -469,4 +472,24 @@ function drawEverything(r) {
     t.impactPass.enabled = false;
     r.syncPasses();
   }
+}
+
+// The chain's end steps (after the bloom: the impact pass, the plain output)
+// drawn once to the screen as a preset without SMAA (Medium, Low) draws
+// them: there they write the screen's colours, a program of their own, which
+// the frame above (SMAA last) never builds. Without it the first step to
+// such a preset linked it in the middle of a fight (Low to Medium, every run
+// measured on 8/12; 100 ms the one time the shader cache was cold).
+function drawEndsToScreen(t) {
+  const { passes, readBuffer, writeBuffer } = t.composer;
+  passes.slice(passes.indexOf(t.bloomPass) + 1).forEach((pass) => {
+    if (pass === t.smaaPass) return;
+    const { renderToScreen } = pass;
+    pass.renderToScreen = true;
+    try {
+      pass.render(t.renderer, writeBuffer, readBuffer);
+    } finally {
+      pass.renderToScreen = renderToScreen;
+    }
+  });
 }

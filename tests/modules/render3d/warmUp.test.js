@@ -64,7 +64,17 @@ function warmable({ parallel = false } = {}) {
     new PointBatch(THREE, 16).object,
   ];
   scene.add(...batches);
-  const pass = () => ({ enabled: false });
+  // a pass records whether it drew to the screen (renderToScreen)
+  const pass = () => {
+    const made = { enabled: false, renderToScreen: false, toScreen: [] };
+    made.render = vi.fn(() => made.toScreen.push(made.renderToScreen));
+    return made;
+  };
+  // the passes and the bloom as the preset sets them (syncPasses)
+  const bloomPass = { ...pass(), nMips: QUALITY_PRESETS.ultra.bloomMips };
+  const impactPass = pass();
+  const outputPass = pass();
+  const smaaPass = pass();
   const variants = [];
   const shadowMap = { enabled: true };
   const compile = (root) => {
@@ -89,13 +99,17 @@ function warmable({ parallel = false } = {}) {
       initTexture: vi.fn(),
       render: vi.fn(),
     },
-    composer: { readBuffer: {}, render: vi.fn() },
+    composer: {
+      readBuffer: {},
+      writeBuffer: {},
+      render: vi.fn(),
+      passes: [{}, {}, bloomPass, impactPass, outputPass, smaaPass],
+    },
     renderPass: {},
     overlayPass: {},
-    // the passes and the bloom as the preset sets them (syncPasses)
-    bloomPass: { ...pass(), nMips: QUALITY_PRESETS.ultra.bloomMips },
-    smaaPass: pass(),
-    impactPass: pass(),
+    bloomPass,
+    smaaPass,
+    impactPass,
     biomes: { targets: {} },
     bloomUrl: true,
     enemies: new EnemyMirror(THREE, scene, seeded, null),
@@ -463,6 +477,21 @@ describe('Renderer3D.warmUp', () => {
       renderer.preparer.step(0);
       expect(renderer.preparer.jobs.length).toBeLessThanOrEqual(left);
     });
+  });
+
+  it('draws the end steps to the screen once too, as a preset without SMAA draws them', async () => {
+    const { renderer } = warmable();
+    const { composer, bloomPass, smaaPass } = renderer.three;
+    const [, , , impactPass, outputPass] = composer.passes;
+    await cover(renderer);
+    // the impact pass and the plain output: their screen programs, built
+    // here, not at the first step to Medium or Low in a fight
+    expect(impactPass.toScreen).toEqual([true]);
+    expect(outputPass.toScreen).toEqual([true]);
+    expect(impactPass.renderToScreen).toBe(false);
+    expect(outputPass.renderToScreen).toBe(false);
+    expect(bloomPass.render).not.toHaveBeenCalled();
+    expect(smaaPass.render).not.toHaveBeenCalled();
   });
 
   it('a draw that throws gives the views their visibility and the passes back', async () => {
