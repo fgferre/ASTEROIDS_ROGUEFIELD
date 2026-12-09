@@ -11,7 +11,8 @@ const TAU = Math.PI * 2;
 // Warden Null (layer 15): a dark core inside a shell of plates. Its stage
 // table (`cycle`) says what each phase adds:
 //   phase 1 — the shell turns; Prime's charge, announced by a dark lane.
-//   phase 2 — the shell opens: plates orbit wide and hurt on contact; every
+//   phase 2 — the shell opens: plates orbit wide and hurt on contact (they
+//             gather in while it winds up and dashes a charge); every
 //             `pullInterval` s a ring announces, then the XP pull inverts
 //             for `pullDuration` s (sparks fly away from the ship).
 //   phase 3 — the plates are shed, the core is exposed; the pull goes on and
@@ -82,10 +83,12 @@ export class WardenNull extends BossEnemy {
     const { open, pull, shed } = this.cycle();
     if (!shed) {
       if (open) {
-        this.shellOpen = Math.min(
-          1,
-          this.shellOpen + deltaTime / NULL.openDuration
-        );
+        // proposta 8/12: the shell gathers in to charge (its lane's windup
+        // and the dash) and spreads again as the dash ends, so the open
+        // plates no longer ride the dash through the ship
+        this.shellOpen = this.gathering()
+          ? Math.max(0, this.shellOpen - deltaTime / NULL.gatherDuration)
+          : Math.min(1, this.shellOpen + deltaTime / NULL.openDuration);
       }
       this.updatePlates(deltaTime);
       if (open) this.updatePlateHazards(target);
@@ -94,6 +97,11 @@ export class WardenNull extends BossEnemy {
     this.chargeRingAt =
       target?.habits?.far && target.aim ? this.angleTo(target.aim) : null;
     this.updateChargeState(deltaTime, target);
+  }
+
+  /** True while it winds up or dashes a charge: the open shell gathers in. */
+  gathering() {
+    return this.chargeState === 'windup' || this.chargeState === 'charging';
   }
 
   // On the entrance the plates come spread wide, spinning, and shut at once

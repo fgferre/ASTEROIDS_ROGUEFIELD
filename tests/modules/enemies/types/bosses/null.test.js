@@ -77,6 +77,35 @@ describe('Warden Null', () => {
     );
   });
 
+  it('folds the open shell in while a charge winds up and dashes, then spreads it again', () => {
+    const { boss } = createNull();
+    boss.takeDamage(boss.maxHealth * (1.05 - boss.phaseThresholds[0]));
+    const aim = { position: { x: 700, y: 300 }, aim: { x: 700, y: 300 } };
+    const ring = () =>
+      Math.hypot(boss.plates[0].x - boss.x, boss.plates[0].y - boss.y);
+    for (let t = 0; t < NULL.openDuration + 0.05; t += STEP) {
+      boss.handlePhaseAssault(STEP, aim);
+    }
+    expect(ring()).toBeCloseTo(NULL.openOrbitRadius, 5);
+
+    boss.beginCharge(aim);
+    expect(boss.gathering()).toBe(true);
+    for (let t = 0; t < NULL.gatherDuration + 0.05; t += STEP) {
+      boss.handlePhaseAssault(STEP, aim);
+    }
+    expect(boss.gathering()).toBe(true);
+    expect(ring()).toBeCloseTo(boss.radius, 5);
+
+    for (let i = 0; i < 60 * 10 && boss.chargeState !== 'recover'; i++) {
+      boss.handlePhaseAssault(STEP, aim);
+    }
+    expect(boss.gathering()).toBe(false);
+    for (let t = 0; t < NULL.openDuration + 0.05; t += STEP) {
+      boss.handlePhaseAssault(STEP, aim);
+    }
+    expect(ring()).toBeCloseTo(NULL.openOrbitRadius, 5);
+  });
+
   it('phase 1 charges behind a dark lane', () => {
     const { boss } = createNull();
     boss.chargeTimer = 0;

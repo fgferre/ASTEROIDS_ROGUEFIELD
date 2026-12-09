@@ -15,7 +15,12 @@ export default {
       '<circle r="13" fill="none" stroke-width="2"/><circle r="7"/><circle class="eye" r="3"/>',
   },
   healthFactor: 1.65, // proposta 8/12: was 1.35; its fight back to its length
-  damageFactor: 0.8, // proposta 8/12: explained in prime.js
+  damageFactor: 1.14, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js; was [1, 0.5, 1.01]. Its open
+  // plates no longer ride the charge through the ship (`gatherDuration`):
+  // measured at 1 in every stage (5 seeds), its boss hull a minute ran
+  // x1.59 and x2.51 the first stage's (boss hits a minute x1.6, x2.5)
+  stageDamage: [1, 2, 1.06],
   // proposta 8/12: where each stage starts, so the last stage lasts at
   // least as long as the first (kill rates measured per stage)
   phaseThresholds: [0.8, 0.63],
@@ -42,6 +47,10 @@ export default {
   openSpin: 1.1, // rad/s, open
   openOrbitRadius: 150,
   openDuration: 1.2, // s for the shell to spread
+  // proposta 8/12: s for the open shell to gather in when a charge winds up
+  // (half of it before the plates stop hurting), so the plates no longer
+  // ride the dash through the ship (they hit ~20 times a minute, now ~0.5)
+  gatherDuration: 0.3,
   plateDamageFactor: 0.6, // of contactDamage
   firstPullDelay: 2, // s after the shell opens
   pullDuration: 3,
