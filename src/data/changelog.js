@@ -81,7 +81,7 @@ export const NEXT = {
   ],
   unseen: [
     "The opening story's freighter kept its 4096-pixel shadow, about 128 MB of graphics memory, for the whole session after the story was over. It is let go when the story ends and drawn again at a later launch that tells the story, in the moment the launch already holds the screen, so no frame of the story or the menu pays for it. Measured in the running game; nothing on screen changes.", // not confirmed
-    'Constants and helpers that only their own file uses (106 names in 55 files) no longer carry an export they did not need, so the list of what each file offers shows what other files really use. Nothing the game does changed.',
+    'Constants and helpers that only their own file uses (115 names in some 60 files) no longer carry an export they did not need, so the list of what each file offers shows what other files really use. Nothing the game does changed.',
     "The playtest bot pilot (three files, used only by the tests) moved out of the game's start-up folder into tests/playtest/pilot/: nothing the game loads changed, and nobody sees a difference.",
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
     'With Chromatic Aberration off, the blur of a hard hit reads the picture once a sample, not three times: the same picture value for value, a little less work for the graphics chip in those instants.',
