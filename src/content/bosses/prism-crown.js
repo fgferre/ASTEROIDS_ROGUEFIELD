@@ -25,7 +25,9 @@ export default {
   },
   layer: 10, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.862, // proposta 8/12: was 0.77; its fight back to its length
-  damageFactor: 3, // proposta 8/12: explained in prime.js
+  damageFactor: 5.38, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 0.53],
   radius: 70, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11

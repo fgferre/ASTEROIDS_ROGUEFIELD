@@ -25,7 +25,9 @@ export default {
   },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.8, // proposta 12/11
-  damageFactor: 0.6, // proposta 8/12: explained in prime.js
+  damageFactor: 0.71, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 0.58],
   radius: 70, // proposta 12/11
   // XP on top of the type-wide boss drop, like Quarry Maw's: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11

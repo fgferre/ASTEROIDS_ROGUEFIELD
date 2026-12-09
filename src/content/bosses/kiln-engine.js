@@ -28,7 +28,9 @@ export default {
   // Own health on its layer (was 65 % of Choir's: the first Sentinel of
   // chapter II outlasted Warden Choir, its fight about 3 minutes long).
   healthFactor: 0.605, // proposta 12/11
-  damageFactor: 1.6, // proposta 8/12: explained in prime.js
+  damageFactor: 0.94, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 1.41],
   radius: 72, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11
