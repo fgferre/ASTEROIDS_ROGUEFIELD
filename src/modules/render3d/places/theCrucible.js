@@ -140,29 +140,8 @@ const DRESS = {
 // beside the warm freighter (1/12). While the slip shows, the set's
 // materials sink instead into the star's own dusk (`color`, linear), over
 // `depth` × the place's haze depth, so the far arcs keep their form and the
-// shade under the star stays warm.
+// shade under the star stays warm (kit.hazeWhile).
 const TWIN_HAZE = { color: [0.03, 0.014, 0.006], depth: 4 };
-
-// `material` (one of the set's, before its first compile) reading the haze
-// of the last image while `shown()`, the field's otherwise: its own copies
-// of the two haze uniforms, the program as it was.
-function twinHaze(material, haze, shown) {
-  const compile = material.onBeforeCompile;
-  material.onBeforeCompile = (shader, renderer) => {
-    compile(shader, renderer);
-    const { uHaze, uHazeDepth } = shader.uniforms;
-    shader.uniforms.uHaze = {
-      get value() {
-        return shown() ? haze : uHaze.value;
-      },
-    };
-    shader.uniforms.uHazeDepth = {
-      get value() {
-        return uHazeDepth.value * (shown() ? TWIN_HAZE.depth : 1);
-      },
-    };
-  };
-}
 
 const STAR_VERTEX = `
 varying vec2 vAt;
@@ -499,16 +478,10 @@ export function buildTheCrucible(THREE, kit) {
   let slip = null;
   // every material of the set's own (the slip's too, once built) in the
   // last image's haze while the slip shows (TWIN_HAZE)
-  const twinColor = new THREE.Color(...TWIN_HAZE.color);
-  const shown = () => Boolean(slip?.object.visible);
-  const hazed = new Set();
-  const hazeAll = () =>
-    kit.materials.forEach((material) => {
-      if (!material.userData.placeKind || hazed.has(material)) return;
-      hazed.add(material);
-      twinHaze(material, twinColor, shown);
-    });
-  hazeAll();
+  kit.hazeWhile(() => Boolean(slip?.object.visible), {
+    color: new THREE.Color(...TWIN_HAZE.color),
+    depthScale: TWIN_HAZE.depth,
+  });
   return {
     layers: [{ object, anchor: under(3600, 250, 250), follow: 0.9 }],
     /** Whether the ending holds the set: a wake under full severs it. */
@@ -524,7 +497,6 @@ export function buildTheCrucible(THREE, kit) {
         const spec = ARCS[SLIP_ARC];
         slip = buildSlip(THREE, kit, spec, wake);
         groups[spec.group].add(slip.object);
-        hazeAll();
       }
       return slip;
     },
