@@ -34,6 +34,13 @@ import {
 // 'modern' (the Flight Computer card, NORTE §4b): WASD moves on the screen
 // axes and the hull faces the motion.
 
+// The most of the maximum hull one hit of a boss can take (its shots, its
+// hazards, its body, the rocks the Quarry Maw throws), on every difficulty:
+// one touch of the Interdictor's cage or beam took 26-31 % of a 100 hull and
+// decided fights. Its escorts and minions hit as they hit. Proposta 8/12: the
+// owner's play decides.
+export const BOSS_HIT_CEILING = 0.2;
+
 // Momentum Rounds: the share of the top speed that switches it on (proposta
 // 16/11).
 const MOMENTUM_SPEED_FRACTION = 0.6;
@@ -682,7 +689,10 @@ class PlayerSystem extends BaseSystem {
   // reach the hull is kept by value (enemies are pooled) for the death recap.
   // Every hit is scaled by the difficulty preset's enemyDamage.
   // Grav Anchor cuts the hit while the engines are idle; Ablative Plating
-  // takes a fixed bite off what reaches the hull.
+  // takes a fixed bite off what reaches the hull. What a boss's hit takes off
+  // the hull stops at BOSS_HIT_CEILING: the hit comes from the boss (`type`
+  // 'boss', its shots' copied source too) or from a rock it threw (the only
+  // enemies with a `damageFactor`).
   takeDamage(amount, source = null) {
     const damageAmount =
       Math.max(0, amount) *
@@ -705,6 +715,12 @@ class PlayerSystem extends BaseSystem {
     }
     if (this.hullArmor > 0 && remainingDamage > 0) {
       remainingDamage = Math.max(1, remainingDamage - this.hullArmor);
+    }
+    if (source?.type === 'boss' || Number.isFinite(source?.damageFactor)) {
+      remainingDamage = Math.min(
+        remainingDamage,
+        BOSS_HIT_CEILING * this.maxHealth
+      );
     }
 
     const previousHealth = this.health;

@@ -45,7 +45,8 @@ describe('PlayerContact damage factor', () => {
   });
 
   it('a boss body is softened by its factor, never hardened', () => {
-    const boss = { type: 'boss', isBoss: true };
+    // At rest, so its plain touch stays under the boss hit's ceiling.
+    const boss = { type: 'boss', isBoss: true, vx: 0 };
     const plain = touchCost(boss);
     expect(plain).toBeGreaterThan(0);
     expect(touchCost({ ...boss, damageFactor: 0.5 })).toBe(
