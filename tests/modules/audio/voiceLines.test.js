@@ -387,7 +387,7 @@ describe('createVoicePlayer', () => {
     expect(duck).toHaveBeenLastCalledWith(1.5);
   });
 
-  it('a voice that had ended, or not started, when its line was cut says nothing as it comes back', async () => {
+  it('a voice that had ended when its line was cut says nothing as it comes back', async () => {
     const { player, sources } = await readyPlayer();
     player.play(line);
     sources[0].onended();
@@ -608,6 +608,44 @@ describe('createVoicePlayer', () => {
     expect(sources).toHaveLength(1);
     await show(3000, 1.2);
     expect(sources).toHaveLength(1);
+  });
+
+  it('a line cut while its file loads, nothing heard yet, is spoken from the top as it comes back', async () => {
+    let deliver;
+    const { player, sources, at } = makePlayer({
+      arrive: () => new Promise((resolve) => (deliver = resolve)),
+    });
+    player.queue(line);
+    at(10);
+    player.play({ ...line, onScreenMs: 3500 });
+    at(12.5);
+    player.hold(line); // the file has still not come
+    at(14);
+    // Back with 1 s left of its 3.5 s on screen: a fresh line all the same.
+    player.play({ ...line, onScreenMs: 1000, resumed: true, elapsedMs: 2500 });
+    at(14.5);
+    deliver();
+    await settle();
+    await settle();
+    expect(sources).toHaveLength(1);
+    expect(sources[0].start).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('a line whose file came during the banner, nothing heard yet, is spoken from the top', async () => {
+    let deliver;
+    const { player, sources, at } = makePlayer({
+      arrive: () => new Promise((resolve) => (deliver = resolve)),
+    });
+    player.queue(line);
+    at(10);
+    player.play({ ...line, onScreenMs: 3500 });
+    player.hold(line);
+    deliver();
+    await settle();
+    await settle();
+    expect(sources).toHaveLength(0);
+    player.play({ ...line, onScreenMs: 3000, resumed: true, elapsedMs: 500 });
+    expect(sources[0].start).toHaveBeenCalledWith(0, 0);
   });
 
   it('a late voice counts only scene time: a pause under Settings while it loads costs it nothing', async () => {

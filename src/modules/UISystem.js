@@ -283,9 +283,9 @@ class UISystem extends BaseSystem {
     if (this.tacticalHud.layout) {
       this.transmissions = new TransmissionQueue(
         this.tacticalHud.layout,
-        ({ speaker, key, text }, onScreenMs, resumed) => {
+        ({ speaker, key, text }, onScreenMs, resumed, elapsedMs) => {
           this.lastTransmission = { speaker, text };
-          const shown = { speaker, key, text, onScreenMs, resumed };
+          const shown = { speaker, key, text, onScreenMs, resumed, elapsedMs };
           this.eventBus.emit('transmission-shown', shown);
         },
         (entry) => this.eventBus.emit('transmission-finished', entry),

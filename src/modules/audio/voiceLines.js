@@ -197,11 +197,14 @@ export function createVoicePlayer({
     }
     const ask = { id, shownAt: sceneClock.now() };
     waiting = ask;
+    // A line back after a banner with nothing heard yet is a fresh line:
+    // judged on its whole time on screen.
+    const onScreenMs = (entry.onScreenMs ?? 0) + (entry.elapsedMs ?? 0);
     loads.get(id)?.then((buffer) => {
       if (waiting !== ask) return;
       waiting = null;
       const late = (sceneClock.now() - ask.shownAt) / 1000;
-      if (buffer && startsLate(late, buffer.duration, entry.onScreenMs)) {
+      if (buffer && startsLate(late, buffer.duration, onScreenMs)) {
         start(id, buffer);
       }
     });
@@ -252,15 +255,17 @@ export function createVoicePlayer({
   /**
    * A banner cuts `entry`: its voice stops (paused under Settings too), kept
    * where it was for when the line comes back (play). One that had ended or
-   * not started stays silent then.
+   * been let go silent stays silent then; one still waiting for its file
+   * (nothing heard yet) is spoken from the top as it comes back.
    */
   function hold(entry) {
     const id = recordingId(entry);
     if (!id) return;
+    const unheard = waiting?.id === id;
     const kept =
       (playing?.id === id && where()) || (held?.id === id && held) || null;
     stop(entry);
-    cut = kept ?? { id, buffer: null, at: 0 };
+    if (!unheard) cut = kept ?? { id, buffer: null, at: 0 };
   }
 
   /** The scene goes on: the voice paused plays on from where it was. */

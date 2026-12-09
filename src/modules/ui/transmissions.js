@@ -234,9 +234,10 @@ export function runVoiceLines(mode = FIRST_RUN_MODE, layer = 1) {
  * is up; a banner that opens mid-line cuts it, and afterwards it carries on
  * from where it stopped (its text as typed so far, the rest of its time).
  * `view` is the HUD (isBannerBusy, showTransmission, typeTransmission,
- * hideTransmission); `onShown(entry, onScreenMs, resumed)` fires each time a
- * line shows, with how long it will stay up (typed and held; for a line
- * coming back after a cut, `resumed`, what was left of it),
+ * hideTransmission); `onShown(entry, onScreenMs, resumed, elapsedMs)` fires
+ * each time a line shows, with how long it will stay up (typed and held; for
+ * a line coming back after a cut, `resumed`, what was left of it, and how
+ * long it had been up; one with nothing left finishes without showing again),
  * `onFinished(entry)` once it is done for good: held to the end, or dropped;
  * `onCut(entry)` when a banner cuts it (it comes back afterwards, unless
  * dropped: the queue cleared, the skip key, dropCut);
@@ -337,14 +338,16 @@ export class TransmissionQueue {
       const resumed = this.cut?.entry === entry;
       const elapsedMs = resumed ? this.cut.elapsedMs : 0;
       this.cut = null;
+      const typingMs = typingMsOf(entry);
+      const fullMs = typingMs + holdMsFor(entry, typingMs);
+      if (fullMs - elapsedMs <= 0) {
+        // Cut in its last frame: nothing left to show.
+        this.onFinished(entry);
+        return;
+      }
       this.current = { entry, startedAt: nowMs - elapsedMs, typed: -1 };
       this.view.showTransmission(entry.label ?? entry.speaker);
-      const typingMs = typingMsOf(entry);
-      this.onShown(
-        entry,
-        typingMs + holdMsFor(entry, typingMs) - elapsedMs,
-        resumed
-      );
+      this.onShown(entry, fullMs - elapsedMs, resumed, elapsedMs);
     }
 
     const { entry, startedAt } = this.current;

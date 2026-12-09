@@ -233,6 +233,29 @@ describe('TransmissionQueue', () => {
     expect(finished).toEqual(['boss:null:defeated']);
   });
 
+  it('a line cut in its last frame finishes without showing again', () => {
+    const hud = fakeHud();
+    const shown = [];
+    const finished = [];
+    const queue = new TransmissionQueue(
+      hud,
+      (entry) => shown.push(entry.key),
+      (entry) => finished.push(entry.key)
+    );
+    queue.push(wardenTransmission(5, 'warning'));
+    queue.update(0, true);
+    hud.busy = true;
+    queue.update(TRANSMISSION_HOLD_MS, true);
+    hud.busy = false;
+    hud.showTransmission = () => {
+      throw new Error('shown again');
+    };
+    queue.update(TRANSMISSION_HOLD_MS + 1000, true);
+    expect(shown).toEqual(['boss:prime:warning']);
+    expect(finished).toEqual(['boss:prime:warning']);
+    expect(queue.active).toBe(false);
+  });
+
   it('reports each line still waiting dropped when the queue is cleared', () => {
     const hud = fakeHud();
     const finished = [];
