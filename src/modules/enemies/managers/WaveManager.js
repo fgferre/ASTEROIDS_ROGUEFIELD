@@ -768,24 +768,33 @@ export class WaveManager {
   }
 
   /**
-   * Completes the layer once everything it scheduled has spawned and every
-   * enemy is gone.
+   * The ship is lost (WorldSystem.playerAlive) until a Retry or a new run
+   * brings it back: the run holds its layer, no layer completes and the
+   * break does not count down (the field keeps going, its enemies too).
    */
-  checkWaveCompletion(excludedEnemy = null) {
-    // Field events still to come do not hold the layer open.
-    if (
-      !this.waveInProgress ||
-      this.layerSchedule.some((entry) => !entry.event) ||
-      this.rocksPending()
-    ) {
-      return;
-    }
+  shipDown() {
+    return this.enemySystem.getCachedWorld?.()?.playerAlive === false;
+  }
 
-    const killsCleared =
-      this.enemiesKilledThisWave >= this.totalEnemiesThisWave;
-    if (
-      killsCleared &&
+  /**
+   * Everything the layer scheduled has spawned and every enemy is gone.
+   * Field events still to come do not hold the layer open.
+   */
+  layerCleared(excludedEnemy = null) {
+    return (
+      !this.layerSchedule.some((entry) => !entry.event) &&
+      !this.rocksPending() &&
+      this.enemiesKilledThisWave >= this.totalEnemiesThisWave &&
       this.getRemainingActiveEnemyCount(excludedEnemy) === 0
+    );
+  }
+
+  /** Completes a cleared layer (never while the ship is down). */
+  checkWaveCompletion(excludedEnemy = null) {
+    if (
+      this.waveInProgress &&
+      !this.shipDown() &&
+      this.layerCleared(excludedEnemy)
     ) {
       this.completeWave();
     }
@@ -1049,8 +1058,11 @@ export class WaveManager {
       this.waveCountdown = Math.max(0, this.waveCountdown - deltaTime);
     } else {
       if (this.waveInProgress) {
-        this.schedule.updateLayerSchedule(deltaTime);
-      } else {
+        // A layer cleared under a lost ship brings on no event still to come.
+        if (!this.shipDown() || !this.layerCleared()) {
+          this.schedule.updateLayerSchedule(deltaTime);
+        }
+      } else if (!this.shipDown()) {
         // Handle wave countdown
         if (this.waveCountdown > 0) {
           this.waveCountdown -= deltaTime;

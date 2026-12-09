@@ -532,6 +532,87 @@ describe('WaveManager layer modifiers', () => {
   });
 });
 
+describe('WaveManager while the ship is lost', () => {
+  // A field whose world says whether the ship is alive (WorldSystem).
+  const fieldWithWorld = () => {
+    const field = createField();
+    const world = {
+      playerAlive: true,
+      getBounds: () => ({ width: 800, height: 600 }),
+    };
+    field.world = world;
+    field.enemySystem.getCachedWorld = () => world;
+    return field;
+  };
+  const started = (field) =>
+    field.emits.filter(({ event }) => event === 'wave-started');
+  const completed = (field) =>
+    field.emits.filter(({ event }) => event === 'wave-complete');
+  const spawnAll = (field) => {
+    field.manager.update(60);
+    field.clearRocks();
+  };
+
+  it('does not start the next layer while the ship is down in the break', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 1);
+    spawnAll(field);
+    field.active.filter((e) => !e.destroyed).forEach(field.kill);
+    field.manager.update(0.1);
+    expect(completed(field)).toHaveLength(1);
+    const breakLeft = field.manager.waveCountdown;
+
+    field.world.playerAlive = false;
+    for (let t = 0; t < 10; t += 0.1) field.manager.update(0.1);
+
+    expect(started(field)).toHaveLength(1);
+    expect(field.manager.waveCountdown).toBe(breakLeft);
+
+    field.world.playerAlive = true; // a Retry or a new run
+    field.manager.update(breakLeft);
+    expect(started(field)).toHaveLength(2);
+    expect(field.manager.currentWave).toBe(2);
+  });
+
+  it('does not complete the layer when its last enemy dies after the ship', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 1);
+    spawnAll(field);
+    const [last, ...rest] = field.active.filter((e) => !e.destroyed);
+    rest.forEach(field.kill);
+
+    field.world.playerAlive = false;
+    field.kill(last);
+    for (let t = 0; t < 10; t += 0.1) field.manager.update(0.1);
+
+    expect(field.manager.waveInProgress).toBe(true);
+    expect(completed(field)).toHaveLength(0);
+    expect(started(field)).toHaveLength(1);
+
+    field.world.playerAlive = true;
+    field.manager.update(0.1);
+    expect(completed(field)).toHaveLength(1);
+  });
+
+  it('does not bring on an event still to come once the held layer is cleared', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 9);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    // All spawned by 42 s; the Gravity Well (45 s) to come.
+    [20, 20, 2].forEach((s) => field.manager.update(s));
+    field.clearRocks();
+
+    field.world.playerAlive = false;
+    field.active.forEach((enemy) => field.kill(enemy));
+    for (let t = 0; t < 10; t += 0.1) field.manager.update(0.1);
+
+    const kinds = field.emits
+      .filter(({ event }) => event === 'field-event-started')
+      .map(({ payload }) => payload.kind);
+    expect(kinds).toEqual(['sensor-jam']);
+  });
+});
+
 describe('WaveManager Boss Rush', () => {
   it('plays only the Warden layers, a breather and a warning between them', () => {
     const field = createField();
