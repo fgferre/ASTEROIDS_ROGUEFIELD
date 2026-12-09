@@ -585,6 +585,19 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   por ataque. Ainda mudos: a parede de pedras do arauto Dust (entra junto com a regravação das partidas de referência)
   e os avisos menores (a cunha do leque, a sucção e o aviso de cuspida do Quarry Maw, o anel de puxão do Null, a
   parede, o puxão e a montagem do Sovereign). Os volumes são proposta. Fecha quando ele ouvir os sons no jogo.
+- **(73)** Os chefes: a dificuldade sobe? (8/12, na página de escolha; 9/12, a junção). Às três perguntas da página
+  ele respondeu: "Quanto a última etapa deve apertar?" — _"Claramente mais forte, o dobro"_; "Qual forma a campanha
+  deve ter?" — _"Sobe, com um respiro no começo de cada capítulo"_; "Quanto o chefe deve ler você?" — _"Aprende no
+  meio da luta"_. Feito em três rodadas no ramo dos chefes e medido em simulação (página `cartoes/chefes-fase3`): a
+  última etapa de cada chefe vem cerca de duas vezes mais forte que a primeira, o ritmo sobe pela campanha com um
+  respiro no primeiro chefe de cada capítulo, a mira passa de onde a nave está para onde ela vai, e um golpe só não
+  tira mais de um quinto do casco. Mudaram de desenho: o Prime (persegue e dispara rajadas no meio, investe no fim),
+  a Foundry Mother (golpes pequenos e seguidos, volta ao meio, varre de volta com aviso), o Interdictor (quatro
+  feixes mais largos no fim, com o aviso da largura do golpe), o Null (fecha as placas ao investir), o Sovereign (a
+  muralha descansa depois de acertar) e o Quarry Maw (cinco pedras). À pergunta "junto os chefes na cópia do
+  marco?" ele respondeu em 9/12: _"Sim, junta"_. Ele não disse que jogou: tudo foi medido com piloto automático e
+  fotografado, nada foi jogado à mão. Os números são proposta. Fecha quando ele jogar os chefes, na campanha em
+  ordem.
 
 ## Modelos 3D (palavras dele, 12/11)
 
