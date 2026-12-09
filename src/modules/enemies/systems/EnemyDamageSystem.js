@@ -500,6 +500,10 @@ class EnemyDamageSystem {
       source: context.source || null,
       cause: damageCause,
       shieldAbsorbed,
+      // what reached the hull (a boss's hit stops at PlayerSystem's ceiling)
+      ...(Number.isFinite(previousHealth) && Number.isFinite(currentHealth)
+        ? { healthDamage: Math.max(0, previousHealth - currentHealth) }
+        : {}),
     };
 
     const emit = (payload) => {

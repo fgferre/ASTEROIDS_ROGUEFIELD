@@ -80,6 +80,8 @@ const METAL_ENV = 1.2;
 // and a muzzle per lane, turned each frame to where their attack leaves.
 const MUZZLE_R = 0.76;
 const MUZZLE_Y = 0.1;
+// proposta 9/12: s before a resting wall hurts again that it lights back up.
+const RELIGHT = 0.45;
 
 // A point of the egg's outer face, `t` of the way from its waist to its tip,
 // pushed out by `d` (radii).
@@ -559,6 +561,19 @@ export default function createSovereign(sk) {
     h.mesh.rotation.y = spin;
   }
 
+  // The wall as drawn: one that struck the ship rests dim (`barrier.rest`,
+  // `restSolid`) and, if it will still stand, lights back up over the
+  // rest's last RELIGHT s in a straight build, as its warning does, so it is
+  // whole the frame it hurts again. The boss's own wall is never changed.
+  function drawnWall(boss) {
+    const b = boss.barrier;
+    const rest = boss.wallRest || 0;
+    if (!b || b.phase !== 'solid' || rest <= 0 || rest >= RELIGHT) return b;
+    if (b.timer <= rest) return b;
+    const dim = SOV.barrier.restSolid;
+    return { ...b, solid: dim + (1 - dim) * (1 - rest / RELIGHT) };
+  }
+
   // A lens at field angle `angle` on the collar's rim, lit `gain`.
   function placeLens(glow, angle, gain) {
     glow.anchor.position.set(
@@ -573,9 +588,8 @@ export default function createSovereign(sk) {
   // only one way): its projectors charge as it warns and burn while it
   // holds. Each lane's muzzle charges with its warning and flickers as the
   // volley fires.
-  function aimLenses(view, boss, time) {
+  function aimLenses(view, boss, b, time) {
     const idle = lensGain(false, 0, 0);
-    const b = boss.barrier;
     view.projectors.forEach((glow, i) => {
       const used = b && (i === 0 || !b.ray);
       placeLens(
@@ -672,12 +686,13 @@ export default function createSovereign(sk) {
       .multiplyScalar(
         HEART_GAIN[0] + open * (HEART_GAIN[1] - HEART_GAIN[0]) * beat + flash
       );
-    aimLenses(view, boss, time);
+    const drawn = drawnWall(boss);
+    aimLenses(view, boss, drawn, time);
     const { group, wall, cone, lanes, split: line } = view.telegraph;
     // the warm-up and a release hide the group (enemyWarm.js, EnemyMirror):
     // shown again here, or its wall, lanes, cone and split never draw
     group.visible = true;
-    kit.updateTelegraph(wall, { telegraph: boss.barrier }, radius);
+    kit.updateTelegraph(wall, { telegraph: drawn }, radius);
     kit.updateTelegraph(cone, boss, radius);
     kit.updateTelegraph(lanes, { telegraph: boss.beams }, radius);
     kit.updateTelegraph(line, { telegraph: boss.split }, radius);

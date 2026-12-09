@@ -357,6 +357,7 @@ export class Asteroid extends BaseEnemy {
     this.look = null;
     this.wave = 1;
     this.spawnedBy = null;
+    this.damageFactor = null;
     this.generation = 0;
     this.radius = 0;
     this.variantConfig = null;

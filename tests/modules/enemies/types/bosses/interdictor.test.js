@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { field } from '../../../../../src/core/field.js';
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import SentinelInterdictor from '../../../../../src/modules/enemies/types/bosses/interdictor.js';
 
 const INTERDICTOR = BOSS_KINDS.interdictor;
@@ -25,7 +28,16 @@ const createInterdictor = (x = 400, y = 300) => {
 
 const target = (position = SHIP) => ({
   position: { ...position },
+  aim: { ...position },
   player: { velocity: { vx: 0, vy: 0 } },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
+  player: { velocity },
 });
 
 const run = (boss, seconds, aim = target()) => {
@@ -55,17 +67,15 @@ const sideMiddle = (grid, i) => {
 };
 
 describe('Sentinel Interdictor', () => {
-  it('is a Sentinel boss with 60 % of Warden Null’s health on layer 15', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createInterdictor();
     const base = 1500 * 1.2 ** (INTERDICTOR.layer - 1);
-    const warden = base * WARDEN_KINDS.null.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('interdictor');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Interdictor');
     expect(boss.maxHealth).toBe(Math.ceil(base * INTERDICTOR.healthFactor));
-    expect(boss.maxHealth / warden).toBeCloseTo(0.6, 3);
   });
 
   it('cages the ship with a doorway in the side that faces it, the first one wider', () => {
@@ -94,14 +104,26 @@ describe('Sentinel Interdictor', () => {
     expect(boss.grid.closeTime).toBe(INTERDICTOR.cycle[0].closeTime);
   });
 
-  it('draws the cage round where a moving ship is heading', () => {
-    const { boss } = createInterdictor();
-    const flying = target({ x: 100, y: 100 });
-    flying.player.velocity = { vx: 0, vy: 200 };
-    runUntil(boss, () => boss.grid, flying);
-    expect(boss.grid.y).toBeCloseTo(100 + 200 * INTERDICTOR.grid.lead);
-    // kept inside the field
-    expect(boss.grid.x).toBeCloseTo(boss.grid.size / 2);
+  it('cages and locks on the ship in its first stage, ahead of it in its last', () => {
+    const ship = { x: 100, y: 150 };
+    const aimed = (stage) => {
+      const { boss } = createInterdictor();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, ship, { vx: 0, vy: 200 });
+      runUntil(boss, () => boss.lock, flying);
+      // kept inside the field
+      expect(boss.grid.x).toBeCloseTo(boss.grid.size / 2);
+      const lockAt = (y) => Math.atan2(y - boss.y, ship.x - boss.x);
+      return { cage: boss.grid.y, lock: boss.lock.angle, lockAt };
+    };
+
+    const first = aimed(0);
+    expect(first.cage).toBeCloseTo(ship.y);
+    expect(first.lock).toBeCloseTo(first.lockAt(ship.y));
+    const ahead = ship.y + 200 * LAST_STAGE_LEAD;
+    const last = aimed(INTERDICTOR.phaseCount - 1);
+    expect(last.cage).toBeCloseTo(ahead);
+    expect(last.lock).toBeCloseTo(last.lockAt(ahead));
   });
 
   it('slides the cage clear of its own body, so that it can close', () => {
@@ -130,7 +152,7 @@ describe('Sentinel Interdictor', () => {
     });
     runUntil(boss, () => boss.grid);
     const grid = boss.grid;
-    run(boss, INTERDICTOR.grid.deploy / 2, target(grid));
+    run(boss, INTERDICTOR.cycle[0].deploy / 2, target(grid));
     expect(boss.emitters.every((e) => !e.docked && e.lift > 0.5)).toBe(true);
     runUntil(boss, () => grid.phase === 'solid', target(grid));
     boss.emitters.forEach((e, i) => {
@@ -197,7 +219,7 @@ describe('Sentinel Interdictor', () => {
     const grid = boss.grid;
     const closed = (grid.open + 2) % 4;
     const fence = target(sideMiddle(grid, closed));
-    run(boss, INTERDICTOR.grid.deploy, fence);
+    run(boss, INTERDICTOR.cycle[0].deploy, fence);
     expect(hits(system, 'boss-barrier')).toBe(0);
 
     runUntil(boss, () => grid.phase === 'solid', target(grid));
@@ -354,14 +376,18 @@ describe('Sentinel Interdictor', () => {
     expect(hits(system, 'boss-beam')).toBe(2);
   });
 
-  it('fires one locked beam in its first cage, two after, three below half health in a smaller cage', () => {
+  it('fires one locked beam in its first cage, two after, four wider ones below half health in a smaller cage', () => {
+    const widths = [];
     const count = (boss) => {
       let beams = 0;
       let had = false;
       runUntil(boss, () => boss.gridState === 'grid');
       while (boss.gridState === 'grid') {
         boss.handlePhaseAssault(STEP, target());
-        if (boss.lock && !had) beams += 1;
+        if (boss.lock && !had) {
+          beams += 1;
+          widths.push(boss.lock.width);
+        }
         had = Boolean(boss.lock);
       }
       return beams;
@@ -375,13 +401,25 @@ describe('Sentinel Interdictor', () => {
     late.health = late.maxHealth * 0.45;
     late.evaluatePhaseTransition();
     expect(late.currentPhase).toBe(1);
+    for (const key of ['drift', 'gap']) {
+      expect(late.cycle()[key]).toBeCloseTo(
+        INTERDICTOR.cycle[0][key] / (2 * bossRung('interdictor'))
+      );
+    }
     expect(late.cycle()).toMatchObject({
       size: INTERDICTOR.cycle[0].size - 40,
-      beams: 3,
-      aim: 0.8,
-      rest: 2.4,
+      closeTime: 2.4,
+      door: 100,
+      beams: 4,
+      rest: 3,
     });
-    expect(count(late)).toBe(3);
+    expect(late.cycle().aim).toBeCloseTo(1 / Math.SQRT2);
+    expect(count(late)).toBe(4);
+    const [first] = INTERDICTOR.cycle;
+    expect(widths).toEqual([
+      ...Array(3).fill(first.beamWidth),
+      ...Array(4).fill(first.beamWidth * 2),
+    ]);
   });
 
   it('takes 30 % with a clang unless it rests, then all of it', () => {

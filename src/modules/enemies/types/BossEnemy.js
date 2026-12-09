@@ -23,16 +23,33 @@ import * as Volley from '../boss/volley.js';
 import * as Charge from '../boss/charge.js';
 import * as Minions from '../boss/minions.js';
 import * as PlayerTarget from '../boss/playerTarget.js';
+import * as Habits from '../boss/habits.js';
 import * as DamageFlash from '../boss/damageFlash.js';
 import { advanceArrival, arrivalRemaining } from '../boss/arrival.js';
 
 const SOURCE_CONFIG = BOSS_CONFIG || {};
+const PRIME = WARDEN_KINDS.prime;
 
+// The fields the shared attacks (boss/fan, volley, charge, minions) read that
+// a Warden's stage table sets: each time a stage starts, those its table has.
+const STAGE_FIELDS = [
+  'spreadCooldown',
+  'spreadWindup',
+  'spreadProjectileCount',
+  'volleyCooldown',
+  'volleyBurstSize',
+  'spawnCooldown',
+  'chargeCooldown',
+  'chargeWindup',
+  'chargeProjectileCount',
+];
+
+// Prime's numbers are its content file (src/content/bosses/prime.js): its
+// `config` and, for the attacks' timers and counts, its `cycle`.
 const BASE_CONFIG = {
   key: 'boss',
   displayName: 'Warden Prime',
   radius: 60,
-  safeDistance: 220,
   entryPadding: 24,
   health: 1500,
   healthScaling: 1.2,
@@ -40,31 +57,6 @@ const BASE_CONFIG = {
   acceleration: 120,
   contactDamage: 45,
   projectileDamage: 35,
-  spreadProjectileCount: 7,
-  spreadProjectileSpeed: 260,
-  spreadCooldown: 2.4,
-  spreadVariance: 0.45,
-  spreadArc: 0.85,
-  spreadAngleVariance: 0.12,
-  volleyBurstSize: 5,
-  volleyShotDelay: 0.16,
-  volleyCooldown: 1.35,
-  volleyVariance: 0.2,
-  volleyProjectileSpeed: 320,
-  volleySpread: 0.12,
-  spawnCooldown: 6.5,
-  spawnVariance: 1.1,
-  chargeCooldown: 6.2,
-  chargeDuration: 1.1,
-  chargeRecovery: 1.4,
-  chargeSpeedMultiplier: 3.1,
-  chargeProjectileCount: 10,
-  chargeProjectileSpeed: 420,
-  chargeProjectileVariance: 0.08,
-  chargeAimVariance: 0.18,
-  // Telegraphs: the boss shows where it will strike before it strikes.
-  chargeWindup: 0.6,
-  spreadWindup: 0.35,
   phaseThresholds: [0.66, 0.33],
   phaseCount: 3,
   invulnerabilityDuration: 2.0,
@@ -108,37 +100,39 @@ export class BossEnemy extends BaseEnemy {
     this._phaseThresholdMaxHealth = null;
     this.nextPhaseIndex = 0;
 
-    this.spreadCooldown = BOSS_DEFAULTS.spreadCooldown;
+    this.spreadCooldown = 0;
     this.spreadCooldownVariance = BOSS_DEFAULTS.spreadVariance ?? 0;
-    this.spreadProjectileCount = BOSS_DEFAULTS.spreadProjectileCount ?? 5;
+    this.spreadProjectileCount = 0;
     this.spreadProjectileSpeed = BOSS_DEFAULTS.spreadProjectileSpeed ?? 240;
     this.spreadArc = BOSS_DEFAULTS.spreadArc ?? 0.75;
     this.spreadAngleVariance = BOSS_DEFAULTS.spreadAngleVariance ?? 0;
 
-    this.volleyCooldown = BOSS_DEFAULTS.volleyCooldown ?? 1.5;
+    this.volleyCooldown = 0;
     this.volleyCooldownVariance = BOSS_DEFAULTS.volleyVariance ?? 0;
-    this.volleyBurstSize = BOSS_DEFAULTS.volleyBurstSize ?? 4;
+    this.volleyBurstSize = 0;
     this.volleyShotDelay = BOSS_DEFAULTS.volleyShotDelay ?? 0.18;
     this.volleyProjectileSpeed = BOSS_DEFAULTS.volleyProjectileSpeed ?? 320;
     this.volleySpread = BOSS_DEFAULTS.volleySpread ?? 0.08;
 
-    this.spawnCooldown = BOSS_DEFAULTS.spawnCooldown ?? 8;
+    this.spawnCooldown = 0;
     this.spawnVariance = BOSS_DEFAULTS.spawnVariance ?? 0;
     this.minionTypes = [...BOSS_DEFAULTS.minionTypes];
 
-    this.chargeCooldown = BOSS_DEFAULTS.chargeCooldown ?? 6;
+    this.chargeCooldown = 0;
     this.chargeDuration = BOSS_DEFAULTS.chargeDuration ?? 1;
     this.chargeRecovery = BOSS_DEFAULTS.chargeRecovery ?? 1.2;
     this.chargeSpeedMultiplier = BOSS_DEFAULTS.chargeSpeedMultiplier ?? 3;
-    this.chargeProjectileCount = BOSS_DEFAULTS.chargeProjectileCount ?? 8;
+    this.chargeProjectileCount = 0;
     this.chargeProjectileSpeed = BOSS_DEFAULTS.chargeProjectileSpeed ?? 420;
     this.chargeProjectileVariance = BOSS_DEFAULTS.chargeProjectileVariance ?? 0;
     this.chargeAimVariance = BOSS_DEFAULTS.chargeAimVariance ?? 0;
-    this.chargeWindup = BOSS_DEFAULTS.chargeWindup ?? 0.6;
-    this.spreadWindup = BOSS_DEFAULTS.spreadWindup ?? 0.35;
+    this.chargeWindup = 0;
+    this.spreadWindup = 0;
 
-    this.projectileDamage = BOSS_DEFAULTS.projectileDamage ?? 30;
-    this.contactDamage = BOSS_DEFAULTS.contactDamage ?? 40;
+    this.baseProjectileDamage = BOSS_DEFAULTS.projectileDamage ?? 30;
+    this.baseContactDamage = BOSS_DEFAULTS.contactDamage ?? 40;
+    this.contentDamageFactor = 1;
+    Phases.applyStageDamage(this);
 
     this.spreadTimer = 0;
     this.volleyTimer = 0;
@@ -200,7 +194,9 @@ export class BossEnemy extends BaseEnemy {
     const defaults = BOSS_DEFAULTS;
 
     this.type = 'boss';
-    this.bossKind = 'prime';
+    // A Warden names its kind here, so its first stage reads its own step
+    // (boss/phases.js stageCycle) before its own setup runs.
+    this.bossKind = config.bossKind ?? 'prime';
     this.displayName = config.displayName ?? defaults.displayName;
     this.subtitle = WARDEN_KINDS.prime.subtitle;
     this.addTag('boss');
@@ -232,12 +228,15 @@ export class BossEnemy extends BaseEnemy {
 
     this.speed = config.speed ?? defaults.speed ?? 60;
     this.acceleration = config.acceleration ?? defaults.acceleration ?? 120;
-    this.contactDamage = Math.round(
-      config.contactDamage ?? defaults.contactDamage ?? 45
-    );
-    this.projectileDamage = Math.round(
-      config.projectileDamage ?? defaults.projectileDamage ?? 35
-    );
+    // Its body's hits on the ship count with it too (physics/PlayerContact);
+    // each stage weighs it by its `stageDamage` (boss/phases.js).
+    this.contentDamageFactor =
+      config.damageFactor ?? WARDEN_KINDS.prime.damageFactor;
+    this.baseContactDamage =
+      config.contactDamage ?? defaults.contactDamage ?? 45;
+    this.baseProjectileDamage =
+      config.projectileDamage ?? defaults.projectileDamage ?? 35;
+    Phases.applyStageDamage(this);
 
     this.safeDistance = Number.isFinite(config.safeDistance)
       ? config.safeDistance
@@ -245,24 +244,16 @@ export class BossEnemy extends BaseEnemy {
         ? defaults.safeDistance
         : this.radius * 2.5;
 
-    this.spreadProjectileCount =
-      config.spreadProjectileCount ?? defaults.spreadProjectileCount ?? 7;
     this.spreadProjectileSpeed =
       config.spreadProjectileSpeed ?? defaults.spreadProjectileSpeed ?? 260;
-    this.spreadCooldown =
-      config.spreadCooldown ?? defaults.spreadCooldown ?? 2.4;
     this.spreadCooldownVariance =
       config.spreadVariance ?? defaults.spreadVariance ?? 0;
     this.spreadArc = config.spreadArc ?? defaults.spreadArc ?? 0.85;
     this.spreadAngleVariance =
       config.spreadAngleVariance ?? defaults.spreadAngleVariance ?? 0;
 
-    this.volleyBurstSize =
-      config.volleyBurstSize ?? defaults.volleyBurstSize ?? 5;
     this.volleyShotDelay =
       config.volleyShotDelay ?? defaults.volleyShotDelay ?? 0.16;
-    this.volleyCooldown =
-      config.volleyCooldown ?? defaults.volleyCooldown ?? 1.35;
     this.volleyCooldownVariance =
       config.volleyVariance ?? defaults.volleyVariance ?? 0;
     this.volleyProjectileSpeed =
@@ -273,27 +264,20 @@ export class BossEnemy extends BaseEnemy {
       Array.isArray(config.minionTypes) && config.minionTypes.length
         ? [...config.minionTypes]
         : [...defaults.minionTypes];
-    this.spawnCooldown = config.spawnCooldown ?? defaults.spawnCooldown ?? 6.5;
     this.spawnVariance = config.spawnVariance ?? defaults.spawnVariance ?? 0;
 
-    this.chargeCooldown =
-      config.chargeCooldown ?? defaults.chargeCooldown ?? 6.2;
     this.chargeDuration =
       config.chargeDuration ?? defaults.chargeDuration ?? 1.1;
     this.chargeRecovery =
       config.chargeRecovery ?? defaults.chargeRecovery ?? 1.4;
     this.chargeSpeedMultiplier =
       config.chargeSpeedMultiplier ?? defaults.chargeSpeedMultiplier ?? 3.1;
-    this.chargeProjectileCount =
-      config.chargeProjectileCount ?? defaults.chargeProjectileCount ?? 10;
     this.chargeProjectileSpeed =
       config.chargeProjectileSpeed ?? defaults.chargeProjectileSpeed ?? 420;
     this.chargeProjectileVariance =
       config.chargeProjectileVariance ?? defaults.chargeProjectileVariance ?? 0;
     this.chargeAimVariance =
       config.chargeAimVariance ?? defaults.chargeAimVariance ?? 0;
-    this.chargeWindup = config.chargeWindup ?? defaults.chargeWindup ?? 0.6;
-    this.spreadWindup = config.spreadWindup ?? defaults.spreadWindup ?? 0.35;
 
     this.invulnerabilityDuration =
       config.invulnerabilityDuration ?? defaults.invulnerabilityDuration ?? 2;
@@ -333,6 +317,7 @@ export class BossEnemy extends BaseEnemy {
     this.currentPhase = 0;
     this.nextPhaseIndex = 0;
     this.syncPhaseThresholds(true);
+    this.applyPhaseMovement(true);
 
     this.spreadTimer = this.computeSpreadCooldown();
     this.volleyTimer = this.computeVolleyCooldown();
@@ -348,7 +333,6 @@ export class BossEnemy extends BaseEnemy {
     this.invulnerable = false;
     this.invulnerabilityTimer = 0;
     DamageFlash.resetFeedbackState(this);
-    this.applyPhaseMovement(true);
 
     GameDebugLogger.log('SPAWN', 'BossEnemy initialized', {
       id: this.id,
@@ -424,8 +408,21 @@ export class BossEnemy extends BaseEnemy {
     Phases.syncPhaseThresholds(this, force);
   }
 
+  // Its stage's table (boss/phases.js stageCycle): Prime's here, each Warden
+  // and Sentinel its own.
+  cycle() {
+    return Phases.stageCycle(this, PRIME);
+  }
+
+  // The stage's movement and the stage's attack numbers (STAGE_FIELDS): as a
+  // stage starts boss/phases.js calls it before it sets the attack timers,
+  // so those run at the new stage's pace; the charge calls it as it ends.
   applyPhaseMovement(force = false) {
     Phases.applyPhaseMovement(this, force);
+    const cycle = this.cycle();
+    for (const key of STAGE_FIELDS) {
+      if (key in cycle) this[key] = cycle[key];
+    }
   }
 
   // Arriving (boss/arrival.js) it only flies in: no movement strategy (it
@@ -478,7 +475,11 @@ export class BossEnemy extends BaseEnemy {
     this.updateFeedbackState(deltaTime);
 
     const target = PlayerTarget.resolvePlayerTarget(this);
+    // What it has learned of the ship's habits (boss/habits.js), on the
+    // target every boss reads.
+    target.habits = Habits.watchHabits(this, target.position, deltaTime);
 
+    // Prime runs the same three; the other bosses each have their own.
     switch (this.currentPhase) {
       case 0:
         this.handlePhaseIntro(deltaTime, target);
@@ -493,7 +494,27 @@ export class BossEnemy extends BaseEnemy {
   }
 
   handlePhaseIntro(deltaTime, target) {
-    this.updateSpreadCycle(deltaTime, target);
+    this.updateAttacks(deltaTime, target);
+  }
+
+  handlePhaseAssault(deltaTime, target) {
+    this.updateAttacks(deltaTime, target);
+  }
+
+  handlePhaseFinale(deltaTime, target) {
+    this.updateAttacks(deltaTime, target);
+  }
+
+  // Every attack its stage has (`cycle`): while a charge is under way the
+  // fan and the volley wait; the minions keep their own clock.
+  updateAttacks(deltaTime, target) {
+    const { fan, volley, minions, charge } = this.cycle();
+    if (charge) this.updateChargeState(deltaTime, target);
+    if (this.chargeState === 'idle') {
+      if (fan) this.updateSpreadCycle(deltaTime, target);
+      if (volley) Volley.updateVolleyCycle(this, deltaTime, target);
+    }
+    if (minions) Minions.updateMinionSpawns(this, deltaTime);
   }
 
   updateSpreadCycle(deltaTime, target) {
@@ -537,15 +558,6 @@ export class BossEnemy extends BaseEnemy {
     this.telegraph = null;
   }
 
-  handlePhaseAssault(deltaTime, target) {
-    Volley.updateVolleyCycle(this, deltaTime, target);
-    Minions.updateMinionSpawns(this, deltaTime);
-  }
-
-  handlePhaseFinale(deltaTime, target) {
-    this.updateChargeState(deltaTime, target);
-  }
-
   updateInvulnerability(deltaTime) {
     Invulnerability.updateInvulnerability(this, deltaTime);
   }
@@ -554,7 +566,10 @@ export class BossEnemy extends BaseEnemy {
     Charge.updateChargeState(this, deltaTime, target);
   }
 
+  // One telegraph at a time: a fan being announced or a volley under way
+  // ends first, and the charge starts on a later frame.
   beginCharge(target) {
+    if (this.spreadWindupTimer > 0 || this.volleyShotsRemaining > 0) return;
     Charge.beginCharge(this, target);
   }
 
@@ -779,6 +794,11 @@ export class BossEnemy extends BaseEnemy {
     this.phaseCount = BOSS_DEFAULTS.phaseCount ?? 3;
     this.nextPhaseIndex = 0;
     this._phaseThresholdMaxHealth = null;
+    this._stageCycle = null;
+    this._stageCycleStage = null;
+    // Back to its first stage's weight; initialize reads its own factor.
+    this.contentDamageFactor = 1;
+    Phases.applyStageDamage(this);
     this.movementConfig = null;
     this.movementPhases = null;
     this._lastMovementPhase = null;
@@ -800,6 +820,7 @@ export class BossEnemy extends BaseEnemy {
     DamageFlash.resetFeedbackState(this);
     this.arrival = null;
     this.intangible = false;
+    Habits.forgetHabits(this);
 
     this.phaseColors = [...(BOSS_DEFAULTS.phaseColors || ['#ff6b6b'])];
     this.rewards = { ...BOSS_DEFAULTS.rewards };

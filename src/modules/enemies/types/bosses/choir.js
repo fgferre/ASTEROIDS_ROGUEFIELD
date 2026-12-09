@@ -2,6 +2,7 @@ import {
   WARDEN_KINDS,
   wardenComponents,
 } from '../../../../data/enemies/boss.js';
+import { stageCycle } from '../../boss/phases.js';
 import { BossEnemy } from '../BossEnemy.js';
 
 const CHOIR = WARDEN_KINDS.choir;
@@ -13,22 +14,22 @@ const ARRIVAL_SPREAD = 1.2;
 // lit, takes full damage, fires the fan — and the voice passes every
 // `singDuration` s; the dim ones take `dimDamageFactor`. Every
 // `chorusInterval` s all remaining cores fire at one point, announced by a
-// line from each. Each phase threshold breaks the singing core off.
+// line from each. Each phase threshold breaks the singing core off; its
+// stage table (`cycle`) gives each remaining core more chorus shots.
 export class WardenChoir extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
       ...config,
+      bossKind: 'choir',
       displayName: CHOIR.displayName,
       healthFactor: CHOIR.healthFactor,
+      damageFactor: CHOIR.damageFactor,
+      phaseThresholds: CHOIR.phaseThresholds,
       radius: CHOIR.radius,
-      spreadProjectileCount: CHOIR.spreadProjectileCount,
       spreadArc: CHOIR.spreadArc,
-      spreadCooldown: CHOIR.spreadCooldown,
       spreadVariance: CHOIR.spreadVariance,
-      spreadWindup: CHOIR.spreadWindup,
       components: config.components ?? wardenComponents('choir'),
     });
-    this.bossKind = 'choir';
     this.subtitle = CHOIR.subtitle;
     this.cores = [];
     for (let i = 0; i < CHOIR.coreCount; i += 1) {
@@ -41,7 +42,12 @@ export class WardenChoir extends BossEnemy {
       });
     }
     this.updateCorePositions();
+    this.chorusTimer = this.cycle().chorusInterval;
     return this;
+  }
+
+  cycle() {
+    return stageCycle(this, CHOIR);
   }
 
   resetForPool() {
@@ -50,7 +56,7 @@ export class WardenChoir extends BossEnemy {
     this.orbitAngle = 0;
     this.singingIndex = 0;
     this.singTimer = CHOIR.singDuration;
-    this.chorusTimer = CHOIR.chorusInterval;
+    this.chorusTimer = 0;
     this.chorusWindupTimer = 0;
     this.coreSpread = 1;
   }
@@ -175,30 +181,31 @@ export class WardenChoir extends BossEnemy {
 
   // Returns true while the chorus is being announced (the fan waits).
   updateChorus(deltaTime, target) {
+    const { chorusInterval, chorusWindup } = this.cycle();
     if (this.chorusWindupTimer > 0) {
       this.chorusWindupTimer -= deltaTime;
       this.aimChorusLines();
       if (this.chorusWindupTimer <= 0) {
         this.fireChorus();
         this.clearTelegraph();
-        this.chorusTimer = CHOIR.chorusInterval;
+        this.chorusTimer = chorusInterval;
       }
       return true;
     }
     if (this.spreadWindupTimer > 0) return false;
 
     this.chorusTimer -= deltaTime;
-    if (this.chorusTimer > 0 || !target?.position) return false;
+    if (this.chorusTimer > 0 || !target?.aim) return false;
 
-    this.chorusWindupTimer = CHOIR.chorusWindup;
+    this.chorusWindupTimer = chorusWindup;
     this.setTelegraph({
       type: 'chorus',
-      focus: { x: target.position.x, y: target.position.y },
+      focus: { x: target.aim.x, y: target.aim.y },
       lines: this.cores
         .filter((core) => core.alive)
         .map((core) => ({ x: core.x, y: core.y, angle: 0, length: 0 })),
-      duration: CHOIR.chorusWindup,
-      timer: CHOIR.chorusWindup,
+      duration: chorusWindup,
+      timer: chorusWindup,
     });
     this.aimChorusLines();
     return true;
@@ -224,7 +231,7 @@ export class WardenChoir extends BossEnemy {
     const t = this.telegraph;
     const focus = t?.focus;
     if (!focus) return;
-    const shots = Math.max(1, CHOIR.chorusShots);
+    const shots = Math.max(1, this.cycle().chorusShots);
     for (const core of this.cores) {
       if (!core.alive) continue;
       const base = Math.atan2(focus.y - core.y, focus.x - core.x);

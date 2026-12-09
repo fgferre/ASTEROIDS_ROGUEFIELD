@@ -1,5 +1,7 @@
 import { field } from '../../../../core/field.js';
+import { ASTEROID_SIZES } from '../../../../core/GameConstants.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
+import { stageCycle } from '../../boss/phases.js';
 import { pullRocks } from '../../boss/rockPull.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -9,6 +11,8 @@ const TAU = Math.PI * 2;
 const MOUTH = 0.9;
 // Jaws this open count as open: the core takes full damage.
 const OPEN_AT = 0.5;
+// px left between two rocks of a salvo as they are born.
+const BIRTH_GAP = 2;
 
 const wrapAngle = (angle) => {
   const a = (((angle + Math.PI) % TAU) + TAU) % TAU;
@@ -25,13 +29,16 @@ const wrapAngle = (angle) => {
 //                   the fan;
 //   then the fan: what it swallowed (min..max) as small field rocks, and the
 //   drift again. The phase change (phaseThresholds) speeds the cycle and
-//   widens the fan. Shut plates soak `closedDamageFactor`.
+//   widens the fan. Shut plates soak `closedDamageFactor`. The cone and the
+//   fan turn to where the stage aims (boss/phases.js stageLead); the drift
+//   turns to the ship.
 export class SentinelQuarryMaw extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
       ...config,
       displayName: MAW.displayName,
       healthFactor: MAW.healthFactor,
+      damageFactor: MAW.damageFactor,
       radius: MAW.radius,
       rewards: MAW.rewards,
       phaseThresholds: MAW.phaseThresholds,
@@ -63,7 +70,7 @@ export class SentinelQuarryMaw extends BossEnemy {
   }
 
   cycle() {
-    return MAW.cycle[Math.min(this.currentPhase, MAW.cycle.length - 1)];
+    return stageCycle(this, MAW);
   }
 
   get jawsOpen() {
@@ -120,12 +127,13 @@ export class SentinelQuarryMaw extends BossEnemy {
 
   updateMaw(deltaTime, target) {
     const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.mawTimer -= deltaTime;
     switch (this.mawState) {
       case 'intake-windup':
         this.holdStill(deltaTime);
-        this.turnTo(position, MAW.turnRate, deltaTime);
+        this.turnTo(aim, MAW.turnRate, deltaTime);
         this.aimCone();
         if (this.mawTimer <= 0) {
           this.mawState = 'intake';
@@ -152,7 +160,7 @@ export class SentinelQuarryMaw extends BossEnemy {
       case 'eject-windup':
         this.holdStill(deltaTime);
         this.moveJaws(0, deltaTime);
-        this.turnTo(position, MAW.ejectTurnRate, deltaTime);
+        this.turnTo(aim, MAW.ejectTurnRate, deltaTime);
         this.aimFan(cycle);
         if (this.mawTimer <= 0) {
           this.eject(cycle);
@@ -288,13 +296,41 @@ export class SentinelQuarryMaw extends BossEnemy {
     return Math.max(cycle.ejectMin, Math.min(MAW.eject.max, this.swallowed));
   }
 
-  // The fan of the salvo about to leave: a later salvo has one rock fewer
-  // and flies through the gaps of the one before.
-  ejectAngles(cycle) {
+  // The salvo about to leave, a rock per line of the fan: its `angle`, its
+  // `size` (the heavy ones at the centre) and where it is born (`x`, `y`). A
+  // later salvo has one rock fewer and flies through the gaps of the one
+  // before. Rocks born on one point knocked each other off their lines in
+  // their first frames (the one aimed at the ship left 14° off, 8/12), so
+  // they are born in two rows across the mouth, packed so none touches
+  // another, the centre one at the mouth.
+  ejectSalvo(cycle) {
     const count = this.ejectCount(cycle) - (this.salvo % 2);
     const step = cycle.fanArc / (this.ejectCount(cycle) - 1);
     const start = this.facing - (step * (count - 1)) / 2;
-    return Array.from({ length: count }, (_, i) => start + step * i);
+    const firstHeavy = Math.floor((count - cycle.heavy) / 2);
+    const { size, heavySize } = MAW.eject;
+    const gap =
+      ASTEROID_SIZES[cycle.heavy ? heavySize : size] +
+      ASTEROID_SIZES[size] +
+      BIRTH_GAP;
+    const across = gap / 2;
+    const ahead = (gap * Math.sqrt(3)) / 2;
+    const mid = (count - 1) / 2;
+    const mouth = this.mouthPoint();
+    const fx = Math.cos(this.facing);
+    const fy = Math.sin(this.facing);
+    return Array.from({ length: count }, (_, i) => {
+      const row = (count % 2 ? Math.abs(i - mid) : i) % 2;
+      const side = (i - mid) * across;
+      const out = row * ahead;
+      const heavy = i >= firstHeavy && i < firstHeavy + cycle.heavy;
+      return {
+        angle: start + step * i,
+        size: heavy ? heavySize : size,
+        x: mouth.x + fx * out - fy * side,
+        y: mouth.y + fy * out + fx * side,
+      };
+    });
   }
 
   beginEject(cycle) {
@@ -312,41 +348,36 @@ export class SentinelQuarryMaw extends BossEnemy {
     this.aimFan(cycle);
   }
 
-  // A line per rock from the mouth, along where each will fly.
+  // A line per rock from where it is born, along where it will fly.
   aimFan(cycle) {
     const t = this.telegraph;
     if (t?.type !== 'eject') return;
-    const mouth = this.mouthPoint();
     t.x = this.x;
     t.y = this.y;
     t.timer = Math.max(0, this.mawTimer);
-    t.lines = this.ejectAngles(cycle).map((angle) => ({
-      x: mouth.x,
-      y: mouth.y,
+    t.lines = this.ejectSalvo(cycle).map(({ x, y, angle }) => ({
+      x,
+      y,
       angle,
       length: MAW.cone.range * 0.7,
     }));
   }
 
-  // What it ate, spat back as ordinary field rocks (they pay when broken).
+  // What it ate, spat back as ordinary field rocks (they pay when broken);
+  // their hit on the ship counts with its damage factor, as its own does.
   eject(cycle) {
-    const mouth = this.mouthPoint();
-    const { size, heavySize } = MAW.eject;
     const speed = cycle.ejectSpeed;
-    const angles = this.ejectAngles(cycle);
-    // The heavy rocks sit at the fan's centre.
-    const firstHeavy = Math.floor((angles.length - cycle.heavy) / 2);
-    angles.forEach((angle, i) => {
-      const heavy = i >= firstHeavy && i < firstHeavy + cycle.heavy;
-      this.spawnChild('asteroid', {
-        size: heavy ? heavySize : size,
+    for (const { angle, size, x, y } of this.ejectSalvo(cycle)) {
+      const rock = this.spawnChild('asteroid', {
+        size,
         variant: 'common',
-        x: mouth.x,
-        y: mouth.y,
+        x,
+        y,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
       });
-    });
+      if (rock) rock.damageFactor = this.damageFactor;
+    }
     // The salvo leaves: its sound (eventCues).
     this.getEventBus()?.emit?.('boss-attack-started', {
       enemy: this,

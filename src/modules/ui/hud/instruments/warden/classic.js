@@ -102,7 +102,7 @@ export default {
     panel.classList.toggle('active', state.shown);
     panel.classList.toggle('is-invulnerable', state.invulnerable);
 
-    const { phase, phaseCount, phaseColors, percent } = state;
+    const { phase, phaseCount, phaseColors, phaseThresholds, percent } = state;
     const hasPhases = phaseCount > 1;
     this.name.textContent = hasPhases
       ? `${state.name || 'BOSS'} • PHASE ${phase + 1}/${phaseCount}`
@@ -126,7 +126,7 @@ export default {
       }
     }
     this.lastPercent = percent;
-    this.updateSegments(phaseCount, phase);
+    this.updateSegments(phaseCount, phase, phaseThresholds);
   },
 
   resetColors() {
@@ -150,13 +150,19 @@ export default {
     this.criticalTimeout = null;
   },
 
-  updateSegments(phaseCount, phase) {
-    const segments = phaseCount > 0 ? bossSegments(phaseCount, phase) : [];
-    const key = segments.map((seg) => seg.state).join();
+  updateSegments(phaseCount, phase, phaseThresholds) {
+    const segments =
+      phaseCount > 0 ? bossSegments(phaseCount, phase, phaseThresholds) : [];
+    const key = segments.map((seg) => `${seg.state}@${seg.left}`).join();
     if (key === this.segmentKey) return;
     this.segmentKey = key;
 
-    if (segments.length !== this.segmentEls.length) {
+    if (
+      segments.length !== this.segmentEls.length ||
+      segments.some(
+        (seg, i) => this.segmentEls[i].style.left !== `${seg.left}%`
+      )
+    ) {
       this.segments.innerHTML = '';
       this.segmentEls = segments.map((seg) => {
         const el = document.createElement('div');

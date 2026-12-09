@@ -6,7 +6,8 @@
 // LANE (a strip toward the ship, then the dash along it), RECOVER (plate
 // lowered, back turned: the damage window), a drift, again. The plate soaks
 // hits on its front arc unless it is recovering. Below `phaseThresholds`:
-// two charges in a row and a shorter barrier warning.
+// two charges in a row; the stage rule (phases.js) shortens the drift and
+// the warnings.
 // Behavior: src/modules/enemies/types/bosses/gatekeeper.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -23,12 +24,16 @@ export default {
       '<rect x="5" y="-13" width="5" height="26"/><circle cx="-1" cy="-10" r="4"/><circle cx="-1" cy="10" r="4"/><rect x="-12" y="-6" width="11" height="12"/><rect class="eye" x="-11" y="-2" width="4" height="4"/>',
   },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
-  // 80 % of Warden Prime's health on the same layer (prime.js).
   healthFactor: 0.8, // proposta 12/11
+  damageFactor: 0.71, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 0.58],
   radius: 70, // proposta 12/11
   // XP on top of the type-wide boss drop, like Quarry Maw's: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.7],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, the plate flung open (lowered), raised
@@ -66,8 +71,10 @@ export default {
     speed: 560, // proposta 12/11: px/s
     distance: 560, // proposta 12/11: px, unless the field edge comes first
   },
-  // The cycle per phase: the drift (reposition), the barrier's warning and
-  // hold, each strip's warning, charges in a row, the recovery.
+  // The first stage's cycle (the stage rule, phases.js): the drift
+  // (reposition), the barrier's warning and hold, each strip's warning,
+  // charges in a row, the recovery (plate lowered, the damage window: as
+  // written at every stage). The second stage charges twice.
   cycle: [
     {
       drift: 2.2,
@@ -77,15 +84,12 @@ export default {
       charges: 1,
       recover: 2.5,
     },
-    {
-      drift: 1.5,
-      barrierWindup: 0.8,
-      barrier: 4.5,
-      laneWindup: 0.7,
-      charges: 2,
-      recover: 2.5,
-    },
-  ], // proposta 12/11
+    { charges: 2 },
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: {
+    pace: ['drift'],
+    warn: ['barrierWindup', 'laneWindup'],
+  }, // proposta 8/12 — the owner's play decides
   movementPhases: [
     {
       strategy: 'seeking',

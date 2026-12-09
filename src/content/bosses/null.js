@@ -1,5 +1,5 @@
 // A Warden: a dark core inside 8 plates. Phase 2 opens the shell (plates orbit
-// as hazards) and inverts the XP pull; phase 3 sheds the plates and charges.
+// as hazards) and inverts the XP pull; phase 3 sheds the plates (`cycle`).
 // Listed by src/data/enemies/boss.js. Numbers: proposta 18/10 — the owner's
 // play decides.
 export default {
@@ -14,7 +14,16 @@ export default {
     glyph:
       '<circle r="13" fill="none" stroke-width="2"/><circle r="7"/><circle class="eye" r="3"/>',
   },
-  healthFactor: 1.35, // proposta 20/10: explained in prime.js
+  healthFactor: 1.65, // proposta 8/12: was 1.35; its fight back to its length
+  damageFactor: 1.14, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js; was [1, 0.5, 1.01]. Its open
+  // plates no longer ride the charge through the ship (`gatherDuration`):
+  // measured at 1 in every stage (5 seeds), its boss hull a minute ran
+  // x1.59 and x2.51 the first stage's (boss hits a minute x1.6, x2.5)
+  stageDamage: [1, 2, 1.06],
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.8, 0.63],
   // Its entrance, the weight: slow and heavy with its plates spread wide,
   // and they shut at once when it stops. The camera hugs the field. The
   // fields are explained in prime.js. Numbers: proposta 19/10.
@@ -38,22 +47,37 @@ export default {
   openSpin: 1.1, // rad/s, open
   openOrbitRadius: 150,
   openDuration: 1.2, // s for the shell to spread
+  // proposta 8/12: s for the open shell to gather in when a charge winds up
+  // (half of it before the plates stop hurting), so the plates no longer
+  // ride the dash through the ship (they hit ~20 times a minute, now ~0.5)
+  gatherDuration: 0.3,
   plateDamageFactor: 0.6, // of contactDamage
-  pullInterval: 12,
   firstPullDelay: 2, // s after the shell opens
-  pullWindup: 1.0,
   pullDuration: 3,
   pullSpeed: 260,
   pullAcceleration: 120,
-  chargeCooldown: 5.5,
-  chargeWindup: 0.8,
-  chargeProjectileCount: 8,
-  openChargeCooldown: 7,
-  // phase 3: windup + dash + recover + cooldown = finaleChargeCadence
-  finaleChargeCadence: 4,
-  finaleChargeWindup: 0.5,
-  finaleChargeDuration: 0.9,
-  finaleChargeRecovery: 0.6,
+  // Its stages (boss/phases.js stageCycle): the first whole, each later one
+  // only what it adds. The charge from the start; the second opens the shell
+  // (the plates hurt) and inverts the XP pull; the third sheds the plates,
+  // its core exposed, so in their place the pull keeps going and the
+  // charge's ring of shots grows. The pull's numbers sit in the first stage
+  // though it starts at the second (the rule keeps every timer there).
+  // Numbers: proposta 8/12 — the owner's play decides.
+  cycle: [
+    {
+      chargeCooldown: 5.5,
+      chargeWindup: 0.8,
+      chargeProjectileCount: 8,
+      pullInterval: 12,
+      pullWindup: 1.0,
+    },
+    { open: true, pull: true },
+    { shed: true, chargeProjectileCount: 16 },
+  ],
+  timing: {
+    pace: ['chargeCooldown', 'pullInterval'],
+    warn: ['chargeWindup', 'pullWindup'],
+  },
   movementPhases: [
     {
       strategy: 'seeking',

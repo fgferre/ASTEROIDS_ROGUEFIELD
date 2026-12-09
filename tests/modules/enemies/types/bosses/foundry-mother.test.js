@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import SentinelFoundryMother from '../../../../../src/modules/enemies/types/bosses/foundry-mother.js';
+import { BOSS_HIT_CEILING } from '../../../../../src/modules/PlayerSystem.js';
 
 const MOTHER = BOSS_KINDS['foundry-mother'];
 const STEP = 1 / 60;
@@ -38,7 +42,16 @@ const createMother = (x = 400, y = 300) => {
 
 const target = (position = SHIP) => ({
   position: { ...position },
+  aim: { ...position },
   player: { velocity: { vx: 0, vy: 0 } },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
+  player: { velocity },
 });
 
 const run = (boss, seconds, aim = target()) => {
@@ -68,18 +81,31 @@ const onArm = (boss, distance = 150) => {
 };
 
 describe('Sentinel Foundry Mother', () => {
-  it('is a Sentinel boss with 55 % of Warden Null’s health on layer 15', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createMother();
     const base = 1500 * 1.2 ** (MOTHER.layer - 1);
-    const warden = base * WARDEN_KINDS.null.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('foundry-mother');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Foundry Mother');
     expect(boss.maxHealth).toBe(Math.ceil(base * MOTHER.healthFactor));
-    expect(boss.maxHealth / warden).toBeCloseTo(0.55, 3);
     expect(boss.minionTypes).toEqual(['drone']);
+  });
+
+  it('shoved off mid-field, crawls back while it stands', () => {
+    // (the movement step moves it by its velocity: here only its steering)
+    const { boss } = createMother(150, 300);
+    runUntil(boss, () => boss.foundryState === 'assemble');
+    run(boss, 1);
+    expect(boss.foundryState).toBe('assemble');
+    expect(boss.vx).toBeCloseTo(MOTHER.drift.maxSpeed, 0);
+
+    const centred = createMother().boss;
+    centred.vx = 40;
+    runUntil(centred, () => centred.foundryState === 'assemble');
+    run(centred, 1);
+    expect(Math.abs(centred.vx)).toBeLessThan(1);
   });
 
   it('opens its bays, builds, and spawns one escort Drone per bay through the minion path', () => {
@@ -184,7 +210,11 @@ describe('Sentinel Foundry Mother', () => {
       const aim = target({ x: 400 + distance, y: 300 });
       runUntil(boss, () => boss.arms, aim);
       const reach = boss.arms.segments[0].outer;
-      run(boss, MOTHER.arms.warn + 0.3, target({ x: 400, y: 300 + distance }));
+      run(
+        boss,
+        MOTHER.cycle[0].armWarn + 0.3,
+        target({ x: 400, y: 300 + distance })
+      );
       expect(boss.arms.segments[1].outer).toBe(reach);
       return reach;
     };
@@ -192,6 +222,36 @@ describe('Sentinel Foundry Mother', () => {
     expect(reachFor(100)).toBe(outer);
     expect(reachFor(280)).toBeCloseTo(280 + lead, 0);
     expect(reachFor(380)).toBe(maxReach);
+  });
+
+  it('reaches a ship that has kept far past its most reach, and burns it', () => {
+    const { boss, system } = createMother();
+    // the farthest point of the field from a Mother at mid-field
+    const corner = { ...target({ x: 0, y: 0 }), habits: { far: true } };
+    runUntil(boss, () => boss.arms, corner);
+    expect(boss.arms.segments[0].outer).toBeCloseTo(500 + MOTHER.arms.lead, 0);
+    runUntil(boss, () => boss.foundryState === 'vent', corner);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledWith(
+      expect.any(Number),
+      expect.objectContaining({ cause: 'boss-arm' })
+    );
+  });
+
+  it('centres its swing on the ship in its first stage, ahead of it in its last', () => {
+    const swingMiddle = (stage) => {
+      const { boss } = createMother();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, SHIP, { vx: 0, vy: -300 });
+      runUntil(boss, () => boss.arms, flying);
+      return boss.sweepFrom + boss.sweepArc / 2;
+    };
+    // the Mother at (400, 300), the ship at (650, 420)
+    const bearing = (y) => Math.atan2(y - 300, SHIP.x - 400);
+
+    expect(swingMiddle(0)).toBeCloseTo(bearing(SHIP.y));
+    expect(swingMiddle(MOTHER.phaseCount - 1)).toBeCloseTo(
+      bearing(SHIP.y - 300 * LAST_STAGE_LEAD)
+    );
   });
 
   it('hurts a ship inside a swinging arm, not one outside or during the warning', () => {
@@ -203,7 +263,7 @@ describe('Sentinel Foundry Mother', () => {
       inner: MOTHER.arms.inner,
       outer: boss.armOuter,
     });
-    for (let t = 0; t < MOTHER.arms.warn - 0.05; t += STEP) {
+    for (let t = 0; t < MOTHER.cycle[0].armWarn - 0.05; t += STEP) {
       boss.handlePhaseIntro(STEP, onArm(boss));
     }
     expect(boss.arms.phase).toBe('warn');
@@ -228,6 +288,28 @@ describe('Sentinel Foundry Mother', () => {
     );
   });
 
+  it('an arm passing over a still ship lands two small hits, past the hull’s 0.5 s protection', () => {
+    for (let stage = 0; stage < MOTHER.phaseCount; stage += 1) {
+      const { boss, system } = createMother();
+      boss.currentPhase = stage;
+      const times = [];
+      let t = 0;
+      system.applyDirectDamageToPlayer.mockImplementation(() => times.push(t));
+      runUntil(boss, () => boss.arms?.phase === 'sweep');
+      for (; t < 30 && boss.arms?.phase === 'sweep'; t += STEP) {
+        boss.handlePhaseIntro(STEP, target());
+      }
+
+      expect(times).toHaveLength(2);
+      expect(times[1] - times[0]).toBeGreaterThan(0.5);
+      for (const [amount] of system.applyDirectDamageToPlayer.mock.calls) {
+        // under one boss hit's ceiling on a 100 hull: small next to the
+        // single hit of up to 40 it replaced
+        expect(amount).toBeLessThan(BOSS_HIT_CEILING * 100);
+      }
+    }
+  });
+
   it('swings its arms through the arc, the other way next cycle', () => {
     const { boss } = createMother();
     const arc = MOTHER.cycle[0].sweepArc * DEG;
@@ -244,18 +326,23 @@ describe('Sentinel Foundry Mother', () => {
     expect(boss.armAngle - second).toBeCloseTo(-swept, 1);
   });
 
-  it('below half health builds faster, sweeps wider, keeps one more escort and vents shorter', () => {
+  it('past its stage mark sweeps wider and back again, keeps one more escort, and the stage rule presses its timing', () => {
     const { boss } = createMother();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
     expect(boss.currentPhase).toBe(1);
+    // pace: the stage's pressure (2) times its campaign step
+    expect(boss.cycle().drift).toBeCloseTo(
+      MOTHER.cycle[0].drift / (2 * bossRung('foundry-mother'))
+    );
     expect(boss.cycle()).toMatchObject({
-      build: 2.2,
+      build: 3,
       escortCap: 5,
       sweepArc: 180,
-      sweepTime: 2,
-      vent: 2,
+      sweepTime: 1.6,
+      vent: 2.5,
     });
+    expect(boss.cycle().armWarn).toBeCloseTo(0.7 / Math.SQRT2);
 
     const step = () => boss.handlePhaseAssault(STEP, target());
     for (let t = 0; t < 20 && boss.foundryState !== 'assemble'; t += STEP) {
@@ -263,11 +350,23 @@ describe('Sentinel Foundry Mother', () => {
     }
     let building = 0;
     for (; boss.foundryState === 'assemble'; building += STEP) step();
-    expect(building).toBeCloseTo(MOTHER.bays.warn + 2.2, 1);
-    for (let t = 0; t < 5 && boss.arms?.phase !== 'sweep'; t += STEP) step();
-    const from = boss.armAngle;
-    while (boss.foundryState === 'sweep') step();
-    expect(Math.abs(boss.armAngle - from)).toBeCloseTo(Math.PI, 1);
+    expect(building).toBeCloseTo(MOTHER.bays.warn + 3, 1);
+    const pass = () => {
+      for (let t = 0; t < 5 && boss.arms?.phase !== 'sweep'; t += STEP) step();
+      const from = boss.armAngle;
+      let to = from;
+      while (boss.arms?.phase === 'sweep') {
+        to = boss.armAngle;
+        step();
+      }
+      return to - from;
+    };
+    const first = pass();
+    expect(Math.abs(first)).toBeCloseTo(Math.PI, 1);
+    // the second pass: its own warning, then back the other way
+    expect(boss.arms).toMatchObject({ phase: 'warn' });
+    expect(pass()).toBeCloseTo(-first, 1);
+    expect(boss.foundryState).toBe('vent');
   });
 
   it('speaks its own lines by kind', () => {

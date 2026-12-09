@@ -433,6 +433,7 @@ export class TacticalHud {
         phase: bossState.phase ?? 0,
         phaseCount: bossState.phaseCount ?? 1,
         phaseColors: bossState.phaseColors || [],
+        phaseThresholds: bossState.phaseThresholds || [],
         invulnerable: Boolean(bossState.invulnerable),
       };
       hud.updateBoss(true, bossName, percent, phaseInfo);
@@ -455,6 +456,7 @@ export class TacticalHud {
       maxHealth: 0,
       phase: 0,
       phaseCount: 0,
+      phaseThresholds: [],
       phaseColors: [],
       invulnerable: false,
     };
@@ -472,6 +474,9 @@ export class TacticalHud {
       phaseColors: Array.isArray(state.phaseColors)
         ? [...state.phaseColors]
         : [],
+      phaseThresholds: Array.isArray(state.phaseThresholds)
+        ? [...state.phaseThresholds]
+        : [],
     };
   }
 
@@ -487,6 +492,9 @@ export class TacticalHud {
       phaseColors: Array.isArray(data?.phaseColors)
         ? [...data.phaseColors]
         : current.phaseColors,
+      phaseThresholds: Array.isArray(data?.phaseThresholds)
+        ? [...data.phaseThresholds]
+        : current.phaseThresholds,
     };
 
     switch (eventName) {

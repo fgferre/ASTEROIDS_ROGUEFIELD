@@ -829,6 +829,10 @@ export function createWardenViews(kit) {
         })
       );
       ring.position.y = 1;
+      // drawn before the field's other warnings (still above the backdrop's
+      // layers), so the dark charge lane cuts through the rings instead of
+      // the rings drowning it
+      ring.renderOrder = -1;
       ring.visible = false;
       group.add(ring);
       return ring;
@@ -1043,7 +1047,7 @@ export function createWardenViews(kit) {
       let opacity;
       if (state === 'windup') {
         const p = clamp01(
-          1 - (boss.pullStateTimer || 0) / WARDEN_KINDS.null.pullWindup
+          1 - (boss.pullStateTimer || 0) / boss.cycle().pullWindup
         );
         r = 260 - 170 * p + k * 30;
         opacity = 0.2 + 0.6 * p;

@@ -746,6 +746,7 @@ export class AAAHudLayout {
       phase: Math.max(0, Math.floor(phaseInfo.phase ?? 0)),
       phaseCount: Math.max(1, Math.floor(phaseInfo.phaseCount ?? 1)),
       phaseColors: phaseInfo.phaseColors || [],
+      phaseThresholds: phaseInfo.phaseThresholds || [],
       invulnerable: Boolean(phaseInfo.invulnerable),
       herald,
       marker: this._wardenMarker,

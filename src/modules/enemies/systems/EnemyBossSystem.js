@@ -196,6 +196,7 @@ export class EnemyBossSystem {
       name: null,
       phase: 0,
       phaseCount: 0,
+      phaseThresholds: [],
       health: 0,
       maxHealth: 0,
       wave: null,
@@ -302,11 +303,17 @@ export class EnemyBossSystem {
       if (patch.phaseColors && Array.isArray(patch.phaseColors)) {
         next.phaseColors = [...patch.phaseColors];
       }
+      if (patch.phaseThresholds && Array.isArray(patch.phaseThresholds)) {
+        next.phaseThresholds = [...patch.phaseThresholds];
+      }
       this.bossHudState = next;
     }
 
     if (!Array.isArray(this.bossHudState.phaseColors)) {
       this.bossHudState.phaseColors = [];
+    }
+    if (!Array.isArray(this.bossHudState.phaseThresholds)) {
+      this.bossHudState.phaseThresholds = [];
     }
 
     this.bossHudState.lastUpdate = timestamp;
@@ -340,6 +347,9 @@ export class EnemyBossSystem {
       ...this.bossHudState,
       phaseColors: Array.isArray(this.bossHudState.phaseColors)
         ? [...this.bossHudState.phaseColors]
+        : [],
+      phaseThresholds: Array.isArray(this.bossHudState.phaseThresholds)
+        ? [...this.bossHudState.phaseThresholds]
         : [],
       invulnerable: Boolean(this.bossHudState.invulnerable),
       invulnerabilityTimer: Number.isFinite(
@@ -448,6 +458,9 @@ export class EnemyBossSystem {
       name: boss.displayName || boss.name || this.bossHudState?.name || 'Boss',
       phase,
       phaseCount: boss.phaseCount ?? this.bossHudState?.phaseCount ?? 0,
+      phaseThresholds: [
+        ...(boss.phaseThresholds ?? this.bossHudState?.phaseThresholds ?? []),
+      ],
       health,
       maxHealth,
       wave: waveNumber,
@@ -509,6 +522,9 @@ export class EnemyBossSystem {
         boss?.displayName || boss?.name || this.bossHudState?.name || 'Boss',
       phase,
       phaseCount: boss?.phaseCount ?? this.bossHudState?.phaseCount ?? 0,
+      phaseThresholds: [
+        ...(boss?.phaseThresholds ?? this.bossHudState?.phaseThresholds ?? []),
+      ],
       health,
       maxHealth,
       wave: waveNumber,
@@ -557,6 +573,9 @@ export class EnemyBossSystem {
       name: boss.displayName || boss.name || this.bossHudState?.name || 'Boss',
       phase: boss.currentPhase ?? this.bossHudState?.phase ?? 0,
       phaseCount: boss.phaseCount ?? this.bossHudState?.phaseCount ?? 0,
+      phaseThresholds: [
+        ...(boss.phaseThresholds ?? this.bossHudState?.phaseThresholds ?? []),
+      ],
       health: 0,
       maxHealth:
         rewards?.maxHealth ??

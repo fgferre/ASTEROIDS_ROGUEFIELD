@@ -2,31 +2,35 @@ import {
   WARDEN_KINDS,
   wardenComponents,
 } from '../../../../data/enemies/boss.js';
+import { stageCycle } from '../../boss/phases.js';
 import { BossEnemy } from '../BossEnemy.js';
 
 const NULL = WARDEN_KINDS.null;
 const TAU = Math.PI * 2;
 
-// Warden Null (layer 15): a dark core inside a shell of plates.
+// Warden Null (layer 15): a dark core inside a shell of plates. Its stage
+// table (`cycle`) says what each phase adds:
 //   phase 1 — the shell turns; Prime's charge, announced by a dark lane.
-//   phase 2 — the shell opens: plates orbit wide and hurt on contact; every
+//   phase 2 — the shell opens: plates orbit wide and hurt on contact (they
+//             gather in while it winds up and dashes a charge); every
 //             `pullInterval` s a ring announces, then the XP pull inverts
 //             for `pullDuration` s (sparks fly away from the ship).
-//   phase 3 — the plates are shed, the core is exposed; a charge every
-//             `finaleChargeCadence` s.
+//   phase 3 — the plates are shed, the core is exposed; the pull goes on and
+//             the charge's ring of shots grows.
+// At every phase, a ship that has kept far (boss/habits.js) gets one shot of
+// each ring aimed at it: its rings no longer fall between.
 export class WardenNull extends BossEnemy {
   initialize(config = {}) {
     super.initialize({
       ...config,
+      bossKind: 'null',
       displayName: NULL.displayName,
       healthFactor: NULL.healthFactor,
+      damageFactor: NULL.damageFactor,
+      phaseThresholds: NULL.phaseThresholds,
       radius: NULL.radius,
-      chargeCooldown: NULL.chargeCooldown,
-      chargeWindup: NULL.chargeWindup,
-      chargeProjectileCount: NULL.chargeProjectileCount,
       components: config.components ?? wardenComponents('null'),
     });
-    this.bossKind = 'null';
     this.subtitle = NULL.subtitle;
     this.plates = [];
     for (let i = 0; i < NULL.plateCount; i += 1) {
@@ -34,6 +38,10 @@ export class WardenNull extends BossEnemy {
     }
     this.updatePlates(0);
     return this;
+  }
+
+  cycle() {
+    return stageCycle(this, NULL);
   }
 
   resetForPool() {
@@ -44,27 +52,13 @@ export class WardenNull extends BossEnemy {
     this.shellShed = false;
     this.pullState = 'idle';
     this.pullStateTimer = 0;
-    this.pullTimer = NULL.pullInterval;
+    this.pullTimer = 0;
+    this.chargeRingAt = null;
   }
 
   enterPhase() {
-    if (this.currentPhase === 1) {
-      this.chargeCooldown = NULL.openChargeCooldown;
-      this.pullTimer = NULL.firstPullDelay;
-    } else if (this.currentPhase >= 2) {
-      this.shellShed = true;
-      this.chargeWindup = NULL.finaleChargeWindup;
-      this.chargeDuration = NULL.finaleChargeDuration;
-      this.chargeRecovery = NULL.finaleChargeRecovery;
-      this.chargeCooldown = Math.max(
-        0,
-        NULL.finaleChargeCadence -
-          NULL.finaleChargeWindup -
-          NULL.finaleChargeDuration -
-          NULL.finaleChargeRecovery
-      );
-    }
-    this.chargeTimer = this.chargeCooldown;
+    if (this.currentPhase === 1) this.pullTimer = NULL.firstPullDelay;
+    this.shellShed = Boolean(this.cycle().shed);
   }
 
   // The charge lane is dark: the Null announces with absence, not light.
@@ -74,24 +68,40 @@ export class WardenNull extends BossEnemy {
   }
 
   handlePhaseIntro(deltaTime, target) {
-    this.updatePlates(deltaTime);
-    this.updateChargeState(deltaTime, target);
+    this.updateNull(deltaTime, target);
   }
 
   handlePhaseAssault(deltaTime, target) {
-    this.shellOpen = Math.min(
-      1,
-      this.shellOpen + deltaTime / NULL.openDuration
-    );
-    this.updatePlates(deltaTime);
-    this.updatePlateHazards(target);
-    this.updatePull(deltaTime, true);
-    this.updateChargeState(deltaTime, target);
+    this.updateNull(deltaTime, target);
   }
 
   handlePhaseFinale(deltaTime, target) {
-    this.updatePull(deltaTime, false);
+    this.updateNull(deltaTime, target);
+  }
+
+  updateNull(deltaTime, target) {
+    const { open, pull, shed } = this.cycle();
+    if (!shed) {
+      if (open) {
+        // proposta 8/12: the shell gathers in to charge (its lane's windup
+        // and the dash) and spreads again as the dash ends, so the open
+        // plates no longer ride the dash through the ship
+        this.shellOpen = this.gathering()
+          ? Math.max(0, this.shellOpen - deltaTime / NULL.gatherDuration)
+          : Math.min(1, this.shellOpen + deltaTime / NULL.openDuration);
+      }
+      this.updatePlates(deltaTime);
+      if (open) this.updatePlateHazards(target);
+    }
+    if (pull) this.updatePull(deltaTime);
+    this.chargeRingAt =
+      target?.habits?.far && target.aim ? this.angleTo(target.aim) : null;
     this.updateChargeState(deltaTime, target);
+  }
+
+  /** True while it winds up or dashes a charge: the open shell gathers in. */
+  gathering() {
+    return this.chargeState === 'windup' || this.chargeState === 'charging';
   }
 
   // On the entrance the plates come spread wide, spinning, and shut at once
@@ -140,7 +150,7 @@ export class WardenNull extends BossEnemy {
   }
 
   // idle → windup (ring) → inverting (XP pull pushes away) → idle.
-  updatePull(deltaTime, allowNew) {
+  updatePull(deltaTime) {
     if (this.pullState === 'windup') {
       this.pullStateTimer -= deltaTime;
       if (this.pullStateTimer <= 0) {
@@ -168,16 +178,15 @@ export class WardenNull extends BossEnemy {
       if (this.pullStateTimer <= 0) {
         this.pullState = 'idle';
         this.pullStateTimer = 0;
-        this.pullTimer =
-          NULL.pullInterval - NULL.pullDuration - NULL.pullWindup;
+        const { pullInterval, pullWindup } = this.cycle();
+        this.pullTimer = pullInterval - NULL.pullDuration - pullWindup;
       }
       return;
     }
-    if (!allowNew) return;
     this.pullTimer -= deltaTime;
     if (this.pullTimer <= 0) {
       this.pullState = 'windup';
-      this.pullStateTimer = NULL.pullWindup;
+      this.pullStateTimer = this.cycle().pullWindup;
     }
   }
 }

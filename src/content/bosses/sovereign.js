@@ -38,6 +38,16 @@ export default {
   // stage (the-crucible.js) won fights ran 167-220 s, short of the Wardens'
   // margin; at 0.6, 185-238 s, good bot 11 of 24 (was 19), average 3 of 12
   healthFactor: 0.6,
+  damageFactor: 1.37, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js; was [1, 0.5, 0.5]. With its wall
+  // striking once a crossing (`barrier.rest`), its boss hull a minute ran
+  // about x1.7 and x3 the first stage's at weight 1 (three runs, 30 fights
+  // pooled; boss hits a minute x1.2 and x2.3): the second stage's cone
+  // pulls the ship onto its body more often, and a last-stage hit weighs
+  // more (more of them are its wall's, at the hit ceiling). The weights
+  // bring them to about x1.5 and x2; its first stage lands about one boss
+  // hit a minute (6 to 16 % hull a minute run to run), so these are coarse
+  stageDamage: [1, 2, 0.73],
   radius: 84, // proposta 12/11
   // XP on top of the type-wide boss drop, like the Sentinels'.
   rewards: { xp: 300 }, // proposta 12/11
@@ -80,12 +90,18 @@ export default {
     damageFactor: 0.6, // of contactDamage
     push: 200, // px/s away from the line (the ship thrusts 280)
     fade: 0.3, // proposta 12/11: s
+    // proposta 8/12: s a wall rests after it strikes the ship, drawn at
+    // `restSolid` of its light: one hit a crossing. It pushed the ship
+    // ahead of its turn and struck again each time the pilot's hit
+    // invulnerability ran out (30-40 hits a fight in 3 of 10 fights)
+    rest: 1.2,
+    restSolid: 0.35,
   },
   // A lane volley: `count` lines from the core, `spread` rad apart, round
-  // the ship's bearing; they warn, then `shots` shots run down each.
+  // the ship's bearing; they warn (the cycle's `laneWarn`), then `shots`
+  // shots run down each.
   lanes: {
     count: 3, // proposta 12/11
-    warn: 0.9, // proposta 12/11: s
     length: 520, // proposta 12/11: px, the warning lines
     spread: 0.34, // proposta 12/11: rad
     shots: 3, // proposta 12/11
@@ -94,8 +110,8 @@ export default {
     damageFactor: 0.6, // proposta 12/11: of projectileDamage
   },
   // The REBUILD pull: rocks in the cone (or, third phase, in the REBUILD
-  // half within `split.range`) are dragged in and absorbed at the hull; each
-  // adds `rockWorth` to the assembly.
+  // half within the cycle's `range`) are dragged in and absorbed at the
+  // hull; each adds `rockWorth` to the assembly.
   pull: {
     turnRate: 0.6, // proposta 12/11: rad/s, the cone following the ship
     // proposta 12/11: slower than the Maw's (420, 240): the cone faces the
@@ -112,10 +128,15 @@ export default {
     maxSpeed: 45, // proposta 12/11: px/s
     arrive: 80, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The orders per phase (first, second): PROTECT's warning and hold, the
-  // wall's turn and the lane volleys in the hold; REBUILD's warning and
-  // assembly, the cone, the ship's pull (px/s²; the ship thrusts 280) and
-  // its escorts alive at most.
+  // The cycle: its first stage whole, then what each later stage adds (the
+  // stage rule, boss/phases.js). PROTECT's warning and hold, the wall's
+  // turn and the lane volleys in the hold; REBUILD's warning and assembly,
+  // the cone, the ship's pull (px/s²; the ship thrusts 280) and its escorts
+  // alive at most; the lanes' warning. The third stage's own timers (see
+  // `split`) sit in the first stage too, written so the rule gives the
+  // third stage the numbers it had by hand (12/11): its split's warning,
+  // its flip's warning, a lane volley every `volleyEvery` s and one
+  // `flipVolley` s after a flip.
   cycle: [
     {
       protectWindup: 1.2,
@@ -128,37 +149,46 @@ export default {
       range: 380,
       shipPull: 90,
       escortCap: 2,
+      laneWarn: 0.9, // proposta 12/11
+      splitWindup: 1.5 * Math.SQRT2, // 1.5 s in the third stage
+      flipWindup: 1.4 * Math.SQRT2, // 1.4 s in the third stage
+      volleyEvery: 2.3 * 2, // 2.3 s in the third stage
+      flipVolley: 0.8 * 2, // 0.8 s in the third stage
     },
     {
-      protectWindup: 1.0,
-      protect: 4.5,
       sweep: 0.34, // proposta 13/11: was 0.26 (measured: healthFactor)
       volleys: 3,
-      rebuildWindup: 0.9,
-      build: 5,
       arc: 1.6,
       range: 420,
       shipPull: 170,
       escortCap: 3,
     },
-  ], // proposta 12/11
-  // Third phase: the split line turns `spin` rad/s; the PROTECT half fires a
+    // both orders at once (`split`); its pull, range, assembly and escorts
+    // are the second stage's
+    {},
+  ], // proposta 12/11; the stages' adds and the timing, proposta 8/12
+  // proposta 8/12 — the owner's play decides: the volley intervals are pace;
+  // the windups and the lanes' warning warn. PROTECT's hold, the assembly
+  // (plates open: full damage) and the stagger stay as written.
+  timing: {
+    pace: ['volleyEvery', 'flipVolley'],
+    warn: [
+      'protectWindup',
+      'rebuildWindup',
+      'laneWarn',
+      'splitWindup',
+      'flipWindup',
+    ],
+  },
+  // Third stage: the split line turns `spin` rad/s; the PROTECT half fires a
   // lane volley every `volleyEvery` s and carries a wall along its middle;
   // the REBUILD half pulls (`shipPull`, `range`) and assembles (`build` s).
   // An assembly done, or scrapped by `scrapShare` of its max health lost in
   // it, trades the halves: `flipWindup` s of warning, then a lane volley
   // `flipVolley` s after the turn.
   split: {
-    windup: 1.5,
     spin: 0.44,
-    volleyEvery: 2.3,
-    range: 420,
-    shipPull: 160,
-    build: 6,
-    escortCap: 3,
     scrapShare: 0.05,
-    flipWindup: 1.4,
-    flipVolley: 0.8,
   }, // proposta 12/11
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [
