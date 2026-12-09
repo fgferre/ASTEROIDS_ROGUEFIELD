@@ -8,7 +8,11 @@
 // the next one, until it has run out TIP_EXPIRIES_TO_DONE times.
 
 import { loadJSON, saveProgress } from '../../core/storage.js';
-import { splitStrafe } from '../player/movementInput.js';
+import {
+  classicAsks,
+  getModernMove,
+  splitStrafe,
+} from '../player/movementInput.js';
 import { joinKeyLabels } from './bindingHints.js';
 
 export const ONBOARDING_STORAGE_KEY = 'roguefield:onboarding:v1';
@@ -84,6 +88,19 @@ export const isStrafing = (frame, scheme = 'modern') =>
   Boolean(frame) && splitStrafe(frame, scheme === 'modern').strafe !== 0;
 
 /**
+ * The step's input frame flies the ship, as the flight reads it: a move key,
+ * the d-pad or a pad's sticks (classic: thrust, brake or turn; modern: the
+ * left stick's way). The sticks set no move key (9/12: a stick-only pilot
+ * kept the move tip).
+ */
+export const isFlying = (frame, scheme = 'modern') => {
+  if (!frame) return false;
+  if (scheme === 'modern') return getModernMove(frame) !== null;
+  const asks = classicAsks(frame);
+  return asks.up + asks.down + asks.left + asks.right > 0;
+};
+
+/**
  * The notice when T or G changed a mode in play: `toggled` is CombatSystem's
  * `combat-mode-toggled` payload ({ kind: 'aim' | 'spread', mode }), `keys`
  * the bound labels ({ toggleAimMode, toggleSpreadMode }). Manual aim fires
@@ -156,9 +173,9 @@ export function onboardingPrompts(
         : 'Put your left thumb down and drag to move. The cannon fires on its own.',
   };
   const touch = device === 'touch';
-  // The strafe as the controls legend names it: LB + the stick on a pad
-  // (classic: the stick alone), Z and C or the hold + A and D on the keys
-  // (Settings' "Spacebar" is the legend's "Space").
+  // The strafe as the controls legend names it: LB and RB on a pad, Z and C
+  // or the hold + A and D on the keys (Settings' "Spacebar" is the legend's
+  // "Space").
   const hold = keys.strafeHold === 'Spacebar' ? 'Space' : keys.strafeHold;
   const strafe = touch
     ? {
@@ -166,12 +183,10 @@ export function onboardingPrompts(
         text: 'Hold STRAFE and move your thumb sideways to slide.',
       }
     : device === 'gamepad'
-      ? scheme === 'classic'
-        ? { keys: ['L-Stick'], text: 'Push the left stick sideways to slide.' }
-        : {
-            keys: [keys.strafeHold, 'L-Stick'],
-            text: `Hold ${keys.strafeHold} and push the left stick sideways to slide.`,
-          }
+      ? {
+          keys: [keys.strafeLeft, keys.strafeRight],
+          text: `Hold ${keys.strafeLeft} to slide left, ${keys.strafeRight} to slide right.`,
+        }
       : {
           keys: [keys.strafeLeft, keys.strafeRight],
           text: `Slide sideways with ${keys.strafeLeft} and ${keys.strafeRight}, or hold ${hold} with ${keys.moveLeft} and ${keys.moveRight}.`,

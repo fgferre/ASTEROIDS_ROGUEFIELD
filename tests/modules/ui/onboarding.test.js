@@ -18,10 +18,12 @@ import {
   Onboarding,
   SHIELD_TIP_SECONDS,
   TIP_EXPIRIES_TO_DONE,
+  isFlying,
   isStrafing,
   modeNotice,
   onboardingPrompts,
 } from '../../../src/modules/ui/onboarding.js';
+import { updateOnboarding } from '../../../src/modules/ui/onboardingTips.js';
 
 const STEP = 1 / 60;
 
@@ -312,6 +314,39 @@ describe('Onboarding', () => {
     expect(saved()).not.toContain('strafe');
   });
 
+  it("the move tip counts a pad's sticks as the flight reads them, not only the move keys", () => {
+    const idle = { up: false, down: false, left: false, right: false };
+    const pad = { ...idle, pad: true, moveX: 0, moveY: 0, aimX: 0, aimY: 0 };
+    expect(isFlying({ ...pad, moveY: -1 }, 'classic')).toBe(true); // thrust
+    expect(isFlying({ ...pad, aimX: 1 }, 'classic')).toBe(true); // turn
+    expect(isFlying({ ...pad, moveX: 1 }, 'classic')).toBe(false); // nothing
+    expect(isFlying({ ...pad, moveX: 1 })).toBe(true); // modern: the way
+    expect(isFlying({ ...pad, aimX: 1 })).toBe(false); // modern: aims
+    expect(isFlying({ ...idle, up: true }, 'classic')).toBe(true); // d-pad
+    expect(isFlying(pad)).toBe(false);
+
+    // The step feeds it: full left stick forward, no move key set.
+    const seen = [];
+    updateOnboarding(
+      {
+        onboarding: { active: true, update: (dt, step) => seen.push(step) },
+        dependencies: {
+          input: {
+            stepFrame: { ...pad, moveY: -1 },
+            getMovementInput: () => idle,
+          },
+          player: {
+            controlScheme: 'classic',
+            getShieldState: () => ({ maxHits: 0 }),
+          },
+        },
+        tacticalHud: {},
+      },
+      1 / 60
+    );
+    expect(seen[0].moving).toBe(true);
+  });
+
   it('tells a strafe from a turn in each flight and on each device', () => {
     const frame = (values) => ({
       up: false,
@@ -334,9 +369,9 @@ describe('Onboarding', () => {
     ).toBe(true); // Space + D, or STRAFE + the thumb
     expect(isStrafing(frame({ strafeHold: true, pad: true, moveX: 0.8 }))).toBe(
       true
-    ); // LB + the stick
+    ); // a hold bound on the pad + the stick
     expect(isStrafing(frame({ pad: true, moveX: 0.8 }))).toBe(false);
-    expect(isStrafing(frame({ pad: true, moveX: 0.8 }), 'classic')).toBe(true);
+    expect(isStrafing(frame({ pad: true, moveX: 0.8 }), 'classic')).toBe(false);
     expect(isStrafing(null)).toBe(false);
   });
 
@@ -546,20 +581,23 @@ describe('Onboarding', () => {
       moveDown: 'L-Stick ↓',
       moveLeft: 'L-Stick ←',
       moveRight: 'L-Stick →',
-      dash: 'RB',
+      dash: 'RT',
       activateShield: 'LT',
-      strafeHold: 'LB',
+      strafeLeft: 'LB',
+      strafeRight: 'RB',
     };
     const prompts = onboardingPrompts(buttons, 'modern', 'gamepad');
     expect(prompts.move.keys).toEqual(['L-Stick']);
     expect(prompts.move.text).toMatch(/left stick/);
-    expect(prompts.dash.keys).toEqual(['RB']);
+    expect(prompts.dash.keys).toEqual(['RT']);
     expect(prompts.shield.keys).toEqual(['LT']);
-    expect(prompts.strafe.keys).toEqual(['LB', 'L-Stick']);
-    expect(prompts.strafe.text).toMatch(/^Hold LB and push the left stick/);
-    expect(
-      onboardingPrompts(buttons, 'classic', 'gamepad').strafe.keys
-    ).toEqual(['L-Stick']);
+    expect(prompts.strafe.keys).toEqual(['LB', 'RB']);
+    expect(prompts.strafe.text).toBe(
+      'Hold LB to slide left, RB to slide right.'
+    );
+    expect(onboardingPrompts(buttons, 'classic', 'gamepad').strafe).toEqual(
+      prompts.strafe
+    );
 
     const onboarding = new Onboarding(fakeView());
     onboarding.start();

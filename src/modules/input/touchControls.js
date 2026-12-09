@@ -3,8 +3,8 @@
 // Touch play, for a phone or tablet held sideways (mobileGuard lets it in):
 // a stick born where the left thumb lands in the left half (nipplejs, one at
 // a time: a second finger there is ignored), DASH and SHIELD by the right
-// thumb, STRAFE above them (held: the stick's sideways part strafes, as LB on
-// a pad), a pause button by the clock, and the HUD's mode words toggle the
+// thumb, STRAFE above them (held: the stick's sideways part strafes, as
+// Space with A and D), a pause button by the clock, and the HUD's mode words toggle the
 // modes. Off play, a Settings button in that corner over the screens whose
 // input layer says `settingsButton` (the cards, the ending's choice), as F10
 // or the pad's View there. Styles: styles/gameUi.css, body.touch-play. The stick feeds the same step

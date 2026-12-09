@@ -208,7 +208,7 @@ const SETTINGS_SCHEMA = [
           'The side jets push the hull to port, the nose held; harder with the RCS System. Holding Space, A does it too.',
         default: {
           keyboard: ['KeyZ'],
-          gamepad: [],
+          gamepad: GAMEPAD_BINDINGS.strafeLeft,
         },
         metadata: {
           keyboard: { ...DEFAULT_BINDING_METADATA.keyboard },
@@ -223,7 +223,7 @@ const SETTINGS_SCHEMA = [
           'The side jets push the hull to starboard, the nose held; harder with the RCS System. Holding Space, D does it too.',
         default: {
           keyboard: ['KeyC'],
-          gamepad: [],
+          gamepad: GAMEPAD_BINDINGS.strafeRight,
         },
         metadata: {
           keyboard: { ...DEFAULT_BINDING_METADATA.keyboard },
@@ -235,7 +235,7 @@ const SETTINGS_SCHEMA = [
         type: 'binding',
         label: 'Strafe Hold',
         description:
-          'While held (Space on the keys, LB on a pad), left and right strafe instead of turning or steering. In Classic flight the left stick strafes sideways on its own.',
+          'While held (Space on the keys), left and right strafe instead of turning or steering. On a pad, LB and RB strafe on their own.',
         default: {
           keyboard: ['Space'],
           gamepad: GAMEPAD_BINDINGS.strafeHold,

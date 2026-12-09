@@ -27,7 +27,7 @@ describe('Key hints follow the bindings', () => {
       dash: kbd('Shift', 'dash', 'keyboard'),
       wasd: kbd('WASD', 'moveUp moveLeft moveDown moveRight', 'keyboard'),
       up: kbd('↑', 'moveUp', 'keyboard', '1'),
-      pad: kbd('RB', 'dash', 'gamepad'),
+      pad: kbd('RT', 'dash', 'gamepad'),
     };
     const root = { querySelectorAll: () => Object.values(hints) };
     const controls = defaults();
@@ -46,7 +46,7 @@ describe('Key hints follow the bindings', () => {
 
     fillBindingHints(defaults(), root);
     expect(hints.dash.textContent).toBe('Shift');
-    expect(hints.pad.textContent).toBe('RB');
+    expect(hints.pad.textContent).toBe('RT');
     expect(hints.wasd.textContent).toBe('WASD');
   });
 
@@ -89,8 +89,9 @@ describe('Key hints follow the bindings', () => {
     expect(html.match(/<kbd data-binding="dash">Shift<\/kbd>/g)).toHaveLength(
       1
     );
-    expect(html.match(/<kbd data-binding="dash">RB<\/kbd>/g)).toHaveLength(1);
+    expect(html.match(/<kbd data-binding="dash">RT<\/kbd>/g)).toHaveLength(1);
     const briefing = html.slice(html.indexOf('id="flight-screen"'));
     expect(briefing).toMatch(/<kbd data-binding="strafeLeft">Z<\/kbd>/);
+    expect(briefing).toMatch(/<kbd data-binding="strafeRight">RB<\/kbd>/);
   });
 });
