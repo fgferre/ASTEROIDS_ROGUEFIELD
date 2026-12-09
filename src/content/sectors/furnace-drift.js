@@ -16,6 +16,11 @@ export default {
   biome: 'dense-core',
   layers: [6, 10],
   headStart: 9, // proposta 12/11
+  score: {
+    stage: 'furnace-drift-stage.mp3',
+    boss: 'furnace-drift-boss.mp3',
+    loopSeconds: 145.02,
+  },
   // proposta 12/11: hot orange haze, ember dust, a strong warm key.
   look: {
     backdrop: 'furnace-drift',

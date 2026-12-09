@@ -33,13 +33,19 @@ const lookAt = (place) => ({
 describe('place backdrop sets', () => {
   afterEach(() => setField());
 
-  it("has a set for every sector's backdrop, each placed off the Ring for its journey", () => {
-    SECTORS.filter((s) => s.look?.backdrop).forEach((s) =>
-      expect(PLACE_SETS[s.look.backdrop]).toBeTruthy()
-    );
-    Object.values(PLACE_SETS).forEach((set) =>
-      expect(set.offRing).toHaveLength(2)
-    );
+  it("has a set for every sector's backdrop, placed on the journeys' Ring with its marks", () => {
+    SECTORS.forEach(({ id, look }) => {
+      const set = PLACE_SETS[look?.backdrop];
+      const name = `sector '${id}' (backdrop '${look?.backdrop}')`;
+      expect(set, `${name} has no set in places/index.js`).toBeTruthy();
+      expect(set.angle, `${name}: angle`).toBeTypeOf('number');
+      expect(set.offRing, `${name}: offRing`).toHaveLength(2);
+      ['near', 'sign'].forEach((mark) =>
+        expect(set.marks?.[mark]?.layer, `${name}: marks.${mark}`).toBeTypeOf(
+          'number'
+        )
+      );
+    });
   });
 
   it('shows the place instead of the Ring and its arcs, and nothing in the Descent', () => {

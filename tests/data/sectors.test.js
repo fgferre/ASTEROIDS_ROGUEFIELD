@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { listContent } from '../../src/content/registry.js';
 import { BIOMES, biomeForLayer } from '../../src/data/biomes.js';
@@ -12,6 +13,7 @@ import {
   sectorStage,
 } from '../../src/data/sectors.js';
 
+const SCORE = '../../assets/Music/score/';
 const ROLES = new Set(listContent('enemies').flatMap(({ roles }) => roles));
 
 describe('sector table', () => {
@@ -234,6 +236,22 @@ describe('sector table', () => {
     const bare = { ...sectorById('prime-gate'), look: undefined };
     expect(biomeForLayer(2, bare)).toBe(ring);
     expect(biomeForLayer(2)).toBe(ring);
+  });
+
+  it('gives every sector its recorded music, both files on disk', () => {
+    SECTORS.forEach(({ id, score }) => {
+      expect(score, `sector '${id}' declares no score`).toBeTruthy();
+      ['stage', 'boss'].forEach((track) =>
+        expect(
+          existsSync(new URL(`${SCORE}${score[track]}`, import.meta.url)),
+          `sector '${id}': score.${track} '${score[track]}' is not in assets/Music/score/`
+        ).toBe(true)
+      );
+      expect(
+        score.loopSeconds,
+        `sector '${id}': score.loopSeconds`
+      ).toBeGreaterThan(0);
+    });
   });
 
   it('flies the Crucible in its own place, which the descent never reaches', () => {

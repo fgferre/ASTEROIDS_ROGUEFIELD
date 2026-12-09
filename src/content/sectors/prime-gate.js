@@ -13,6 +13,11 @@ export default {
   biome: 'outer-ring',
   layers: [1, 5],
   headStart: 5, // proposta 12/11: entered from the map, a ship that came through the two sectors before has about this
+  score: {
+    stage: 'prime-gate-stage.mp3',
+    boss: 'prime-gate-boss.mp3',
+    loopSeconds: 172.896,
+  },
   look: { backdrop: 'prime-gate' },
   // proposta 12/11: every number below
   stages: [
