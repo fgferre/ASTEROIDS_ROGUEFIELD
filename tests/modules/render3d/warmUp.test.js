@@ -492,6 +492,11 @@ describe('Renderer3D.warmUp', () => {
     expect(outputPass.renderToScreen).toBe(false);
     expect(bloomPass.render).not.toHaveBeenCalled();
     expect(smaaPass.render).not.toHaveBeenCalled();
+    // before the composer's own frame, whose last pass covers what they
+    // wrote: the screen shows that frame, never theirs
+    const [frame] = composer.render.mock.invocationCallOrder;
+    expect(impactPass.render.mock.invocationCallOrder[0]).toBeLessThan(frame);
+    expect(outputPass.render.mock.invocationCallOrder[0]).toBeLessThan(frame);
   });
 
   it('a draw that throws gives the views their visibility and the passes back', async () => {

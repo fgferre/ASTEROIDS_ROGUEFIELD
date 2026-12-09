@@ -460,8 +460,8 @@ function drawEverything(r) {
     // Seeded: the shadow pass names its depth material with a Math.random
     // UUID the first time it draws.
     r.seeded(() => {
-      t.composer.render(0);
       drawEndsToScreen(t);
+      t.composer.render(0);
     });
     t.renderer.render(t.overlay, t.camera);
   } finally {
@@ -479,7 +479,9 @@ function drawEverything(r) {
 // them: there they write the screen's colours, a program of their own, which
 // the frame above (SMAA last) never builds. Without it the first step to
 // such a preset linked it in the middle of a fight (Low to Medium, every run
-// measured on 8/12; 100 ms the one time the shader cache was cold).
+// measured on 8/12; 100 ms the one time the shader cache was cold). Drawn
+// before that frame, in the same task: its SMAA covers every pixel they
+// wrote, so what the screen shows is that frame's, as before.
 function drawEndsToScreen(t) {
   const { passes, readBuffer, writeBuffer } = t.composer;
   passes.slice(passes.indexOf(t.bloomPass) + 1).forEach((pass) => {

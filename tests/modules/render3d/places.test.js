@@ -128,6 +128,37 @@ describe('place backdrop sets', () => {
     });
   });
 
+  it('merges a held mesh in slices, into the same geometry as at once', () => {
+    const fill = (kit) => {
+      const parts = kit.parts();
+      for (let i = 0; i < 400; i += 1) {
+        kit.box(
+          parts,
+          new THREE.Color(1, 0.5, 0.25),
+          [i, 0, i % 7],
+          1 + i / 400
+        );
+      }
+      return parts;
+    };
+    const atOnce = createPlaceKit(THREE, new THREE.Color(), {});
+    const whole = atOnce.mesh(fill(atOnce));
+    const held = createPlaceKit(THREE, new THREE.Color(), {});
+    held.defer();
+    const mesh = held.mesh(fill(held));
+    const plain = held.plain();
+    let steps = 0;
+    while (!plain.next().done) steps += 1;
+    // a step per part placed, then the merge's own: its 14,400 vertices no
+    // longer in one step
+    expect(steps).toBeGreaterThan(400 + 2);
+    Object.entries(whole.geometry.attributes).forEach(([name, attribute]) =>
+      expect(mesh.geometry.getAttribute(name).array, name).toEqual(
+        attribute.array
+      )
+    );
+  });
+
   it('colours a crystal from its foot to its point with no gaps', () => {
     const colors = crystal(THREE, 300, 27, 6, 0.08).getAttribute('color').array;
     expect(colors.every(Number.isFinite)).toBe(true);

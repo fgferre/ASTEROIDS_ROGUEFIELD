@@ -88,10 +88,11 @@
 //    set's narrow dark range.
 
 import { field } from '../../../core/field.js';
+import { drain } from '../../../core/seededMathRandom.js';
 import { createSeededRandom } from '../asteroidMesh.js';
 import { colorOf } from '../batches.js';
 import { SHINE } from '../hullModel.js';
-import { mergeStatic } from '../mergeStatic.js';
+import { mergeStaticSteps } from '../mergeStatic.js';
 import { writeOwnAlpha } from '../ownAlpha.js';
 import {
   GLSL_SIZE,
@@ -755,10 +756,12 @@ export function createPlaceKit(
       const mesh = new THREE.Mesh(
         held
           ? new THREE.BufferGeometry()
-          : merge(
-              THREE,
-              parts.map(placed),
-              materials.get(name).userData.placeKind
+          : drain(
+              merge(
+                THREE,
+                parts.map(placed),
+                materials.get(name).userData.placeKind
+              )
             ),
         materials.get(name)
       );
@@ -832,7 +835,7 @@ export function createPlaceKit(
         }
         const baked = layer
           ? yield* mergeSculpted(THREE, done)
-          : merge(THREE, done, mesh.material.userData.placeKind);
+          : yield* merge(THREE, done, mesh.material.userData.placeKind);
         if (swap) swap(mesh, baked);
         else {
           mesh.geometry.dispose();
@@ -863,7 +866,11 @@ export function createPlaceKit(
           yield;
         }
         mesh.geometry.dispose();
-        mesh.geometry = merge(THREE, done, mesh.material.userData.placeKind);
+        mesh.geometry = yield* merge(
+          THREE,
+          done,
+          mesh.material.userData.placeKind
+        );
         yield;
       }
     },
@@ -874,9 +881,12 @@ export function createPlaceKit(
 // mergeStatic, then each part's own vertex colours (a gradient) multiplied
 // into its stretch of the merged colours.
 // A matte merge also carries the recipe's attributes (SCULPT_ATTRIBUTES),
-// each part's own or the value that means nothing.
-function merge(THREE, parts, kind) {
-  const merged = mergeStatic(THREE, parts);
+// each part's own or the value that means nothing. A generator, a `yield`
+// between mergeStatic's slices and after each part: a set's whole mesh in
+// one step took 68 ms of a fight's frame with the processor slowed six
+// times (8/12); kit.mesh drains it at once.
+function* merge(THREE, parts, kind) {
+  const merged = yield* mergeStaticSteps(THREE, parts);
   const color = merged.getAttribute('color');
   const total = merged.getAttribute('position').count;
   const sculpted =
@@ -889,7 +899,7 @@ function merge(THREE, parts, kind) {
         }))
       : [];
   let offset = 0;
-  parts.forEach(({ geometry }) => {
+  for (const { geometry } of parts) {
     const own = geometry.getAttribute('color');
     const count = geometry.getAttribute('position').count;
     if (own) {
@@ -914,7 +924,8 @@ function merge(THREE, parts, kind) {
       }
     });
     offset += count;
-  });
+    yield;
+  }
   sculpted.forEach(({ name, size, array }) =>
     merged.setAttribute(
       name,
