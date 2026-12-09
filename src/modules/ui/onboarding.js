@@ -8,7 +8,11 @@
 // the next one, until it has run out TIP_EXPIRIES_TO_DONE times.
 
 import { loadJSON, saveProgress } from '../../core/storage.js';
-import { splitStrafe } from '../player/movementInput.js';
+import {
+  classicAsks,
+  getModernMove,
+  splitStrafe,
+} from '../player/movementInput.js';
 import { joinKeyLabels } from './bindingHints.js';
 
 export const ONBOARDING_STORAGE_KEY = 'roguefield:onboarding:v1';
@@ -82,6 +86,19 @@ export const TIP_ACTIONS = [
 /** The step's input frame slides the ship sideways (splitStrafe). */
 export const isStrafing = (frame, scheme = 'modern') =>
   Boolean(frame) && splitStrafe(frame, scheme === 'modern').strafe !== 0;
+
+/**
+ * The step's input frame flies the ship, as the flight reads it: a move key,
+ * the d-pad or a pad's sticks (classic: thrust, brake or turn; modern: the
+ * left stick's way). The sticks set no move key (9/12: a stick-only pilot
+ * kept the move tip).
+ */
+export const isFlying = (frame, scheme = 'modern') => {
+  if (!frame) return false;
+  if (scheme === 'modern') return getModernMove(frame) !== null;
+  const asks = classicAsks(frame);
+  return asks.up + asks.down + asks.left + asks.right > 0;
+};
 
 /**
  * The notice when T or G changed a mode in play: `toggled` is CombatSystem's
