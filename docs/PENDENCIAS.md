@@ -753,3 +753,13 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   18 s menos a do Crisol (24,1 s; os últimos 3,4 s tocam com a música do setor). Na fala do Quarantine Grid a
   checagem automática ouviu uma palavra diferente do texto. Os chefes seguem com as vozes de antes. Os créditos
   passam a citar o Gemini. Ele não disse que ouviu as 19 do Wake uma a uma. Fecha quando ele ouvir as vozes no jogo.
+- **(76)** A fala de morte dita duas vezes (9/12, jogando a cópia de teste da 0.8.4 com as vozes novas): _"Eu percebi
+  um problema na fala quando o jogador morre. Aquela fala 'The field keeps the whole'. […] quando fala isso, está
+  falando duas vezes. Isso aconteceu aqui agora comigo."_ (a fala é "The Field keeps the hull"). Em investigação.
+- **(77)** O controle do Xbox (9/12, jogando a mesma cópia): _"Eu também achei os controles o default dos controles
+  aqui no controle do Xbox muito difícil de mexer. Eu queria que você trouxesse uma proposta mais parecida com a
+  média do que os jogos de nave fazem hoje. Principalmente eu achei complicado o acionamento do strafe. Eu gosto do
+  acionamento pelo RB, mas eu acho que tem que ser uma coisa só. Enfim, traz uma proposta do zero de como que a
+  gente tem que acionar esses controles, o mais usual, que seria mais fácil sobre o ponto de vista de controles. Ver
+  o que faz um jogo similar de nave que tem esse movimento de strafe. Talvez o próprio The Chorus faz isso."_ Pede
+  uma proposta, não a mudança: nada muda nos controles antes de ele escolher.
