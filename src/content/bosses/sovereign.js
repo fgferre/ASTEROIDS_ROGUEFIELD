@@ -38,7 +38,16 @@ export default {
   // stage (the-crucible.js) won fights ran 167-220 s, short of the Wardens'
   // margin; at 0.6, 185-238 s, good bot 11 of 24 (was 19), average 3 of 12
   healthFactor: 0.6,
-  damageFactor: 0.2, // proposta 8/12: explained in prime.js
+  damageFactor: 1.37, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js; was [1, 0.5, 0.5]. With its wall
+  // striking once a crossing (`barrier.rest`), its boss hull a minute ran
+  // about x1.7 and x3 the first stage's at weight 1 (three runs, 30 fights
+  // pooled; boss hits a minute x1.2 and x2.3): the second stage's cone
+  // pulls the ship onto its body more often, and a last-stage hit weighs
+  // more (more of them are its wall's, at the hit ceiling). The weights
+  // bring them to about x1.5 and x2; its first stage lands about one boss
+  // hit a minute (6 to 16 % hull a minute run to run), so these are coarse
+  stageDamage: [1, 2, 0.73],
   radius: 84, // proposta 12/11
   // XP on top of the type-wide boss drop, like the Sentinels'.
   rewards: { xp: 300 }, // proposta 12/11
@@ -81,6 +90,12 @@ export default {
     damageFactor: 0.6, // of contactDamage
     push: 200, // px/s away from the line (the ship thrusts 280)
     fade: 0.3, // proposta 12/11: s
+    // proposta 8/12: s a wall rests after it strikes the ship, drawn at
+    // `restSolid` of its light: one hit a crossing. It pushed the ship
+    // ahead of its turn and struck again each time the pilot's hit
+    // invulnerability ran out (30-40 hits a fight in 3 of 10 fights)
+    rest: 1.2,
+    restSolid: 0.35,
   },
   // A lane volley: `count` lines from the core, `spread` rad apart, round
   // the ship's bearing; they warn (the cycle's `laneWarn`), then `shots`

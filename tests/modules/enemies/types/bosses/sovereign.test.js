@@ -332,8 +332,39 @@ describe('Sovereign', () => {
     );
     expect(Math.hypot(velocity.vx, velocity.vy)).toBeGreaterThan(0);
 
+    // The wall rests after that hit: lift the rest so the gap is tested.
+    boss.wallRest = 0;
     system.applyDirectDamageToPlayer.mockClear();
     boss.updateBarrier(STEP, target(along(SOV.barrier.gapRadius)));
     expect(system.applyDirectDamageToPlayer).not.toHaveBeenCalled();
+  });
+
+  it('rests after striking the ship: no second hit within the rest, one after it', () => {
+    const { boss, system } = createSovereign();
+    runUntil(boss, () => boss.sovState === 'protect');
+    const b = boss.barrier;
+    const onWall = target({
+      x: b.x + Math.cos(b.angle) * -200,
+      y: b.y + Math.sin(b.angle) * -200,
+    });
+    boss.updateBarrier(STEP, onWall);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledTimes(1);
+
+    // The wall turns while it rests: hold it where the ship stands.
+    const hold = () => {
+      boss.barrier.angle = b.angle;
+      boss.barrier.spin = 0;
+    };
+    const still = (seconds) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        hold();
+        boss.updateBarrier(STEP, onWall);
+      }
+    };
+    still(SOV.barrier.rest / 2);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledTimes(1);
+
+    still(SOV.barrier.rest / 2 + 2 * STEP);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledTimes(2);
   });
 });

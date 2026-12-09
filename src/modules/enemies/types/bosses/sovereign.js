@@ -1,8 +1,14 @@
 import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
-import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
+import {
+  barrierHits,
+  fieldSpan,
+  pressBarrier,
+  tickBarrier,
+} from '../../boss/barrier.js';
 import { driftToCentre } from '../../boss/drift.js';
 import { stageCycle } from '../../boss/phases.js';
+import { SHIP_REACH } from '../../boss/playerTarget.js';
 import { pullRocks } from '../../boss/rockPull.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -119,6 +125,7 @@ export class Sovereign extends BossEnemy {
     this.escorts = [];
     this.facing = 0;
     this.barrier = null;
+    this.wallRest = 0;
     this.beams = null;
     this.split = null;
     this.sweeps = 0;
@@ -355,8 +362,11 @@ export class Sovereign extends BossEnemy {
   }
 
   // The PROTECT wall keeps its own clock (boss/barrier.js) and turns while
-  // solid; the third phase's (`ray`) follows the split line instead.
+  // solid; the third phase's (`ray`) follows the split line instead. A wall
+  // that strikes the ship rests `barrier.rest` s, dim and harmless, so it
+  // turns past the ship it pushed instead of striking it again.
   updateBarrier(deltaTime, target) {
+    this.wallRest = Math.max(0, this.wallRest - deltaTime);
     const b = this.barrier;
     if (!b) return;
     if (!b.ray) {
@@ -368,7 +378,14 @@ export class Sovereign extends BossEnemy {
         b.angle = wrapAngle(b.angle + b.spin * deltaTime);
     }
     this.placeLine(b);
-    if (b.phase === 'solid') pressBarrier(this, b, target, SOV.barrier);
+    if (b.phase === 'solid') b.solid = 1;
+    if (this.wallRest > 0) b.solid = Math.min(b.solid, SOV.barrier.restSolid);
+    const ship = target?.position;
+    if (b.phase !== 'solid' || this.wallRest > 0 || !ship) return;
+    const reach = target.player?.getHullBoundingRadius?.() ?? SHIP_REACH;
+    if (!barrierHits(b, ship, reach, SOV.barrier.thickness)) return;
+    pressBarrier(this, b, target, SOV.barrier);
+    this.wallRest = SOV.barrier.rest;
   }
 
   // A lane volley: `lanes.count` lines round `centre`, warning, then shots.
