@@ -27,6 +27,15 @@
 //               (samplePlayer.js stop).
 
 import { deepFreeze } from '../../utils/deepFreeze.js';
+import { listContent } from '../../content/registry.js';
+
+// Every sample a boss's `cues` names, each picked by its own id.
+const BOSS_SAMPLES = Object.fromEntries(
+  listContent('bosses')
+    .flatMap(({ cues = {} }) => Object.values(cues))
+    .filter((sound) => typeof sound === 'string')
+    .map((id) => [id, id])
+);
 
 export const SAMPLE_CUES = deepFreeze({
   // A weapon listed here has a shot of its own (audition 14/11); a weapon not
@@ -110,38 +119,13 @@ export const SAMPLE_CUES = deepFreeze({
     facade: true,
   },
   playBossDefeated: { sample: 'boss-defeated', bus: 'ambient', facade: true },
-  // A Warden's signature attack, by its kind (eventCues `boss-attack-started`,
-  // and Prime's charge and the Choir's chorus from their shots; auditions
-  // 13/11 and 14/11). Gains, cap 1 and gaps in the manifest: propostas.
-  // Its other moves by the move's name (`boss-attack-started` with a `move`,
-  // and the boss shot and telegraph rows): provisional picks of 8/12, the
-  // owner chooses by ear (.planning/som-chefes/provisorio.md). A burst of
-  // shots plays once: warden-volley's gap outlasts the burst.
+  // A boss's attack or warning: the sample its content file names under
+  // `cues` (src/content/bosses; eventCues `cueOf` passes it as `sample`).
+  // Auditions 13/11 and 14/11, provisional picks of 8/12
+  // (.planning/som-chefes/provisorio.md); gains, cap 1 and gaps in the
+  // manifest. A burst of shots plays once: warden-volley's gap outlasts it.
   playBossAttack: {
-    pick: {
-      path: 'kind',
-      samples: {
-        'quarry-maw': 'quarry-maw-intake',
-        gatekeeper: 'gatekeeper-barrier',
-        'kiln-engine': 'kiln-engine-ignite',
-        'prism-crown': 'prism-crown-beam',
-        'foundry-mother': 'foundry-mother-sweep',
-        interdictor: 'interdictor-cage',
-        sovereign: 'sovereign-protect',
-        prime: 'prime-charge',
-        choir: 'choir-chorus',
-        null: 'null-pull',
-        volley: 'warden-volley',
-        windup: 'warden-telegraph',
-        align: 'warden-telegraph',
-        'cage-warn': 'warden-telegraph',
-        lock: 'interdictor-lock',
-        slag: 'kiln-engine-slag',
-        eject: 'quarry-maw-eject',
-        dash: 'gatekeeper-dash',
-        split: 'sovereign-protect',
-      },
-    },
+    pick: { path: 'sample', samples: BOSS_SAMPLES },
     bus: 'ambient',
     spatialArg: 0,
   },

@@ -198,15 +198,18 @@ export class WardenChoir extends BossEnemy {
     if (this.chorusTimer > 0 || !target?.aim) return false;
 
     this.chorusWindupTimer = chorusWindup;
-    this.setTelegraph({
-      type: 'chorus',
-      focus: { x: target.aim.x, y: target.aim.y },
-      lines: this.cores
-        .filter((core) => core.alive)
-        .map((core) => ({ x: core.x, y: core.y, angle: 0, length: 0 })),
-      duration: chorusWindup,
-      timer: chorusWindup,
-    });
+    this.setTelegraph(
+      {
+        type: 'chorus',
+        focus: { x: target.aim.x, y: target.aim.y },
+        lines: this.cores
+          .filter((core) => core.alive)
+          .map((core) => ({ x: core.x, y: core.y, angle: 0, length: 0 })),
+        duration: chorusWindup,
+        timer: chorusWindup,
+      },
+      'chorus-warn'
+    );
     this.aimChorusLines();
     return true;
   }
@@ -241,6 +244,7 @@ export class WardenChoir extends BossEnemy {
           speed: CHOIR.chorusProjectileSpeed,
           damage: this.projectileDamage,
           pattern: 'chorus',
+          cue: 'chorus',
           origin: core,
         });
       }

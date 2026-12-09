@@ -13,6 +13,13 @@ export default {
     glyph:
       '<rect x="-14" y="-6" width="28" height="12" rx="1.5"/><rect class="eye" x="-9.5" y="-1" width="4" height="2"/><rect class="eye" x="-2" y="-1" width="4" height="2"/><rect class="eye" x="5.5" y="-1" width="4" height="2"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }. The wall: its
+  // own arrival sound (proposta 9/12 — the owner's ear decides).
+  cues: {
+    wall: { cue: 'playHeraldSpawn' },
+  },
   health: 420,
   radius: 34,
   contactDamage: 20,

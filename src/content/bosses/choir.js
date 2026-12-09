@@ -14,6 +14,17 @@ export default {
     glyph:
       '<circle cy="-8" r="4.5"/><circle cx="7" cy="5" r="4.5"/><circle cx="-7" cy="5" r="4.5"/><circle class="eye" cy="-8" r="2"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'fan-warn': { silent: 'the wedge shows the fan; its shots sound (`fan`)' },
+    fan: 'warden-volley',
+    'chorus-warn': {
+      silent: 'the lines to its focus show it; the chorus sounds as it fires',
+    },
+    chorus: 'choir-chorus',
+  },
   healthFactor: 1.354, // proposta 8/12: was 1.1; its fight back to its length
   damageFactor: 0.72, // proposta 8/12: explained in prime.js
   // proposta 8/12: explained in prime.js

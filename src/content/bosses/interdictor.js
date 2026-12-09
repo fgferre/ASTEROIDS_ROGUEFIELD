@@ -29,6 +29,14 @@ export default {
     glyph:
       '<rect x="-15" y="-15" width="2" height="30"/><rect x="-15" y="-15" width="30" height="2"/><rect x="13" y="-15" width="2" height="30"/><rect x="-7" y="-4" width="14" height="8"/><circle class="eye" r="2"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'cage-warn': 'warden-telegraph',
+    cage: 'interdictor-cage',
+    lock: 'interdictor-lock',
+  },
   layer: 15, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.891, // proposta 8/12: was 0.81; its fight back to its length
   // proposta 8/12: explained in prime.js. 1.94 → 0.85: at 1.94 a beam

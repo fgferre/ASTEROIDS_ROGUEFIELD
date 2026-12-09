@@ -37,5 +37,6 @@ export function fireVolleyShot(boss, targetPosition) {
     speed: boss.volleyProjectileSpeed,
     damage: boss.projectileDamage,
     pattern: 'volley',
+    cue: 'volley',
   });
 }

@@ -347,12 +347,8 @@ export class Sovereign extends BossEnemy {
       duration: cycle.protectWindup,
     };
     this.placeLine(this.barrier);
-    // Its plates shut: its sound (eventCues `boss-attack-started`).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-    });
+    // Its plates shut: its sound.
+    this.announceAttack('protect');
   }
 
   placeLine(b) {
@@ -429,6 +425,7 @@ export class Sovereign extends BossEnemy {
         speed: SOV.lanes.speed,
         damage: Math.round(this.projectileDamage * SOV.lanes.damageFactor),
         pattern: 'lane',
+        cue: 'lanes',
       });
     }
     this.shotsLeft -= 1;
@@ -443,17 +440,20 @@ export class Sovereign extends BossEnemy {
     this.build = 0;
     this.assemblyDamage = 0;
     if (aim) this.facing = this.bearingTo(aim);
-    this.setTelegraph({
-      type: 'intake',
-      x: this.x,
-      y: this.y,
-      angle: this.facing,
-      arc: cycle.arc,
-      length: cycle.range,
-      duration: cycle.rebuildWindup,
-      timer: cycle.rebuildWindup,
-      pulling: false,
-    });
+    this.setTelegraph(
+      {
+        type: 'intake',
+        x: this.x,
+        y: this.y,
+        angle: this.facing,
+        arc: cycle.arc,
+        length: cycle.range,
+        duration: cycle.rebuildWindup,
+        timer: cycle.rebuildWindup,
+        pulling: false,
+      },
+      'rebuild-warn'
+    );
   }
 
   // The cone follows the ship, slowly.
@@ -607,13 +607,8 @@ export class Sovereign extends BossEnemy {
           this.volleyTimer = flipVolley;
         }
         this.sovState = 'split';
-        // The halves take their sides: its sound (eventCues).
-        this.getEventBus()?.emit?.('boss-attack-started', {
-          enemy: this,
-          enemyId: this.id,
-          position: { x: this.x, y: this.y },
-          move: 'split',
-        });
+        // The halves take their sides: its sound.
+        this.announceAttack('split');
         Object.assign(s, { phase: 'turn', timer: 1, duration: 1 });
         Object.assign(b, { phase: 'solid', solid: 1, timer: 1, duration: 1 });
       }

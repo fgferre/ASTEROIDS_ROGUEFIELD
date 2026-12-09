@@ -13,6 +13,12 @@ export default {
     glyph:
       '<polygon points="0,-15 5,-5 5,9 0,15 -5,9 -5,-5"/><circle class="eye" cy="-3" r="2"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    shard: { cue: 'playHeraldAttack' },
+  },
   health: 950,
   radius: 32,
   contactDamage: 20,

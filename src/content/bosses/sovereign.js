@@ -29,6 +29,15 @@ export default {
     glyph:
       '<circle r="5"/><rect x="-3" y="-15" width="6" height="5"/><rect x="-3" y="-15" width="6" height="5" transform="rotate(60)"/><rect x="-3" y="-15" width="6" height="5" transform="rotate(120)"/><rect x="-3" y="-15" width="6" height="5" transform="rotate(180)"/><rect x="-3" y="-15" width="6" height="5" transform="rotate(240)"/><rect x="-3" y="-15" width="6" height="5" transform="rotate(300)"/><circle class="eye" r="2.5"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    protect: 'sovereign-protect',
+    'rebuild-warn': 'warden-telegraph',
+    lanes: 'warden-volley',
+    split: 'sovereign-protect',
+  },
   layer: 20, // proposta 12/11: the layer it fights on (health scales by it)
   // × Prime's base on layer 20 (prime.js); shut half the time, it soaks far
   // more. Measured on the good bot over the whole sector, 12 seeds: at 0.48

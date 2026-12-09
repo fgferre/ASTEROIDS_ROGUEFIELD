@@ -14,6 +14,15 @@ export default {
     glyph:
       '<circle r="13" fill="none" stroke-width="2"/><circle r="7"/><circle class="eye" r="3"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'charge-warn': 'warden-telegraph',
+    'charge-start': 'prime-charge',
+    'charge-end': 'warden-volley',
+    pull: 'null-pull',
+  },
   healthFactor: 1.65, // proposta 8/12: was 1.35; its fight back to its length
   damageFactor: 1.14, // proposta 8/12: explained in prime.js
   // proposta 8/12: explained in prime.js; was [1, 0.5, 1.01]. Its open

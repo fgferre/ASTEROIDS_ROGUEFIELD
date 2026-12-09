@@ -73,13 +73,16 @@ export function beginCharge(boss, target) {
   boss.chargeState = 'windup';
   boss.chargeStateTimer = windup;
   boss.rotation = boss.chargeAimAngle;
-  boss.setTelegraph({
-    type: 'charge',
-    angle: boss.chargeAimAngle,
-    length: chargeSpeed * (boss.chargeDuration || 1),
-    duration: windup,
-    timer: windup,
-  });
+  boss.setTelegraph(
+    {
+      type: 'charge',
+      angle: boss.chargeAimAngle,
+      length: chargeSpeed * (boss.chargeDuration || 1),
+      duration: windup,
+      timer: windup,
+    },
+    'charge-warn'
+  );
 }
 
 export function launchCharge(boss) {
@@ -116,6 +119,7 @@ export function triggerChargeBurst(boss, stage) {
       speed: boss.chargeProjectileSpeed,
       damage: boss.projectileDamage,
       pattern: 'charge-burst',
+      cue: `charge-${stage}`,
       meta: { stage },
     });
   }

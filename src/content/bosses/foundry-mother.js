@@ -28,6 +28,12 @@ export default {
     glyph:
       '<rect x="-11" y="-5" width="22" height="10"/><rect x="-8" y="-10" width="5" height="5"/><rect x="3" y="-10" width="5" height="5"/><rect x="11" y="-1" width="5" height="2" transform="rotate(-35 11 0)"/><rect x="-16" y="-1" width="5" height="2" transform="rotate(-35 -11 0)"/><rect class="eye" x="-2" y="-2" width="4" height="4"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    sweep: 'foundry-mother-sweep',
+  },
   layer: 15, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.7425, // proposta 12/11
   damageFactor: 2.03, // proposta 8/12: explained in prime.js

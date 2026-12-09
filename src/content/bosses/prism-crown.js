@@ -23,6 +23,13 @@ export default {
     glyph:
       '<path d="M0,-15 L2.5,-10 L0,-5 L-2.5,-10Z"/><path d="M0,-15 L2.5,-10 L0,-5 L-2.5,-10Z" transform="rotate(120)"/><path d="M0,-15 L2.5,-10 L0,-5 L-2.5,-10Z" transform="rotate(240)"/><circle class="eye" r="3"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    align: 'warden-telegraph',
+    beams: 'prism-crown-beam',
+  },
   layer: 10, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.862, // proposta 8/12: was 0.77; its fight back to its length
   damageFactor: 5.38, // proposta 8/12: explained in prime.js

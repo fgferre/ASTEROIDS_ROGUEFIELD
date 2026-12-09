@@ -293,13 +293,8 @@ export class SentinelInterdictor extends BossEnemy {
     this.locksLeft = spec.beams;
     this.lockAim = spec.aim;
     this.lockGap = 0;
-    // The cage warns: its sound (eventCues).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-      move: 'cage-warn',
-    });
+    // The cage warns: its sound.
+    this.announceAttack('cage-warn');
   }
 
   /** True when its body lies outside the square of `size` round (x, y). */
@@ -352,11 +347,7 @@ export class SentinelInterdictor extends BossEnemy {
       g.phase = 'solid';
       g.solid = 1;
       g.timer = g.duration = g.closeTime + INTERDICTOR.grid.hold;
-      this.getEventBus()?.emit?.('boss-attack-started', {
-        enemy: this,
-        enemyId: this.id,
-        position: { x: this.x, y: this.y },
-      });
+      this.announceAttack('cage');
     } else if (g.phase === 'solid' && g.timer <= 0) {
       g.phase = 'fade';
       g.timer = g.duration = INTERDICTOR.grid.fade;
@@ -532,13 +523,8 @@ export class SentinelInterdictor extends BossEnemy {
       if (l.timer <= 0) {
         l.phase = 'freeze';
         l.timer = l.duration = INTERDICTOR.lock.freeze;
-        // The beam locks: its sound (eventCues).
-        this.getEventBus()?.emit?.('boss-attack-started', {
-          enemy: this,
-          enemyId: this.id,
-          position: { x: this.x, y: this.y },
-          move: 'lock',
-        });
+        // The beam locks: its sound.
+        this.announceAttack('lock');
       }
     } else if (l.phase === 'freeze' && l.timer <= 0) {
       l.phase = 'burn';
