@@ -1,5 +1,5 @@
 /**
- * Playtest: the bot (src/bootstrap/botPilot.js) flies sector runs headless
+ * Playtest: the bot (tests/playtest/pilot/botPilot.js) flies sector runs headless
  * with a mortal ship, one life each, and prints a report per sector and a
  * summary table. Not part of `npm test`: run it with `npm run playtest`
  * (scripts/playtest.mjs), optionally `-- <sector-id> [average|good] [seed]`.
@@ -13,10 +13,7 @@ import { afterAll, beforeEach, describe, it, vi } from 'vitest';
 import { GamePools } from '../../src/core/GamePools.js';
 import { SECTORS, chapterSectors, localLayer } from '../../src/data/sectors.js';
 import { field } from '../../src/core/field.js';
-import {
-  createBotDriver,
-  weaponReach,
-} from '../../src/bootstrap/botPilotAdapter.js';
+import { createBotDriver, weaponReach } from './pilot/botPilotAdapter.js';
 import {
   createHeadlessGame,
   STEP_SECONDS,

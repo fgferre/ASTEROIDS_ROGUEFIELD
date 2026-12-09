@@ -104,11 +104,6 @@ const ALLOWED = [
     "the ending plays Sovereign's last transmission",
   ],
   [
-    'src/bootstrap/botPilot.js',
-    ['interdictor'],
-    "the playtest pilot reads the Interdictor's cage",
-  ],
-  [
     'src/modules/enemies/types/bosses/interdictor.js',
     ['prism-crown'],
     "the Interdictor's fences reuse the Prism Crown's segment distance",

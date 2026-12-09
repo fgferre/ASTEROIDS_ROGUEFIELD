@@ -1,19 +1,22 @@
-// src/bootstrap/botPilotAdapter.js
+// tests/playtest/pilot/botPilotAdapter.js
 //
 // Feeds the playtest bot (botPilot.js) from the running systems and writes
 // its keys through InputSystem's key handlers, the way the golden trace's
 // scripted pilot does; takes the level-up cards by its card policy. Used by
 // the bot's tests and the playtest command (tests/playtest/); no DOM.
 
-import { BOSS_KINDS } from '../data/enemies/boss.js';
-import { DASH_IMPULSE } from '../data/constants/gameplay.js';
+import { BOSS_KINDS } from '../../../src/data/enemies/boss.js';
+import { DASH_IMPULSE } from '../../../src/data/constants/gameplay.js';
 import {
   GLIDE_ACCEL_SCALE,
   GLIDE_SPEED_SCALE,
-} from '../data/constants/physics.js';
-import { RETRO_SHARE } from '../modules/player/flight.js';
-import { field } from '../core/field.js';
-import { FIXED_STEP_SECONDS, createFixedStepper } from '../core/fixedStep.js';
+} from '../../../src/data/constants/physics.js';
+import { RETRO_SHARE } from '../../../src/modules/player/flight.js';
+import { field } from '../../../src/core/field.js';
+import {
+  FIXED_STEP_SECONDS,
+  createFixedStepper,
+} from '../../../src/core/fixedStep.js';
 import { createBotPilot, pickCard } from './botPilot.js';
 
 // A Sentinel's own hazards, besides its `telegraph`, by field name.

@@ -1,14 +1,14 @@
 // The playtest bot's classic glide: A/D turn, W/S push, the cannon on the nose
-// (src/bootstrap/botPilotGlide.js).
+// (tests/playtest/pilot/botPilotGlide.js).
 import { describe, expect, it } from 'vitest';
-import { createBotPilot } from '../../src/bootstrap/botPilot.js';
+import { createBotPilot } from '../playtest/pilot/botPilot.js';
 import {
   COAST,
   KEY_COMBOS,
   decideGlide,
   glideKeys,
   glideRollout,
-} from '../../src/bootstrap/botPilotGlide.js';
+} from '../playtest/pilot/botPilotGlide.js';
 
 const KNOBS = { horizon: 0.7, substeps: 5, reactionMs: 0 };
 const combo = (turn, push) =>

@@ -30,12 +30,6 @@ const EXCUSED = [
     reason:
       "the Flight Computer's effect is an announcement (`to: []`): the briefing waits for it",
   },
-  {
-    file: 'src/bootstrap/botPilotAdapter.js',
-    event: 'upgrade-modern-flight',
-    reason:
-      'the bot pilot hears the same announcement and answers the briefing',
-  },
 ];
 
 const sources = files('src')
