@@ -622,10 +622,10 @@ export class WaveManager {
    * layer's rocks count, a rock spawns once the timer runs out if the plan
    * has rocks left and the field holds fewer than MAX_ASTEROIDS_ON_SCREEN
    * enemies; the next waits ROCK_TRICKLE_DELAY times a 0.5-1 draw. Held
-   * waves (holdWaves) hold it too.
+   * waves (holdWaves) and a lost ship hold it too.
    */
   updateRockTrickle(deltaTime) {
-    if (!this.rocksActive || this.wavePaused) {
+    if (!this.rocksActive || this.wavePaused || this.shipDown()) {
       return;
     }
 
@@ -769,32 +769,27 @@ export class WaveManager {
 
   /**
    * The ship is lost (WorldSystem.playerAlive) until a Retry or a new run
-   * brings it back: the run holds its layer, no layer completes and the
-   * break does not count down (the field keeps going, its enemies too).
+   * brings it back: nothing new arrives. The layer's schedule and its rock
+   * trickle hold, no layer completes and the break does not count down;
+   * what is on the field goes on (its enemies, a field event running).
    */
   shipDown() {
     return this.enemySystem.getCachedWorld?.()?.playerAlive === false;
   }
 
   /**
-   * Everything the layer scheduled has spawned and every enemy is gone.
-   * Field events still to come do not hold the layer open.
+   * Completes the layer once everything it scheduled has spawned and every
+   * enemy is gone (field events still to come do not hold it open); never
+   * while the ship is down.
    */
-  layerCleared(excludedEnemy = null) {
-    return (
-      !this.layerSchedule.some((entry) => !entry.event) &&
-      !this.rocksPending() &&
-      this.enemiesKilledThisWave >= this.totalEnemiesThisWave &&
-      this.getRemainingActiveEnemyCount(excludedEnemy) === 0
-    );
-  }
-
-  /** Completes a cleared layer (never while the ship is down). */
   checkWaveCompletion(excludedEnemy = null) {
     if (
       this.waveInProgress &&
       !this.shipDown() &&
-      this.layerCleared(excludedEnemy)
+      !this.layerSchedule.some((entry) => !entry.event) &&
+      !this.rocksPending() &&
+      this.enemiesKilledThisWave >= this.totalEnemiesThisWave &&
+      this.getRemainingActiveEnemyCount(excludedEnemy) === 0
     ) {
       this.completeWave();
     }
@@ -1057,12 +1052,12 @@ export class WaveManager {
     if (this.wavePaused) {
       this.waveCountdown = Math.max(0, this.waveCountdown - deltaTime);
     } else {
-      if (this.waveInProgress) {
-        // A layer cleared under a lost ship brings on no event still to come.
-        if (!this.shipDown() || !this.layerCleared()) {
-          this.schedule.updateLayerSchedule(deltaTime);
-        }
-      } else if (!this.shipDown()) {
+      if (this.shipDown()) {
+        // Nothing new arrives; a field event already running ends on time.
+        this.layerEvents.updateFieldEvents(deltaTime);
+      } else if (this.waveInProgress) {
+        this.schedule.updateLayerSchedule(deltaTime);
+      } else {
         // Handle wave countdown
         if (this.waveCountdown > 0) {
           this.waveCountdown -= deltaTime;

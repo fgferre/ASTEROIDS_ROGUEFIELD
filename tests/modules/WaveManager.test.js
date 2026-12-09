@@ -611,6 +611,65 @@ describe('WaveManager while the ship is lost', () => {
       .map(({ payload }) => payload.kind);
     expect(kinds).toEqual(['sensor-jam']);
   });
+
+  it('brings nothing new mid-layer while the ship is down, and runs on after a Retry', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 4);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    field.manager.update(5); // the first Mote is due at 8 s, a surge at 20 s
+    const scheduled = field.manager.layerSchedule.length;
+    const enemies = field.active.length;
+
+    field.world.playerAlive = false;
+    for (let t = 0; t < 15; t += 0.1) field.manager.update(0.1);
+
+    expect(field.active).toHaveLength(enemies);
+    expect(field.manager.layerSchedule).toHaveLength(scheduled);
+    expect(field.emits.map(({ event }) => event)).not.toContain(
+      'surge-started'
+    );
+
+    field.world.playerAlive = true; // the Retry puts the layer back
+    field.manager.update(3.1);
+    expect(ofType(field.active, 'drone')).toHaveLength(1);
+  });
+
+  it('lets a field event running at the death tick on and end on its own time', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 2);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    field.manager.update(26); // the Sensor Jam starts, 10 s long
+
+    field.world.playerAlive = false;
+    field.manager.update(9.9);
+    expect(field.emits.map(({ event }) => event)).not.toContain(
+      'field-event-ended'
+    );
+    field.manager.update(0.2);
+    expect(field.emits).toContainEqual({
+      event: 'field-event-ended',
+      payload: { kind: 'sensor-jam' },
+    });
+  });
+
+  it('trickles no rock while the ship is down', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 1);
+    const spawnAsteroid = vi.fn(() => field.manager.countPlannedRock());
+    Object.assign(field.enemySystem, {
+      spawnAsteroid,
+      getActiveEnemyCount: () => 0,
+    });
+    Object.assign(field.manager, {
+      rocksActive: true,
+      rocksTotal: 9,
+      rocksSpawned: 0,
+    });
+
+    field.world.playerAlive = false;
+    for (let t = 0; t < 15; t += 0.1) field.manager.updateRockTrickle(0.1);
+    expect(spawnAsteroid).not.toHaveBeenCalled();
+  });
 });
 
 describe('WaveManager Boss Rush', () => {
