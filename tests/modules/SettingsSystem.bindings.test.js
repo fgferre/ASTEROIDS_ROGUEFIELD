@@ -209,19 +209,49 @@ describe('SettingsSystem dash binding migration', () => {
     expect(padOf(before1810)).toEqual(SHOULDERS);
   });
 
-  it("keeps the player's own buttons: a side whose bumper he gave away stays unbound", () => {
-    const controls = load({
+  // Saves as the old Settings screen wrote them: both strafe sides unbound.
+  const oldSave = (pads) =>
+    load({
+      strafeLeft: pad([]),
+      strafeRight: pad([]),
       strafeHold: pad(['button:4']),
-      activateShield: pad(['button:7']), // RT, by hand
+      activateShield: pad(['button:6']),
       dash: pad(['button:5']),
-      toggleAimMode: pad(['button:10']),
       vibration: true,
+      ...Object.fromEntries(
+        Object.entries(pads).map(([action, buttons]) => [action, pad(buttons)])
+      ),
     });
-    expect(controls.strafeHold.gamepad).toEqual([]);
-    expect(controls.strafeLeft.gamepad).toEqual(['button:4']);
-    expect(controls.activateShield.gamepad).toEqual(['button:7']);
-    expect(controls.dash.gamepad).toEqual(['button:5']); // RT taken: stays
-    expect(controls.strafeRight.gamepad).toEqual([]);
+
+  it('moves a save with the dash put on X by hand to the bumpers, the dash kept on X', () => {
+    const controls = oldSave({ dash: ['button:2'], toggleSpreadMode: [] });
+    expect(padOf(controls)).toEqual({ ...SHOULDERS, dash: ['button:2'] });
+  });
+
+  it('leaves the pad as saved when the shield on RT keeps the dash off it', () => {
+    const controls = oldSave({ activateShield: ['button:7'] });
+    expect(padOf(controls)).toEqual({
+      strafeLeft: [],
+      strafeRight: [],
+      strafeHold: ['button:4'],
+      dash: ['button:5'],
+      activateShield: ['button:7'],
+    });
+  });
+
+  it('leaves the pad as saved when the hold was put on RB by hand', () => {
+    const controls = oldSave({ strafeHold: ['button:5'], dash: [] });
+    expect(padOf(controls)).toEqual({
+      strafeLeft: [],
+      strafeRight: [],
+      strafeHold: ['button:5'],
+      dash: [],
+      activateShield: ['button:6'],
+    });
+  });
+
+  it('moves a save never changed on the pad to the bumpers', () => {
+    expect(padOf(oldSave({}))).toEqual(SHOULDERS);
   });
 
   it('leaves a save already on the bumpers as it is', () => {

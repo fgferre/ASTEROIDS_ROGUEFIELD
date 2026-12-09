@@ -84,7 +84,12 @@ describe('Gamepad controls hints', () => {
           'LT shield',
         ])
       );
-      expect(list).not.toMatch(/L-Stick<\/kbd> ← → strafe|strafeHold/);
+      // The hold's line shows only for a pad kept on it (bindingHints.js).
+      const shown = list.replace(
+        /<li data-pad-strafe="hold" hidden>[\s\S]*?<\/li>/,
+        ''
+      );
+      expect(shown).not.toMatch(/L-Stick<\/kbd> ← → strafe|strafeHold/);
     });
   });
 });
