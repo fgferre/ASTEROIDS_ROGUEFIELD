@@ -23,7 +23,9 @@ export default {
   },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.592, // proposta 8/12: was 0.7; its fight back to its length
-  damageFactor: 0.44, // proposta 8/12: explained in prime.js
+  damageFactor: 0.34, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 0.5],
   radius: 66, // proposta 12/11
   // XP on top of the type-wide boss drop (RewardManager, the same for every
   // boss): 100 + 500 = 600, 60 % of a Warden's 500 + 500.
@@ -74,20 +76,27 @@ export default {
       intake: 3,
       ejectWindup: 0.9,
       fanArc: 0.8,
-      ejectMin: 3,
-      ejectSpeed: 170,
+      // proposta 8/12: the first stage's fan landed almost nothing (3 rocks
+      // at 170 px/s: the good pilot took 7 % hull/min from it against 46 in
+      // the second stage): a ship more than 180 px off stepped out of it
+      // every time. Fuller (the centre rock still at the ship) and faster,
+      // its thrown rocks took the good pilot 10 → 17 % hull/min (9 → 14
+      // hits, 20 campaign seeds); the second stage still spits twice,
+      // wider, faster and pulls harder.
+      ejectMin: 5, // was 3
+      ejectSpeed: 220, // was 170
       shipPull: 90,
       salvos: 1,
       salvoGap: 0.55,
       heavy: 0,
     },
     // The second stage (owner, 12/11: "não inova, não fica mais difícil… 3
-    // asteroides que são muito fáceis de destruir") spits twice, more rocks,
-    // wider and faster, with a heavy one, and pulls harder.
+    // asteroides que são muito fáceis de destruir") spits twice (the second
+    // fan through the gaps of the first: more rocks), wider and faster, with
+    // a heavy one, and pulls harder.
     {
       salvos: 2,
       heavy: 1,
-      ejectMin: 5,
       fanArc: 1.5,
       ejectSpeed: 230,
       shipPull: 150,

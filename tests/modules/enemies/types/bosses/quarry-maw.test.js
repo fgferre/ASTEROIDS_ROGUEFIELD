@@ -187,6 +187,34 @@ describe('Sentinel Quarry Maw', () => {
     expect(boss.mawState).toBe('drift');
   });
 
+  it('spits a full fan at the ship in its first stage, more and faster in its second', () => {
+    // a 3-rock fan at 170 px/s never reached a ship that stepped aside
+    const spit = (stage) => {
+      const { boss, system } = createMaw();
+      boss.currentPhase = stage;
+      boss.beginEject(boss.cycle());
+      for (let t = 0; t < 3 && boss.mawState !== 'drift'; t += STEP) {
+        boss.updateMaw(STEP, target());
+      }
+      return system.acquireEnemyViaFactory.mock.calls
+        .filter(([type]) => type === 'asteroid')
+        .map(([, rock]) => rock);
+    };
+
+    const { ejectMin, ejectSpeed } = MAW.cycle[0];
+    expect(ejectMin).toBeGreaterThanOrEqual(5);
+    expect(ejectMin % 2).toBe(1);
+    expect(ejectSpeed).toBeGreaterThanOrEqual(200);
+    const first = spit(0);
+    expect(first).toHaveLength(ejectMin);
+    const centre = first[(ejectMin - 1) / 2];
+    expect(Math.atan2(centre.vy, centre.vx)).toBeCloseTo(0, 2);
+    expect(Math.hypot(centre.vx, centre.vy)).toBeCloseTo(ejectSpeed);
+    const second = spit(1);
+    expect(second.length).toBeGreaterThan(first.length);
+    expect(Math.hypot(second[0].vx, second[0].vy)).toBeGreaterThan(ejectSpeed);
+  });
+
   it('bears every salvo’s rocks apart, the centre one at the mouth, each warned from where it is born', () => {
     // born on one point, they knocked each other off their lines
     for (const stage of [0, 1]) {
