@@ -762,8 +762,10 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   morte. Eu disse a ele duas vezes, antes dessa prova, que o jogo não repetia: estava errado, e disse isso a ele.
   Do arquivo: a multidão por baixo da voz do Anel passou a terminar depois da voz nas tomadas rápidas (0,97 s na
   fala de morte; 42 das 44 falas). Construído: com a nave morta a partida não passa para a camada seguinte; uma
-  fala cortada por um letreiro continua de onde parou. A multidão está sendo refeita para terminar junto com a voz.
-  Fecha quando ele ouvir no jogo.
+  fala cortada por um letreiro continua de onde parou. A multidão das 44 falas do Anel foi refeita para terminar
+  junto com a voz, sem regravar; ele ouviu nove falas em antes e depois numa página (9/12) e à pergunta "a fala
+  ainda soa repetida?" respondeu: _"Não, ficou boa"_. Isso foi na página, não no jogo. Fecha quando ele ouvir no
+  jogo.
 - **(77)** O controle do Xbox (9/12, jogando a mesma cópia): _"Eu também achei os controles o default dos controles
   aqui no controle do Xbox muito difícil de mexer. Eu queria que você trouxesse uma proposta mais parecida com a
   média do que os jogos de nave fazem hoje. Principalmente eu achei complicado o acionamento do strafe. Eu gosto do
