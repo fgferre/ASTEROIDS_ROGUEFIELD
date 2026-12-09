@@ -49,6 +49,7 @@ export const NEXT = {
     "The bosses' attacks that fired in silence have sounds now: the big bosses' fans, volleys and rings, the Interdictor's locking beams, the Kiln Engine's slag, the Quarry Maw's rock salvos, the Gatekeeper's dash, the Sovereign's split, and a warning before each boss's big move.", // not confirmed
   ],
   fixed: [
+    "The Sovereign's warnings (the wall, the lanes, the cone and the split line) were drawn only in the first fight against it: in a second fight without reloading the page, after a retry for instance, its attacks came with nothing on screen. They are drawn in every fight now.", // not confirmed
     'After the browser loses its 3D picture and gets it back in the middle of a fight (a phone locked and unlocked, a laptop waking up), the game prepares again, in the background, what its loading had prepared, where the next boss, Elite or explosion used to be prepared on the spot the first time it showed.', // not confirmed
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
     'With more than eight pickups of one kind on the field at once, the ninth and later ones were there but not drawn. All of them are drawn now.', // not confirmed

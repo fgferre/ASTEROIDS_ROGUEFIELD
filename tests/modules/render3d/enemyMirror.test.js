@@ -611,6 +611,11 @@ describe('EnemyMirror', () => {
     expect(muzzle.tone.userData.gain).toBeGreaterThan(LENS.idle);
     expect(muzzle.anchor.position.z).toBeGreaterThan(0.5);
     expect(spare.tone.userData.gain).toBeCloseTo(LENS.idle);
+
+    // hidden as the warm-up and a release leave a view: shown again
+    view.telegraph.group.visible = false;
+    mirror.update([boss], 0);
+    expect(view.telegraph.group.visible).toBe(true);
   });
 
   it('draws the Prism Crown with its mirrors where the boss puts them and its beams', () => {
