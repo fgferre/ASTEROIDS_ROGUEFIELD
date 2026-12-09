@@ -550,9 +550,23 @@ export function createPlaceKit(
   // When its bake last laid its light on (kit.settle): it eases in over
   // SETTLE_MS from then, never before it is done.
   let settledAt = -Infinity;
+  // The haze its materials sink into instead of the field's while `when()`
+  // holds (kit.hazeWhile), or null.
+  let hazeInstead = null;
+  const insteadNow = () => Boolean(hazeInstead?.when());
   const uniforms = {
-    uHaze: { value: haze },
-    uHazeDepth: { value: hazeDepth },
+    // read as a frame draws the set: the field's haze, live, or the one
+    // kit.hazeWhile gives while its moment lasts
+    uHaze: {
+      get value() {
+        return insteadNow() ? hazeInstead.color : haze;
+      },
+    },
+    uHazeDepth: {
+      get value() {
+        return insteadNow() ? hazeDepth * hazeInstead.depthScale : hazeDepth;
+      },
+    },
     uGlowHaze: { value: GLOW_HAZE },
     uUnder: { value: under },
     uFieldHalf,
@@ -617,6 +631,15 @@ export function createPlaceKit(
     materials,
     unit,
     tone: (css, k = 1) => colorOf(THREE, css).multiplyScalar(k),
+    /**
+     * While `when()` holds (asked as each frame draws), every material of
+     * the set sinks into `color` (linear) over `depthScale` × its haze depth
+     * instead of the field's haze; the field's again once it does not. The
+     * programs stay the same: only what the two haze uniforms read changes.
+     */
+    hazeWhile(when, { color, depthScale }) {
+      hazeInstead = { when, color, depthScale };
+    },
     /** A list of parts for one mesh. */
     parts: () => [],
     /**
