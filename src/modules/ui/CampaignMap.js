@@ -26,7 +26,7 @@ import {
 import { inputLayers } from '../input/inputLayers.js';
 
 /** Chapters along the arc: the real ones, then chapters with no signal yet. */
-export const CAMPAIGN_NODE_COUNT = 6;
+const CAMPAIGN_NODE_COUNT = 6;
 
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
 
@@ -41,7 +41,7 @@ const titleCase = (id) =>
  * else the Warden on its last layer; named from its boss file, else from its
  * kind id.
  */
-export function sectorBossName(sector) {
+function sectorBossName(sector) {
   const kind = sector.boss ?? bossKindForLayer(sector.layers[1]);
   const shown = getContent('bosses', kind)?.displayName ?? titleCase(kind);
   return shown.replace(/^(Warden|Sentinel) /, '');

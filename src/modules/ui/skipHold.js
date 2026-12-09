@@ -22,7 +22,7 @@ import { collectKeyboardActions } from '../input/keyBindings.js';
 
 export const HOLD_MS = 1500; // Felipe, 23/11
 // Pressed and let go within this: a tap.
-export const TAP_MS = 300;
+const TAP_MS = 300;
 const HINT_IDLE_MS = 2500;
 // Let go early: the outline empties this many times faster than it filled.
 const DRAIN_RATE = 3;

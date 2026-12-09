@@ -26,7 +26,7 @@ export const CODE_PREFIX = 'HUD1.';
 const MAX_CODE_LENGTH = 4000;
 const OFFSET_LIMIT = 4000;
 // Codes carry the anchor as its index here: append, never reorder.
-export const ANCHORS = Object.freeze([
+const ANCHORS = Object.freeze([
   'top-left',
   'top-center',
   'top-right',
@@ -185,7 +185,7 @@ export function activePreset(video, catalog, screen = touchScreen()) {
 }
 
 /** `name`, or "name (2)", "name (3)"… so no other preset is called that. */
-export function uniqueName(name, userPresets, exceptId = null) {
+function uniqueName(name, userPresets, exceptId = null) {
   const taken = new Set(
     allPresets(userPresets)
       .filter((preset) => preset.id !== exceptId)

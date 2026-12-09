@@ -3,10 +3,10 @@
 
 import { IS_DEV } from './env.js';
 
-export const DEBUG_LOGGING_QUERY_PARAM = 'debugLogging';
-export const DEBUG_LOGGING_STORAGE_KEY = 'asteroids:debugLogging';
-export const DEBUG_LOGGING_DEFAULT = IS_DEV;
-export const DEBUG_LOGGING_GLOBAL_FLAG = '__DEBUG_LOGGING_ENABLED__';
+const DEBUG_LOGGING_QUERY_PARAM = 'debugLogging';
+const DEBUG_LOGGING_STORAGE_KEY = 'asteroids:debugLogging';
+const DEBUG_LOGGING_DEFAULT = IS_DEV;
+const DEBUG_LOGGING_GLOBAL_FLAG = '__DEBUG_LOGGING_ENABLED__';
 
 const debugControllers = new Map();
 let cachedPreference;
@@ -34,7 +34,7 @@ function getStorage() {
   return undefined;
 }
 
-export function parseBoolean(value, fallback = DEBUG_LOGGING_DEFAULT) {
+function parseBoolean(value, fallback = DEBUG_LOGGING_DEFAULT) {
   if (typeof value === 'boolean') {
     return value;
   }
@@ -240,7 +240,7 @@ export function registerDebugLoggingController(name, controller, options = {}) {
   };
 }
 
-export function unregisterDebugLoggingController(name) {
+function unregisterDebugLoggingController(name) {
   if (typeof name !== 'string') {
     return false;
   }

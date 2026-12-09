@@ -19,7 +19,7 @@ const CATEGORY_RANK = { offense: 2, defense: 1 };
  * offer's order. `familyCounts`: distinct cards held per family. Returns
  * the chosen option's id, or null.
  */
-export function chooseHeadStartCard(options = [], familyCounts = {}) {
+function chooseHeadStartCard(options = [], familyCounts = {}) {
   const clean = options.filter((option) => !option.cursed);
   const pool = clean.length > 0 ? clean : options;
   const score = (option) => [

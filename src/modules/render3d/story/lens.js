@@ -87,7 +87,7 @@ const SHAPES = {
 // The lens's pieces: their shape, where along the line from the point
 // (0) through the centre (1) and beyond, their size (of the frame's
 // height; [width, height] for the streak), tint and strength.
-export const LENS = [
+const LENS = [
   { shape: 'halo', at: 0, size: 0.34, color: '#86d4ff', alpha: 0.2 },
   { shape: 'streak', at: 0, size: [1.1, 0.05], color: '#a9e6ff', alpha: 0.5 },
   { shape: 'disc', at: 0.42, size: 0.045, color: '#7cc6ff', alpha: 0.12 },

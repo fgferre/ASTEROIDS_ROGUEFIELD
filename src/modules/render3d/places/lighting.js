@@ -310,7 +310,7 @@ function near(occluders, min, max) {
 }
 
 /** A lamp's falloff at `x` of its reach (as the matte shader has it). */
-export function lampFall(x) {
+function lampFall(x) {
   if (x >= 1) return 0;
   const k = 1 - x * x;
   return (k * k) / (1 + LAMP.core * x * x);

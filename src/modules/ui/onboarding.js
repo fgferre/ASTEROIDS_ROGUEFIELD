@@ -58,7 +58,7 @@ export const MENU_TIPS = {
  * `cardsHeadStart` is its head-start variant (a superset of its text).
  */
 const PLAY_STEPS = ['move', 'dash', 'strafe', 'shield'];
-export const ONBOARDING_STEP_IDS = [...PLAY_STEPS, 'cards', 'cardsHeadStart'];
+const ONBOARDING_STEP_IDS = [...PLAY_STEPS, 'cards', 'cardsHeadStart'];
 const TIP_SECONDS = {
   dash: DASH_TIP_SECONDS,
   strafe: DASH_TIP_SECONDS,

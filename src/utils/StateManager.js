@@ -27,7 +27,7 @@ export function deepClone(obj) {
 }
 
 // --- Snapshot validation helpers ---
-export function hasRequiredFields(snapshot, fields = []) {
+function hasRequiredFields(snapshot, fields = []) {
   if (!fields || fields.length === 0) {
     return true;
   }

@@ -89,7 +89,7 @@ export function travelDestination(
  * launch (never the victory screen's Next Sector), or any start under a dev
  * `freeze` of kind 'story'.
  */
-export function tellsStory({ source } = {}, to, freeze = null) {
+function tellsStory({ source } = {}, to, freeze = null) {
   if (!to) return false;
   if (freeze?.kind === 'story') return true;
   return source === 'campaign-launch-btn';

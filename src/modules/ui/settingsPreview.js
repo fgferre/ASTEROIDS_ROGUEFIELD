@@ -22,7 +22,7 @@ const words = (key) =>
   PRESET_LABELS[key] ?? key.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
 
 /** One preset's settings: "Bloom 85% · SMAA off · … · 1.25× resolution". */
-export function qualityPresetSummary(preset) {
+function qualityPresetSummary(preset) {
   return Object.entries(QUALITY_PRESETS[preset])
     .map(([key, value]) => {
       if (key === 'bloomScale') return `Bloom ${Math.round(value * 100)}%`;

@@ -11,8 +11,8 @@ import { UPGRADE_FAMILIES } from './upgrades/families.js';
 // Colours the palette does not have: the white-hot orange of a burning
 // lance and the light violet of a gravitic one (PALETTE.boss is too dark to
 // read on an additive trail).
-export const WEAPON_COLOR_INCENDIARY = '#ffc98a';
-export const WEAPON_COLOR_GRAVITIC = '#b38cff';
+const WEAPON_COLOR_INCENDIARY = '#ffc98a';
+const WEAPON_COLOR_GRAVITIC = '#b38cff';
 
 /**
  * The weapons by id, one file each in src/content/weapons/ (lance.js says
@@ -142,11 +142,11 @@ export const WEAPON_EVOLUTIONS = deepFreeze({
 
 // Apex colours: whiter versions of each evolution's colour, so a second
 // stage reads hotter than the first on the additive trails.
-export const APEX_COLOR_FLARE = '#ffeccc';
-export const APEX_COLOR_COIL = '#c8fbff';
-export const APEX_COLOR_STORM = '#e6ffb0';
-export const APEX_COLOR_SINGULARITY = '#ded0ff';
-export const APEX_COLOR_MOTHERLODE = '#fff0a0';
+const APEX_COLOR_FLARE = '#ffeccc';
+const APEX_COLOR_COIL = '#c8fbff';
+const APEX_COLOR_STORM = '#e6ffb0';
+const APEX_COLOR_SINGULARITY = '#ded0ff';
+const APEX_COLOR_MOTHERLODE = '#fff0a0';
 
 /**
  * Family → Apex evolution, switched on at FAMILY_APEX_THRESHOLD cards of the

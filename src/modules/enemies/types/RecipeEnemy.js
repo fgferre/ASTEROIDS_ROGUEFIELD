@@ -15,7 +15,7 @@ const FRAME_HOOKS = ['tick', 'steer', 'act'];
  * its own random stream at spawn, as the class it replaces did (replays and
  * the golden trace depend on which do). It dies once.
  */
-export class RecipeEnemy extends BaseEnemy {
+class RecipeEnemy extends BaseEnemy {
   constructor(system, config = {}) {
     super(system, config);
     this.type = this.recipe.id;

@@ -10,7 +10,7 @@ import { PREVIEW_ASPECTS } from './layoutMath.js';
 import { MAX_NAME_LENGTH, OPACITY_RANGE, SCALE_RANGE } from './layoutStore.js';
 
 /** The instruments' names in the editor. */
-export const SLOT_NAMES = Object.freeze({
+const SLOT_NAMES = Object.freeze({
   'run-info': 'Run Info',
   warden: 'Warden Bar',
   radar: 'Radar',

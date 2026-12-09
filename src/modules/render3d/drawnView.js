@@ -13,7 +13,7 @@ import { fieldX, fieldY } from './batches.js';
 // (1/32 of the frame, 11 taps) reaches about a third of the frame's height,
 // at its faint tail; past this share of the frame's height an off-screen
 // glow's halo no longer shows on screen.
-export const BLOOM_SHARE = 0.15;
+const BLOOM_SHARE = 0.15;
 
 const CORNERS = [
   [-1, 1],

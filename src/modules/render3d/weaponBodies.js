@@ -9,7 +9,7 @@ import { sceneX, sceneZ } from './batches.js';
 import { SHINE, shiny, takeSceneSky } from './hullModel.js';
 
 // proposta 20/10: bodies of each kind at once.
-export const WEAPON_BODY_CAPACITY = 48;
+const WEAPON_BODY_CAPACITY = 48;
 
 // A shard: a flat diamond, long along +x (its travel), thin in y.
 function bladeGeometry(THREE) {

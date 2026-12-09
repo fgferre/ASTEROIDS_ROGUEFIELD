@@ -78,7 +78,7 @@ export const RING_PLATE = {
   bevel: 0.35,
 };
 
-export const RING_ARC = RING.radius * (RING.stump - RING.far);
+const RING_ARC = RING.radius * (RING.stump - RING.far);
 export const MODULE_COUNT = Math.floor(
   (RING_ARC + RING.seam) / (RING.module + RING.seam)
 );
