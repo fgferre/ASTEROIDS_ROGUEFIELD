@@ -673,7 +673,10 @@ export default function createSovereign(sk) {
         HEART_GAIN[0] + open * (HEART_GAIN[1] - HEART_GAIN[0]) * beat + flash
       );
     aimLenses(view, boss, time);
-    const { wall, cone, lanes, split: line } = view.telegraph;
+    const { group, wall, cone, lanes, split: line } = view.telegraph;
+    // the warm-up and a release hide the group (enemyWarm.js, EnemyMirror):
+    // shown again here, or its wall, lanes, cone and split never draw
+    group.visible = true;
     kit.updateTelegraph(wall, { telegraph: boss.barrier }, radius);
     kit.updateTelegraph(cone, boss, radius);
     kit.updateTelegraph(lanes, { telegraph: boss.beams }, radius);

@@ -601,7 +601,7 @@ export class SentinelInterdictor extends BossEnemy {
       {
         cause: 'boss-beam',
         position: { ...ship },
-        radius: INTERDICTOR.lock.width / 2,
+        radius: this.cycle().beamWidth / 2,
         source: this,
       }
     );
