@@ -740,3 +740,16 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   tela do jogador); as arenas maiores que a tela ficam _"para o dia em que formos desenhar o primeiro setor/modo de
   mapa grande"_, com uma linha no BACKLOG. O número da versão fica 0.8.4. A memória num iPhone de verdade ele testa
   jogando; daqui mede-se a contagem de geometrias e texturas ao atravessar setores seguidos.
+- **(75)** As vozes novas do Wake e do Anel (3/12 a 9/12). Em 3/12, à pergunta se entravam na 0.8.4 ou na versão
+  seguinte: _"Entram na 0.8.4"_; e se as gravações feitas no Gemini (Google AI Studio) vão no jogo publicado: _"Sim,
+  vão"_. As de 3/12 saíram muito mais longas que as antigas e esticaram cenas e viagens, então foram regravadas num
+  ritmo mais vivo. Em 8/12, sobre a chave paga que apareceu ligada no AI Studio: _"Foi sem querer"_ (nada foi gravado
+  nela); e sobre o Anel rápido em três amostras: _"Soa bem"_. Em 9/12, colado das páginas de escuta: _"A Wake mais
+  rápida: Serve: grava as outras 17 assim, com a pausa curta onde passar do limite (minha sugestão)"_; _"As 5 do Anel
+  que passam do limite: Podem ficar (minha sugestão) — obs: as rápidas, certo?"_ (sim, as rápidas); e, às dez falas
+  do Wake que ainda passam do tempo: _"Podem ficar"_. No jogo de teste: as 44 do Anel e 19 das 23 do Wake regravadas;
+  as quatro falas da abertura seguem com as de 3/12 (as rápidas não couberam nas imagens). Medido com as contas do
+  jogo, não ouvido nele: os dois finais com 34,8 e 32,9 s, a revelação com 46,3 s, toda viagem dentro da música de
+  18 s menos a do Crisol (24,1 s; os últimos 3,4 s tocam com a música do setor). Na fala do Quarantine Grid a
+  checagem automática ouviu uma palavra diferente do texto. Os chefes seguem com as vozes de antes. Os créditos
+  passam a citar o Gemini. Ele não disse que ouviu as 19 do Wake uma a uma. Fecha quando ele ouvir as vozes no jogo.

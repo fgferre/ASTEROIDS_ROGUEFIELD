@@ -27,6 +27,7 @@ export const NEXT = {
     'The Hangar sells a permanent part that gives one more retry per run.', // not confirmed
   ],
   improved: [
+    "The Wake and the Ring have new voices, recorded line by line and chosen by ear, each with its own radio sound, and the five lines of the revelation that had no voice now have one. Thirteen lines of the story and the journeys changed a few words to match what is said. The opening's pictures stay a little longer on screen (29 seconds in all, from 25) so that each line ends before its cut.", // not confirmed
     "The menu and the Hangar are now drawn exactly the way the game is, by the same code: the same colours and contrast, the game's fine grain and soft dark corners, rocks that catch the sky's light, and a ship in the Hangar lit as in play, its engine glowing.", // not confirmed
     'The menu now follows your graphics settings, as the game does: Quality, Post-Processing, Bloom, Bloom Intensity and Antialiasing change the menu too, and the automatic quality watches the menu as well, so a slow machine is no longer made to draw the title screen at full cost. What it settles on in the menu carries into the run.', // not confirmed
     "The ten sectors' places under the arena are lit now: each one's lamps, embers, crystals and vents throw light on the structures around them, and the structures shade one another, where every surface used to carry one flat tone. The place stays background: under the arena it darkens and calms, so the ship, the rocks and the arena's border stay the easiest things to see.",
@@ -58,7 +59,7 @@ export const NEXT = {
     "The Herald of Dust's wall of rocks makes a sound as it rises, where it rose in silence: the Herald's own arrival sound, heard where the wall stands.", // not confirmed
   ],
   fixed: [
-    'The credits name Stable Audio, the tool that made 25 of the sound effects: they named only the older tool and the free sound packs.', // not confirmed
+    'The credits name every tool behind the sounds and the voices: Stable Audio, which made 25 of the sound effects, was missing, and so was the tool that recorded the new voices.', // not confirmed
     "The Sovereign's warnings (the wall, the lanes, the cone and the split line) were drawn only in the first fight against it: in a second fight without reloading the page, after a retry for instance, its attacks came with nothing on screen. They are drawn in every fight now.", // not confirmed
     'After the browser loses its 3D picture and gets it back in the middle of a fight (a phone locked and unlocked, a laptop waking up), the game prepares again, in the background, what its loading had prepared, where the next boss, Elite or explosion used to be prepared on the spot the first time it showed.', // not confirmed
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed
