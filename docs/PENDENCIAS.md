@@ -560,7 +560,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   falta emoçao certa na entonaçao, nao sei se isso é possivel para os modelos que temos usado para geracao."_ E da
   cena da história: _"acho que a história falada da primeira cena do Wake nao faz sentido, está solta demais. tem que
   rever esse roteiro de falas e diálogos, nao tem muita conexao entre uma frase e outra as vezes..."_ Da música: _"talvez
-  valha uma analise a mais em volumes e transicoes."_ Fecha quando ele aprovar ouvindo.
+  valha uma analise a mais em volumes e transicoes."_ As vozes novas do Wake e do Anel, gravadas com emoção por
+  fala, estão no item (75). Fecha quando ele aprovar ouvindo.
 
 - **(70)** Sem som no iPhone, na 0.8.3 publicada (3/12): _"a versão que está publicada, 0.8.3, no app que está
   instalado no meu iPhone, naquele atalho lá instalado como web app, ele não tem mais tocado o som. Não sei o que é, se
@@ -631,8 +632,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   Anel foi feito para guardar a gente; os quarenta vivos estão a bordo do Wake); a escolha vem depois, com o texto de
   sempre. Depois da escolha: o Crisol responde à vista, a volta para casa (o Wake inteiro, os reatores firmes; em
   Severance a nave entra no hangar, o Anel apaga e o Wake vai embora; em Stewardship ninguém vai para casa) e a última
-  imagem (outro Wake num berço do Crisol, vazio, uma janela acesa). Cinco falas são novas e ainda não têm voz gravada
-  (37). Fora das cenas, só a morte de Sovereign mudou: ele não se quebra em pedaços (onde a cena não é desenhada,
+  imagem (outro Wake num berço do Crisol, vazio, uma janela acesa). Cinco falas eram novas e sem voz; ganharam voz com as
+  gravações novas do Wake e do Anel (75). Fora das cenas, só a morte de Sovereign mudou: ele não se quebra em pedaços (onde a cena não é desenhada,
   como com movimento reduzido, queima no lugar). Toda vitória no Crisol toca o final, também para quem já venceu.
   Cartão de conferência `final-do-jogo-5` (25/11) com os dois finais filmados pelo jogo; à pergunta "o final está
   como queria?", depois de ver o cartão: _"Está bom"_. Ele não disse que jogou. Fecha quando ele aprovar jogando.
