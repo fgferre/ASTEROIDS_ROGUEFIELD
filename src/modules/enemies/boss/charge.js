@@ -44,6 +44,9 @@ export function updateChargeState(boss, deltaTime, target) {
       }
       break;
     default:
+      // A stage without the volley (Prime's last) drops the shots left of a
+      // burst the stage change cut short: they would hold the charge back.
+      if (!boss.cycle().volley) boss.volleyShotsRemaining = 0;
       boss.chargeTimer -= deltaTime;
       if (boss.chargeTimer <= 0) {
         boss.beginCharge(target);

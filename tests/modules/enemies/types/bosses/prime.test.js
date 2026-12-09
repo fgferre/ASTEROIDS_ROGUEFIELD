@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { WARDEN_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { bossRung } from '../../../../../src/data/sectors.js';
+import { MovementComponent } from '../../../../../src/modules/enemies/components/MovementComponent.js';
 import WardenPrime from '../../../../../src/modules/enemies/types/bosses/prime.js';
 
 const PRIME = WARDEN_KINDS.prime;
@@ -38,7 +39,7 @@ describe('Warden Prime', () => {
     expect(boss.projectileDamage).toBe(Math.round(35 * 0.5));
   });
 
-  it('keeps every attack of the stage before and adds the next', () => {
+  it('at its second stage the volley takes the fan’s place and the minions join; at its third the fan comes back and the charge takes the volley’s place', () => {
     const { boss, eventBus, spawnMinion } = createPrime();
     const play = () => {
       eventBus.emit.mockClear();
@@ -60,9 +61,45 @@ describe('Warden Prime', () => {
     expect(boss.currentPhase).toBe(2);
     expect(stages).toEqual([
       [['spread'], false],
-      [['spread', 'volley'], true],
-      [['charge-burst', 'spread', 'volley'], true],
+      [['volley'], true],
+      [['charge-burst', 'spread'], true],
     ]);
+  });
+
+  it('closes on a distant ship in its second stage', () => {
+    const { boss } = createPrime();
+    nextStage(boss, 1.05 - boss.phaseThresholds[0]);
+    expect(boss.currentPhase).toBe(1);
+    boss.x = 150;
+    boss.y = 300;
+    const ship = { x: 650, y: 300 };
+    const movement = new MovementComponent();
+    for (let t = 0; t < 3; t += STEP) {
+      movement.update({
+        enemy: boss,
+        deltaTime: STEP,
+        playerPosition: ship,
+        random: { float: () => 0.5 },
+      });
+    }
+    expect(Math.hypot(ship.x - boss.x, ship.y - boss.y)).toBeLessThan(450);
+  });
+
+  it('charges in its third stage even when it got there mid-volley', () => {
+    const { boss } = createPrime();
+    const [first, second] = boss.phaseThresholds;
+    nextStage(boss, 1.05 - first);
+    boss.volleyTimer = 0;
+    boss.updateAttacks(STEP, target);
+    expect(boss.volleyShotsRemaining).toBeGreaterThan(0);
+    nextStage(boss, first - second);
+    expect(boss.currentPhase).toBe(2);
+    let charged = false;
+    for (let t = 0; t < 15 && !charged; t += STEP) {
+      boss.updateAttacks(STEP, target);
+      charged = boss.chargeState !== 'idle';
+    }
+    expect(charged).toBe(true);
   });
 
   it("starts a stage at that stage's pace", () => {
@@ -109,5 +146,15 @@ describe('Warden Prime', () => {
     }
     expect(during).toEqual(new Set(['charge-burst']));
     expect(boss.telegraph).toMatchObject({ type: 'fan' });
+  });
+
+  it('drops a fan it was winding up when its stage changes, so the warning never hangs', () => {
+    const { boss } = createPrime();
+    boss.spreadTimer = 0;
+    boss.updateAttacks(STEP, target);
+    expect(boss.telegraph?.type).toBe('fan');
+    nextStage(boss, 1.05 - boss.phaseThresholds[0]);
+    expect(boss.spreadWindupTimer).toBe(0);
+    expect(boss.telegraph?.type).not.toBe('fan');
   });
 });

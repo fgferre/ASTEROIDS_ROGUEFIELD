@@ -186,6 +186,12 @@ export function advancePhase(boss) {
     timer: boss.invulnerabilityTimer,
   });
 
+  // A fan being wound up is dropped with its warning: the new stage may
+  // have no fan, and its warning hung on screen through the whole stage.
+  if (boss.spreadWindupTimer > 0) {
+    boss.spreadWindupTimer = 0;
+    if (boss.telegraph?.type === 'fan') boss.clearTelegraph();
+  }
   boss.spreadTimer = boss.computeSpreadCooldown();
   boss.volleyTimer = boss.computeVolleyCooldown();
   boss.spawnTimer = boss.computeSpawnCooldown();
