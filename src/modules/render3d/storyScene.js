@@ -243,6 +243,12 @@ export class StoryScene {
     this.hazeWas.color.copy(uniforms.uHaze.value);
     this.hazeWas.depth = uniforms.uHazeDepth.value;
     this.active = true;
+    // Its shadow, freed at the last story's end (releaseShadow): drawn now,
+    // in the launch's held frame with the ship borrowed, so the ship's depth
+    // program in the story's lights links here, not on the story's first
+    // frame (Renderer3D.playStory runs this seeded: three names programs
+    // with Math.random).
+    if (this.rig.sun.shadow.needsUpdate) this.drawShadow();
   }
 
   // The Ring's haze, the story's while it plays; what the field sets
@@ -294,6 +300,7 @@ export class StoryScene {
     if (this.cued) this.emit('story-moment', { id: 'end' });
     const { t } = this;
     this.giveBack();
+    this.releaseShadow();
     this.sunLens.group.visible = false;
     const { uniforms } = t.backdrop.ring;
     uniforms.uHaze.value.copy(this.hazeWas.color);
@@ -302,6 +309,35 @@ export class StoryScene {
       t.camera.fov = this.baseFov;
       t.camera.far = this.baseFar;
       t.camera.updateProjectionMatrix();
+    }
+  }
+
+  // The sun's shadow map (4096², about 128 MB on the GPU, wakeRig.js) is
+  // read only by this scene: freed once it stops, and drawn again into the
+  // same target the next time the scene is (the next launch's story,
+  // Renderer3D.playStory; the ending's home beats). three keeps the target
+  // and its depth texture, so nothing new is named.
+  releaseShadow() {
+    const { shadow } = this.rig.sun;
+    shadow.map?.dispose();
+    shadow.needsUpdate = true;
+  }
+
+  // The sun's shadow drawn by one whole draw of the scene into the frame's
+  // target, as a frame draws it (the shadow pass reads the renderer's
+  // per-frame light state, null between frames: Renderer3D.applyShadows),
+  // its programs linked; still owed to the story's first frame, which draws
+  // it where its shots put the ship.
+  drawShadow() {
+    const { renderer, composer, camera } = this.t;
+    const { shadow } = this.rig.sun;
+    shadow.needsUpdate = true;
+    renderer.setRenderTarget(composer.readBuffer);
+    try {
+      renderer.render(this.scene, camera);
+    } finally {
+      renderer.setRenderTarget(null);
+      shadow.needsUpdate = true;
     }
   }
 

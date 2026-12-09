@@ -733,3 +733,22 @@ describe('Renderer3D ship on screen', () => {
     expect(renderer.shipOnScreen).toBeNull();
   });
 });
+
+describe('Renderer3D story', () => {
+  it('starts the story seeded (a freed shadow is drawn as it starts)', () => {
+    const calls = [];
+    const renderer = Object.create(Renderer3D.prototype);
+    Object.assign(renderer, {
+      ready: () => true,
+      startCinematic: () => true,
+      cameraRig: { cinematicFreeze: { kind: 'story', t: 0.3 } },
+      seeded: (fn) => {
+        calls.push('seeded');
+        return fn();
+      },
+      story: { start: (at) => calls.push(['start', at]) },
+    });
+    expect(renderer.playStory()).toBe(true);
+    expect(calls).toEqual(['seeded', ['start', 0.3]]);
+  });
+});

@@ -451,7 +451,8 @@ class Renderer3D extends BaseSystem {
     if (!this.startCinematic(holdIntroStart, 1, true, 'story')) return false;
     const freeze = this.cameraRig.cinematicFreeze;
     readyStory(this);
-    this.story.start(freeze?.kind === 'story' ? freeze.t : null);
+    const at = freeze?.kind === 'story' ? freeze.t : null;
+    this.seeded(() => this.story.start(at)); // seeded: StoryScene.start
     return true;
   }
 
