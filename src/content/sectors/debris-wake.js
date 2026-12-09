@@ -11,6 +11,11 @@ export default {
   biome: 'outer-ring',
   layers: [1, 5],
   headStart: 0, // proposta 12/11
+  score: {
+    stage: 'debris-wake-stage.mp3',
+    boss: 'debris-wake-boss.mp3',
+    loopSeconds: 165.814,
+  },
   // proposta 12/11: cold, sparse, deep blue-black; where things were thrown away.
   look: {
     backdrop: 'debris-wake',

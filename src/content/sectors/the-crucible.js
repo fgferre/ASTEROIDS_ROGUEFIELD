@@ -16,6 +16,11 @@ export default {
   // proposta 12/11: the level the good bot reaches by the end of the Null
   // Boundary (26 at Warden Null, 27 after it).
   headStart: 26,
+  score: {
+    stage: 'the-crucible-stage.mp3',
+    boss: 'the-crucible-boss.mp3',
+    loopSeconds: 172.78,
+  },
   look: { backdrop: 'the-crucible' },
   boss: 'sovereign',
   // proposta 12/11: every number below

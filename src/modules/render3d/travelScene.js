@@ -32,10 +32,11 @@ import { EngineEar, jumpShare, riseShare } from './engineEar.js';
 import { fieldX, fieldY, sceneX, sceneZ } from './batches.js';
 import { RING, RING_LOOK } from './ring/ringShape.js';
 import { ShipMotion } from './travel/motion.js';
-import { MARKS, markPoint } from './travel/marks.js';
+import { PLACE_SETS } from './places/index.js';
+import { markPoint } from './travel/marks.js';
 import { MomentClock, travelMoments } from './travel/moments.js';
 import { ShotPlan } from './travel/shots.js';
-import { PLACE_ANGLES, WORLD, WorldMap, placeFrame } from './travel/world.js';
+import { WORLD, WorldMap, placeAngle, placeFrame } from './travel/world.js';
 import { sceneClock } from '../../core/sceneClock.js';
 import { drain } from '../../core/seededMathRandom.js';
 
@@ -246,11 +247,11 @@ const SKIRT = 0.4;
 function* prepareTravelRing(ring) {
   const spans = [];
   SECTORS.forEach((sector, i) => {
-    const a = PLACE_ANGLES[sector.look?.backdrop];
+    const a = placeAngle(sector.look?.backdrop);
     if (a === undefined) return;
     spans.push([a - SKIRT, a + SKIRT]);
     const next = SECTORS[i + 1];
-    const b = PLACE_ANGLES[next?.look?.backdrop];
+    const b = placeAngle(next?.look?.backdrop);
     if (nextInChapter(sector) && b !== undefined) {
       spans.push([Math.min(a, b), Math.max(a, b)]);
     }
@@ -514,7 +515,7 @@ class TravelScene {
     const sets = this.t.backdrop.places.built;
     const mark = (id, pose, out) => {
       const set = sets.get(id);
-      const spec = MARKS[id];
+      const spec = PLACE_SETS[id]?.marks;
       if (!set || !spec) return null;
       markPoint(this.t.THREE, set, spec.near, x, z, pose, out.near);
       markPoint(this.t.THREE, set, spec.sign, x, z, pose, out.sign);
@@ -527,7 +528,7 @@ class TravelScene {
       ? mark(this.leg.from, this.pose4, this.marks.leave)
       : null;
     const reach = mark(this.leg.to, this.identity, this.marks.reach);
-    const through = this.jumps && MARKS[this.leg.from]?.through;
+    const through = this.jumps && PLACE_SETS[this.leg.from]?.marks?.through;
     const gate = through
       ? markPoint(
           this.t.THREE,

@@ -16,6 +16,11 @@ export default {
   biome: 'outer-ring',
   layers: [1, 5],
   headStart: 2, // proposta 12/11: entered from the map, a ship that came through the sector before has about this
+  score: {
+    stage: 'salvage-lanes-stage.mp3',
+    boss: 'salvage-lanes-boss.mp3',
+    loopSeconds: 162.691,
+  },
   // proposta 12/11: a shipping lane picked clean, under teal work lights.
   look: {
     backdrop: 'salvage-lanes',
