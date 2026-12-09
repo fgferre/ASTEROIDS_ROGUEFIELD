@@ -10,8 +10,8 @@
 // integers replay exactly. Dependency-free on purpose:
 // the browser (F9 download, `?replay=`) and the headless tests share it.
 
-export const REPLAY_VERSION = 15;
-// Recordings before version 15 are refused, as they no longer play back the
+export const REPLAY_VERSION = 16;
+// Recordings before version 16 are refused, as they no longer play back the
 // same: 8 drew its random streams from the page's boot seed, before 9 none
 // stored the run's Hangar setup, in 9 a pad's left stick held back fired the
 // dash forward and its D-pad lost thrust while the right stick aimed
@@ -24,10 +24,13 @@ export const REPLAY_VERSION = 15;
 // audit 7, 25/11), and in 13 a pickup dropped while another was being
 // collected in the same step was lost (found with outside audit 10, 28/11),
 // and in 14 a win left the tokens, the hearts and the chest where they lay
-// (8/12).
-// Since 12 a recording also holds the strafe (Z and C, the
-// strafe hold); a pad's left stick pushed sideways strafes the start's
-// flight. Since 14 it may also hold the build a sector run carried in
+// (8/12), and in 15 a pad's left stick pushed sideways strafed the start's
+// flight and, with the Flight Computer, Z and C (LB and RB) slid nothing
+// while a move key or the stick steered (9/12: the strafe is one thing,
+// the bumpers on a pad, and lets the steering go in modern flight).
+// Since 12 a recording also holds the strafe (Z and C, LB and RB on a pad,
+// the strafe hold: Space, touch STRAFE); the left stick never strafes on
+// its own. Since 14 it may also hold the build a sector run carried in
 // (`build`, the one the victory screen's Next Sector carries) and the run's
 // hand-overs (`events`): a Retry at the step the ship died at, the
 // victory's Continue into the Deep Field at the step it was pressed at, and
@@ -54,7 +57,8 @@ export const INPUT_FRAME_FIELDS = Object.freeze([
   // The sticks are a pad's (Felipe's two-stick scheme, controle-1, 20/11):
   // their tilt is the force. Last, so older recordings read it false.
   'pad',
-  // The strafe (23/11): Z and C held, and the strafe hold (LB, touch).
+  // The strafe (23/11): Z and C (LB and RB) held, and the strafe hold
+  // (Space, touch).
   'strafeLeft',
   'strafeRight',
   'strafeHold',

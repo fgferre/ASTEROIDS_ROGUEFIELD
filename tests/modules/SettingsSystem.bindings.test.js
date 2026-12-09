@@ -137,7 +137,6 @@ describe('SettingsSystem dash binding migration', () => {
   it('gives Space to a hold saved without a key', () => {
     const controls = load({ strafeHold: pad(['button:4']), vibration: true });
     expect(controls.strafeHold.keyboard).toEqual(['Space']);
-    expect(controls.strafeHold.gamepad).toEqual(['button:4']);
   });
 
   it('with Space on another flight action, the hold stays without a key', () => {
@@ -158,6 +157,83 @@ describe('SettingsSystem dash binding migration', () => {
       vibration: true,
     });
     expect(controls.strafeHold.keyboard).toEqual(['KeyX']);
+  });
+
+  // 9/12: LB and RB strafe, RT dashes; the hold has no pad button.
+  const SHOULDERS = {
+    strafeLeft: ['button:4'],
+    strafeRight: ['button:5'],
+    strafeHold: [],
+    dash: ['button:7'],
+    activateShield: ['button:6'],
+  };
+  const padOf = (controls) =>
+    Object.fromEntries(
+      Object.keys(SHOULDERS).map((key) => [key, controls[key].gamepad])
+    );
+
+  it('moves a save on the old pad defaults (hold LB, dash RB) to the bumpers', () => {
+    const controls = load({
+      strafeLeft: { keyboard: ['KeyZ'], gamepad: [] },
+      strafeRight: { keyboard: ['KeyC'], gamepad: [] },
+      strafeHold: { keyboard: ['Space'], gamepad: ['button:4'] },
+      activateShield: { keyboard: ['KeyE'], gamepad: ['button:6'] },
+      dash: { keyboard: ['ShiftLeft'], gamepad: ['button:5'] },
+      vibration: true,
+    });
+    expect(padOf(controls)).toEqual(SHOULDERS);
+    expect(controls.strafeHold.keyboard).toEqual(['Space']);
+  });
+
+  it('moves a save from 20/11 (shield LB, dash RB, no strafe) to the bumpers', () => {
+    const controls = load({
+      activateShield: { keyboard: ['KeyE'], gamepad: ['button:4'] },
+      dash: { keyboard: ['ShiftLeft'], gamepad: ['button:5'] },
+      vibration: true,
+    });
+    expect(padOf(controls)).toEqual(SHOULDERS);
+  });
+
+  it('moves the older pad tables to the bumpers too', () => {
+    const on1810 = load({
+      moveUp: { keyboard: ['KeyW'], gamepad: ['axis:1:-', 'button:12'] },
+      activateShield: { keyboard: ['KeyE'], gamepad: ['button:6'] },
+      dash: { keyboard: ['ShiftLeft'], gamepad: ['button:7'] },
+      vibration: true,
+    });
+    expect(padOf(on1810)).toEqual(SHOULDERS);
+    const before1810 = load({
+      activateShield: { keyboard: ['KeyE'], gamepad: ['button:2', 'button:4'] },
+      dash: { keyboard: ['ShiftLeft'], gamepad: ['button:5'] },
+    });
+    expect(padOf(before1810)).toEqual(SHOULDERS);
+  });
+
+  it("keeps the player's own buttons: a side whose bumper he gave away stays unbound", () => {
+    const controls = load({
+      strafeHold: pad(['button:4']),
+      activateShield: pad(['button:7']), // RT, by hand
+      dash: pad(['button:5']),
+      toggleAimMode: pad(['button:10']),
+      vibration: true,
+    });
+    expect(controls.strafeHold.gamepad).toEqual([]);
+    expect(controls.strafeLeft.gamepad).toEqual(['button:4']);
+    expect(controls.activateShield.gamepad).toEqual(['button:7']);
+    expect(controls.dash.gamepad).toEqual(['button:5']); // RT taken: stays
+    expect(controls.strafeRight.gamepad).toEqual([]);
+  });
+
+  it('leaves a save already on the bumpers as it is', () => {
+    const controls = load({
+      strafeLeft: pad(['button:4']),
+      strafeRight: pad(['button:11']),
+      strafeHold: pad(['button:5']),
+      dash: pad(['button:7']),
+      vibration: true,
+    });
+    expect(controls.strafeRight.gamepad).toEqual(['button:11']);
+    expect(controls.strafeHold.gamepad).toEqual(['button:5']);
   });
 });
 

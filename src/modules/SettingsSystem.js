@@ -31,6 +31,8 @@ const PRE_1810_PAD_BINDINGS = {
 // The shield's pad default before the strafe (23/11): LB, now the strafe hold.
 const PRE_STRAFE_SHIELD = ['button:4'];
 const STRAFE_ACTIONS = ['strafeLeft', 'strafeRight', 'strafeHold'];
+// The pad's hold and dash before the bumpers strafed (9/12): LB and RB.
+const PRE_SHOULDERS_PAD = { strafeHold: ['button:4'], dash: ['button:5'] };
 // Read only off the run: may share a key with a flight action.
 const MENU_ACTIONS = ['confirm'];
 
@@ -165,6 +167,44 @@ class SettingsSystem {
     this.migratePadBindings(stored.controls);
     this.migrateTwoStickPad(stored.controls);
     this.migrateStrafe(stored.controls);
+    this.migrateShoulders(stored.controls);
+  }
+
+  // Before 9/12 the pad held the strafe on LB and dashed on RB, its strafe
+  // left and right unbound; now LB and RB strafe and RT dashes (Felipe: "tem
+  // que ser uma coisa só"). A save from then (no pad button on either strafe
+  // side) gives up a hold and a dash still on those old defaults (the dash
+  // only if no other action holds RT), and each empty side takes its bumper
+  // unless another action holds it: a button the player chose stays his, and
+  // that side stays unbound. One the player set stays as it is.
+  migrateShoulders(storedControls) {
+    if (
+      !storedControls ||
+      storedControls.strafeLeft?.gamepad?.length ||
+      storedControls.strafeRight?.gamepad?.length
+    ) {
+      return;
+    }
+    const controls = this.values.controls;
+    const defaultOf = (action) =>
+      this.findField('controls', action).default.gamepad;
+    // The hold first, so its LB is free for strafe left.
+    Object.entries(PRE_SHOULDERS_PAD).forEach(([action, old]) => {
+      const binding = controls[action];
+      if (JSON.stringify(binding.gamepad) !== JSON.stringify(old)) return;
+      const taken = this.heldByOthers(action, 'gamepad');
+      const now = defaultOf(action);
+      if (!now.some((button) => taken.includes(button))) {
+        binding.gamepad = [...now];
+      }
+    });
+    ['strafeLeft', 'strafeRight'].forEach((action) => {
+      if (controls[action].gamepad.length) return;
+      const taken = this.heldByOthers(action, 'gamepad');
+      controls[action].gamepad = defaultOf(action).filter(
+        (button) => !taken.includes(button)
+      );
+    });
   }
 
   // Before 23/11 the pad raised the shield on LB, which now holds the strafe
