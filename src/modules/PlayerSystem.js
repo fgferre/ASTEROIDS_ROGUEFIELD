@@ -433,8 +433,13 @@ class PlayerSystem extends BaseSystem {
     });
   }
 
+  /**
+   * A cursed card's drain on the hull (Overclocked Core). The win's guard
+   * (guardSteadily) covers the ship from its own card too: no drain until
+   * the run goes on.
+   */
   updateHullDrain(deltaTime) {
-    if (!this.hullDrain) return;
+    if (!this.hullDrain || this.steadyGuard) return;
     const { amount, interval, floorFraction } = this.hullDrain;
     this.hullDrainTimer += deltaTime;
     while (this.hullDrainTimer >= interval) {

@@ -86,4 +86,17 @@ describe('hull, shot and flight cards on the player', () => {
     player.takeDamage(5);
     expect(player.health).toBe(player.maxHealth - 12);
   });
+
+  it("Overclocked Core: no drain under the win's guard, again once the run goes on", () => {
+    const { player, eventBus } = makePlayer();
+    takeCard(eventBus, 'overclocked_core', 1);
+    const start = player.health;
+    player.guardSteadily(15); // a won sector: 6 s of spoils, 9 s of screen
+    for (let t = 0; t < 14.9; t += DELTA_TIME) player.update(DELTA_TIME);
+    expect(player.health).toBe(start);
+
+    player.endSteadyGuard(); // "continue": the run goes endless
+    for (let t = 0; t < 4.1; t += DELTA_TIME) player.update(DELTA_TIME);
+    expect(player.health).toBe(start - 1);
+  });
 });

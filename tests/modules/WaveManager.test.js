@@ -264,6 +264,24 @@ describe('WaveManager accounting', () => {
       rocksSpawned: 6,
     });
   });
+
+  it('trickles no rock while the waves are held, and again once resumed', () => {
+    const field = startWithRocks(10);
+    const spawnAsteroid = vi.fn(() => field.manager.countPlannedRock());
+    Object.assign(field.enemySystem, {
+      spawnAsteroid,
+      getActiveEnemyCount: () => 0,
+    });
+
+    field.manager.holdWaves(6); // a won sector's spoils
+    expect(field.manager.rocksPending()).toBe(true);
+    for (let t = 0; t < 15; t += 0.1) field.manager.updateRockTrickle(0.1);
+    expect(spawnAsteroid).not.toHaveBeenCalled();
+
+    field.manager.resumeWaves(); // the run went endless
+    field.manager.updateRockTrickle(5);
+    expect(spawnAsteroid).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('WaveManager Heralds', () => {
