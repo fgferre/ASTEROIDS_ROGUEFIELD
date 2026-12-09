@@ -621,6 +621,27 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     audio.destroy();
   });
 
+  it('a line coming back after a banner: its voice held at the cut, no blip or synthesized voice again', () => {
+    const { audio, eventBus } = resolveRealAudioService();
+    const blip = vi.spyOn(audio.sfxBus, 'playTransmission');
+    const synth = vi.spyOn(audio.sfxBus, 'playTransmissionVoice');
+    const hold = vi.fn();
+    audio.voiceLines = {
+      hold,
+      play: () => false,
+      clear: vi.fn(),
+      expect: vi.fn(),
+    };
+    const line = { speaker: 'THE CHOIR', key: 'warning', text: 'Unvoiced.' };
+    eventBus.emit('transmission-cut', line);
+    expect(hold).toHaveBeenCalledWith(line);
+    eventBus.emit('transmission-shown', { ...line, resumed: true });
+    expect(blip).not.toHaveBeenCalled();
+    expect(synth).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    audio.destroy();
+  });
+
   it('a recorded line ducks the music on its own stage (not with the voices off) and leaving the run stops it', async () => {
     await loadVoiceManifest(async () => ({ json: async () => voiceManifest }));
     vi.stubGlobal(

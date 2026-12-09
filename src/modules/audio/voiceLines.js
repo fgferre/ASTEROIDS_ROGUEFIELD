@@ -9,9 +9,10 @@
 // or when it is queued, plays as it shows (one that arrives late still plays
 // if it ends before the line leaves, startsLate, late on the scene clock,
 // core/sceneClock.js, the one the line leaves by: a pause does not count),
-// stops on a fade when cut, replaced or dropped, and holds under Settings
-// over a scene (`pause`: stopped there and started again where it was, on
-// `resume`).
+// stops on a fade when replaced or dropped, and holds where it was when a
+// banner cuts its line (`hold`: it plays on from there as the line comes
+// back) and under Settings over a scene (`pause`: stopped there and started
+// again where it was, on `resume`).
 import { sceneClock } from '../../core/sceneClock.js';
 import { STORY } from '../../data/story.js';
 import { fetchAudioFile } from './samplePlayer.js';
@@ -91,6 +92,10 @@ export function createVoicePlayer({
   let waiting = null; // { id, shownAt } a shown line whose file is not ready
   let paused = false;
   let held = null; // { id, buffer, at } the voice paused, `at` s in
+  // The voice of a line a banner cut, kept apart from `held` (Settings
+  // closing over the banner must not bring it back): `at` s in, or, with no
+  // buffer, a voice that had ended or not started (it says nothing more).
+  let cut = null; // { id, buffer, at }
 
   // Fetch and decode recording `id`; a failed load is tried again next time.
   function load(id) {
@@ -172,11 +177,19 @@ export function createVoicePlayer({
    * else false.
    */
   function play(entry) {
+    const id = recordingId(entry);
+    const back = id && cut?.id === id ? cut : null;
     stop();
     const context = getContext();
-    const id = recordingId(entry);
     if (!id) return false;
     if (!context || !queued.has(id)) return true;
+    if (back) {
+      // Back after a banner: on from where it was cut, never from the top.
+      if (back.buffer && back.at < back.buffer.duration) {
+        start(id, back.buffer, back.at);
+      }
+      return true;
+    }
     load(id);
     if (ready.has(id)) {
       start(id, ready.get(id));
@@ -201,6 +214,7 @@ export function createVoicePlayer({
     if (entry && !id) return;
     if (!entry || waiting?.id === id) waiting = null;
     if (!entry || held?.id === id) held = null;
+    if (!entry || cut?.id === id) cut = null;
     if (!playing || (entry && playing.id !== id)) return;
     const { source, gain } = playing;
     playing = null;
@@ -212,18 +226,41 @@ export function createVoicePlayer({
     unduck();
   }
 
+  // Where the voice playing is ({ id, buffer, at }: `at` s in), or null.
+  function where() {
+    const voice = playing;
+    if (!voice) return null;
+    const at = getContext().currentTime - voice.from;
+    return { id: voice.id, buffer: voice.buffer, at };
+  }
+
   /** A scene stops under Settings: the voice stops, kept where it was. */
   function pause() {
     if (paused) return;
-    const voice = playing;
+    const voice = where();
     if (voice) {
-      const at = getContext().currentTime - voice.from;
       const keepWaiting = waiting;
+      const keepCut = cut;
       stop();
       waiting = keepWaiting;
-      held = { id: voice.id, buffer: voice.buffer, at };
+      cut = keepCut;
+      held = voice;
     }
     paused = true;
+  }
+
+  /**
+   * A banner cuts `entry`: its voice stops (paused under Settings too), kept
+   * where it was for when the line comes back (play). One that had ended or
+   * not started stays silent then.
+   */
+  function hold(entry) {
+    const id = recordingId(entry);
+    if (!id) return;
+    const kept =
+      (playing?.id === id && where()) || (held?.id === id && held) || null;
+    stop(entry);
+    cut = kept ?? { id, buffer: null, at: 0 };
   }
 
   /** The scene goes on: the voice paused plays on from where it was. */
@@ -263,6 +300,7 @@ export function createVoicePlayer({
     expect,
     play,
     stop,
+    hold,
     release,
     clear,
     pause,

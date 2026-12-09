@@ -48,8 +48,10 @@ export const AUDIO_EVENT_HANDLERS = {
 
   // A story line (audio/voiceLines.js): readied as it is queued, played as
   // it shows (a line without a recording gets the synthesized voice; a
-  // recorded one with the voices off stays silent), its voice stopped when a
-  // banner cuts it and released once it is done or dropped.
+  // recorded one with the voices off stays silent), its voice held where it
+  // was when a banner cuts it (it plays on as the line comes back; the
+  // synthesized voice does not start again) and released once it is done or
+  // dropped.
   voiceQueued(audio, payload) {
     if (payload) audio.voiceLines.queue(payload);
   },
@@ -59,13 +61,13 @@ export const AUDIO_EVENT_HANDLERS = {
     audio.voiceLines.expect(payload?.entries);
   },
   voiceShown(audio, payload) {
-    if (!audio.voiceLines.play(payload ?? {})) {
+    if (!audio.voiceLines.play(payload ?? {}) && !payload?.resumed) {
       audio.sfxBus.playTransmissionVoice(payload?.speaker);
     }
   },
   voiceStopped(audio, payload, eventName) {
     if (!payload) return;
-    if (eventName === 'transmission-cut') audio.voiceLines.stop(payload);
+    if (eventName === 'transmission-cut') audio.voiceLines.hold(payload);
     else audio.voiceLines.release(payload);
   },
 

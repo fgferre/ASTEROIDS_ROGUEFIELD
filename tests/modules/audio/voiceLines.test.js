@@ -372,6 +372,86 @@ describe('createVoicePlayer', () => {
     expect(sources).toHaveLength(1);
   });
 
+  it('a line a banner cut plays on from where it stopped as it comes back, the music up in the gap', async () => {
+    const { player, sources, duck, unduck, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.hold(line);
+    expect(sources[0].stop).toHaveBeenCalledWith(10.5 + 0.08);
+    expect(unduck).toHaveBeenCalled();
+    context.currentTime = 14;
+    expect(player.play(line)).toBe(true);
+    expect(sources).toHaveLength(2);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+    expect(duck).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it('a voice that had ended, or not started, when its line was cut says nothing as it comes back', async () => {
+    const { player, sources } = await readyPlayer();
+    player.play(line);
+    sources[0].onended();
+    player.hold(line);
+    player.play(line);
+    expect(sources).toHaveLength(1);
+  });
+
+  it('another line shown after a cut plays from its start, and the cut voice is let go', async () => {
+    const other = chapterTransmission('dense-core');
+    const { player, sources, context } = await readyPlayer();
+    player.queue(other);
+    await settle();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.hold(line);
+    player.play(other);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0);
+    player.play(line);
+    expect(sources[2].start).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('Settings over a cut line does not bring its voice back under the banner', async () => {
+    const { player, sources, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.hold(line);
+    player.pause();
+    player.resume();
+    expect(sources).toHaveLength(1);
+    player.play(line);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+  });
+
+  it('a line cut while Settings holds its voice plays on from there as it comes back', async () => {
+    const { player, sources, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.pause();
+    player.hold(line);
+    player.resume();
+    expect(sources).toHaveLength(1);
+    player.play(line);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+  });
+
+  it('a cut line dropped, or the run left, says nothing more', async () => {
+    const { player, sources } = await readyPlayer();
+    player.play(line);
+    player.hold(line);
+    player.release(line);
+    player.queue(line);
+    await settle();
+    player.play(line);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0);
+    player.hold(line);
+    player.clear();
+    player.play(line);
+    expect(sources).toHaveLength(2);
+  });
+
   it('a cleared line stops its voice and lets the music back up', async () => {
     const { player, sources, unduck } = await readyPlayer();
     player.play(line);

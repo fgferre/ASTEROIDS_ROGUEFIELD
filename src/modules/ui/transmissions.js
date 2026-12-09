@@ -231,12 +231,15 @@ export function runVoiceLines(mode = FIRST_RUN_MODE, layer = 1) {
 
 /**
  * One transmission at a time. A line waits while the HUD banner or boss intro
- * is up; a banner that opens mid-line cuts it, and it replays afterwards.
+ * is up; a banner that opens mid-line cuts it, and afterwards it carries on
+ * from where it stopped (its text as typed so far, the rest of its time).
  * `view` is the HUD (isBannerBusy, showTransmission, typeTransmission,
- * hideTransmission); `onShown(entry, onScreenMs)` fires each time a line
- * starts, with how long it will stay up (typed and held),
+ * hideTransmission); `onShown(entry, onScreenMs, resumed)` fires each time a
+ * line shows, with how long it will stay up (typed and held; for a line
+ * coming back after a cut, `resumed`, what was left of it),
  * `onFinished(entry)` once it is done for good: held to the end, or dropped;
- * `onCut(entry)` when a banner cuts it (it plays again afterwards);
+ * `onCut(entry)` when a banner cuts it (it comes back afterwards, unless
+ * dropped: the queue cleared, the skip key, dropCut);
  * `onDropped(entry)` for each line still waiting when the queue clears.
  */
 export class TransmissionQueue {
@@ -254,7 +257,8 @@ export class TransmissionQueue {
     this.onDropped = onDropped;
     this.pending = [];
     this.current = null;
-    // A line a banner cut: still on air for whoever waits on it.
+    // A line a banner cut ({ entry, elapsedMs }: how long it had been up),
+    // first in line: still on air for whoever waits on it.
     this.cut = null;
   }
 
@@ -269,8 +273,8 @@ export class TransmissionQueue {
   }
 
   /**
-   * Ends the line on air now (a tap of the skip key); the next one waiting
-   * plays. False when none waits.
+   * Ends the line on air, or the one a banner cut, now (a tap of the skip
+   * key); the next one waiting plays. False when none waits.
    */
   next() {
     const { current } = this;
@@ -279,7 +283,17 @@ export class TransmissionQueue {
       this.view.hideTransmission();
       this.onFinished(current.entry);
     }
+    this.dropCut();
     return this.pending.length > 0;
+  }
+
+  /** The line a banner cut does not come back (a Retry). */
+  dropCut() {
+    if (!this.cut) return;
+    const { entry } = this.cut;
+    this.cut = null;
+    this.pending.shift(); // the cut line waits first in line
+    this.onFinished(entry);
   }
 
   /** Drops what is queued or playing and plays `entry` next. */
@@ -290,7 +304,7 @@ export class TransmissionQueue {
 
   clear() {
     const { current } = this;
-    const onAir = current?.entry ?? this.cut;
+    const onAir = current?.entry ?? this.cut?.entry;
     const dropped = this.pending.filter((entry) => entry !== onAir);
     this.pending = [];
     this.current = null;
@@ -306,11 +320,12 @@ export class TransmissionQueue {
 
   update(nowMs, reducedMotion = false) {
     if (this.current && this.view.isBannerBusy()) {
+      const { entry, startedAt } = this.current;
       this.view.hideTransmission();
-      this.pending.unshift(this.current.entry);
-      this.cut = this.current.entry;
+      this.pending.unshift(entry);
+      this.cut = { entry, elapsedMs: nowMs - startedAt };
       this.current = null;
-      this.onCut(this.cut);
+      this.onCut(entry);
     }
     const typingMsOf = ({ text }) =>
       reducedMotion ? 0 : (text.length / TRANSMISSION_CHARS_PER_SECOND) * 1000;
@@ -319,11 +334,17 @@ export class TransmissionQueue {
         return;
       }
       const entry = this.pending.shift();
+      const resumed = this.cut?.entry === entry;
+      const elapsedMs = resumed ? this.cut.elapsedMs : 0;
       this.cut = null;
-      this.current = { entry, startedAt: nowMs, typed: -1 };
+      this.current = { entry, startedAt: nowMs - elapsedMs, typed: -1 };
       this.view.showTransmission(entry.label ?? entry.speaker);
       const typingMs = typingMsOf(entry);
-      this.onShown(entry, typingMs + holdMsFor(entry, typingMs));
+      this.onShown(
+        entry,
+        typingMs + holdMsFor(entry, typingMs) - elapsedMs,
+        resumed
+      );
     }
 
     const { entry, startedAt } = this.current;

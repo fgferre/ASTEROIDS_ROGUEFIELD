@@ -154,7 +154,8 @@ export const AUDIO_EVENT_CUES = Object.freeze([
   { on: 'leech-burst', cue: 'playLeechBurst', at: 'source' },
   { on: 'pickup-collected', cue: 'playPickupCollected', arg: 'kind' },
   { on: 'chest-opening', cue: 'playPickupCollected', arg: 'kind' },
-  { on: 'transmission-shown', cue: 'playTransmission' },
+  // Not again for a line coming back after a banner.
+  { on: 'transmission-shown', cue: 'playTransmission', unless: 'resumed' },
   // A story line's recording, else the speaker's synthesized voice.
   { on: 'transmission-queued', run: 'voiceQueued' },
   { on: 'voice-lines-coming', run: 'voiceComing' },
