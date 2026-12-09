@@ -755,7 +755,15 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   passam a citar o Gemini. Ele não disse que ouviu as 19 do Wake uma a uma. Fecha quando ele ouvir as vozes no jogo.
 - **(76)** A fala de morte dita duas vezes (9/12, jogando a cópia de teste da 0.8.4 com as vozes novas): _"Eu percebi
   um problema na fala quando o jogador morre. Aquela fala 'The field keeps the whole'. […] quando fala isso, está
-  falando duas vezes. Isso aconteceu aqui agora comigo."_ (a fala é "The Field keeps the hull"). Em investigação.
+  falando duas vezes. Isso aconteceu aqui agora comigo."_ (a fala é "The Field keeps the hull"). Duas causas achadas, as duas medidas. Do jogo (provado no jogo
+  rodando, 9/12): um letreiro que aparece com a fala no ar corta a fala e ela recomeçava do início; se a nave morre no
+  intervalo entre camadas, ou com a camada quase limpa, a camada seguinte começava por baixo da fala de morte e o
+  letreiro dela fazia a fala tocar de novo, já sobre a tela de fim de jogo. Vale para qualquer fala, não só a de
+  morte. Eu disse a ele duas vezes, antes dessa prova, que o jogo não repetia: estava errado, e disse isso a ele.
+  Do arquivo: a multidão por baixo da voz do Anel passou a terminar depois da voz nas tomadas rápidas (0,97 s na
+  fala de morte; 42 das 44 falas). Construído: com a nave morta a partida não passa para a camada seguinte; uma
+  fala cortada por um letreiro continua de onde parou. A multidão está sendo refeita para terminar junto com a voz.
+  Fecha quando ele ouvir no jogo.
 - **(77)** O controle do Xbox (9/12, jogando a mesma cópia): _"Eu também achei os controles o default dos controles
   aqui no controle do Xbox muito difícil de mexer. Eu queria que você trouxesse uma proposta mais parecida com a
   média do que os jogos de nave fazem hoje. Principalmente eu achei complicado o acionamento do strafe. Eu gosto do
@@ -763,3 +771,9 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   gente tem que acionar esses controles, o mais usual, que seria mais fácil sobre o ponto de vista de controles. Ver
   o que faz um jogo similar de nave que tem esse movimento de strafe. Talvez o próprio The Chorus faz isso."_ Pede
   uma proposta, não a mudança: nada muda nos controles antes de ele escolher.
+  Proposta levada a ele em 9/12 numa página com três jeitos de deslizar (A, os ombros: LB desliza para a esquerda,
+  RB para a direita, dash no gatilho direito; B, um ombro segurado; C, só o analógico). Ele escolheu: _"A, os
+  ombros"_. Não disse que testou com o controle na mão. Construído: o analógico de lado deixa de deslizar; depois da
+  Flight Computer os ombros (e Z e C no teclado, decisão minha) deslizam com o nariz parado; os botões salvos de quem
+  já joga passam para o novo padrão, menos os que a pessoa trocou à mão; a primeira dica de voo, que não saía com o
+  analógico, agora sai. Conferido só com controle imitado. Fecha quando ele jogar com o controle de verdade.
