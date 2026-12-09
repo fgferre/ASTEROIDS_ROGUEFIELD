@@ -4,7 +4,7 @@
 // the shield's padding and the thruster ports the flames leave from.
 // PlayerSystem keeps the current hull's metrics; HullArt builds the panels.
 
-import { SHIP_SIZE } from '../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../data/constants/physics.js';
 
 const DEFAULT_THRUSTER_PORTS = Object.freeze({
   main: Object.freeze({ x: -SHIP_SIZE * 0.95, y: 0 }),

@@ -11,7 +11,7 @@
 
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { RewardManager } from '../../src/modules/enemies/managers/RewardManager.js';
-import * as CONSTANTS from '../../src/core/GameConstants.js';
+import { ORB_VALUE } from '../../src/data/enemies/asteroid-configs.js';
 import { XP_ORB_BURST } from '../../src/data/constants/gameplay.js';
 
 describe('Reward Mechanics - Orb Drops', () => {
@@ -40,7 +40,7 @@ describe('Reward Mechanics - Orb Drops', () => {
 
   describe('Core Orb Economy', () => {
     test('ORB_VALUE should be 5 XP', () => {
-      expect(CONSTANTS.ORB_VALUE).toBe(5);
+      expect(ORB_VALUE).toBe(5);
     });
 
     test('Each orb created should have 5 XP value', () => {

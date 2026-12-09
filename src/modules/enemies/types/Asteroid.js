@@ -3,9 +3,8 @@ import {
   ASTEROID_BASE_HEALTH,
   ASTEROID_HEALTH_SCALING,
   ASTEROID_SIZES,
-  ASTEROID_ENTRY_ANGLE_VARIANCE,
-  SHIP_SIZE,
 } from '../../../core/GameConstants.js';
+import { ASTEROID_ENTRY_ANGLE_VARIANCE } from '../../../data/constants/gameplay.js';
 import { field } from '../../../core/field.js';
 import RandomService from '../../../core/RandomService.js';
 import { BaseEnemy } from '../base/BaseEnemy.js';
@@ -14,6 +13,7 @@ import FragmentationSystem from '../systems/FragmentationSystem.js';
 import {
   ASTEROID_CRACK_THRESHOLDS,
   ASTEROID_SPEEDS,
+  SHIP_SIZE,
 } from '../../../data/constants/physics.js';
 import {
   ASTEROID_FRAGMENT_RULES,

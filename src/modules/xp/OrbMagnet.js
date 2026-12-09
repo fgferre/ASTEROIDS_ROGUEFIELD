@@ -1,4 +1,5 @@
-import { SHIP_SIZE, XP_ORB_SIZE } from '../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../data/constants/physics.js';
+import { XP_ORB_SIZE } from '../../core/GameConstants.js';
 import { XP_ORB_MAGNET_RAMP_SECONDS } from '../../data/constants/gameplay.js';
 import { getOrbConfig } from './orbClasses.js';
 

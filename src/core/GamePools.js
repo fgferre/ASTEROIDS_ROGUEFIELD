@@ -627,11 +627,3 @@ export class GamePools {
 if (typeof window !== 'undefined' && IS_DEV) {
   window.GamePools = GamePools;
 }
-
-// Export individual pools for convenience
-export const {
-  bullets: BulletPool,
-  particles: ParticlePool,
-  asteroids: AsteroidPool,
-  xpOrbs: XPOrbPool,
-} = GamePools;

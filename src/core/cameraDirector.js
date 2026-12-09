@@ -31,7 +31,7 @@ import {
 } from './cameraShot.js';
 import { dampTo } from './dampTo.js';
 import { field } from './field.js';
-import { SHIP_MAX_SPEED } from './GameConstants.js';
+import { SHIP_MAX_SPEED } from '../data/constants/physics.js';
 
 const DEG = Math.PI / 180;
 // The ship counts with this radius on screen.

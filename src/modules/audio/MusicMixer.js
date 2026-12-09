@@ -1,4 +1,4 @@
-import { RUN_FINAL_LAYER } from '../../core/GameConstants.js';
+import { RUN_FINAL_LAYER } from '../../data/constants/gameplay.js';
 import { MUSIC_RUN_INTENSITY } from '../../data/audio/music.js';
 
 // The run's danger (0..1) that the recorded score follows (SectorScore reads
