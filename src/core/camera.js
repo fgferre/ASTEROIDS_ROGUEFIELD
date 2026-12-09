@@ -26,7 +26,7 @@ import {
 import { IS_DEV } from './env.js';
 import { viewFrame } from './cameraShot.js';
 import { field } from './field.js';
-import { SHIP_MAX_SPEED } from './GameConstants.js';
+import { SHIP_MAX_SPEED } from '../data/constants/physics.js';
 
 export const CAMERA_ZOOM = 1.3;
 const DEAD_ZONE_HALF_WIDTH = 30;

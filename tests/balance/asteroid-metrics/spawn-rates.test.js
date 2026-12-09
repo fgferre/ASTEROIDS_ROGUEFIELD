@@ -1,5 +1,8 @@
 import { describe, test, expect, beforeEach, afterEach } from 'vitest';
-import * as CONSTANTS from '../../../src/core/GameConstants.js';
+import {
+  ASTEROIDS_PER_WAVE_BASE,
+  ASTEROIDS_PER_WAVE_MULTIPLIER,
+} from '../../../src/data/constants/gameplay.js';
 import { GamePools } from '../../../src/core/GamePools.js';
 import {
   setupGlobalMocks,
@@ -43,8 +46,8 @@ describe('Asteroid Metrics - Wave Spawn Rate', () => {
             800
           );
           const formulaTotal =
-            CONSTANTS.ASTEROIDS_PER_WAVE_BASE +
-            (waveNumber - 1) * CONSTANTS.ASTEROIDS_PER_WAVE_MULTIPLIER;
+            ASTEROIDS_PER_WAVE_BASE +
+            (waveNumber - 1) * ASTEROIDS_PER_WAVE_MULTIPLIER;
           const expectedTotal = Math.min(Math.floor(formulaTotal), 25);
 
           expect(waveState.totalAsteroids).toBe(expectedTotal);

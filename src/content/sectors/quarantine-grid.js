@@ -11,6 +11,11 @@ export default {
   biome: 'wardens-reach',
   layers: [11, 15],
   headStart: 16, // proposta 12/11
+  score: {
+    stage: 'quarantine-grid-stage.mp3',
+    boss: 'quarantine-grid-boss.mp3',
+    loopSeconds: 138.24,
+  },
   // proposta 12/11: dark, thin haze, amber warning light, hard contrast.
   look: {
     backdrop: 'quarantine-grid',

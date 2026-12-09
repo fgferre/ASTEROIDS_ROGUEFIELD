@@ -9,7 +9,7 @@
 // payloads into `cardEffects` from the upgrade events and ticks it after the
 // hits land.
 
-import { SHIP_SIZE } from '../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../data/constants/physics.js';
 import {
   COMBAT_TARGETING_RANGE,
   BULLET_SPEED,

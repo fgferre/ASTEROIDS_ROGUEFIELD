@@ -1,4 +1,13 @@
-import * as CONSTANTS from '../../src/core/GameConstants.js';
+import {
+  ASTEROIDS_PER_WAVE_BASE,
+  ASTEROIDS_PER_WAVE_MULTIPLIER,
+  MAX_ASTEROIDS_ON_SCREEN,
+} from '../../src/data/constants/gameplay.js';
+import {
+  ASTEROID_VARIANT_CHANCES,
+  ASTEROID_VARIANTS,
+  ASTEROID_FRAGMENT_RULES,
+} from '../../src/data/enemies/asteroid-configs.js';
 import { field } from '../../src/core/field.js';
 import { EnemySystem } from '../../src/modules/EnemySystem.js';
 import { GamePools } from '../../src/core/GamePools.js';
@@ -219,13 +228,11 @@ export function createEnemySystemHarness(seed = TEST_SEED) {
 export function prepareWave(enemySystem, waveNumber) {
   const normalizedWave = Math.max(1, waveNumber);
 
-  const baseCount = Number.isFinite(CONSTANTS.ASTEROIDS_PER_WAVE_BASE)
-    ? CONSTANTS.ASTEROIDS_PER_WAVE_BASE
+  const baseCount = Number.isFinite(ASTEROIDS_PER_WAVE_BASE)
+    ? ASTEROIDS_PER_WAVE_BASE
     : 0;
-  const perWaveIncrement = Number.isFinite(
-    CONSTANTS.ASTEROIDS_PER_WAVE_MULTIPLIER
-  )
-    ? CONSTANTS.ASTEROIDS_PER_WAVE_MULTIPLIER
+  const perWaveIncrement = Number.isFinite(ASTEROIDS_PER_WAVE_MULTIPLIER)
+    ? ASTEROIDS_PER_WAVE_MULTIPLIER
     : 0;
 
   const computedTotal = Math.floor(
@@ -274,9 +281,7 @@ export function simulateWave(enemySystem, waveNumber, maxIterations = 1500) {
   while (enemySystem.waveState.isActive && iterations < maxIterations) {
     enemySystem.update(deltaTime);
 
-    if (
-      enemySystem.getActiveEnemyCount?.() > CONSTANTS.MAX_ASTEROIDS_ON_SCREEN
-    ) {
+    if (enemySystem.getActiveEnemyCount?.() > MAX_ASTEROIDS_ON_SCREEN) {
       throw new Error('Active asteroid count exceeded screen limit.');
     }
 
@@ -379,12 +384,12 @@ export function sampleVariants(enemySystem, size, wave, count) {
  * const breakdown = computeExpectedVariantBreakdown(enemySystem, 'medium', 4);
  */
 export function computeExpectedVariantBreakdown(enemySystem, size, wave) {
-  const chanceConfig = CONSTANTS.ASTEROID_VARIANT_CHANCES[size];
+  const chanceConfig = ASTEROID_VARIANT_CHANCES[size];
   if (!chanceConfig) {
     return { specialChance: 0, probabilities: { common: 1 }, excluded: [] };
   }
 
-  const variantConfig = CONSTANTS.ASTEROID_VARIANTS || {};
+  const variantConfig = ASTEROID_VARIANTS || {};
   const baseChance =
     chanceConfig.baseChance ??
     chanceConfig.base ??
@@ -502,13 +507,10 @@ export function computeAverageFragmentsForSize(enemySystem, size, wave, count) {
  * const rule = getFragmentRuleForVariant('iron');
  */
 export function getFragmentRuleForVariant(variant) {
-  const variantConfig = CONSTANTS.ASTEROID_VARIANTS[variant] ?? {};
+  const variantConfig = ASTEROID_VARIANTS[variant] ?? {};
   const profileKey =
     variantConfig.fragmentProfile ?? variantConfig.key ?? variant ?? 'default';
-  return (
-    CONSTANTS.ASTEROID_FRAGMENT_RULES[profileKey] ??
-    CONSTANTS.ASTEROID_FRAGMENT_RULES.default
-  );
+  return ASTEROID_FRAGMENT_RULES[profileKey] ?? ASTEROID_FRAGMENT_RULES.default;
 }
 
 /**

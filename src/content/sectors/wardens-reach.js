@@ -12,6 +12,11 @@ export default {
   biome: 'wardens-reach',
   layers: [11, 15],
   headStart: 16, // proposta 12/11
+  score: {
+    stage: 'wardens-reach-stage.mp3',
+    boss: 'wardens-reach-boss.mp3',
+    loopSeconds: 144.173,
+  },
   look: { backdrop: 'wardens-reach' },
   // proposta 12/11: every number below. Few rocks (the layer curve gave 40
   // a stage, and most of a stage was the mop-up).

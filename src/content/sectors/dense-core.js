@@ -14,6 +14,11 @@ export default {
   biome: 'dense-core',
   layers: [6, 10],
   headStart: 9, // proposta 12/11
+  score: {
+    stage: 'dense-core-stage.mp3',
+    boss: 'dense-core-boss.mp3',
+    loopSeconds: 138.461,
+  },
   look: { backdrop: 'dense-core' },
   // proposta 12/11: every number below
   stages: [

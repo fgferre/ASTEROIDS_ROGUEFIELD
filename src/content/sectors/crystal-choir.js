@@ -16,6 +16,11 @@ export default {
   biome: 'dense-core',
   layers: [6, 10],
   headStart: 9, // proposta 12/11
+  score: {
+    stage: 'crystal-choir-stage.mp3',
+    boss: 'crystal-choir-boss.mp3',
+    loopSeconds: 153.588,
+  },
   // proposta 12/11: pale cyan-white, bright crystal veins, clean cool air.
   look: {
     backdrop: 'crystal-choir',

@@ -6,7 +6,7 @@
 // and the time it takes to reach the ship. Targeting owns it and asks it for
 // the score of each enemy in range.
 
-import { SHIP_SIZE } from '../../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../../data/constants/physics.js';
 import {
   ASTEROID_VARIANTS,
   ASTEROID_BASE_ORBS,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EnemySystem } from '../../../src/modules/EnemySystem.js';
-import * as CONSTANTS from '../../../src/core/GameConstants.js';
+import { SHIP_SIZE } from '../../../src/data/constants/physics.js';
 import { field } from '../../../src/core/field.js';
 import { createTestContainer } from '../../__helpers__/test-container.js';
 
@@ -18,7 +18,7 @@ function createEnemySystemWithSeed(seed) {
   const player = {
     position: { x: field.width / 2, y: field.height / 2 },
     getHullBoundingRadius() {
-      return CONSTANTS.SHIP_SIZE;
+      return SHIP_SIZE;
     },
   };
 

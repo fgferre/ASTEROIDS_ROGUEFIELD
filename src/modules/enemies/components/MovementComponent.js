@@ -1,4 +1,4 @@
-import { SHIP_SIZE } from '../../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../../data/constants/physics.js';
 import { field } from '../../../core/field.js';
 import { ASTEROID_EDGE_SPAWN_MARGIN } from '../../../data/constants/gameplay.js';
 import { clamp, lerp } from '../../../utils/mathHelpers.js';

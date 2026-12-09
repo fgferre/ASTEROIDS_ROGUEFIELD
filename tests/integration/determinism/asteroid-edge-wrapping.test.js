@@ -7,7 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { wrapScreenEdges } from '../../../src/modules/enemies/components/MovementComponent.js';
-import { ASTEROID_SIZES, SHIP_SIZE } from '../../../src/core/GameConstants.js';
+import { ASTEROID_SIZES } from '../../../src/core/GameConstants.js';
+import { SHIP_SIZE } from '../../../src/data/constants/physics.js';
 import { field } from '../../../src/core/field.js';
 
 describe('Asteroid edge wrapping', () => {

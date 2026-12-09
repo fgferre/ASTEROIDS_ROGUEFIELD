@@ -33,13 +33,19 @@ const lookAt = (place) => ({
 describe('place backdrop sets', () => {
   afterEach(() => setField());
 
-  it("has a set for every sector's backdrop, each placed off the Ring for its journey", () => {
-    SECTORS.filter((s) => s.look?.backdrop).forEach((s) =>
-      expect(PLACE_SETS[s.look.backdrop]).toBeTruthy()
-    );
-    Object.values(PLACE_SETS).forEach((set) =>
-      expect(set.offRing).toHaveLength(2)
-    );
+  it("has a set for every sector's backdrop, placed on the journeys' Ring with its marks", () => {
+    SECTORS.forEach(({ id, look }) => {
+      const set = PLACE_SETS[look?.backdrop];
+      const name = `sector '${id}' (backdrop '${look?.backdrop}')`;
+      expect(set, `${name} has no set in places/index.js`).toBeTruthy();
+      expect(set.angle, `${name}: angle`).toBeTypeOf('number');
+      expect(set.offRing, `${name}: offRing`).toHaveLength(2);
+      ['near', 'sign'].forEach((mark) =>
+        expect(set.marks?.[mark]?.layer, `${name}: marks.${mark}`).toBeTypeOf(
+          'number'
+        )
+      );
+    });
   });
 
   it('shows the place instead of the Ring and its arcs, and nothing in the Descent', () => {
@@ -308,6 +314,60 @@ describe('place backdrop sets', () => {
       expect(uHaze.value).not.toBe(haze);
       expect(uHaze.value.r).toBeGreaterThan(uHaze.value.b);
       expect(uHazeDepth.value).toBeGreaterThan(4000);
+    });
+  });
+
+  it("puts a kit's materials in the haze hazeWhile gives while its moment lasts, the field's live haze otherwise, on the same programs", () => {
+    const haze = new THREE.Color(0.01, 0.02, 0.05);
+    const kit = createPlaceKit(THREE, haze, { hazeDepth: 1000 });
+    const kinds = { matte: ShaderLib.standard, glow: ShaderLib.basic };
+    Object.keys(kinds).forEach((kind) => {
+      const parts = kit.parts();
+      kit.box(parts, kit.tone('#808080'), [0, 0, 0], 10);
+      kit.mesh(parts, kind);
+    });
+    const compile = () =>
+      Object.entries(kinds).map(([kind, lib]) => {
+        const material = kit.materials.get(kind);
+        const shader = {
+          uniforms: {},
+          vertexShader: lib.vertexShader,
+          fragmentShader: lib.fragmentShader,
+        };
+        material.onBeforeCompile(shader);
+        return { ...shader, key: material.customProgramCacheKey() };
+      });
+    const plain = compile();
+    const dusk = new THREE.Color(0.03, 0.014, 0.006);
+    let on = false;
+    kit.hazeWhile(() => on, { color: dusk, depthScale: 4 });
+    const shaders = compile();
+
+    shaders.forEach((shader, i) => {
+      expect(shader.vertexShader).toBe(plain[i].vertexShader);
+      expect(shader.fragmentShader).toBe(plain[i].fragmentShader);
+      expect(shader.key).toBe(plain[i].key);
+    });
+    const read = () =>
+      shaders.map(({ uniforms }) => [
+        uniforms.uHaze.value,
+        uniforms.uHazeDepth.value,
+      ]);
+    haze.setRGB(0.2, 0.1, 0);
+    read().forEach(([color, depth]) => {
+      expect(color).toBe(haze);
+      expect(color.r).toBe(0.2);
+      expect(depth).toBe(1000);
+    });
+    on = true;
+    read().forEach(([color, depth]) => {
+      expect(color).toBe(dusk);
+      expect(depth).toBe(4000);
+    });
+    on = false;
+    read().forEach(([color, depth]) => {
+      expect(color).toBe(haze);
+      expect(depth).toBe(1000);
     });
   });
 });
