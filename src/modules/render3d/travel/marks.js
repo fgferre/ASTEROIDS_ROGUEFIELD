@@ -3,8 +3,9 @@
 // found when a journey starts, in the scene, as its set stands for the
 // journey (placeSets.js setFlight).
 
-// Each layer's bounds in its holder's frame, by set: found once.
-const BOUNDS = new Map();
+// Each layer's bounds in its holder's frame, by set: found once, and gone
+// with the set (a place given up keeps nothing alive here).
+const BOUNDS = new WeakMap();
 
 function layerBounds(THREE, set) {
   if (BOUNDS.has(set)) return BOUNDS.get(set);
