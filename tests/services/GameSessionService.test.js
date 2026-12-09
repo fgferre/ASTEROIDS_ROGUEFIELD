@@ -284,6 +284,20 @@ describe('GameSessionService lifecycle flows', () => {
     expect(capped.service.getScreen()).toBe('gameover');
   });
 
+  it('the field plays on after a death until the game over screen opens, then stands still, retries left or not', () => {
+    vi.useFakeTimers();
+    [1, 0].forEach((retries) => {
+      const { service } = createServiceHarness();
+      service.startNewRun({ source: 'spec' });
+      service.retry.setRetryCount(retries);
+      service.handlePlayerDeath({ reason: 'spec' });
+      expect(service.isRunning()).toBe(true);
+      vi.advanceTimersByTime(3000);
+      expect(service.getScreen()).toBe('gameover');
+      expect(service.isRunning()).toBe(false);
+    });
+  });
+
   it('restores retry button and player state when snapshot restoration fails', () => {
     const { service, player } = createServiceHarness();
 

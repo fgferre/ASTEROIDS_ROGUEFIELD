@@ -634,6 +634,8 @@ describe('WaveManager while the ship is lost', () => {
     expect(ofType(field.active, 'drone')).toHaveLength(1);
   });
 
+  // While the field still plays (until the game-over screen stops the run:
+  // GameSessionService.isRunning).
   it('lets a field event running at the death tick on and end on its own time', () => {
     const field = fieldWithWorld();
     startLayer(field, 2);
