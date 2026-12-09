@@ -376,14 +376,18 @@ describe('Sentinel Interdictor', () => {
     expect(hits(system, 'boss-beam')).toBe(2);
   });
 
-  it('fires one locked beam in its first cage, two after, three below half health in a smaller cage', () => {
+  it('fires one locked beam in its first cage, two after, four wider ones below half health in a smaller cage', () => {
+    const widths = [];
     const count = (boss) => {
       let beams = 0;
       let had = false;
       runUntil(boss, () => boss.gridState === 'grid');
       while (boss.gridState === 'grid') {
         boss.handlePhaseAssault(STEP, target());
-        if (boss.lock && !had) beams += 1;
+        if (boss.lock && !had) {
+          beams += 1;
+          widths.push(boss.lock.width);
+        }
         had = Boolean(boss.lock);
       }
       return beams;
@@ -406,11 +410,16 @@ describe('Sentinel Interdictor', () => {
       size: INTERDICTOR.cycle[0].size - 40,
       closeTime: 2.4,
       door: 100,
-      beams: 3,
+      beams: 4,
       rest: 3,
     });
     expect(late.cycle().aim).toBeCloseTo(1 / Math.SQRT2);
-    expect(count(late)).toBe(3);
+    expect(count(late)).toBe(4);
+    const [first] = INTERDICTOR.cycle;
+    expect(widths).toEqual([
+      ...Array(3).fill(first.beamWidth),
+      ...Array(4).fill(first.beamWidth * 2),
+    ]);
   });
 
   it('takes 30 % with a clang unless it rests, then all of it', () => {

@@ -82,7 +82,7 @@ export function cageFences(x, y, size, open, door) {
 //           the stage aims for `cycle.aim` s, freezes for `lock.freeze` s,
 //           then burns along the frozen line to the field's edge for
 //           `lock.burn` s (a tick every `burnTick` s while the ship's centre
-//           is within `width / 2` of it);
+//           is within half `cycle.beamWidth` of it);
 //   rest  — cage and beams gone, the vents open: full damage, for
 //           `cycle.rest` s; then the drift again.
 // Outside the rest its shell lets `shellDamageFactor` in.
@@ -561,7 +561,7 @@ export class SentinelInterdictor extends BossEnemy {
       phase: 'aim',
       timer: this.lockAim,
       duration: this.lockAim,
-      width: INTERDICTOR.lock.width,
+      width: this.cycle().beamWidth,
     };
     this.pointLock(
       aim ? Math.atan2(aim.y - this.y, aim.x - this.x) : this.aimAngle
