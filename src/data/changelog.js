@@ -69,6 +69,7 @@ export const NEXT = {
     'A long campaign no longer piles up memory as it goes: every journey between sectors kept the places it flew past in memory after they were taken down, about 4 MB a journey (39 MB by the tenth sector, more with every sector after). They are let go now. Measured in the running game; nothing on screen changes.', // not confirmed
   ],
   unseen: [
+    'Constants and helpers that only their own file uses (106 names in 55 files) no longer carry an export they did not need, so the list of what each file offers shows what other files really use. Nothing the game does changed.',
     "The playtest bot pilot (three files, used only by the tests) moved out of the game's start-up folder into tests/playtest/pilot/: nothing the game loads changed, and nobody sees a difference.",
     "The Interdictor's fences count their time in turns of 1000 seconds, as the shield does: after a very long session their crackle could band on a phone's graphics chip. Not seen happening; the fences look the same.",
     'With Chromatic Aberration off, the blur of a hard hit reads the picture once a sample, not three times: the same picture value for value, a little less work for the graphics chip in those instants.',

@@ -71,14 +71,14 @@ export const AFFIX_XP_BONUS = 0.5;
 
 // Affixes per Elite by layer (the last row whose `from` is reached): none
 // before layer 6, one on 6–10, one or two on 11–14, two from 15 on.
-export const AFFIX_COUNT_BY_LAYER = deepFreeze([
+const AFFIX_COUNT_BY_LAYER = deepFreeze([
   { from: 1, min: 0, max: 0 },
   { from: 6, min: 1, max: 1 },
   { from: 11, min: 1, max: 2 },
   { from: 15, min: 2, max: 2 },
 ]);
 
-export function affixCountFor(layer, random) {
+function affixCountFor(layer, random) {
   let row = AFFIX_COUNT_BY_LAYER[0];
   for (const entry of AFFIX_COUNT_BY_LAYER) {
     if (layer >= entry.from) row = entry;

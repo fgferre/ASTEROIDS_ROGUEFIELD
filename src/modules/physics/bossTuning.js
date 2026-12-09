@@ -10,11 +10,11 @@ import {
   BOSS_PHYSICS_CONFIG,
 } from '../../data/constants/visual.js';
 
-export function getBossPhysicsConfig() {
+function getBossPhysicsConfig() {
   return BOSS_PHYSICS_CONFIG || {};
 }
 
-export function getBossBaseRadius(boss = null) {
+function getBossBaseRadius(boss = null) {
   const bossRadius =
     boss && Number.isFinite(boss.radius) ? Math.max(0, boss.radius) : NaN;
   if (Number.isFinite(bossRadius)) {

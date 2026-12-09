@@ -6,7 +6,7 @@
 // near the rock's heart) whose `cut` attribute (1 at the rim, less inside)
 // is the heat the shader lights and lets cool.
 
-export const CRACK_SCALE = 2.3;
+const CRACK_SCALE = 2.3;
 // cut face: ring depth toward the heart (fraction of the way), its jitter,
 // and how far the heart sits toward the piece's own centre
 const RING_DEPTH = 0.22;

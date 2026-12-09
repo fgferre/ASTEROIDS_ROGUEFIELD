@@ -275,7 +275,7 @@ export function aim(THREE, geometry, dir, at) {
  * `top` above and `bottom` below its centre; `e` squares it off (2 = an
  * ellipse), `ridge` raises a spine along the top.
  */
-export function section(n, { w, top, bottom, e = 2, ridge = 0 }) {
+function section(n, { w, top, bottom, e = 2, ridge = 0 }) {
   const points = [];
   for (let k = 0; k < n; k += 1) {
     const a = (k / n) * TAU;

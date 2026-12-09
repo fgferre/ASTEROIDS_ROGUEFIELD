@@ -31,7 +31,7 @@ const EDGES = {
 };
 
 /** The edge farthest from the ship, as a surge picks it. */
-export function farEdge(ship, width, height) {
+function farEdge(ship, width, height) {
   const distances = {
     top: ship.y,
     bottom: height - ship.y,

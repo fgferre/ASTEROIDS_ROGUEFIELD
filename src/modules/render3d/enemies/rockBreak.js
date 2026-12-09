@@ -15,7 +15,7 @@ export const lookOf = (enemy) => enemy.look || enemy.variant;
 // ROCK_TINT): lava, a dense core's cold light, blood, gold, lit glass.
 const CUT_TINTS = { denseCore: 1, parasite: 2, gold: 3, crystal: 4 };
 // a cut face's heat, 1 → 0, over this many seconds
-export const CUT_COOL_SECONDS = 1.4;
+const CUT_COOL_SECONDS = 1.4;
 // a fragment starts where its piece was and eases onto its own position
 const SETTLE_SECONDS = 0.15;
 // a crack's reach (unit-sphere distance) around a struck point, by stage

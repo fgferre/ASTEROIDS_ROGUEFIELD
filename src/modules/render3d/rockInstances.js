@@ -18,7 +18,7 @@ export const ROCK_INSTANCE_CAP = 64;
 // reveal, width, hit flash), the first struck point the cracks grow from
 // (rock-space direction, reach; reach 0 = cracks everywhere), the last one
 // and the heat of a cut face (rockCut.js).
-export const ROCK_ATTRIBUTES = {
+const ROCK_ATTRIBUTES = {
   aBase: 4,
   aVein: 4,
   aSeed: 4,

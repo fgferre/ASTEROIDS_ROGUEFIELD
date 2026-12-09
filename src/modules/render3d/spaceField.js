@@ -65,7 +65,7 @@ export const TWINKLE = { amount: 0.15, rate: [0.25, 0.9] };
 // power, clamped to [min, max]; brightness with the same factor, never
 // above 1. ref ≈ the mid layer at the follow shot, so a dolly-out shrinks the
 // near layer more than the far one.
-export const STAR_FALLOFF = { ref: 1900, power: 0.5, min: 0.5, max: 1.4 };
+const STAR_FALLOFF = { ref: 1900, power: 0.5, min: 0.5, max: 1.4 };
 // proposta 18/10: the nebula in three depths, each wider than the last shot
 // sees (layerSpan × 2.2).
 // FAR: the old fbm, baked once into a `texture`-texel target as structure
@@ -155,7 +155,7 @@ const CLOUD_SHAPE = {
 };
 // proposta 18/10: layers drawn per `spaceLayers` of the quality preset.
 // 1: far nebula only; 2: + mid bands; 3: + near wisps and clouds.
-export const SPACE_LAYERS = { mid: 2, near: 3 };
+const SPACE_LAYERS = { mid: 2, near: 3 };
 // Highest camera any shot takes (the intro, ~3.2× the follow distance) and
 // the footprint slope of the widest view: a layer at depth D spans
 // (CAMERA_REACH + D) × SPAN either side, so no top-down shot sees its edge.
@@ -198,7 +198,7 @@ export const SKY = {
 // The tilted camera looks "up" the field: deeper layers centre further up.
 const LEAD = 0.4;
 // Dust: a slab around the play plane, wrapped around the camera target.
-export const DUST = {
+const DUST = {
   count: 700,
   top: 40,
   bottom: -80,

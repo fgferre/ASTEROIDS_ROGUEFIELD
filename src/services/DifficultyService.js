@@ -40,7 +40,7 @@ const MONTHS = [
 ];
 
 /** 'YYYY-MM-DD' of `date` in UTC. */
-export function utcDateKey(date) {
+function utcDateKey(date) {
   return date.toISOString().slice(0, 10);
 }
 
@@ -75,7 +75,7 @@ export function seedLink(origin, base, seed, difficulty) {
 }
 
 /** Today's Daily Field record; an older day's record reads as empty. */
-export function loadDailyRecord(dateKey) {
+function loadDailyRecord(dateKey) {
   const stored = loadJSON(DAILY_STORAGE_KEY);
   if (stored?.date !== dateKey) {
     return { date: dateKey, bestLayer: 0, bestTime: 0 };
@@ -88,7 +88,7 @@ export function loadDailyRecord(dateKey) {
 }
 
 /** Raises today's Daily Field record; returns it. */
-export function updateDailyRecord({ dateKey, layer = 0, time = 0 }) {
+function updateDailyRecord({ dateKey, layer = 0, time = 0 }) {
   const record = loadDailyRecord(dateKey);
   const next = {
     date: dateKey,

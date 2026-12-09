@@ -19,7 +19,7 @@ export const HUD_WIDTH = 800;
 export const HUD_HEIGHT = 600;
 
 // Above 2× the cost grows faster than the visible gain on a 2D field.
-export const MAX_DEVICE_PIXEL_RATIO = 2;
+const MAX_DEVICE_PIXEL_RATIO = 2;
 
 const state = {
   dpr: 1,

@@ -274,7 +274,7 @@ export class OrbCrystals extends InstanceBatch {
  * flatter one below, the cleft between the lobes running down both.
  * Smooth, 392 triangles.
  */
-export function heartGeometry(THREE) {
+function heartGeometry(THREE) {
   const N = 28;
   const outline = [];
   for (let k = 0; k < N; k += 1) {

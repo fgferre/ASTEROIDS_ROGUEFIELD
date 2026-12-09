@@ -26,7 +26,7 @@ export const VIGNETTE = 0.3;
 // is pulled in by up to the pull (× the reach) at its middle, from LENS_PULL[0]
 // at the card's weakest slow (LENS_SLOW[0]) to LENS_PULL[1] at its strongest;
 // red bends LENS_SPLIT more and blue as much less.
-export const LENS_INNER = 0.2;
+const LENS_INNER = 0.2;
 const LENS_PULL = [0.155, 0.21];
 const LENS_SLOW = [0.2, 0.5];
 const LENS_SPLIT = 0.1;

@@ -699,4 +699,4 @@ class FileTrackManager {
 }
 
 export default FileTrackManager;
-export { FILE_TRACK_CATALOG, FILE_TRACK_IDS, FILE_TRACK_PRELOAD_POLICY };
+export { FILE_TRACK_IDS };

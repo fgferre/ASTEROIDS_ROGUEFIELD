@@ -22,7 +22,7 @@ import { LAID_RADIUS, WORLD } from './world.js';
 // `landAt`, its nose coming round as it brakes to rest at t = 1. Its turns
 // swing `pull` wide (course.js); a stretch it speeds up or slows down on
 // takes `ease` × the time its length would at a steady speed.
-export const HOP = {
+const HOP = {
   turnAt: 0.16,
   turn: 260,
   skim: [-60, 60],
@@ -41,7 +41,7 @@ export const HOP = {
 // stop there by t = 1, along its arrival heading bent `bend` toward the line
 // it jumped on, coming in on the place's line as a hop does. The opening's
 // ship waits in deep space nosed `deepTurn` radians off that line.
-export const WARP = {
+const WARP = {
   lineUp: 0.17,
   turn: 700,
   climb: 300,
@@ -58,7 +58,7 @@ export const WARP = {
 // and pulled out of `out` past it, levelling to `level` down; its turns
 // swing `pull` wide; it reaches the dive at `fall` × the mean speed of its
 // nose-over.
-export const GATE = {
+const GATE = {
   pitch: 1.0,
   over: 650,
   out: 520,

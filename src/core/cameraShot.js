@@ -12,7 +12,7 @@ import { field } from './field.js';
 // "zoom 1" frames (today's whole 800×600 field). A larger field is followed
 // and clamped to its edges, never shown whole, so the ship never shrinks to a
 // speck; a field smaller than this on a side is shown whole on that side.
-export const CAMERA_VIEW = Object.freeze({ width: 800, height: 600 });
+const CAMERA_VIEW = Object.freeze({ width: 800, height: 600 });
 
 /** The box the camera frames at most (CAMERA_VIEW within the live field). */
 export function viewFrame(out = {}) {

@@ -28,7 +28,7 @@ const HIT_STOP_COOLDOWN = 0.1;
 // when another small one began less than SMALL_FREEZE_GAP s ago, so a burst
 // of hits weighs once instead of stuttering. Big moments (a boss's phase or
 // fall, the ship's death) always freeze.
-export const SMALL_FREEZE = 0.2;
+const SMALL_FREEZE = 0.2;
 export const SMALL_FREEZE_GAP = 0.4;
 // Slow-motion beats (was: level-up a 0.2 s freeze at 40 %, death none). The
 // scale holds, then eases back to 1 over `ease` s; the camera zoom pulses to

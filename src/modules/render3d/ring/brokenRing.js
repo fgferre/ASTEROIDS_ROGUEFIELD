@@ -30,7 +30,7 @@ export const RING_LOD = { mid: 520, near: 240 };
 const CHUNK_PAD = 120;
 
 /** One merged geometry: modules [from, to) at `lod` (0 far .. 2 near). */
-export function ringGeometry(THREE, options) {
+function ringGeometry(THREE, options) {
   return mergeStatic(THREE, ringParts(THREE, options));
 }
 
@@ -53,7 +53,7 @@ export function ringChunks() {
 }
 
 // Distance from a Ring-local point to a chunk's stretch of the centre line.
-export function chunkDistance(chunk, x, y, z) {
+function chunkDistance(chunk, x, y, z) {
   const turn = Math.atan2(z, x) - chunk.phi;
   const wrapped = turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
   const at = chunk.phi + Math.max(-chunk.half, Math.min(chunk.half, wrapped));

@@ -177,7 +177,7 @@ export function createAsteroidGeometry(THREE, detailSeed, { detail = 5 } = {}) {
  * Welds vertices by quantized position so normals can smooth across seams.
  * Three's polyhedra often duplicate vertices for UVs, which reads as faceting.
  */
-export function weldGeometryPositions(THREE, geometry, tolerance = 1e-4) {
+function weldGeometryPositions(THREE, geometry, tolerance = 1e-4) {
   if (!geometry?.getAttribute) {
     return geometry;
   }

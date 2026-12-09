@@ -55,7 +55,7 @@ const SLATE = 0.018;
 // `veins` (`veinWidth`, `vein` of pale mineral); a stratum's ledge rises
 // `step` (texels of height) across it, its edge `ramp` texels wide, its
 // normal map `strength` times that.
-export const STONE = Object.freeze({
+const STONE = Object.freeze({
   bands: [6, 8],
   minBand: 0.3,
   warp: 6,

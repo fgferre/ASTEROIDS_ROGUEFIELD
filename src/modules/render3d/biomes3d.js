@@ -9,7 +9,7 @@ import { colorOf } from './batches.js';
 const COLORS = ['hazeColor', 'veinColor', 'dustColor', 'keyColor', 'fillColor'];
 // Dense Fog (enemyMirror FOG_DIM): the nebula and the dust lose this much
 // light at the full fade.
-export const FOG_SPACE_DIM = 0.3;
+const FOG_SPACE_DIM = 0.3;
 const FOG_DIMMED = ['sky0', 'sky1', 'hazeColor', 'veinColor', 'dustColor'];
 const NUMBERS = [
   'hazeDensity',

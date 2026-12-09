@@ -17,7 +17,7 @@ const RANDOM_STORAGE_KEYS = {
  * @param {*} value
  * @returns {*|null}
  */
-export function parseSeedCandidate(value) {
+function parseSeedCandidate(value) {
   if (value === null || value === undefined) {
     return null;
   }

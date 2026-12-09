@@ -50,7 +50,7 @@ const STEP_LOCKOUT_MS = 400;
 // Step 1's words: a pilot who has never flown (no launch kept, no run in
 // the records) is offered the campaign; from the first run on, the last
 // choice again.
-export const HOME_TEXTS = Object.freeze({
+const HOME_TEXTS = Object.freeze({
   first: {
     name: 'Start Campaign',
     hint: "Fly the campaign's next sector, in one press.",

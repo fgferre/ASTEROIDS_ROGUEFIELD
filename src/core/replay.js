@@ -69,7 +69,7 @@ export const INPUT_ANALOG_FIELDS = Object.freeze([
   'aimY',
 ]);
 /** Analog steps per unit: values are multiples of 1 / ANALOG_RESOLUTION. */
-export const ANALOG_RESOLUTION = 100;
+const ANALOG_RESOLUTION = 100;
 
 function quantizeAxis(value) {
   const clamped = Math.max(-1, Math.min(1, Number(value) || 0));
@@ -96,7 +96,7 @@ export function createInputFrame(values = {}) {
 }
 
 /** The frame's sticks as stored integers; empty when all are centred. */
-export function encodeAnalog(frame) {
+function encodeAnalog(frame) {
   const ints = INPUT_ANALOG_FIELDS.map((field) => quantizeAxis(frame?.[field]));
   return ints.some((value) => value !== 0) ? ints : [];
 }
@@ -298,10 +298,10 @@ const isObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Longest run a recording may claim: 12 hours at 60 steps a second. */
-export const REPLAY_MAX_STEPS = 12 * 60 * 60 * 60;
+const REPLAY_MAX_STEPS = 12 * 60 * 60 * 60;
 export const REPLAY_MODES = Object.freeze(['normal', 'daily', 'bossRush']);
 // The values of the Stick Sensitivity setting (settingsSchema.js).
-export const REPLAY_STICK_VALUES = Object.freeze(['low', 'medium', 'high']);
+const REPLAY_STICK_VALUES = Object.freeze(['low', 'medium', 'high']);
 const DAILY_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function checkInputs(inputs) {
@@ -393,7 +393,7 @@ function checkHangar(hangar) {
 }
 
 /** The hand-overs a recording may hold (createRecorder's recordEvent). */
-export const REPLAY_EVENTS = Object.freeze(['retry', 'continue', 'equip']);
+const REPLAY_EVENTS = Object.freeze(['retry', 'continue', 'equip']);
 
 // In step order, none past the end, one Continue at most (a won run goes on
 // once) and one Equip for me (a run has one head start).
@@ -487,7 +487,7 @@ const FIELD_FIELDS = {
 };
 
 /** Checks a carried build; throws as a bad recording does. */
-export function checkBuild(build, cardRanks = null) {
+function checkBuild(build, cardRanks = null) {
   const fields = {
     progression: (value) => hasFields(value, progressionFields(cardRanks)),
     // A hull's whole: 100 a hull, times its Hangar plating and its cards.

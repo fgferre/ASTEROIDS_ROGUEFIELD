@@ -126,7 +126,7 @@ export function createPreparer(r, t) {
  * first (rankQueue); a launch finishes its own (launchQueue). Nothing here
  * is given back once made.
  */
-export function queueWarmUp(r) {
+function queueWarmUp(r) {
   const { preparer, three: t } = r;
   const kinds = new Map(
     VIEW_KINDS.map((kind) => [kind, preparer.prepare(kindJob(t.enemies, kind))])
@@ -366,7 +366,7 @@ export function warmEnding(r) {
  * frame draws with): { shadows, surfaceMaps }. `maps` false: each in the
  * current surface maps (programs that do not follow them, prepare.js).
  */
-export function presetVariants(q, maps = true) {
+function presetVariants(q, maps = true) {
   const variants = new Map();
   [...Object.values(QUALITY_PRESETS), q].forEach((p) => {
     const shadows = p.shadows > 0;
@@ -430,7 +430,7 @@ function notCompiled(scene, variant, compiled) {
   };
 }
 
-export function setVariant(r, shadows, surfaceMaps) {
+function setVariant(r, shadows, surfaceMaps) {
   const t = r.three;
   t.renderer.shadowMap.enabled = shadows;
   t.key.castShadow = shadows;
