@@ -829,6 +829,10 @@ export function createWardenViews(kit) {
         })
       );
       ring.position.y = 1;
+      // drawn before the field's other warnings (still above the backdrop's
+      // layers), so the dark charge lane cuts through the rings instead of
+      // the rings drowning it
+      ring.renderOrder = -1;
       ring.visible = false;
       group.add(ring);
       return ring;
