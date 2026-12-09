@@ -1,3 +1,4 @@
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
 import { stageCycle } from '../../boss/phases.js';
@@ -31,8 +32,10 @@ const wrapAngle = (angle) => {
 //              no `maxReach` for a ship that has kept far, boss/habits.js),
 //              then swing `cycle.sweepArc`
 //              degrees in `cycle.sweepTime` s (direction alternating each
-//              cycle); a tick every `burnTick` s while the ship's centre is in
-//              a swinging segment; rocks and enemies ignore them;
+//              swing); `cycle.passes` swings a cycle, each after its own
+//              warning, placed and reaching afresh; a tick every `burnTick`
+//              s while the ship's centre is in a swinging segment; rocks
+//              and enemies ignore them;
 //   vent     — the arms hang, the shell is open: full damage, for
 //              `cycle.vent` s (+ the scrap's bonus); then the drift again.
 // Outside assemble and vent the shell lets `shellDamageFactor` in. Its
@@ -91,6 +94,7 @@ export class SentinelFoundryMother extends BossEnemy {
     this.sweepFrom = 0;
     this.sweepArc = 0;
     this.sweeps = 0;
+    this.passesLeft = 0;
     this.burnTimer = 0;
   }
 
@@ -182,7 +186,7 @@ export class SentinelFoundryMother extends BossEnemy {
         break;
       case 'sweep':
         this.holdStill(deltaTime);
-        this.updateArms(cycle);
+        this.updateArms(cycle, target);
         break;
       case 'vent':
         this.holdStill(deltaTime);
@@ -220,8 +224,18 @@ export class SentinelFoundryMother extends BossEnemy {
     this[field] += Math.max(-step, Math.min(step, goal - this[field]));
   }
 
+  // Standing, it keeps to mid-field: shoved off it, it crawls back as it
+  // drifts (proposta 8/12: in two fights of five something had pushed it
+  // 300-600 px off mid-field, past where its arms could reach a ship that
+  // kept to the far side, and its drift, a second a cycle, never brought it
+  // back: those fights took no arm at all).
   holdStill(deltaTime) {
     this.movementStrategy = 'linear';
+    const off = Math.hypot(field.halfWidth - this.x, field.halfHeight - this.y);
+    if (off > MOTHER.drift.arrive) {
+      driftToCentre(this, deltaTime, MOTHER.drift);
+      return;
+    }
     const keep = Math.max(0, 1 - 4 * deltaTime);
     this.vx *= keep;
     this.vy *= keep;
@@ -275,9 +289,11 @@ export class SentinelFoundryMother extends BossEnemy {
 
   // SWEEP: arm 0 starts half a swing behind the bearing of where the stage
   // aims (boss/phases.js stageLead), so the ship sits mid-swing; the
-  // direction alternates each cycle. A ship that has kept far
-  // (boss/habits.js) is reached wherever it is: no `maxReach`.
-  beginSweep(cycle, target) {
+  // direction alternates each swing. A ship that has kept far
+  // (boss/habits.js) is reached wherever it is: no `maxReach`. `passes`:
+  // the swings left this cycle, this one included.
+  beginSweep(cycle, target, passes = cycle.passes) {
+    this.passesLeft = passes;
     const aim = target?.aim ?? null;
     const { outer, lead } = MOTHER.arms;
     const maxReach = target?.habits?.far ? Infinity : MOTHER.arms.maxReach;
@@ -306,8 +322,8 @@ export class SentinelFoundryMother extends BossEnemy {
     this.placeArms();
   }
 
-  // Warn → swing (`cycle.sweepTime`) → vent.
-  updateArms(cycle) {
+  // Warn → swing (`cycle.sweepTime`) → the next pass's warning, or vent.
+  updateArms(cycle, target) {
     const a = this.arms;
     if (a.phase === 'warn') {
       if (this.foundryTimer > 0) return;
@@ -325,6 +341,10 @@ export class SentinelFoundryMother extends BossEnemy {
     if (this.foundryTimer > 0) return;
     this.arms = null;
     this.sweeps += 1;
+    if (this.passesLeft > 1) {
+      this.beginSweep(cycle, target, this.passesLeft - 1);
+      return;
+    }
     this.foundryState = 'vent';
     this.foundryTimer = cycle.vent + this.ventBonus;
     this.ventBonus = 0;

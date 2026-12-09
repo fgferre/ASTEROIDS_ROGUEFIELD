@@ -9,6 +9,7 @@ import {
 import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import { bossRung } from '../../../../../src/data/sectors.js';
 import SentinelFoundryMother from '../../../../../src/modules/enemies/types/bosses/foundry-mother.js';
+import { BOSS_HIT_CEILING } from '../../../../../src/modules/PlayerSystem.js';
 
 const MOTHER = BOSS_KINDS['foundry-mother'];
 const STEP = 1 / 60;
@@ -90,6 +91,21 @@ describe('Sentinel Foundry Mother', () => {
     expect(boss.displayName).toBe('Foundry Mother');
     expect(boss.maxHealth).toBe(Math.ceil(base * MOTHER.healthFactor));
     expect(boss.minionTypes).toEqual(['drone']);
+  });
+
+  it('shoved off mid-field, crawls back while it stands', () => {
+    // (the movement step moves it by its velocity: here only its steering)
+    const { boss } = createMother(150, 300);
+    runUntil(boss, () => boss.foundryState === 'assemble');
+    run(boss, 1);
+    expect(boss.foundryState).toBe('assemble');
+    expect(boss.vx).toBeCloseTo(MOTHER.drift.maxSpeed, 0);
+
+    const centred = createMother().boss;
+    centred.vx = 40;
+    runUntil(centred, () => centred.foundryState === 'assemble');
+    run(centred, 1);
+    expect(Math.abs(centred.vx)).toBeLessThan(1);
   });
 
   it('opens its bays, builds, and spawns one escort Drone per bay through the minion path', () => {
@@ -272,6 +288,28 @@ describe('Sentinel Foundry Mother', () => {
     );
   });
 
+  it('an arm passing over a still ship lands two small hits, past the hull’s 0.5 s protection', () => {
+    for (let stage = 0; stage < MOTHER.phaseCount; stage += 1) {
+      const { boss, system } = createMother();
+      boss.currentPhase = stage;
+      const times = [];
+      let t = 0;
+      system.applyDirectDamageToPlayer.mockImplementation(() => times.push(t));
+      runUntil(boss, () => boss.arms?.phase === 'sweep');
+      for (; t < 30 && boss.arms?.phase === 'sweep'; t += STEP) {
+        boss.handlePhaseIntro(STEP, target());
+      }
+
+      expect(times).toHaveLength(2);
+      expect(times[1] - times[0]).toBeGreaterThan(0.5);
+      for (const [amount] of system.applyDirectDamageToPlayer.mock.calls) {
+        // under one boss hit's ceiling on a 100 hull: small next to the
+        // single hit of up to 40 it replaced
+        expect(amount).toBeLessThan(BOSS_HIT_CEILING * 100);
+      }
+    }
+  });
+
   it('swings its arms through the arc, the other way next cycle', () => {
     const { boss } = createMother();
     const arc = MOTHER.cycle[0].sweepArc * DEG;
@@ -288,7 +326,7 @@ describe('Sentinel Foundry Mother', () => {
     expect(boss.armAngle - second).toBeCloseTo(-swept, 1);
   });
 
-  it('past its stage mark sweeps wider, keeps one more escort, and the stage rule presses its timing', () => {
+  it('past its stage mark sweeps wider and back again, keeps one more escort, and the stage rule presses its timing', () => {
     const { boss } = createMother();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
@@ -313,10 +351,22 @@ describe('Sentinel Foundry Mother', () => {
     let building = 0;
     for (; boss.foundryState === 'assemble'; building += STEP) step();
     expect(building).toBeCloseTo(MOTHER.bays.warn + 3, 1);
-    for (let t = 0; t < 5 && boss.arms?.phase !== 'sweep'; t += STEP) step();
-    const from = boss.armAngle;
-    while (boss.foundryState === 'sweep') step();
-    expect(Math.abs(boss.armAngle - from)).toBeCloseTo(Math.PI, 1);
+    const pass = () => {
+      for (let t = 0; t < 5 && boss.arms?.phase !== 'sweep'; t += STEP) step();
+      const from = boss.armAngle;
+      let to = from;
+      while (boss.arms?.phase === 'sweep') {
+        to = boss.armAngle;
+        step();
+      }
+      return to - from;
+    };
+    const first = pass();
+    expect(Math.abs(first)).toBeCloseTo(Math.PI, 1);
+    // the second pass: its own warning, then back the other way
+    expect(boss.arms).toMatchObject({ phase: 'warn' });
+    expect(pass()).toBeCloseTo(-first, 1);
+    expect(boss.foundryState).toBe('vent');
   });
 
   it('speaks its own lines by kind', () => {
