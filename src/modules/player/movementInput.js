@@ -55,32 +55,37 @@ export function classicAsks(input) {
   };
 }
 
+// Modern flight strafing: the steering lets go (the move keys and the left
+// stick ignored, the nose holds); the right stick still aims.
+const letGo = (input) => ({
+  ...input,
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  moveX: 0,
+  moveY: 0,
+});
+
 /**
  * The pilot's strafe, -1 (to port) .. 1 (to starboard), and the input left to
- * steer by. Z and C (LB and RB on a pad) strafe in both flights. Held (Space,
- * the touch STRAFE), the sideways keys, d-pad and stick strafe instead of
- * turning, and modern flight lets go of the steering (the nose holds).
+ * steer by. Z and C (LB and RB on a pad) strafe in both flights; in modern
+ * flight, while one asks, the steering lets go (the nose holds) as with the
+ * hold, so a bumper slides with the stick pushed too (9/12); both at once
+ * cancel and steer as usual. Held (Space, the touch STRAFE), the sideways
+ * keys, d-pad and stick strafe instead of turning, and modern flight lets go
+ * of the steering.
  */
 export function splitStrafe(input, modern) {
   const keys = (input.strafeRight ? 1 : 0) - (input.strafeLeft ? 1 : 0);
   if (!input.strafeHold) {
-    return { strafe: keys, steer: input };
+    return { strafe: keys, steer: modern && keys ? letGo(input) : input };
   }
   const stickX = Number(input.moveX) || 0;
   // `|| 0` folds -0 into 0.
   const stick = Math.sign(stickX) * padForce(input, Math.abs(stickX)) || 0;
   const sideways = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  const steer = modern
-    ? {
-        ...input,
-        up: false,
-        down: false,
-        left: false,
-        right: false,
-        moveX: 0,
-        moveY: 0,
-      }
-    : { ...input, left: false, right: false };
+  const steer = modern ? letGo(input) : { ...input, left: false, right: false };
   return { strafe: keys || sideways || stick, steer };
 }
 

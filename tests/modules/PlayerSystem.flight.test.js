@@ -195,7 +195,7 @@ describe('PlayerSystem flight by the jets', () => {
     expect(speedOf(player)).toBe(0);
   });
 
-  it('on a pad LB and RB are the only strafe: Classic slides on them while the stick thrusts, its sideways part does nothing; Modern slides with the stick at rest, the stick wins when pushed', () => {
+  it('on a pad LB and RB are the only strafe: Classic slides on them while the stick thrusts, its sideways part does nothing; Modern slides with the nose held, stick pushed or not', () => {
     const fly = (scheme, input) => {
       const made = makePlayer(scheme);
       made.fly(input, 30);
@@ -214,20 +214,26 @@ describe('PlayerSystem flight by the jets', () => {
     });
     expect(both.velocity.vx).toBeGreaterThan(20);
     expect(both.velocity.vy).toBeGreaterThan(5);
-    // Modern: RB alone slides with the nose held; with the stick pushed the
-    // computer flies onto the stick and the nose swings to it, no slide.
-    const alone = fly('modern', { pad: true, strafeRight: true });
-    expect(alone.velocity.vy).toBeGreaterThan(5);
-    expect(alone.angle).toBe(0);
-    const pushed = fly('modern', {
-      pad: true,
-      moveX: 0,
-      moveY: -1,
+    // Modern, the stick pushed up: RB held lets the steering go, the ship
+    // slides to starboard (down the screen) with the nose held.
+    const { player, fly: flyModern } = makePlayer('modern');
+    const up = { pad: true, moveX: 0, moveY: -1 };
+    flyModern({ ...up, strafeRight: true }, 30);
+    expect(player.velocity.vy).toBeGreaterThan(5);
+    expect(player.angle).toBe(0);
+    // Let go of RB: the stick flies the ship again, the nose swings onto it.
+    flyModern(up, 60);
+    expect(player.velocity.vy).toBeLessThan(0);
+    expect(player.angle).toBeLessThan(-1);
+    // Both bumpers cancel: the stick steers as if neither were held.
+    const cancelled = fly('modern', {
+      ...up,
+      strafeLeft: true,
       strafeRight: true,
     });
-    const stickOnly = fly('modern', { pad: true, moveX: 0, moveY: -1 });
-    expect(pushed.velocity).toEqual(stickOnly.velocity);
-    expect(pushed.angle).toBe(stickOnly.angle);
+    const stickOnly = fly('modern', up);
+    expect(cancelled.velocity).toEqual(stickOnly.velocity);
+    expect(cancelled.angle).toBe(stickOnly.angle);
   });
 
   it('the Flight Computer strafes with the nose held: Z and C, or a strafe hold with the stick sideways', () => {

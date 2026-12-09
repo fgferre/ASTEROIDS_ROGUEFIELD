@@ -5,22 +5,23 @@ import { splitStrafe } from '../../../src/modules/player/movementInput.js';
 const IDLE = { up: false, down: false, left: false, right: false };
 
 describe('the strafe input', () => {
-  it('Z and C strafe in both flights, the steering left as it is', () => {
-    for (const modern of [false, true]) {
-      const input = { ...IDLE, up: true, strafeLeft: true };
-      expect(splitStrafe(input, modern)).toEqual({ strafe: -1, steer: input });
-      expect(splitStrafe({ ...IDLE, strafeRight: true }, modern).strafe).toBe(
-        1
-      );
-    }
+  it('Z and C (LB and RB) strafe in both flights: classic keeps the steering, modern lets it go, the aim kept', () => {
+    const input = { ...IDLE, up: true, strafeLeft: true };
+    expect(splitStrafe(input, false)).toEqual({ strafe: -1, steer: input });
+    const pad = { ...IDLE, pad: true, moveX: 0.5, moveY: -1, aimX: 1 };
+    expect(splitStrafe({ ...pad, strafeRight: true }, true)).toMatchObject({
+      strafe: 1,
+      steer: { moveX: 0, moveY: 0, aimX: 1 },
+    });
+    expect(splitStrafe(input, true).steer.up).toBe(false);
   });
 
-  it('on a pad the left stick never strafes on its own, in either flight; LB and RB both held cancel', () => {
+  it('on a pad the left stick never strafes on its own; both bumpers cancel and steer as usual', () => {
     const pad = { ...IDLE, pad: true, moveX: 1, moveY: 0 };
     for (const modern of [false, true]) {
       expect(splitStrafe(pad, modern)).toEqual({ strafe: 0, steer: pad });
       const both = { ...pad, strafeLeft: true, strafeRight: true };
-      expect(splitStrafe(both, modern).strafe).toBe(0);
+      expect(splitStrafe(both, modern)).toEqual({ strafe: 0, steer: both });
     }
   });
 
