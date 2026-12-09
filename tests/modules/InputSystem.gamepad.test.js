@@ -82,24 +82,32 @@ describe('InputSystem gamepad', () => {
     });
   });
 
-  it('maps RB to dash, LT to shield and X/Y to the toggles, once per press', () => {
-    let frame = step({ pressed: [PAD_BUTTON.RB, PAD_BUTTON.LT] });
+  it('maps RT to dash, LT to shield and X/Y to the toggles, once per press', () => {
+    let frame = step({ pressed: [PAD_BUTTON.RT, PAD_BUTTON.LT] });
     expect(frame.dash && frame.shield).toBe(true);
-    frame = step({ pressed: [PAD_BUTTON.RB, PAD_BUTTON.LT] });
+    frame = step({ pressed: [PAD_BUTTON.RT, PAD_BUTTON.LT] });
     expect(frame.dash || frame.shield).toBe(false);
 
     frame = step({ pressed: [PAD_BUTTON.X, PAD_BUTTON.Y] });
     expect(frame.spread && frame.aim).toBe(true);
   });
 
-  it('holds the strafe while LB is down, every step, for the ship', () => {
+  it('strafes left while LB is down and right while RB is, every step, with no hold and no dash', () => {
     expect(step({ pressed: [PAD_BUTTON.LB] })).toMatchObject({
-      strafeHold: true,
+      strafeLeft: true,
+      strafeRight: false,
+      strafeHold: false,
       shield: false,
     });
-    expect(step({ pressed: [PAD_BUTTON.LB] }).strafeHold).toBe(true);
-    expect(input.takeStepFrame().strafeHold).toBe(true);
-    expect(step({ pressed: [] }).strafeHold).toBe(false);
+    expect(step({ pressed: [PAD_BUTTON.LB] }).strafeLeft).toBe(true);
+    expect(input.takeStepFrame().strafeLeft).toBe(true);
+    expect(step({ pressed: [PAD_BUTTON.RB] })).toMatchObject({
+      strafeLeft: false,
+      strafeRight: true,
+      strafeHold: false,
+      dash: false,
+    });
+    expect(step({ pressed: [] }).strafeRight).toBe(false);
   });
 
   it('leaves Start to the skip while a cinematic holds the run, and pauses again after', () => {

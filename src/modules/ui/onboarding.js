@@ -156,9 +156,9 @@ export function onboardingPrompts(
         : 'Put your left thumb down and drag to move. The cannon fires on its own.',
   };
   const touch = device === 'touch';
-  // The strafe as the controls legend names it: LB + the stick on a pad
-  // (classic: the stick alone), Z and C or the hold + A and D on the keys
-  // (Settings' "Spacebar" is the legend's "Space").
+  // The strafe as the controls legend names it: LB and RB on a pad, Z and C
+  // or the hold + A and D on the keys (Settings' "Spacebar" is the legend's
+  // "Space").
   const hold = keys.strafeHold === 'Spacebar' ? 'Space' : keys.strafeHold;
   const strafe = touch
     ? {
@@ -166,12 +166,10 @@ export function onboardingPrompts(
         text: 'Hold STRAFE and move your thumb sideways to slide.',
       }
     : device === 'gamepad'
-      ? scheme === 'classic'
-        ? { keys: ['L-Stick'], text: 'Push the left stick sideways to slide.' }
-        : {
-            keys: [keys.strafeHold, 'L-Stick'],
-            text: `Hold ${keys.strafeHold} and push the left stick sideways to slide.`,
-          }
+      ? {
+          keys: [keys.strafeLeft, keys.strafeRight],
+          text: `Hold ${keys.strafeLeft} to slide left, ${keys.strafeRight} to slide right.`,
+        }
       : {
           keys: [keys.strafeLeft, keys.strafeRight],
           text: `Slide sideways with ${keys.strafeLeft} and ${keys.strafeRight}, or hold ${hold} with ${keys.moveLeft} and ${keys.moveRight}.`,

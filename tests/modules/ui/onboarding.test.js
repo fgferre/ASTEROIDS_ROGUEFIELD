@@ -334,9 +334,9 @@ describe('Onboarding', () => {
     ).toBe(true); // Space + D, or STRAFE + the thumb
     expect(isStrafing(frame({ strafeHold: true, pad: true, moveX: 0.8 }))).toBe(
       true
-    ); // LB + the stick
+    ); // a hold bound on the pad + the stick
     expect(isStrafing(frame({ pad: true, moveX: 0.8 }))).toBe(false);
-    expect(isStrafing(frame({ pad: true, moveX: 0.8 }), 'classic')).toBe(true);
+    expect(isStrafing(frame({ pad: true, moveX: 0.8 }), 'classic')).toBe(false);
     expect(isStrafing(null)).toBe(false);
   });
 
@@ -546,20 +546,23 @@ describe('Onboarding', () => {
       moveDown: 'L-Stick ↓',
       moveLeft: 'L-Stick ←',
       moveRight: 'L-Stick →',
-      dash: 'RB',
+      dash: 'RT',
       activateShield: 'LT',
-      strafeHold: 'LB',
+      strafeLeft: 'LB',
+      strafeRight: 'RB',
     };
     const prompts = onboardingPrompts(buttons, 'modern', 'gamepad');
     expect(prompts.move.keys).toEqual(['L-Stick']);
     expect(prompts.move.text).toMatch(/left stick/);
-    expect(prompts.dash.keys).toEqual(['RB']);
+    expect(prompts.dash.keys).toEqual(['RT']);
     expect(prompts.shield.keys).toEqual(['LT']);
-    expect(prompts.strafe.keys).toEqual(['LB', 'L-Stick']);
-    expect(prompts.strafe.text).toMatch(/^Hold LB and push the left stick/);
-    expect(
-      onboardingPrompts(buttons, 'classic', 'gamepad').strafe.keys
-    ).toEqual(['L-Stick']);
+    expect(prompts.strafe.keys).toEqual(['LB', 'RB']);
+    expect(prompts.strafe.text).toBe(
+      'Hold LB to slide left, RB to slide right.'
+    );
+    expect(onboardingPrompts(buttons, 'classic', 'gamepad').strafe).toEqual(
+      prompts.strafe
+    );
 
     const onboarding = new Onboarding(fakeView());
     onboarding.start();

@@ -195,7 +195,42 @@ describe('PlayerSystem flight by the jets', () => {
     expect(speedOf(player)).toBe(0);
   });
 
-  it('the Flight Computer strafes with the nose held: Z and C, or LB with the stick sideways', () => {
+  it('on a pad LB and RB are the only strafe: Classic slides on them while the stick thrusts, its sideways part does nothing; Modern slides with the stick at rest, the stick wins when pushed', () => {
+    const fly = (scheme, input) => {
+      const made = makePlayer(scheme);
+      made.fly(input, 30);
+      return made.player;
+    };
+    // Classic, nose along +x: the stick's sideways lean neither slides nor turns.
+    const sideways = fly('classic', { pad: true, moveX: 1, moveY: 0 });
+    expect(speedOf(sideways)).toBe(0);
+    expect(sideways.angle).toBe(0);
+    // RB with the stick forward: thrust along the nose, slide to starboard.
+    const both = fly('classic', {
+      pad: true,
+      moveX: 0,
+      moveY: -1,
+      strafeRight: true,
+    });
+    expect(both.velocity.vx).toBeGreaterThan(20);
+    expect(both.velocity.vy).toBeGreaterThan(5);
+    // Modern: RB alone slides with the nose held; with the stick pushed the
+    // computer flies onto the stick and the nose swings to it, no slide.
+    const alone = fly('modern', { pad: true, strafeRight: true });
+    expect(alone.velocity.vy).toBeGreaterThan(5);
+    expect(alone.angle).toBe(0);
+    const pushed = fly('modern', {
+      pad: true,
+      moveX: 0,
+      moveY: -1,
+      strafeRight: true,
+    });
+    const stickOnly = fly('modern', { pad: true, moveX: 0, moveY: -1 });
+    expect(pushed.velocity).toEqual(stickOnly.velocity);
+    expect(pushed.angle).toBe(stickOnly.angle);
+  });
+
+  it('the Flight Computer strafes with the nose held: Z and C, or a strafe hold with the stick sideways', () => {
     const strafe = (input) => {
       const { player, fly } = makePlayer('modern');
       flightComputerCards(player.flight);

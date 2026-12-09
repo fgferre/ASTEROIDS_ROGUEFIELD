@@ -55,34 +55,20 @@ export function classicAsks(input) {
   };
 }
 
-// The start's left stick leaning sideways strafes, but a thumb pushing it
-// forward a little crooked slid the ship (measured 23/11: 23 units in 5 s at
-// 10° off, 68 at 20°): its sideways part under this share is ignored and the
-// rest rescaled, so up to some 20° off straight nothing slides and a lean
-// clearly sideways still strafes. Not the keys, the strafe hold or touch.
-export const STRAFE_STICK_DEADZONE = 0.4;
-
 /**
  * The pilot's strafe, -1 (to port) .. 1 (to starboard), and the input left to
- * steer by. Z and C strafe in both flights. Held (Space, LB, the touch
- * STRAFE), the sideways keys, d-pad and stick strafe instead of turning, and
- * modern flight lets go of the steering (the nose holds). In classic flight
- * the pad's left stick strafes sideways on its own, as far as it leans.
+ * steer by. Z and C (LB and RB on a pad) strafe in both flights. Held (Space,
+ * the touch STRAFE), the sideways keys, d-pad and stick strafe instead of
+ * turning, and modern flight lets go of the steering (the nose holds).
  */
 export function splitStrafe(input, modern) {
   const keys = (input.strafeRight ? 1 : 0) - (input.strafeLeft ? 1 : 0);
+  if (!input.strafeHold) {
+    return { strafe: keys, steer: input };
+  }
   const stickX = Number(input.moveX) || 0;
   // `|| 0` folds -0 into 0.
   const stick = Math.sign(stickX) * padForce(input, Math.abs(stickX)) || 0;
-  if (!input.strafeHold) {
-    // On its own the stick strafes only past STRAFE_STICK_DEADZONE sideways.
-    const side = Math.max(
-      0,
-      (Math.abs(stickX) - STRAFE_STICK_DEADZONE) / (1 - STRAFE_STICK_DEADZONE)
-    );
-    const free = Math.sign(stickX) * padForce(input, side) || 0;
-    return { strafe: keys || (modern ? 0 : free), steer: input };
-  }
   const sideways = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   const steer = modern
     ? {

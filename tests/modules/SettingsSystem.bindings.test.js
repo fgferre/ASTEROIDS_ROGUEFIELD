@@ -67,16 +67,18 @@ describe('SettingsSystem dash binding migration', () => {
     expect(controls.dash.gamepad).toEqual(['button:0']);
   });
 
-  // LB (button 4) became the strafe hold and the shield's default LT (6).
+  // LB (button 4) became the strafe and the shield's default LT (6); since
+  // 9/12 LB strafes left on its own and the hold has no pad button.
   const pad = (gamepad) => ({ keyboard: [], gamepad });
 
-  it('moves a shield still on LB to LT, and LB holds the strafe', () => {
+  it('moves a shield still on LB to LT, and LB strafes left', () => {
     const controls = load({
       activateShield: { keyboard: ['KeyE'], gamepad: ['button:4'] },
       vibration: true,
     });
     expect(controls.activateShield.gamepad).toEqual(['button:6']);
-    expect(controls.strafeHold.gamepad).toEqual(['button:4']);
+    expect(controls.strafeLeft.gamepad).toEqual(['button:4']);
+    expect(controls.strafeHold.gamepad).toEqual([]);
     expect(controls.strafeLeft.keyboard).toEqual(['KeyZ']);
     expect(controls.strafeRight.keyboard).toEqual(['KeyC']);
   });
@@ -87,7 +89,7 @@ describe('SettingsSystem dash binding migration', () => {
       vibration: true,
     });
     expect(controls.activateShield.gamepad).toEqual(['button:11']);
-    expect(controls.strafeHold.gamepad).toEqual(['button:4']);
+    expect(controls.strafeLeft.gamepad).toEqual(['button:4']);
   });
 
   it('with LT already taken, the shield stays on LB and the strafe hold starts unbound', () => {
