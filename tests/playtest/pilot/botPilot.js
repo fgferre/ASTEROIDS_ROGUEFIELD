@@ -1,4 +1,4 @@
-// src/bootstrap/botPilot.js
+// tests/playtest/pilot/botPilot.js
 //
 // The playtest bot: a pilot that flies like a person, by an algorithm. It
 // reads only what a player sees on the screen (positions, velocities, radii,
@@ -11,13 +11,13 @@
 // distance, a boss's open side), picks the best, and dashes or raises the
 // shield when a hit looks close. Its skill is a few named knobs (PRESETS).
 
-import RandomService from '../core/RandomService.js';
+import RandomService from '../../../src/core/RandomService.js';
 import {
   DASH_DURATION,
   DASH_INVULNERABILITY,
   DASH_SPEED_CAP_MULTIPLIER,
-} from '../data/constants/gameplay.js';
-import { cageFences } from '../modules/enemies/types/bosses/interdictor.js';
+} from '../../../src/data/constants/gameplay.js';
+import { cageFences } from '../../../src/modules/enemies/types/bosses/interdictor.js';
 import { decideGlide, glideKeys } from './botPilotGlide.js';
 
 /**

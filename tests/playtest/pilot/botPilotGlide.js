@@ -1,4 +1,4 @@
-// src/bootstrap/botPilotGlide.js
+// tests/playtest/pilot/botPilotGlide.js
 //
 // The playtest bot's classic glide: A/D turn the hull, W pushes along the
 // nose, S pushes against it, nothing brakes by itself before the Braking
@@ -16,7 +16,7 @@ import {
   DASH_DURATION,
   DASH_INVULNERABILITY,
   DASH_SPEED_CAP_MULTIPLIER,
-} from '../data/constants/gameplay.js';
+} from '../../../src/data/constants/gameplay.js';
 import {
   BRAKE_FLOOR,
   BRAKE_FULL_SHARE,
@@ -25,7 +25,7 @@ import {
   SPIN_STOP_SHARE,
   TURN_ACCEL,
   TURN_TOP,
-} from '../modules/player/flight.js';
+} from '../../../src/modules/player/flight.js';
 import { intentScore, pathDanger } from './botPilot.js';
 
 const AIM_WEIGHT = 7;
