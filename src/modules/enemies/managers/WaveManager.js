@@ -621,10 +621,11 @@ export class WaveManager {
    * The rock trickle, run each frame right before update(): while the
    * layer's rocks count, a rock spawns once the timer runs out if the plan
    * has rocks left and the field holds fewer than MAX_ASTEROIDS_ON_SCREEN
-   * enemies; the next waits ROCK_TRICKLE_DELAY times a 0.5-1 draw.
+   * enemies; the next waits ROCK_TRICKLE_DELAY times a 0.5-1 draw. Held
+   * waves (holdWaves) hold it too.
    */
   updateRockTrickle(deltaTime) {
-    if (!this.rocksActive) {
+    if (!this.rocksActive || this.wavePaused) {
       return;
     }
 
@@ -1017,7 +1018,8 @@ export class WaveManager {
   }
 
   /**
-   * Stops layer progression (until reset or resumeWaves): the run is over.
+   * Stops layer progression and the rock trickle (until reset or
+   * resumeWaves): the run is over.
    * `seconds` shows on the break timer and counts down, starting nothing (the
    * time left to gather what a sector's Warden dropped).
    */
