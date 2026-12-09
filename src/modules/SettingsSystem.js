@@ -21,6 +21,9 @@ const VISUAL_CATEGORIES = new Set([
 ]);
 
 const STORAGE_KEY = 'astro:settings:v1';
+// Written with every save (9/12, the bumpers' layout): a save that has it
+// skips the migrations of applyStoredValues.
+const SAVE_VERSION = 1;
 // Gamepad defaults before the 18/10 table (src/data/constants/gamepad.js).
 const PRE_1810_PAD_BINDINGS = {
   activateShield: ['button:2', 'button:4'],
@@ -163,6 +166,12 @@ class SettingsSystem {
       });
     });
 
+    // A save written with its version is the player's as it stands: the
+    // steps below only bring a save from before it up to date (a deliberate
+    // hold on LB and dash on RB looks like the old pad defaults).
+    if (stored.version) {
+      return;
+    }
     this.migrateShiftFromShieldToDash(stored.controls);
     this.migratePadBindings(stored.controls);
     this.migrateTwoStickPad(stored.controls);
@@ -327,7 +336,7 @@ class SettingsSystem {
   }
 
   persist() {
-    saveJSON(this.storageKey, this.values);
+    saveJSON(this.storageKey, { ...this.values, version: SAVE_VERSION });
   }
 
   findField(categoryId, key) {

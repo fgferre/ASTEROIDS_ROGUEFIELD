@@ -235,6 +235,26 @@ describe('SettingsSystem dash binding migration', () => {
     expect(controls.strafeRight.gamepad).toEqual(['button:11']);
     expect(controls.strafeHold.gamepad).toEqual(['button:5']);
   });
+
+  it("keeps the player's hold on LB and dash on RB, set on this build, through every load", () => {
+    const settings = new SettingsSystem({ eventBus: createEventBusMock() });
+    settings.setSetting('controls', 'strafeHold', pad(['button:4']));
+    settings.setSetting('controls', 'dash', pad(['button:5']));
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).version).toBe(1);
+
+    for (let i = 0; i < 3; i += 1) {
+      const { controls } = new SettingsSystem({
+        eventBus: createEventBusMock(),
+      }).values;
+      expect(padOf(controls)).toEqual({
+        strafeLeft: [],
+        strafeRight: [],
+        strafeHold: ['button:4'],
+        dash: ['button:5'],
+        activateShield: ['button:6'],
+      });
+    }
+  });
 });
 
 describe('SettingsSystem rebinding a key another action holds', () => {
