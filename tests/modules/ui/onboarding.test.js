@@ -598,6 +598,17 @@ describe('Onboarding', () => {
     expect(onboardingPrompts(buttons, 'classic', 'gamepad').strafe).toEqual(
       prompts.strafe
     );
+    // A kept layout without bumper slides teaches its hold.
+    const kept = {
+      ...buttons,
+      strafeLeft: null,
+      strafeRight: null,
+      strafeHold: 'LB',
+    };
+    expect(onboardingPrompts(kept, 'classic', 'gamepad').strafe).toEqual({
+      keys: ['LB', 'L-Stick'],
+      text: 'Hold LB and push the left stick sideways to slide.',
+    });
 
     const onboarding = new Onboarding(fakeView());
     onboarding.start();

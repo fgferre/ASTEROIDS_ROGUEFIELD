@@ -34,6 +34,14 @@ export function showOnboardingTip(ui, id, toggled = null) {
       device
     );
   });
+  // No pad button on either strafe side: the tip teaches the hold instead.
+  if (
+    device === 'gamepad' &&
+    !controls.strafeLeft?.gamepad?.length &&
+    !controls.strafeRight?.gamepad?.length
+  ) {
+    keys.strafeLeft = keys.strafeRight = null;
+  }
   const prompt = onboardingPrompts(
     keys,
     resolveService('player', ui.dependencies)?.controlScheme,

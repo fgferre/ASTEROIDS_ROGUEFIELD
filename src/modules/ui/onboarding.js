@@ -183,10 +183,17 @@ export function onboardingPrompts(
         text: 'Hold STRAFE and move your thumb sideways to slide.',
       }
     : device === 'gamepad'
-      ? {
-          keys: [keys.strafeLeft, keys.strafeRight],
-          text: `Hold ${keys.strafeLeft} to slide left, ${keys.strafeRight} to slide right.`,
-        }
+      ? keys.strafeLeft || keys.strafeRight
+        ? {
+            keys: [keys.strafeLeft, keys.strafeRight],
+            text: `Hold ${keys.strafeLeft} to slide left, ${keys.strafeRight} to slide right.`,
+          }
+        : // A saved layout with no bumper slide (its own buttons kept) slides
+          // by the hold, as the pause list says.
+          {
+            keys: [hold, 'L-Stick'],
+            text: `Hold ${hold} and push the left stick sideways to slide.`,
+          }
       : {
           keys: [keys.strafeLeft, keys.strafeRight],
           text: `Slide sideways with ${keys.strafeLeft} and ${keys.strafeRight}, or hold ${hold} with ${keys.moveLeft} and ${keys.moveRight}.`,
