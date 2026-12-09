@@ -24,6 +24,13 @@ export default {
     glyph:
       '<polygon points="0,-10 8.7,-5 8.7,5 0,10 -8.7,5 -8.7,-5"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(0)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(60)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(120)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(180)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(240)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(300)"/><circle class="eye" r="3.5"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    ignite: 'kiln-engine-ignite',
+    slag: 'kiln-engine-slag',
+  },
   layer: 10, // proposta 12/11: the layer it fights on (health scales by it)
   // Own health on its layer (was 65 % of Choir's: the first Sentinel of
   // chapter II outlasted Warden Choir, its fight about 3 minutes long).

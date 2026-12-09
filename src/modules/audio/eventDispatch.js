@@ -20,10 +20,24 @@ function enemyTypeOf(payload) {
   return String(payload?.enemyType || payload?.enemy?.type || '').toLowerCase();
 }
 
-/** A `cueOf` row's cue for the payload's enemy item; undefined for other types. */
-function enemyCue(row, payload) {
+/**
+ * A `cueOf` row's sound for the payload's own item, as { cue, set }: a boss's
+ * or a Herald's (src/content/bosses) under `cues[payload.cue]`, an enemy's
+ * under `cues[row.cueOf]` (else the row's `cue`); undefined: none.
+ */
+function ownCue(row, payload) {
+  const { bossKind, heraldKind } = payload?.enemy ?? {};
+  const boss = getContent('bosses', bossKind ?? heraldKind);
+  if (boss) {
+    const sound = boss.cues?.[payload.cue];
+    if (typeof sound === 'string') {
+      return { cue: 'playBossAttack', set: { sample: sound } };
+    }
+    return sound?.cue && { cue: sound.cue, set: { kind: heraldKind } };
+  }
   const enemy = getContent('enemies', enemyTypeOf(payload));
-  return enemy && (enemy.cues?.[row.cueOf] ?? row.cue);
+  const cue = enemy && (enemy.cues?.[row.cueOf] ?? row.cue);
+  return cue && { cue };
 }
 
 function typeMatches(row, type) {
@@ -67,12 +81,12 @@ function cueOptions(audio, row, payload) {
   return Object.assign(options, row.set);
 }
 
-function cueArgs(audio, row, payload) {
+function cueArgs(audio, row, payload, set) {
   const args = 'first' in row ? [row.first] : [];
   if ('arg' in row) {
     args.push(read(payload, row.arg));
   } else if (OPTION_FIELDS.some((field) => field in row)) {
-    args.push(cueOptions(audio, row, payload));
+    args.push(Object.assign(cueOptions(audio, row, payload), set));
   } else if (row.payload) {
     args.push(payload || {});
   }
@@ -100,8 +114,9 @@ export function registerAudioEventCues(audio) {
         if (row.type !== undefined && !typeMatches(row, enemyTypeOf(payload))) {
           return;
         }
-        const cue = row.cueOf ? enemyCue(row, payload) : row.cue;
-        if (row.cueOf && !cue) return;
+        const own = row.cueOf ? ownCue(row, payload) : null;
+        if (row.cueOf && !own) return;
+        const cue = own?.cue ?? row.cue;
         if (!conditionsHold(row, payload)) return;
         if (row.throttleMs !== undefined) {
           const now = performance.now();
@@ -115,7 +130,7 @@ export function registerAudioEventCues(audio) {
           return;
         }
         const target = row.facade ? audio : audio.sfxBus;
-        target[cue](...cueArgs(audio, row, payload));
+        target[cue](...cueArgs(audio, row, payload, own?.set));
         if (row.duck) {
           audio._duckBigMoment();
         }

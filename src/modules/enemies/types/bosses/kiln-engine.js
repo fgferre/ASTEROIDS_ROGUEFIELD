@@ -192,12 +192,8 @@ export class SentinelKilnEngine extends BossEnemy {
       s.phase = 'burn';
       s.solid = 1;
       s.timer = s.duration = cycle.sectorBurn;
-      // The hot wedges ignite: their sound (eventCues `boss-attack-started`).
-      this.getEventBus()?.emit?.('boss-attack-started', {
-        enemy: this,
-        enemyId: this.id,
-        position: { x: this.x, y: this.y },
-      });
+      // The hot wedges ignite: their sound.
+      this.announceAttack('ignite');
     } else if (this.sectorSteps > 0) {
       this.sectorSteps -= 1;
       s.offset += 1;
@@ -262,13 +258,8 @@ export class SentinelKilnEngine extends BossEnemy {
         burn: cycle.poolBurn,
       });
     }
-    // The slag is thrown (its file carries the landing): its sound (eventCues).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-      move: 'slag',
-    });
+    // The slag is thrown (its file carries the landing): its sound.
+    this.announceAttack('slag');
   }
 
   // Each pool: flying (warn) → burning → gone.

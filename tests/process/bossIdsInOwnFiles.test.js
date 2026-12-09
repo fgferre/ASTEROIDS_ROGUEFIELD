@@ -4,9 +4,9 @@
 // (src/modules/render3d/enemies/sentinels/<id>.js); the game finds the three
 // by that name, so adding a boss touches no list. Outside those three files,
 // a boss id may be written by hand only in the places listed below: other
-// content that names a boss (a sector, a stage, the story's lines, the sounds
-// keyed by boss), the shared files of the three Wardens and the Heralds, and
-// spellings that are not a boss at all. Read: the id in quotes (also as
+// content that names a boss (a sector, a stage, the story's lines), the
+// shared files of the three Wardens and the Heralds, and spellings that are
+// not a boss at all. Read: the id in quotes (also as
 // 'boss-<id>' or 'herald-<id>'), as an unquoted key starting a line, in an
 // import path ending in /<id>.js, and the speaker's name in capitals
 // ('KILN ENGINE'). Comment lines are not read.
@@ -31,7 +31,6 @@ const ALLOWED = [
   ['src/content/sectors/', ANY, 'a sector names its end boss and its Herald'],
   ['src/content/stages/', ANY, 'a stage names the Herald it brings'],
   ['src/data/story.js', ANY, "the story's speakers, one-liners and lines"],
-  ['src/data/audio/samples.js', ANY, "a boss's signature sound"],
   ['src/data/audio/stingers.js', ANY, "a speaker's voice, by speaker name"],
   [
     'src/data/enemies/boss.js',
@@ -42,11 +41,6 @@ const ALLOWED = [
     'src/services/AchievementService.js',
     ['prime', 'choir', 'null'],
     'the achievement for each Warden',
-  ],
-  [
-    'src/data/audio/eventCues.js',
-    ['prime', 'null', 'sovereign'],
-    "Prime's charge, the Null's ring opening with it, the Sovereign's cone (the Quarry Maw shares its telegraph): their sound cues",
   ],
   [
     'src/modules/enemies/types/BossEnemy.js',

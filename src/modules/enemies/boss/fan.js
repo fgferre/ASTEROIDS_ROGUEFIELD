@@ -41,16 +41,19 @@ export function updateSpreadCycle(boss, deltaTime, target) {
     boss.spreadWindupTimer = windup;
     boss.chargeAimAngle = boss.angleTo(target.aim);
     const origin = boss.attackOrigin();
-    boss.setTelegraph({
-      type: 'fan',
-      x: origin.x,
-      y: origin.y,
-      angle: boss.chargeAimAngle,
-      arc: Math.max(0, boss.spreadArc ?? 0),
-      length: 180,
-      duration: windup,
-      timer: windup,
-    });
+    boss.setTelegraph(
+      {
+        type: 'fan',
+        x: origin.x,
+        y: origin.y,
+        angle: boss.chargeAimAngle,
+        arc: Math.max(0, boss.spreadArc ?? 0),
+        length: 180,
+        duration: windup,
+        timer: windup,
+      },
+      'fan-warn'
+    );
   }
 }
 
@@ -70,6 +73,7 @@ export function fireSpreadPattern(boss, targetPosition) {
       speed: boss.spreadProjectileSpeed,
       damage: boss.projectileDamage,
       pattern: 'spread',
+      cue: 'fan',
     });
   }
 }

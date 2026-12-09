@@ -174,7 +174,8 @@ describe('Sentinel Interdictor', () => {
     const { boss, eventBus } = createInterdictor();
     const attacks = () =>
       eventBus.emit.mock.calls.filter(
-        ([name, payload]) => name === 'boss-attack-started' && !payload.move
+        ([name, payload]) =>
+          name === 'boss-attack-started' && payload.cue === 'cage'
       );
     runUntil(boss, () => boss.grid);
     expect(attacks()).toHaveLength(0);
@@ -192,14 +193,12 @@ describe('Sentinel Interdictor', () => {
     const { boss, eventBus } = createInterdictor();
     const moves = () =>
       eventBus.emit.mock.calls
-        .filter(
-          ([name, payload]) => name === 'boss-attack-started' && payload.move
-        )
-        .map(([, payload]) => payload.move);
+        .filter(([name]) => name === 'boss-attack-started')
+        .map(([, payload]) => payload.cue);
     runUntil(boss, () => boss.grid);
     expect(moves()).toEqual(['cage-warn']);
     runUntil(boss, () => boss.lock?.phase === 'freeze', target(boss.grid));
-    expect(moves()).toEqual(['cage-warn', 'lock']);
+    expect(moves()).toEqual(['cage-warn', 'cage', 'lock']);
   });
 
   it('keeps the cage inside the field, even with the ship in a corner', () => {

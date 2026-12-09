@@ -21,6 +21,17 @@ export default {
     glyph:
       '<circle r="11" fill="none" stroke-width="5" stroke-dasharray="9.5 2"/><circle class="eye" r="4.5"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'fan-warn': { silent: 'the wedge shows the fan; its shots sound (`fan`)' },
+    fan: 'warden-volley',
+    volley: 'warden-volley',
+    'charge-warn': 'warden-telegraph',
+    'charge-start': 'prime-charge',
+    'charge-end': 'warden-volley',
+  },
   // Its health is config.health × healthScaling per layer past the first ×
   // this, the same whatever cards the run owns: aimed at a 60-90 s fight on
   // its layer. Numbers: proposta 20/10 — the owner's play decides.

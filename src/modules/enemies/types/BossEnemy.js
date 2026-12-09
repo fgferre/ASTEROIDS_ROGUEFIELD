@@ -26,6 +26,7 @@ import * as PlayerTarget from '../boss/playerTarget.js';
 import * as Habits from '../boss/habits.js';
 import * as DamageFlash from '../boss/damageFlash.js';
 import { advanceArrival, arrivalRemaining } from '../boss/arrival.js';
+import { emitAttack } from '../boss/attackCue.js';
 
 const SOURCE_CONFIG = BOSS_CONFIG || {};
 const PRIME = WARDEN_KINDS.prime;
@@ -542,16 +543,18 @@ export class BossEnemy extends BaseEnemy {
     return Math.atan2(position.y - origin.y, position.x - origin.x);
   }
 
-  setTelegraph(telegraph) {
+  // A warning shows: `cue` names it in the boss's content file (`cues`).
+  setTelegraph(telegraph, cue) {
     this.telegraph = telegraph;
-    const eventBus = this.getEventBus();
-    if (eventBus?.emit) {
-      eventBus.emit('boss-telegraph', {
-        enemy: this,
-        enemyId: this.id,
-        telegraph,
-      });
-    }
+    emitAttack(this, 'boss-telegraph', cue, { telegraph });
+  }
+
+  // An attack or warning without a telegraph or a shot starts, at the hull:
+  // `cue` names it in the boss's content file (`cues`).
+  announceAttack(cue) {
+    emitAttack(this, 'boss-attack-started', cue, {
+      position: { x: this.x, y: this.y },
+    });
   }
 
   clearTelegraph() {
@@ -577,11 +580,13 @@ export class BossEnemy extends BaseEnemy {
     DamageFlash.updateFeedbackState(this, deltaTime);
   }
 
+  // A shot; `cue` names its attack in the boss's content file (`cues`).
   emitBossProjectile({
     angle,
     speed,
     damage,
     pattern,
+    cue,
     meta = {},
     origin = this.attackOrigin(),
   }) {
@@ -593,14 +598,7 @@ export class BossEnemy extends BaseEnemy {
     const vx = Math.cos(angle) * projectileSpeed;
     const vy = Math.sin(angle) * projectileSpeed;
 
-    const eventBus = this.getEventBus();
-    if (!eventBus?.emit) {
-      return;
-    }
-
-    eventBus.emit('enemy-fired', {
-      enemy: this,
-      enemyId: this.id,
+    emitAttack(this, 'enemy-fired', cue, {
       enemyType: this.type,
       wave: this.wave,
       position: { x: origin.x, y: origin.y },

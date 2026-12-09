@@ -149,12 +149,8 @@ export class SentinelGatekeeper extends BossEnemy {
         this.turnTo(position, GATE.turnRate, deltaTime);
         if (this.gateTimer <= 0) {
           // The barrier turns solid this step (its clock ran with this
-          // windup's): its sound (eventCues `boss-attack-started`).
-          this.getEventBus()?.emit?.('boss-attack-started', {
-            enemy: this,
-            enemyId: this.id,
-            position: { x: this.x, y: this.y },
-          });
+          // windup's): its sound.
+          this.announceAttack('barrier');
           this.chargesLeft = cycle.charges;
           this.beginLane(cycle, aim);
         }
@@ -285,17 +281,20 @@ export class SentinelGatekeeper extends BossEnemy {
       length: Math.min(GATE.charge.distance, room),
       travelled: 0,
     };
-    this.setTelegraph({
-      type: 'lane',
-      x: this.x,
-      y: this.y,
-      angle,
-      length: this.lane.length,
-      width: this.radius * 2,
-      duration: cycle.laneWindup,
-      timer: cycle.laneWindup,
-      charging: false,
-    });
+    this.setTelegraph(
+      {
+        type: 'lane',
+        x: this.x,
+        y: this.y,
+        angle,
+        length: this.lane.length,
+        width: this.radius * 2,
+        duration: cycle.laneWindup,
+        timer: cycle.laneWindup,
+        charging: false,
+      },
+      'dash-warn'
+    );
   }
 
   launch() {
@@ -304,13 +303,8 @@ export class SentinelGatekeeper extends BossEnemy {
     this.facing = this.lane.angle;
     this.telegraph.charging = true;
     this.telegraph.timer = 0;
-    // The dash: its sound (eventCues).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-      move: 'dash',
-    });
+    // The dash: its sound.
+    this.announceAttack('dash');
   }
 
   // Along the strip, on it: whatever pushed it this frame, it is put back on

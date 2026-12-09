@@ -330,10 +330,12 @@ describe('sample layer', () => {
     const manifest = JSON.parse(
       readFileSync(new URL(`${SFX}manifest.json`, import.meta.url), 'utf8')
     );
-    const kinds = Object.entries(SAMPLE_CUES.playBossAttack.pick.samples);
-    expect(kinds).toHaveLength(19);
+    // The samples the bosses' content files name (src/content/bosses `cues`).
+    const ids = Object.entries(SAMPLE_CUES.playBossAttack.pick.samples);
+    expect(ids).toHaveLength(16);
 
-    for (const [kind, id] of kinds) {
+    for (const [sample, id] of ids) {
+      expect(sample).toBe(id);
       const entry = manifest[id];
       expect(entry, id).toBeDefined();
       entry.files.forEach((file) =>
@@ -346,7 +348,7 @@ describe('sample layer', () => {
       const ambientInput = vi.spyOn(bus, '_ambientInput');
       const play = (time) => {
         context.currentTime = time;
-        bus.playBossAttack({ kind, pan: -0.3, distance: null });
+        bus.playBossAttack({ sample, pan: -0.3, distance: null });
       };
 
       // A ring or volley of shots calls it once per shot, the same frame.
@@ -362,9 +364,9 @@ describe('sample layer', () => {
       expect(context.createOscillator).not.toHaveBeenCalled();
     }
 
-    // A boss with no attack sound plays nothing at all.
+    // A sample no boss names plays nothing at all.
     const { bus, context, sources } = makeBus();
-    bus.playBossAttack({ kind: 'dust', pan: 0, distance: null });
+    bus.playBossAttack({ sample: 'ship-hit', pan: 0, distance: null });
     expect(sources).toHaveLength(0);
     expect(context.createOscillator).not.toHaveBeenCalled();
   });
@@ -379,7 +381,7 @@ describe('sample layer', () => {
     await bus.samples.load(fetchFor({ [id]: manifest[id] }));
     const fight = (time) => {
       context.currentTime = time;
-      bus.playBossAttack({ kind: 'sovereign', pan: 0, distance: null });
+      bus.playBossAttack({ sample: id, pan: 0, distance: null });
     };
     const scene = (time) => {
       context.currentTime = time;
@@ -558,7 +560,7 @@ describe('sample layer', () => {
     [0, 0.16, 0.32, 0.48, 0.64, 3, 3.12, 3.24, 4.17, 4.29, 4.41].forEach(
       (time) => {
         context.currentTime = time;
-        bus.playBossAttack({ kind: 'volley', pan: 0, distance: null });
+        bus.playBossAttack({ sample: 'warden-volley', pan: 0, distance: null });
       }
     );
     expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 3, 4.17]);

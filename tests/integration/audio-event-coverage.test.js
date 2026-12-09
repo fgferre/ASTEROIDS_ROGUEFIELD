@@ -454,108 +454,57 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     audio.destroy();
   });
 
-  it('boss-attack-started → playBossAttack with the boss’s kind, panned to it', () => {
+  it('boss-attack-started → playBossAttack with the sample the boss’s content names, panned to it', () => {
     expectDelegates(
       'boss-attack-started',
       {
         enemy: { type: 'boss', bossKind: 'kiln-engine', x: 760, y: 300 },
         position: { x: 760, y: 300 },
+        cue: 'ignite',
       },
       'playBossAttack',
       ([options]) => {
-        expect(options.kind).toBe('kiln-engine');
+        expect(options.sample).toBe('kiln-engine-ignite');
         expect(options.pan).toBeGreaterThan(0);
       }
     );
   });
 
-  it('a boss’s plain shots play its volley, the Null’s charge opens with Prime’s, a fan’s wedge stays silent', () => {
-    const shot = (bossKind, meta) => ({
-      enemyType: 'boss',
-      enemy: { type: 'boss', bossKind, x: 200, y: 300 },
-      position: { x: 200, y: 300 },
-      meta,
-    });
-    const kindOf = (event, payload) => {
+  it('a boss’s shots and warnings play what its content names; a declared silence plays nothing', () => {
+    const samplesOf = (event, bossKind, cue, fields = {}) => {
       const { audio, eventBus } = resolveRealAudioService();
       const attack = vi.spyOn(audio.sfxBus, 'playBossAttack');
       const drone = vi.spyOn(audio.sfxBus, 'playDroneFire');
-      eventBus.emit(event, payload);
+      const shared = vi.spyOn(audio.sfxBus, 'playEnemyTelegraph');
+      eventBus.emit(event, {
+        enemyType: 'boss',
+        enemy: { type: 'boss', bossKind, x: 200, y: 300 },
+        cue,
+        ...fields,
+      });
       expect(drone).not.toHaveBeenCalled();
-      const kinds = attack.mock.calls.map(([options]) => options.kind);
+      expect(shared).not.toHaveBeenCalled();
+      const samples = attack.mock.calls.map(([options]) => options.sample);
       vi.restoreAllMocks();
       audio.destroy();
-      return kinds;
+      return samples;
     };
-    for (const meta of [
-      { pattern: 'spread' },
-      { pattern: 'volley' },
-      { pattern: 'lane' },
-      { pattern: 'charge-burst', stage: 'end' },
-    ]) {
-      expect(kindOf('enemy-fired', shot('prime', meta)), meta.pattern).toEqual([
-        'volley',
-      ]);
-    }
-    expect(
-      kindOf(
-        'enemy-fired',
-        shot('null', { pattern: 'charge-burst', stage: 'start' })
-      )
-    ).toEqual(['prime']);
-
-    const warn = (type, bossKind = 'prime') => ({
-      enemy: { type: 'boss', bossKind, x: 200, y: 300 },
-      telegraph: { type },
-    });
-    expect(kindOf('boss-telegraph', warn('charge'))).toEqual(['windup']);
-    expect(kindOf('boss-telegraph', warn('lane', 'gatekeeper'))).toEqual([
-      'windup',
+    const at = { position: { x: 200, y: 300 } };
+    expect(samplesOf('enemy-fired', 'prime', 'fan', at)).toEqual([
+      'warden-volley',
     ]);
-    expect(kindOf('boss-telegraph', warn('intake', 'sovereign'))).toEqual([
-      'windup',
+    expect(samplesOf('enemy-fired', 'null', 'charge-start', at)).toEqual([
+      'prime-charge',
     ]);
-    expect(kindOf('boss-telegraph', warn('fan'))).toEqual([]);
-    expect(kindOf('boss-telegraph', warn('intake', 'quarry-maw'))).toEqual([]);
-  });
-
-  it('a boss-attack-started naming a move plays the move’s sample, not the boss’s signature', () => {
-    expectDelegates(
-      'boss-attack-started',
-      {
-        enemy: { type: 'boss', bossKind: 'interdictor', x: 760, y: 300 },
-        position: { x: 760, y: 300 },
-        move: 'lock',
-      },
-      'playBossAttack',
-      ([options]) => {
-        expect(options.kind).toBe('lock');
-        expect(options.pan).toBeGreaterThan(0);
-      }
-    );
-  });
-
-  it('Prime’s charge and the Choir’s chorus play their attack from their shots', () => {
-    const shot = (bossKind, meta) => ({
-      enemyType: 'boss',
-      enemy: { type: 'boss', bossKind, x: 200, y: 300 },
-      position: { x: 200, y: 300 },
-      meta,
-    });
-    expectDelegates(
-      'enemy-fired',
-      shot('prime', { pattern: 'charge-burst', stage: 'start' }),
-      'playBossAttack',
-      ([options]) => {
-        expect(options.kind).toBe('prime');
-        expect(options.pan).toBeLessThan(0);
-      }
-    );
-    expectDelegates(
-      'enemy-fired',
-      shot('choir', { pattern: 'chorus' }),
-      'playBossAttack',
-      ([options]) => expect(options.kind).toBe('choir')
+    expect(samplesOf('enemy-fired', 'choir', 'chorus', at)).toEqual([
+      'choir-chorus',
+    ]);
+    expect(samplesOf('boss-telegraph', 'prime', 'charge-warn')).toEqual([
+      'warden-telegraph',
+    ]);
+    expect(samplesOf('boss-telegraph', 'prime', 'fan-warn')).toEqual([]);
+    expect(samplesOf('boss-telegraph', 'quarry-maw', 'intake-warn')).toEqual(
+      []
     );
   });
 
@@ -836,10 +785,14 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     expectDelegates('enemy-fired', { enemyType: 'hunter' }, 'playHunterBurst');
   });
 
-  it('enemy-fired (herald) → playHeraldAttack with the Herald’s kind', () => {
+  it('enemy-fired (herald) → the cue its content names, with the Herald’s kind', () => {
     expectDelegates(
       'enemy-fired',
-      { enemyType: 'herald', enemy: { heraldKind: 'heat', x: 100, y: 50 } },
+      {
+        enemyType: 'herald',
+        enemy: { heraldKind: 'heat', x: 100, y: 50 },
+        cue: 'ignite',
+      },
       'playHeraldAttack',
       ([options]) => expect(options.kind).toBe('heat')
     );

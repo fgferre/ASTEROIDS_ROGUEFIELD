@@ -21,6 +21,21 @@ export default {
     glyph:
       '<path d="M-12,-9 L2,-11 L12,-3 L3,-3 L-3,-5 L-12,-5Z"/><path d="M-12,9 L2,11 L12,3 L3,3 L-3,5 L-12,5Z"/><circle class="eye" cx="3" r="2.5"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'intake-warn': {
+      silent:
+        'the cone shows the suction coming; it sounds as it pulls (`intake`)',
+    },
+    intake: 'quarry-maw-intake',
+    'eject-warn': {
+      silent:
+        'the lines show where the rocks will fly; the salvo sounds as it leaves (`eject`)',
+    },
+    eject: 'quarry-maw-eject',
+  },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.592, // proposta 8/12: was 0.7; its fight back to its length
   damageFactor: 0.34, // proposta 8/12: explained in prime.js

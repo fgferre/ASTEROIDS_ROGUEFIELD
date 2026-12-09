@@ -142,12 +142,8 @@ export class SentinelQuarryMaw extends BossEnemy {
             this.telegraph.pulling = true;
             this.telegraph.duration = cycle.intake;
           }
-          // The intake begins: its sound (eventCues `boss-attack-started`).
-          this.getEventBus()?.emit?.('boss-attack-started', {
-            enemy: this,
-            enemyId: this.id,
-            position: { x: this.x, y: this.y },
-          });
+          // The intake begins: its sound.
+          this.announceAttack('intake');
         }
         break;
       case 'intake':
@@ -215,17 +211,20 @@ export class SentinelQuarryMaw extends BossEnemy {
     this.mawTimer = cycle.intakeWindup;
     this.swallowed = 0;
     this.salvo = 0;
-    this.setTelegraph({
-      type: 'intake',
-      x: this.x,
-      y: this.y,
-      angle: this.facing,
-      arc: MAW.cone.arc,
-      length: MAW.cone.range,
-      duration: cycle.intakeWindup,
-      timer: cycle.intakeWindup,
-      pulling: false,
-    });
+    this.setTelegraph(
+      {
+        type: 'intake',
+        x: this.x,
+        y: this.y,
+        angle: this.facing,
+        arc: MAW.cone.arc,
+        length: MAW.cone.range,
+        duration: cycle.intakeWindup,
+        timer: cycle.intakeWindup,
+        pulling: false,
+      },
+      'intake-warn'
+    );
   }
 
   aimCone() {
@@ -337,14 +336,17 @@ export class SentinelQuarryMaw extends BossEnemy {
     this.mawState = 'eject-windup';
     this.mawTimer = cycle.ejectWindup;
     this.salvo = 0;
-    this.setTelegraph({
-      type: 'eject',
-      x: this.x,
-      y: this.y,
-      lines: [],
-      duration: cycle.ejectWindup,
-      timer: cycle.ejectWindup,
-    });
+    this.setTelegraph(
+      {
+        type: 'eject',
+        x: this.x,
+        y: this.y,
+        lines: [],
+        duration: cycle.ejectWindup,
+        timer: cycle.ejectWindup,
+      },
+      'eject-warn'
+    );
     this.aimFan(cycle);
   }
 
@@ -378,13 +380,8 @@ export class SentinelQuarryMaw extends BossEnemy {
       });
       if (rock) rock.damageFactor = this.damageFactor;
     }
-    // The salvo leaves: its sound (eventCues).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-      move: 'eject',
-    });
+    // The salvo leaves: its sound.
+    this.announceAttack('eject');
   }
 }
 

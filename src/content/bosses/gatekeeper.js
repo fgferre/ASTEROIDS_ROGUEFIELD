@@ -23,6 +23,14 @@ export default {
     glyph:
       '<rect x="5" y="-13" width="5" height="26"/><circle cx="-1" cy="-10" r="4"/><circle cx="-1" cy="10" r="4"/><rect x="-12" y="-6" width="11" height="12"/><rect class="eye" x="-11" y="-2" width="4" height="4"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    barrier: 'gatekeeper-barrier',
+    'dash-warn': 'warden-telegraph',
+    dash: 'gatekeeper-dash',
+  },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
   healthFactor: 0.8, // proposta 12/11
   damageFactor: 0.71, // proposta 8/12: explained in prime.js

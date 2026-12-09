@@ -222,13 +222,8 @@ export class SentinelPrismCrown extends BossEnemy {
   align(cycle, ship) {
     this.crownState = 'align';
     this.crownTimer = cycle.warn;
-    // The crown aligns: its warning sound (eventCues).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-      move: 'align',
-    });
+    // The crown aligns: its warning sound.
+    this.announceAttack('align');
     this.crownOpen = 0;
     this.mirrorCount = cycle.mirrors;
     const { bends } = CROWN.crown;
@@ -268,12 +263,8 @@ export class SentinelPrismCrown extends BossEnemy {
       timer: cycle.burn,
       duration: cycle.burn,
     });
-    // The beams fire: their sound (eventCues `boss-attack-started`).
-    this.getEventBus()?.emit?.('boss-attack-started', {
-      enemy: this,
-      enemyId: this.id,
-      position: { x: this.x, y: this.y },
-    });
+    // The beams fire: their sound.
+    this.announceAttack('beams');
   }
 
   // Each mirror's two segments: core → mirror, mirror → the field's edge.
