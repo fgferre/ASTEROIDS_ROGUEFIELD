@@ -582,9 +582,14 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   Gatekeeper, aviso antes do golpe grande) mais dois reaproveitados, escolhidos por ele na página de escuta em 8/12
   (os seis que eram a sugestão: baque de canhão, estalo de solda, arremesso longo e respingo, pá de aço e cascalho,
   aço raspando nos trilhos, buzina grave que sobe); todas as etapas de todos os chefes conferidas no jogo rodando, som
-  por ataque. Ainda mudos: a parede de pedras do arauto Dust (entra junto com a regravação das partidas de referência)
-  e os avisos menores (a cunha do leque, a sucção e o aviso de cuspida do Quarry Maw, o anel de puxão do Null, a
-  parede, o puxão e a montagem do Sovereign). Os volumes são proposta. Fecha quando ele ouvir os sons no jogo.
+  por ataque. Em 9/12, na cópia do marco: cada chefe e cada arauto passou a declarar os seus sons no próprio
+  cadastro, por um caminho só, e um teste acusa ataque ou aviso que fique sem som e sem motivo escrito; o que se ouve
+  não mudou (as lutas de todos os chefes, etapa por etapa, soam iguais às de antes). A parede de pedras do arauto
+  Dust ganhou som: o som de chegada do próprio arauto, reaproveitado, como proposta. Continuam mudos, agora com o
+  motivo escrito: a cunha do leque (Prime e Coro), as linhas do coro e a sucção e o aviso de cuspida do Quarry Maw.
+  Avisos que hoje nem mandam evento, e por isso seguem mudos: o anel de puxão do Null; o aviso do braço, a montagem e
+  os golpes pequenos da Foundry Mother; os avisos de faixa, de divisão e de virada do Sovereign; a cunha do Kiln
+  Engine; o aviso do feixe do Prism Crown. Os volumes são proposta. Fecha quando ele ouvir os sons no jogo.
 - **(73)** Os chefes: a dificuldade sobe? (8/12, na página de escolha; 9/12, a junção). Às três perguntas da página
   ele respondeu: "Quanto a última etapa deve apertar?" — _"Claramente mais forte, o dobro"_; "Qual forma a campanha
   deve ter?" — _"Sobe, com um respiro no começo de cada capítulo"_; "Quanto o chefe deve ler você?" — _"Aprende no
