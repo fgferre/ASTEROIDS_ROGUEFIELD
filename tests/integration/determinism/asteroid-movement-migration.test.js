@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { createTestContainer } from '../../__helpers__/test-container.js';
 import { EnemySystem } from '../../../src/modules/EnemySystem.js';
-import { SHIP_SIZE } from '../../../src/core/GameConstants.js';
+import { SHIP_SIZE } from '../../../src/data/constants/physics.js';
 import { field } from '../../../src/core/field.js';
 
 /**

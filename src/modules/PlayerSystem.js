@@ -1,6 +1,5 @@
 // src/modules/PlayerSystem.js
 import { BaseSystem } from '../core/BaseSystem.js';
-import { SHIP_SIZE } from '../core/GameConstants.js';
 import { field } from '../core/field.js';
 import shipModels from '../data/shipModels.js';
 import { HullArt } from './player/hullArt.js';
@@ -21,6 +20,7 @@ import {
   TURRET_PIVOT_X,
   TURRET_RESPONSE,
   TURRET_TURN_RATE,
+  SHIP_SIZE,
 } from '../data/constants/physics.js';
 import { UPGRADE_FAMILIES } from '../data/upgrades/families.js';
 import { routeCardEffects } from './cardEffectRoutes.js';

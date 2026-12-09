@@ -1,7 +1,7 @@
 // src/modules/enemies/base/playerGeometry.js
 // Where the player is and how big its hull is, read from whatever shape the
 // player object has (position, getPosition(), or x/y).
-import { SHIP_SIZE } from '../../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../../data/constants/physics.js';
 
 export function getPlayerPositionSnapshot(player) {
   if (!player) {

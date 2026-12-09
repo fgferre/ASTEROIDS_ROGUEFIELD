@@ -31,7 +31,7 @@
  *   - boss.currentPhase, boss.health
  */
 
-import { SHIP_MAX_SPEED } from '../../src/core/GameConstants.js';
+import { SHIP_MAX_SPEED } from '../../src/data/constants/physics.js';
 import { field } from '../../src/core/field.js';
 
 const DODGE_FRACTION = 0.5; // fraction of SHIP_MAX_SPEED applied as dodge nudge

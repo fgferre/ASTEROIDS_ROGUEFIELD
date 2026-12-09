@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
-import * as CONSTANTS from '../../../src/core/GameConstants.js';
+import { WAVE_BREAK_TIME } from '../../../src/data/constants/gameplay.js';
 import { GamePools } from '../../../src/core/GamePools.js';
 import {
   setupGlobalMocks,
@@ -122,9 +122,7 @@ describe('WaveManager Integration', () => {
 
         expect(completionPayload?.wave).toBe(currentWave);
         expect(enemySystem.waveState.isActive).toBe(false);
-        expect(enemySystem.waveState.breakTimer).toBe(
-          CONSTANTS.WAVE_BREAK_TIME
-        );
+        expect(enemySystem.waveState.breakTimer).toBe(WAVE_BREAK_TIME);
         expect(enemySystem.waveState.completedWaves).toBe(1);
 
         const waveCompleteEmits = emitSpy.mock.calls.filter(

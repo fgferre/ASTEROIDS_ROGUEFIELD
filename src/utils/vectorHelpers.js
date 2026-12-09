@@ -14,24 +14,6 @@ export function length(vx, vy) {
 }
 
 /**
- * Normalizes a 2D vector to unit length.
- * @param {number} vx - X component
- * @param {number} vy - Y component
- * @returns {{x: number, y: number, length: number}} Normalized vector with original length
- */
-export function normalize(vx, vy) {
-  const len = length(vx, vy);
-  if (len < EPSILON) {
-    return { x: 0, y: 0, length: 0 };
-  }
-  return {
-    x: vx / len,
-    y: vy / len,
-    length: len,
-  };
-}
-
-/**
  * Normalizes a 2D vector to unit length (simple version without length).
  * @param {number} vx - X component
  * @param {number} vy - Y component
