@@ -57,8 +57,8 @@ export function sectorBossTier(sector) {
 // one before it, so the first boss of a chapter is a breath after the last
 // of the one before. The stage rule multiplies it into its pace
 // (src/modules/enemies/boss/phases.js). Numbers: proposta 8/12.
-export const CHAPTER_STEP = 0.25;
-export const SECTOR_STEP = 0.15;
+const CHAPTER_STEP = 0.25;
+const SECTOR_STEP = 0.15;
 
 const RUNGS = (() => {
   const rungs = {};

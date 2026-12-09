@@ -34,7 +34,7 @@ const DEG = Math.PI / 180;
 // the rocks' box, `near`..`far` units ahead of the camera, how many drift
 // there and their size (openingRocks.js).
 const CAMERA_KEY = [-0.6, 0.6, 0.5];
-export const SHOTS = {
+const SHOTS = {
   // The Ring sweeping overhead down to its break, beside the title.
   anel: {
     biome: 0,

@@ -15,7 +15,7 @@ import { eachSteps } from '../travel/wakeSurface.js';
 
 // A square of `n` texels: white light tinted toward `tint` away from the
 // centre, its strength (alpha) from `strength(x, y)` (−1..1 each).
-export function paintTexture(THREE, n, tint, strength) {
+function paintTexture(THREE, n, tint, strength) {
   return drain(paintTextureSteps(THREE, n, tint, strength));
 }
 

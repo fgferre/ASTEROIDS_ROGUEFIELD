@@ -40,7 +40,7 @@ import {
 export const HIT_FLASH_SECONDS = 0.06;
 // Bigger hits hold the flash longer: × damage / reference, up to the cap
 // (PLAN.md R5.9, proposta 18/10).
-export const HIT_FLASH_REFERENCE_DAMAGE = 20;
+const HIT_FLASH_REFERENCE_DAMAGE = 20;
 export const HIT_FLASH_MAX_STRETCH = 2.5;
 
 let fallbackEnemyIdSequence = 0;

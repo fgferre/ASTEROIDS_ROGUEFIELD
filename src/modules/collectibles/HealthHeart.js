@@ -9,7 +9,7 @@ const TWO_PI = Math.PI * 2;
  * Stays in place like XP orbs - no magnetism needed.
  */
 
-export class HealthHeart {
+class HealthHeart {
   constructor(x, y, { random = null, pulsePhase = null } = {}) {
     this.x = x;
     this.y = y;

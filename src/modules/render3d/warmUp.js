@@ -160,7 +160,7 @@ export function watchRestore(r, canvas) {
  * first; the story's jobs anew. The Wake's sun draws its shadow again and
  * the ending warms again on the way to it.
  */
-export function rewarm(r) {
+function rewarm(r) {
   const { preparer, three: t, warmQueue: q } = r;
   if (r.story?.rig) r.story.rig.sun.shadow.needsUpdate = true;
   r.endingWarmed = null;
