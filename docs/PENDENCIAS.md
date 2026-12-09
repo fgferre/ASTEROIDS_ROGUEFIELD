@@ -765,8 +765,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   fala cortada por um letreiro continua de onde parou. A multidão das 44 falas do Anel foi refeita para terminar
   junto com a voz, sem regravar; ele ouviu nove falas em antes e depois numa página (9/12) e à pergunta "a fala
   ainda soa repetida?" respondeu: _"Não, ficou boa"_. Isso foi na página, não no jogo. Uma revisão do conserto
-  achou e fechou mais pontos: depois da morte nada novo chega até o Retry (inimigos em campo seguem, um evento já
-  em curso termina no tempo dele); uma fala cortada antes de se ouvir qualquer coisa começa do início. Ele ouviu o
+  achou e fechou mais pontos: depois da morte nada novo chega até o Retry (inimigos em campo seguem e um evento já
+  em curso segue contando, até a tela de fim de jogo abrir, quando o campo inteiro para, como sempre parou); uma fala cortada antes de se ouvir qualquer coisa começa do início. Ele ouviu o
   antes e depois de uma fala cortada, gravado do jogo (página de 9/12), e à pergunta "a fala continuar de onde
   parou, com a pausa no meio, soa certo?" respondeu: _"Sim, fica assim"_. Fecha quando ele ouvir no jogo.
 - **(77)** O controle do Xbox (9/12, jogando a mesma cópia): _"Eu também achei os controles o default dos controles
