@@ -16,7 +16,9 @@ export class RetryCountdown {
    * `eventBus`: emits 'session-retry-countdown'.
    * `canvas()`: the session's canvas, once initialized.
    * `services`: the session's services, found with resolveService.
-   * `hasDeathSnapshot()` / `getDeathSnapshot()`: what the retry restores.
+   * `hasDeathSnapshot()` / `getDeathSnapshot()`: what the retry restores;
+   *   `clearDeathSnapshot()` lets it go once restored, so the next death
+   *   takes its own.
    * `restoreFromSnapshot({ snapshot })`: restores it; false on failure.
    * `prepareRandomForScope(scope, options)`: resets or restores the RNG.
    * `clearPendingGameOverTransition()`: drops a game over screen not yet open.
@@ -29,6 +31,7 @@ export class RetryCountdown {
     services,
     hasDeathSnapshot,
     getDeathSnapshot,
+    clearDeathSnapshot,
     restoreFromSnapshot,
     prepareRandomForScope,
     clearPendingGameOverTransition,
@@ -41,6 +44,7 @@ export class RetryCountdown {
     this.services = services;
     this.hasDeathSnapshot = hasDeathSnapshot;
     this.getDeathSnapshot = getDeathSnapshot;
+    this.clearDeathSnapshot = clearDeathSnapshot;
     this.restoreFromSnapshot = restoreFromSnapshot;
     this.prepareRandomForScope = prepareRandomForScope;
     this.clearPendingGameOverTransition = clearPendingGameOverTransition;
@@ -262,6 +266,9 @@ export class RetryCountdown {
         snapshot.combat
       );
     }
+    // Used: the next death (a second Retry) takes its own snapshot, not
+    // this one's moment.
+    this.clearDeathSnapshot();
 
     const gameoverScreen = this.lookupDomElement('gameover-screen');
     if (gameoverScreen) {

@@ -272,14 +272,18 @@ describe('a whole recording for every run', () => {
     const { recorded, replayed, recording, text } = recordAndReplay({
       steps: 2100,
       act: (step, game) => {
-        if (step === 0) game.session.retry.setRetryCount(2);
+        if (step === 0) {
+          game.session.retry.setRetryCount(2);
+          // Read under the end screen: the Retry lets its snapshot go.
+          game.eventBus.on('screen-changed', ({ screen }) => {
+            if (screen !== 'gameover' || owedAtDeath) return;
+            owedAtDeath =
+              game.session.snapshots.getDeathSnapshot().progression.owed.length;
+          });
+        }
         // A level gained the step before the death: its card is owed.
         if (step === 599) game.services.progression.collectXP(10);
         deaths(step, game);
-        if (step === 601) {
-          owedAtDeath =
-            game.session.snapshots.getDeathSnapshot().progression.owed.length;
-        }
       },
     });
     expect(owedAtDeath).toBeGreaterThan(0);

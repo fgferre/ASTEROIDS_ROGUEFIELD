@@ -148,6 +148,7 @@ export default class GameSessionService {
       services: this.services,
       hasDeathSnapshot: () => this.snapshots.hasDeathSnapshot(),
       getDeathSnapshot: () => this.snapshots.getDeathSnapshot(),
+      clearDeathSnapshot: () => this.snapshots.clearDeathSnapshot(),
       restoreFromSnapshot: (options) =>
         this.snapshots.restoreFromSnapshot(options),
       prepareRandomForScope: (scope, options) =>

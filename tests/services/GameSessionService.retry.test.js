@@ -213,6 +213,60 @@ describe('retry after death', () => {
     expect(readBuild(game.services)).toEqual(build);
     expect(player.health).toBe(build.maxHealth);
   });
+
+  // The layer clock and a marked enemy's health: what a Retry puts back.
+  const moment = ({ enemies }) => {
+    const enemy = enemies.asteroids.find((e) => e && !e.destroyed);
+    return {
+      clock: enemies.waveManager.layerElapsed,
+      [enemy.id]: enemy.health,
+    };
+  };
+  const markAnEnemy = ({ enemies }, health) => {
+    enemies.asteroids.find((e) => e && !e.destroyed).health = health;
+  };
+  const playOn = (game, steps) => {
+    game.services.player.setInvulnerableTimer(1e9);
+    for (let i = 0; i < steps; i += 1) game.step();
+    game.services.player.setInvulnerableTimer(0);
+  };
+
+  it('puts a second Retry back at the second death, not the first', () => {
+    const game = createHeadlessGame();
+    game.session.startNewRun({ source: 'test' });
+    playOn(game, 600);
+    markAnEnemy(game.services, 7);
+    const first = moment(game.services);
+    dieAndRetry(game);
+    expect(moment(game.services)).toEqual(first);
+
+    playOn(game, 900);
+    markAnEnemy(game.services, 5);
+    const second = moment(game.services);
+    expect(second.clock).toBeGreaterThan(first.clock);
+    const { position } = game.services.player;
+    const shipAtSecond = { x: position.x, y: position.y };
+    game.services.world.handlePlayerDeath();
+    expect(game.session.snapshots.getDeathSnapshot().player.position).toEqual(
+      shipAtSecond
+    );
+    retryDeadShip(game);
+    expect(moment(game.services)).toEqual(second);
+  });
+
+  it('keeps the death snapshot through a second death event and the countdown', () => {
+    const game = createHeadlessGame();
+    game.session.startNewRun({ source: 'test' });
+    playOn(game, 600);
+    markAnEnemy(game.services, 7);
+    const atDeath = moment(game.services);
+    game.services.world.handlePlayerDeath();
+    markAnEnemy(game.services, 3);
+    game.eventBus.emit('player-died', {}); // the same death heard twice
+    game.services.world.handlePlayerDeath(); // the wreck hit again
+    retryDeadShip(game);
+    expect(moment(game.services)).toEqual(atDeath);
+  });
 });
 
 // A level gained just before the death owes its card choice (the card opens
@@ -356,12 +410,12 @@ describe('the card choices owed at the death', () => {
     expect(game.session.retry.requestRetry({ source: 'test' })).toBe(false);
     expect(dealt).toEqual([2]);
 
-    // A second Retry granted anyway rewinds to the first death (its snapshot
-    // is kept for the run): the card taken since goes, and is dealt again.
-    // One level, one card in the build.
+    // A second Retry granted anyway puts the ship back at this second death:
+    // the card taken since stays, nothing is dealt again. One level, one
+    // card in the build.
     retryDeadShip(game);
-    expect(pickAll(game)).toBe(1);
-    expect(dealt).toEqual([2, 2]);
+    expect(pickAll(game)).toBe(0);
+    expect(dealt).toEqual([2]);
     expect(progression.getLevel()).toBe(2);
     expect(ranks()).toBe(startRanks + 1);
     expect(progression.owedLevelUpOffers()).toEqual([]);
