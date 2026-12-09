@@ -113,7 +113,7 @@ export default {
     chargeAimVariance: 0.18,
     // proposta 8/12: where each stage starts, so the last stage lasts at
     // least as long as the first (kill rates measured per stage)
-    phaseThresholds: [0.82, 0.64],
+    phaseThresholds: [0.85, 0.67],
     phaseCount: 3,
     invulnerabilityDuration: 2.0,
     rewards: Object.freeze({
@@ -162,7 +162,7 @@ export default {
       base: 1500,
       armor: 0,
       scaling: 1.2,
-      phaseThresholds: [0.82, 0.64],
+      phaseThresholds: [0.85, 0.67],
       invulnerabilityDuration: 2.0,
     },
   },

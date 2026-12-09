@@ -46,6 +46,12 @@ export const NEXT = {
     "When a sector's boss falls, its chest, its tokens and the hearts on the field fly to the ship along with the experience, and the victory screen waits for them: none of the spoils is left behind.", // not confirmed
     'Going on to the next sector, the ship keeps the hull and the retries it had left, where both came back whole. A new run from the map still starts whole, with one retry.', // not confirmed
     "The bosses' attacks that fired in silence have sounds now: the big bosses' fans, volleys and rings, the Interdictor's locking beams, the Kiln Engine's slag, the Quarry Maw's rock salvos, the Gatekeeper's dash, the Sovereign's split, and a warning before each boss's big move.", // not confirmed
+    'Every boss presses harder as its fight goes on: its last stage comes twice as fast as its first, the stages between in even steps, and each stage keeps the attacks of the one before and adds one. The last stage lasts at least as long as the first, where some bosses melted in their last seconds.', // not confirmed
+    "The bosses' pace rises along the campaign, a step with each sector and a breath at the start of each chapter, and each boss's hits were weighed again: the bosses in the middle of the campaign no longer cost the hull almost nothing, and the Sovereign no longer three and a half hulls.", // not confirmed
+    'A boss aims at where the ship is in its first stage, and more and more at where it is going as the fight goes on: circling at a steady speed no longer dodges a late stage.', // not confirmed
+    "A boss notices a pilot who keeps far away: after five seconds at the far edges, Warden Null turns its rings so a shot flies at the ship and the Foundry Mother's arms reach as far as the ship is, where staying far was safe.", // not confirmed
+    "The Quarry Maw's rocks fly where they are aimed: they were spat from one point and knocked each other off their lines.", // not confirmed
+    'The boss bar marks where each boss changes stage, where it marked the same places for every boss.', // not confirmed
   ],
   fixed: [
     'The freighter of the opening story keeps its reflections after the browser loses its 3D picture and gets it back (after the computer sleeps, for instance): it used to turn dull and dark until the page was loaded again.', // not confirmed

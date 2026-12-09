@@ -34,7 +34,7 @@ export default {
   rewards: { xp: 100 }, // proposta 12/11
   // proposta 8/12: where each stage starts, so the last stage lasts at
   // least as long as the first (kill rates measured per stage)
-  phaseThresholds: [0.76],
+  phaseThresholds: [0.8],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, the fins flung open, shut when it stops.
