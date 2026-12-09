@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  BOSS_CONFIG,
   BOSS_KINDS,
   bossKindForLayer,
 } from '../../../../src/data/enemies/boss.js';
@@ -69,6 +70,20 @@ describe('the stage rule', () => {
       }
       for (const later of cycle.slice(1)) {
         for (const key of timed) expect(later, `${id}`).not.toHaveProperty(key);
+      }
+    }
+  });
+
+  it("weighs a boss's stages from 1, one weight per stage, within 0.5-2", () => {
+    for (const [id, kind] of Object.entries(BOSS_KINDS)) {
+      if (!kind.stageDamage) continue;
+      // As BossEnemy reads it: its own count, else Prime's.
+      const stages = kind.phaseCount ?? BOSS_CONFIG.phaseCount;
+      expect(kind.stageDamage, id).toHaveLength(stages);
+      expect(kind.stageDamage[0], id).toBe(1);
+      for (const weight of kind.stageDamage) {
+        expect(weight, id).toBeGreaterThanOrEqual(0.5);
+        expect(weight, id).toBeLessThanOrEqual(2);
       }
     }
   });

@@ -7,6 +7,7 @@
 // names: EnemySnapshots and the tests call them, and WardenChoir and WardenNull
 // extend advancePhase, which evaluatePhaseTransition calls through the boss.
 
+import { BOSS_KINDS } from '../../../data/enemies/boss.js';
 import { bossRung } from '../../../data/sectors.js';
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
 import { emitInvulnerabilityState } from './invulnerability.js';
@@ -74,6 +75,23 @@ export function stageCycle(boss, kind) {
   boss._stageCycleStage = stage;
   boss._stageCycleKind = boss.bossKind;
   return cycle;
+}
+
+// What a boss's hits weigh in its stage: its content's `damageFactor` times
+// the stage's entry in its content's `stageDamage` (one number per stage, the
+// first 1; none: 1 in every stage). Contact and shot damage come from the
+// unrounded bases each time, never from the last stage's rounded values;
+// `damageFactor` follows, so its body's touch and the rocks the Maw throws
+// from now on weigh the same. Set as BossEnemy starts (stage 1: weight 1,
+// whatever kind a Sentinel's setup still names) and at every stage change;
+// a Retry brings the fields back as they were at the death.
+export function applyStageDamage(boss) {
+  const weights = BOSS_KINDS[boss.bossKind]?.stageDamage;
+  const factor =
+    boss.contentDamageFactor * (weights?.[boss.currentPhase || 0] ?? 1);
+  boss.damageFactor = factor;
+  boss.contactDamage = Math.round(boss.baseContactDamage * factor);
+  boss.projectileDamage = Math.round(boss.baseProjectileDamage * factor);
 }
 
 export function syncPhaseThresholds(boss, force = false) {
@@ -158,6 +176,7 @@ export function advancePhase(boss) {
   boss.currentPhase = Math.min(boss.phaseCount - 1, boss.currentPhase + 1);
   boss.nextPhaseIndex += 1;
   boss.applyPhaseMovement(true);
+  applyStageDamage(boss);
 
   boss.invulnerable = true;
   boss.invulnerabilityTimer = boss.invulnerabilityDuration || 0;

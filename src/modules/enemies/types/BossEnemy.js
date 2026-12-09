@@ -129,8 +129,10 @@ export class BossEnemy extends BaseEnemy {
     this.chargeWindup = 0;
     this.spreadWindup = 0;
 
-    this.projectileDamage = BOSS_DEFAULTS.projectileDamage ?? 30;
-    this.contactDamage = BOSS_DEFAULTS.contactDamage ?? 40;
+    this.baseProjectileDamage = BOSS_DEFAULTS.projectileDamage ?? 30;
+    this.baseContactDamage = BOSS_DEFAULTS.contactDamage ?? 40;
+    this.contentDamageFactor = 1;
+    Phases.applyStageDamage(this);
 
     this.spreadTimer = 0;
     this.volleyTimer = 0;
@@ -226,16 +228,15 @@ export class BossEnemy extends BaseEnemy {
 
     this.speed = config.speed ?? defaults.speed ?? 60;
     this.acceleration = config.acceleration ?? defaults.acceleration ?? 120;
-    // Its body's hits on the ship count with it too (physics/PlayerContact).
-    const damageFactor = (this.damageFactor =
-      config.damageFactor ?? WARDEN_KINDS.prime.damageFactor);
-    this.contactDamage = Math.round(
-      (config.contactDamage ?? defaults.contactDamage ?? 45) * damageFactor
-    );
-    this.projectileDamage = Math.round(
-      (config.projectileDamage ?? defaults.projectileDamage ?? 35) *
-        damageFactor
-    );
+    // Its body's hits on the ship count with it too (physics/PlayerContact);
+    // each stage weighs it by its `stageDamage` (boss/phases.js).
+    this.contentDamageFactor =
+      config.damageFactor ?? WARDEN_KINDS.prime.damageFactor;
+    this.baseContactDamage =
+      config.contactDamage ?? defaults.contactDamage ?? 45;
+    this.baseProjectileDamage =
+      config.projectileDamage ?? defaults.projectileDamage ?? 35;
+    Phases.applyStageDamage(this);
 
     this.safeDistance = Number.isFinite(config.safeDistance)
       ? config.safeDistance
@@ -795,6 +796,9 @@ export class BossEnemy extends BaseEnemy {
     this._phaseThresholdMaxHealth = null;
     this._stageCycle = null;
     this._stageCycleStage = null;
+    // Back to its first stage's weight; initialize reads its own factor.
+    this.contentDamageFactor = 1;
+    Phases.applyStageDamage(this);
     this.movementConfig = null;
     this.movementPhases = null;
     this._lastMovementPhase = null;
