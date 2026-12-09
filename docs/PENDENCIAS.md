@@ -764,8 +764,11 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   fala de morte; 42 das 44 falas). Construído: com a nave morta a partida não passa para a camada seguinte; uma
   fala cortada por um letreiro continua de onde parou. A multidão das 44 falas do Anel foi refeita para terminar
   junto com a voz, sem regravar; ele ouviu nove falas em antes e depois numa página (9/12) e à pergunta "a fala
-  ainda soa repetida?" respondeu: _"Não, ficou boa"_. Isso foi na página, não no jogo. Fecha quando ele ouvir no
-  jogo.
+  ainda soa repetida?" respondeu: _"Não, ficou boa"_. Isso foi na página, não no jogo. Uma revisão do conserto
+  achou e fechou mais pontos: depois da morte nada novo chega até o Retry (inimigos em campo seguem, um evento já
+  em curso termina no tempo dele); uma fala cortada antes de se ouvir qualquer coisa começa do início. Ele ouviu o
+  antes e depois de uma fala cortada, gravado do jogo (página de 9/12), e à pergunta "a fala continuar de onde
+  parou, com a pausa no meio, soa certo?" respondeu: _"Sim, fica assim"_. Fecha quando ele ouvir no jogo.
 - **(77)** O controle do Xbox (9/12, jogando a mesma cópia): _"Eu também achei os controles o default dos controles
   aqui no controle do Xbox muito difícil de mexer. Eu queria que você trouxesse uma proposta mais parecida com a
   média do que os jogos de nave fazem hoje. Principalmente eu achei complicado o acionamento do strafe. Eu gosto do
@@ -778,4 +781,6 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   ombros"_. Não disse que testou com o controle na mão. Construído: o analógico de lado deixa de deslizar; depois da
   Flight Computer os ombros (e Z e C no teclado, decisão minha) deslizam com o nariz parado; os botões salvos de quem
   já joga passam para o novo padrão, menos os que a pessoa trocou à mão; a primeira dica de voo, que não saía com o
-  analógico, agora sai. Conferido só com controle imitado. Fecha quando ele jogar com o controle de verdade.
+  analógico, agora sai. A troca dos botões salvos é tudo ou nada: se um botão que a pessoa trocou à mão impede o
+  padrão novo inteiro, nada dela muda e a pausa mostra o jeito dela de deslizar; e roda uma vez só. Conferido só
+  com controle imitado. Fecha quando ele jogar com o controle de verdade.
