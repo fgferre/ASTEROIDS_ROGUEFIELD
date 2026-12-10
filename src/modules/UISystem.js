@@ -283,9 +283,9 @@ class UISystem extends BaseSystem {
     if (this.tacticalHud.layout) {
       this.transmissions = new TransmissionQueue(
         this.tacticalHud.layout,
-        ({ speaker, key, text }, onScreenMs) => {
+        ({ speaker, key, text }, onScreenMs, resumed, elapsedMs) => {
           this.lastTransmission = { speaker, text };
-          const shown = { speaker, key, text, onScreenMs };
+          const shown = { speaker, key, text, onScreenMs, resumed, elapsedMs };
           this.eventBus.emit('transmission-shown', shown);
         },
         (entry) => this.eventBus.emit('transmission-finished', entry),
@@ -549,9 +549,12 @@ class UISystem extends BaseSystem {
         this.onboarding.stop();
       }
     });
-    // A retry's countdown ends in the respawn: the pilot is back.
+    // A retry's countdown ends in the respawn: the pilot is back. A line a
+    // banner cut does not come back over the new try.
     this.registerEventListener('session-retry-countdown', ({ phase } = {}) => {
-      if (phase === 'complete') {
+      if (phase === 'start') {
+        this.transmissions?.dropCut();
+      } else if (phase === 'complete') {
         this.pilotDown = false;
       }
     });

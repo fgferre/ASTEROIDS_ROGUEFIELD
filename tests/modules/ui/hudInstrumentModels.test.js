@@ -241,6 +241,7 @@ describe('HUD instrument models', () => {
         percent,
         phase: 1,
         phaseCount: 3,
+        phaseThresholds: [0.66, 0.33],
         phaseColors: [],
         invulnerable: false,
         herald: false,

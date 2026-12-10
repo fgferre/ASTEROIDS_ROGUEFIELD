@@ -10,8 +10,8 @@
 // integers replay exactly. Dependency-free on purpose:
 // the browser (F9 download, `?replay=`) and the headless tests share it.
 
-export const REPLAY_VERSION = 14;
-// Recordings before version 14 are refused, as they no longer play back the
+export const REPLAY_VERSION = 16;
+// Recordings before version 16 are refused, as they no longer play back the
 // same: 8 drew its random streams from the page's boot seed, before 9 none
 // stored the run's Hangar setup, in 9 a pad's left stick held back fired the
 // dash forward and its D-pad lost thrust while the right stick aimed
@@ -22,15 +22,24 @@ export const REPLAY_VERSION = 14;
 // went off the step it appeared, without its blast, and Seeker Swarm
 // missiles chased enemies already released, at the field's corner (outside
 // audit 7, 25/11), and in 13 a pickup dropped while another was being
-// collected in the same step was lost (found with outside audit 10, 28/11).
-// Since 12 a recording also holds the strafe (Z and C, the
-// strafe hold); a pad's left stick pushed sideways strafes the start's
-// flight. Since 14 it may also hold the build a sector run carried in
+// collected in the same step was lost (found with outside audit 10, 28/11),
+// and in 14 a win left the tokens, the hearts and the chest where they lay
+// (8/12), and in 15 a pad's left stick pushed sideways strafed the start's
+// flight and, with the Flight Computer, Z and C (LB and RB) slid nothing
+// while a move key or the stick steered (9/12: the strafe is one thing,
+// the bumpers on a pad, and lets the steering go in modern flight).
+// Since 12 a recording also holds the strafe (Z and C, LB and RB on a pad,
+// the strafe hold: Space, touch STRAFE); the left stick never strafes on
+// its own. Since 14 it may also hold the build a sector run carried in
 // (`build`, the one the victory screen's Next Sector carries) and the run's
 // hand-overs (`events`): a Retry at the step the ship died at, the
 // victory's Continue into the Deep Field at the step it was pressed at, and
 // the head start's Equip for me. Both
 // are optional, so a file without them (written before 28/11) still plays.
+// Likewise a run on a field other than today's 800×600 with wrap holds it
+// (`field`: width, height, edges; src/core/field.js), written only then: a
+// file without it (written before 30/11, or on today's field) plays on
+// today's, so the version stays.
 
 // One step of input. Movement fields are held state; the rest are presses
 // that happened since the previous step. Field order is the bit order of the
@@ -48,7 +57,8 @@ export const INPUT_FRAME_FIELDS = Object.freeze([
   // The sticks are a pad's (Felipe's two-stick scheme, controle-1, 20/11):
   // their tilt is the force. Last, so older recordings read it false.
   'pad',
-  // The strafe (23/11): Z and C held, and the strafe hold (LB, touch).
+  // The strafe (23/11): Z and C (LB and RB) held, and the strafe hold
+  // (Space, touch).
   'strafeLeft',
   'strafeRight',
   'strafeHold',
@@ -63,7 +73,7 @@ export const INPUT_ANALOG_FIELDS = Object.freeze([
   'aimY',
 ]);
 /** Analog steps per unit: values are multiples of 1 / ANALOG_RESOLUTION. */
-export const ANALOG_RESOLUTION = 100;
+const ANALOG_RESOLUTION = 100;
 
 function quantizeAxis(value) {
   const clamped = Math.max(-1, Math.min(1, Number(value) || 0));
@@ -90,7 +100,7 @@ export function createInputFrame(values = {}) {
 }
 
 /** The frame's sticks as stored integers; empty when all are centred. */
-export function encodeAnalog(frame) {
+function encodeAnalog(frame) {
   const ints = INPUT_ANALOG_FIELDS.map((field) => quantizeAxis(frame?.[field]));
   return ints.some((value) => value !== 0) ? ints : [];
 }
@@ -120,7 +130,7 @@ export function decodeInputFrame(mask, analog = []) {
  * sector run's sector id (a 'normal' run), null on any other. `hangar` is the run's
  * start-of-run Hangar setup (JSON-safe HangarService modifiers). `build` is
  * the build a sector run carried in (DeathSnapshot.captureBuild), null on
- * any other.
+ * any other. `field` is the run's field (src/core/field.js), null on today's.
  */
 export function createRecorder({
   seed,
@@ -131,6 +141,7 @@ export function createRecorder({
   sector = null,
   hangar = null,
   build = null,
+  field = null,
   stick = 'medium',
   version = REPLAY_VERSION,
 }) {
@@ -207,6 +218,7 @@ export function createRecorder({
           typeof entry === 'string' ? entry : { ...entry },
         ]),
         events: events.map((entry) => [...entry]),
+        ...(field === null ? {} : { field: { ...field } }),
       };
     },
   };
@@ -290,10 +302,10 @@ const isObject = (value) =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Longest run a recording may claim: 12 hours at 60 steps a second. */
-export const REPLAY_MAX_STEPS = 12 * 60 * 60 * 60;
+const REPLAY_MAX_STEPS = 12 * 60 * 60 * 60;
 export const REPLAY_MODES = Object.freeze(['normal', 'daily', 'bossRush']);
 // The values of the Stick Sensitivity setting (settingsSchema.js).
-export const REPLAY_STICK_VALUES = Object.freeze(['low', 'medium', 'high']);
+const REPLAY_STICK_VALUES = Object.freeze(['low', 'medium', 'high']);
 const DAILY_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 
 function checkInputs(inputs) {
@@ -364,6 +376,7 @@ const HANGAR_FIELDS = {
   dashCooldownMultiplier: isMultiplier,
   pickupRadiusMultiplier: isMultiplier,
   extraRerolls: isCount,
+  extraRetries: isCount,
   extraBanishes: isCount,
   holds: isCount,
   openCards: isTextList,
@@ -384,7 +397,7 @@ function checkHangar(hangar) {
 }
 
 /** The hand-overs a recording may hold (createRecorder's recordEvent). */
-export const REPLAY_EVENTS = Object.freeze(['retry', 'continue', 'equip']);
+const REPLAY_EVENTS = Object.freeze(['retry', 'continue', 'equip']);
 
 // In step order, none past the end, one Continue at most (a won run goes on
 // once) and one Equip for me (a run has one head start).
@@ -468,15 +481,27 @@ const progressionFields = (cardRanks) => {
   };
 };
 
+// A run's field: its size in whole units, with room to spare over any
+// stage, and one of the two kinds of edge (src/core/field.js).
+const REPLAY_FIELD_EDGES = Object.freeze(['wrap', 'walls']);
+const FIELD_FIELDS = {
+  width: (value) => Number.isInteger(value) && value >= 1 && value <= 1e5,
+  height: (value) => Number.isInteger(value) && value >= 1 && value <= 1e5,
+  edges: (value) => REPLAY_FIELD_EDGES.includes(value),
+};
+
 /** Checks a carried build; throws as a bad recording does. */
-export function checkBuild(build, cardRanks = null) {
-  const wellFormed = hasFields(build, {
+function checkBuild(build, cardRanks = null) {
+  const fields = {
     progression: (value) => hasFields(value, progressionFields(cardRanks)),
     // A hull's whole: 100 a hull, times its Hangar plating and its cards.
     maxHealth: isAmount(1, 5000),
     upgrades: (value) => value === null || isTextList(value),
-  });
-  if (!wellFormed) fail('build');
+    // The hull it had and the retries left.
+    health: isAmount(0, 5000),
+    retries: isWhole(99),
+  };
+  if (!hasFields(build, fields)) fail('build');
 }
 
 /**
@@ -529,6 +554,8 @@ export function deserialize(text, { cardRanks = null } = {}) {
   }
   const events = data.events ?? [];
   checkEvents(events, data.steps);
+  const field = data.field ?? null;
+  if (field !== null && !hasFields(field, FIELD_FIELDS)) fail('field');
   return {
     version: data.version,
     seed: data.seed,
@@ -544,5 +571,6 @@ export function deserialize(text, { cardRanks = null } = {}) {
     inputs: data.inputs,
     upgrades,
     events,
+    ...(field === null ? {} : { field }),
   };
 }

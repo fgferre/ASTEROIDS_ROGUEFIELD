@@ -26,7 +26,7 @@ export const VIGNETTE = 0.3;
 // is pulled in by up to the pull (× the reach) at its middle, from LENS_PULL[0]
 // at the card's weakest slow (LENS_SLOW[0]) to LENS_PULL[1] at its strongest;
 // red bends LENS_SPLIT more and blue as much less.
-export const LENS_INNER = 0.2;
+const LENS_INNER = 0.2;
 const LENS_PULL = [0.155, 0.21];
 const LENS_SLOW = [0.2, 0.5];
 const LENS_SPLIT = 0.1;
@@ -146,11 +146,18 @@ void main() {
   if (uAberration > 0.0 || uBlur > 0.0) {
     vec2 shift = dir * 2.0 * uAberration * uTexel;
     vec3 sum = vec3(0.0);
+    // Without the colour split or the lens the three channels read one
+    // place: one read a sample, not three (the same sum, a third the reads).
+    bool split = uAberration != 0.0 || uLens > 0.0;
     for (int i = 0; i < 6; i++) {
       vec2 uv = lineUv(vUv - dir * uBlur * float(i) / 5.0);
-      sum.r += sceneAt(lensUv(uv, ${(1 + LENS_SPLIT).toFixed(2)}) + shift).r;
-      sum.g += sceneAt(lensUv(uv, 1.0)).g;
-      sum.b += sceneAt(lensUv(uv, ${(1 - LENS_SPLIT).toFixed(2)}) - shift).b;
+      if (split) {
+        sum.r += sceneAt(lensUv(uv, ${(1 + LENS_SPLIT).toFixed(2)}) + shift).r;
+        sum.g += sceneAt(lensUv(uv, 1.0)).g;
+        sum.b += sceneAt(lensUv(uv, ${(1 - LENS_SPLIT).toFixed(2)}) - shift).b;
+      } else {
+        sum += sceneAt(uv);
+      }
     }
     color = sum / 6.0;
   } else if (uLens > 0.0 || uLine > 0.0) {

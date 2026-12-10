@@ -33,7 +33,7 @@ export const SCREEN_INPUT_LOCKOUT_MS = 400;
 // The picks that set the run's direction get their own strip.
 const FIRST_PICKS = ['First pick', 'Second pick', 'Third pick'];
 // How long the line naming an automatic build stays up.
-export const EQUIPPED_NOTICE_MS = 5000;
+const EQUIPPED_NOTICE_MS = 5000;
 // An armed "Equip for me" waits this long for the confirming press.
 export const EQUIP_CONFIRM_MS = 3000;
 
@@ -118,11 +118,13 @@ export class LevelUpScreen {
       exitTimer: null,
     };
     // Up, on the input layer stack: its keys, the pad's X, Y, LB, RB and B,
-    // the confirm; the pause key still goes to the game.
+    // the confirm; the pause key still goes to the game. By touch, the
+    // Settings button shows over it.
     this.inputLayer = {
       name: 'levelup',
       element: refs.screen,
       passes: ['pause'],
+      settingsButton: true,
       onKey: (event) => this.handleLevelUpKey(event),
       onPad: (action) => this.handleGamepadNav(action),
       onConfirm: () => this.handleLevelUpConfirm(),

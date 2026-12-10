@@ -15,7 +15,8 @@
 // flight.
 
 import { PALETTE } from '../../../data/constants/palette.js';
-import { HALF_H, HALF_W, colorOf } from '../batches.js';
+import { poseOf } from '../../../core/interpolation.js';
+import { sceneX, sceneZ, colorOf } from '../batches.js';
 import { ZONE, createTelegraphLook } from './telegraphLook.js';
 
 // How far Sovereign's split line and halves reach from its centre (field px).
@@ -192,9 +193,12 @@ export function createTelegraphs(kit) {
     const progress = Math.min(1, Math.max(0, 1 - t.timer / duration));
     const pulse = 0.5 + 0.5 * Math.sin(progress * Math.PI * 6);
     const r = Math.max(20, radius);
-    const ox = Number.isFinite(t.x) ? t.x : boss.x;
-    const oy = Number.isFinite(t.y) ? t.y : boss.y;
-    parts.group.position.set(ox - HALF_W, 1, oy - HALF_H);
+    // a telegraph with no origin of its own starts at the drawn boss; one
+    // with its own is a field point, and its parts are field points too
+    const at = poseOf(boss);
+    const ox = Number.isFinite(t.x) ? t.x : at.x;
+    const oy = Number.isFinite(t.y) ? t.y : at.y;
+    parts.group.position.set(sceneX(ox), 1, sceneZ(oy));
     // beams are placed on the field, not turned with the telegraph
     const chorus = t.type === 'chorus' || t.type === 'eject';
     parts.group.rotation.y = chorus ? 0 : -(t.angle || 0);
@@ -317,8 +321,9 @@ export function createTelegraphs(kit) {
           : t.timer <= 0;
     let gain = live ? RING_GAIN[1] : RING_GAIN[0] * (0.6 + 0.4 * progress);
     if (t.type === 'lane' && live) {
+      const at = poseOf(boss);
       const ran =
-        (boss.x - t.x) * Math.cos(t.angle) + (boss.y - t.y) * Math.sin(t.angle);
+        (at.x - t.x) * Math.cos(t.angle) + (at.y - t.y) * Math.sin(t.angle);
       gain *= Math.max(0, 1 - ran / (2 * r));
     }
     const radius = r * (live ? 1.18 : 1.3 - 0.12 * progress);
@@ -349,8 +354,10 @@ export function createTelegraphs(kit) {
   // where it charges; while it winds up they light out from the boss, as it
   // runs the stretch behind it dims.
   function updateLane(parts, t, boss, length, progress) {
+    // the front runs with the boss as drawn
+    const at = poseOf(boss);
     const ran =
-      (boss.x - t.x) * Math.cos(t.angle) + (boss.y - t.y) * Math.sin(t.angle);
+      (at.x - t.x) * Math.cos(t.angle) + (at.y - t.y) * Math.sin(t.angle);
     danger.beam(parts.lane, {
       x: 0,
       y: 0,
@@ -664,25 +671,23 @@ export function createTelegraphs(kit) {
   }
 
   /**
-   * Loading-screen warm-up (Renderer3D.warmUp): the danger looks are worn
-   * on a telegraph's first attack, so their programs would compile mid-fight;
-   * a spare beam and zone (a look stays on its mesh) are drawn by `compile`
-   * once, then leave the scene, their programs kept.
+   * The warm-up's (warmUp.js looksJob): the danger looks are worn on a
+   * telegraph's first attack, so their programs would compile mid-fight; a
+   * spare beam and zone wearing them (a look stays on its mesh), for the
+   * warm-up to compile.
    */
-  function warmLooks(compile) {
+  function spareLooks() {
     const [group, beam, zone] = kit.seeded(() => [
       new THREE.Group(),
       new THREE.Mesh(lanePlane),
       new THREE.Mesh(fanGeometry(Math.PI * 2)),
     ]);
     group.add(beam, zone);
-    kit.scene.add(group);
     const look = { color: kit.threatColor, warn: true, progress: 0, gain: 1 };
     danger.beam(beam, { ...look, x: 0, y: 0, angle: 0, length: 1, width: 1 });
     danger.zone(zone, { ...look, radius: 1, style: ZONE.FIELD });
-    compile();
-    kit.scene.remove(group);
+    return group;
   }
 
-  return { createTelegraph, updateTelegraph, warmLooks };
+  return { createTelegraph, updateTelegraph, spareLooks };
 }

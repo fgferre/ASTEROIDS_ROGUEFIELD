@@ -21,6 +21,11 @@ import {
   ringPoint,
 } from './ringShape.js';
 
+// A pipe or post's idle light: too faint for any eye (under one step of the
+// screen's darkest grey), it keeps the plating, laid for flat plate, off
+// its round faces (ringMaterial.js plates no piece with a light).
+const PIPE = 1e-4;
+
 // A box whose bottom face is `k` × as wide across as its top: a keel's
 // cross-section, still a closed solid (its slanted faces take face normals).
 function taperedBox(THREE, k) {
@@ -56,9 +61,10 @@ function createKit(THREE, lod, from, to) {
     },
     put(geometry, s, r, y, size, tone, idle = 0, wake = 0) {
       if (!kit.emitting()) return;
+      const pipe = geometry === kit.upright || geometry === kit.lengthwise;
       parts.push({
         geometry,
-        color: new THREE.Color(tone, idle, wake),
+        color: new THREE.Color(tone, pipe ? Math.max(idle, PIPE) : idle, wake),
         position: ringPoint(s, r, y),
         rotationY: s / RING.radius - RING.stump,
         scale: size,

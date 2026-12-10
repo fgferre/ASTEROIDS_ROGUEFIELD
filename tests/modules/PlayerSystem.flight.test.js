@@ -195,7 +195,48 @@ describe('PlayerSystem flight by the jets', () => {
     expect(speedOf(player)).toBe(0);
   });
 
-  it('the Flight Computer strafes with the nose held: Z and C, or LB with the stick sideways', () => {
+  it('on a pad LB and RB are the only strafe: Classic slides on them while the stick thrusts, its sideways part does nothing; Modern slides with the nose held, stick pushed or not', () => {
+    const fly = (scheme, input) => {
+      const made = makePlayer(scheme);
+      made.fly(input, 30);
+      return made.player;
+    };
+    // Classic, nose along +x: the stick's sideways lean neither slides nor turns.
+    const sideways = fly('classic', { pad: true, moveX: 1, moveY: 0 });
+    expect(speedOf(sideways)).toBe(0);
+    expect(sideways.angle).toBe(0);
+    // RB with the stick forward: thrust along the nose, slide to starboard.
+    const both = fly('classic', {
+      pad: true,
+      moveX: 0,
+      moveY: -1,
+      strafeRight: true,
+    });
+    expect(both.velocity.vx).toBeGreaterThan(20);
+    expect(both.velocity.vy).toBeGreaterThan(5);
+    // Modern, the stick pushed up: RB held lets the steering go, the ship
+    // slides to starboard (down the screen) with the nose held.
+    const { player, fly: flyModern } = makePlayer('modern');
+    const up = { pad: true, moveX: 0, moveY: -1 };
+    flyModern({ ...up, strafeRight: true }, 30);
+    expect(player.velocity.vy).toBeGreaterThan(5);
+    expect(player.angle).toBe(0);
+    // Let go of RB: the stick flies the ship again, the nose swings onto it.
+    flyModern(up, 60);
+    expect(player.velocity.vy).toBeLessThan(0);
+    expect(player.angle).toBeLessThan(-1);
+    // Both bumpers cancel: the stick steers as if neither were held.
+    const cancelled = fly('modern', {
+      ...up,
+      strafeLeft: true,
+      strafeRight: true,
+    });
+    const stickOnly = fly('modern', up);
+    expect(cancelled.velocity).toEqual(stickOnly.velocity);
+    expect(cancelled.angle).toBe(stickOnly.angle);
+  });
+
+  it('the Flight Computer strafes with the nose held: Z and C, or a strafe hold with the stick sideways', () => {
     const strafe = (input) => {
       const { player, fly } = makePlayer('modern');
       flightComputerCards(player.flight);

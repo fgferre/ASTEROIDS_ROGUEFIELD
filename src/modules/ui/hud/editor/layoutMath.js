@@ -9,7 +9,7 @@
 // A rect is { left, top, width, height }.
 
 /** The instruments' frame is 16:9 at most (hudStyles.js, .hud-frame). */
-export const FRAME_ASPECT = 16 / 9;
+const FRAME_ASPECT = 16 / 9;
 
 /** The frame switcher: the real window, then the shapes it previews. */
 export const PREVIEW_ASPECTS = Object.freeze([

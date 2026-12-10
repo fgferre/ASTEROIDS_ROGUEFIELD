@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { resolvePlayerVelocity } from '../../../utils/combatHelpers.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -7,8 +7,8 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 function leadPoint(player, target, lead) {
   const { vx, vy } = resolvePlayerVelocity(player);
   return {
-    x: clamp(target.x + vx * lead, 0, GAME_WIDTH),
-    y: clamp(target.y + vy * lead, 0, GAME_HEIGHT),
+    x: clamp(target.x + vx * lead, 0, field.width),
+    y: clamp(target.y + vy * lead, 0, field.height),
   };
 }
 

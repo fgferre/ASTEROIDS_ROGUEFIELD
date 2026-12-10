@@ -138,6 +138,8 @@ export function createAffixViews(kit) {
         () => new THREE.Mesh(bladeGeometry(), bladeMaterial)
       );
       view.object.add(view.eliteRing);
+      // an instanced view lists its meshes again, the ring with them
+      view.instanceMeshes = null;
     }
     if (view.eliteRing) view.eliteRing.visible = elite;
   }
@@ -299,7 +301,7 @@ export function createAffixViews(kit) {
     }
   }
 
-  // Warm-up (EnemyMirror.warm): `view` as an Elite with every affix part
+  // Warm-up (enemyWarm.js): `view` as an Elite with every affix part
   // and badge on show, so their programs compile now too.
   function showAll(view) {
     applyElite(view, true);

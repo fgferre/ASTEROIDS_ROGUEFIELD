@@ -193,15 +193,18 @@ describe('the journey between sectors', () => {
         const { leg, motion } = fly(to, durationMs);
         const shots = new ShotPlan(THREE);
         shots.plan(motion, durationMs, []);
-        const moments = travelMoments(motion, shots, durationMs, 0.72, 0.375);
+        const moments = travelMoments(motion, shots, durationMs, 0.375);
         const ids = moments.map((m) => m.id);
         const at = (id) => moments.find((m) => m.id === id).t;
         moments.forEach((m, i) => {
           expect(m.t).toBeGreaterThanOrEqual(i ? moments[i - 1].t : 0);
           expect(m.t).toBeLessThanOrEqual(1);
         });
-        expect(ids.at(-1)).toBe('brake');
-        expect(at('burn')).toBeGreaterThan(at('ignite'));
+        // the engine is no moment (no burn loop to start and stop): it
+        // follows every frame ('travel-engine')
+        ids.forEach((id) =>
+          expect(['ignite', 'charge', 'leap', 'dropout', 'flyby']).toContain(id)
+        );
         const passes = moments.filter((m) => m.id === 'flyby');
         expect(passes.length).toBeLessThanOrEqual(2);
         if (!leg.jumps) {
@@ -231,16 +234,15 @@ describe('the journey between sectors', () => {
     clock.tick(0.5, 10000); // not started: silent
     clock.start([
       { id: 'ignite', t: 0.1 },
-      { id: 'burn', t: 0.12 },
+      { id: 'charge', t: 0.12 },
       { id: 'flyby', t: 0.3 },
-      { id: 'brake', t: 0.72 },
     ]);
     clock.tick(0.11, 10000);
     clock.tick(0.13, 10000);
     clock.tick(0.13, 10000);
-    clock.tick(0.9, 10000); // a late frame: the fly-by is stale, the stop is not
+    clock.tick(0.9, 10000); // a late frame: the fly-by is stale
     clock.stop();
     clock.stop();
-    expect(heard).toEqual(['ignite', 'burn', 'brake', 'end']);
+    expect(heard).toEqual(['ignite', 'charge', 'end']);
   });
 });

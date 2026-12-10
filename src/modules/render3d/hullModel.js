@@ -272,6 +272,12 @@ export function takeSceneSky(scene, materials) {
   });
 }
 
+/** `materials` are disposed (a place set left behind): no sky for them. */
+export function releaseSceneSky(scene, materials) {
+  const takers = SKY_TAKERS.get(scene);
+  materials.forEach((material) => takers?.delete(material));
+}
+
 /** After `scene`'s sky was rebuilt: what took the old one takes it. */
 export function retakeSceneSky(scene) {
   SKY_TAKERS.get(scene)?.forEach((material) => {

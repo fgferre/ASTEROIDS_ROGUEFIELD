@@ -58,7 +58,7 @@ describe('Keyboard controls hints', () => {
 });
 
 describe('Gamepad controls hints', () => {
-  it('name the stick scheme per flight mode, the strafe, and RB/LT for dash and shield', () => {
+  it('name the stick scheme per flight mode, LB/RB for the strafe, and RT/LT for dash and shield', () => {
     const lists = [
       ...html.matchAll(
         /<ul\s+class="controls-hints"\s+data-device="gamepad"[\s\S]*?<\/ul>/g
@@ -70,8 +70,8 @@ describe('Gamepad controls hints', () => {
         expect.arrayContaining([
           'L-Stick ↑ thrust ↓ brake',
           'R-Stick ← → turn',
-          'L-Stick ← → strafe',
-          'RB dash',
+          'LB ← RB → strafe',
+          'RT dash',
           'LT shield',
         ])
       );
@@ -79,12 +79,17 @@ describe('Gamepad controls hints', () => {
         expect.arrayContaining([
           'L-Stick move',
           'R-Stick aim',
-          'LB + L-Stick strafe',
-          'RB dash',
+          'LB ← RB → strafe',
+          'RT dash',
           'LT shield',
         ])
       );
-      expect(list).not.toMatch(/<kbd>LB<\/kbd> shield/);
+      // The hold's line shows only for a pad kept on it (bindingHints.js).
+      const shown = list.replace(
+        /<li data-pad-strafe="hold" hidden>[\s\S]*?<\/li>/,
+        ''
+      );
+      expect(shown).not.toMatch(/L-Stick<\/kbd> ← → strafe|strafeHold/);
     });
   });
 });

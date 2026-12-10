@@ -11,8 +11,9 @@
 // edge — through the doorway, as often as not), REST (cage down, emitters
 // docked, it cools: full damage), a drift toward mid-field, again. Not
 // resting, its shell lets `shellDamageFactor` through. Below
-// `phaseThresholds`: one more beam, a faster aim, a smaller, faster cage with
-// a narrower doorway, a shorter rest. Behavior:
+// `phaseThresholds`: two more beams, twice as wide, a smaller cage with a
+// narrower doorway,
+// and the stage rule (boss/phases.js) presses its timing. Behavior:
 // src/modules/enemies/types/bosses/interdictor.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px. Numbers:
 // proposta 12/11 and 13/11 — the owner's play decides.
@@ -28,14 +29,32 @@ export default {
     glyph:
       '<rect x="-15" y="-15" width="2" height="30"/><rect x="-15" y="-15" width="30" height="2"/><rect x="13" y="-15" width="2" height="30"/><rect x="-7" y="-4" width="14" height="8"/><circle class="eye" r="2"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'cage-warn': 'warden-telegraph',
+    cage: 'interdictor-cage',
+    lock: 'interdictor-lock',
+  },
   layer: 15, // proposta 12/11: the layer it fights on (health scales by it)
-  // 60 % of Warden Null's health on the same layer: Null is Prime's base ×
-  // its 1.35 (null.js), so 0.6 × 1.35.
-  healthFactor: 0.81, // proposta 12/11
+  healthFactor: 0.891, // proposta 8/12: was 0.81; its fight back to its length
+  // proposta 8/12: explained in prime.js. 1.94 → 0.85: at 1.94 a beam
+  // tick was 26 and a fence 30, both over the 20 % ceiling of a 100 hull
+  // (PlayerSystem), so the second stage's weight changed nothing; now a
+  // first-stage beam is 11 and a fence 13, and the weight below shows.
+  damageFactor: 0.85,
+  // proposta 9/12: explained in prime.js. Its beams land 2.4 times as
+  // often per minute in the second stage (`cycle` below), its fences and
+  // body less, so its hits in all 1.2-1.4 times; the weight carries the
+  // rest to about twice the first stage's damage per minute.
+  stageDamage: [1, 1.53],
   radius: 72, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.72],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: short, the emitter mast rising as it stops. Fields
@@ -58,17 +77,9 @@ export default {
   // between four emitters the boss throws out (13/11, the owner: "como a
   // nave lança essa grade? ... tem que ter algo real e físico").
   grid: {
-    // proposta 13/11: s the emitters fly to the corners, then s the thin
-    // lines grow between them: the warning. At 1.0 + 0.6 the test pilot
-    // flew out across the lines before they were solid every time (16 of
-    // 16 won, no fence touched): the cage was a formality. 0.8 + 0.35 then
-    // 0.7 + 0.3.
-    deploy: 0.7,
+    // proposta 13/11: s the thin lines grow between the emitters, after
+    // their flight (the cycle's `deploy`): the rest of the warning.
     project: 0.3,
-    // proposta 13/11: s, the cage is drawn round where the ship will be
-    // this long ahead, at its speed (it flew out ahead of a cage drawn
-    // round where it was)
-    lead: 0.5,
     // proposta 13/11: s it holds closed before it collapses (was a fixed
     // solid hold per phase)
     hold: 0.4,
@@ -101,12 +112,11 @@ export default {
   },
   // A locked beam: aims (the cycle's `aim`), freezes, burns to the edge.
   // Damage over time: one tick every `burnTick` s while the ship's centre is
-  // within `width / 2` of the burning line, `damageFactor` of contactDamage.
+  // within half the cycle's `beamWidth` of the burning line, `damageFactor`
+  // of contactDamage.
   lock: {
     freeze: 0.4, // proposta 12/11: s, the line stops following
     burn: 0.6, // proposta 12/11: s
-    gap: 0.5, // proposta 12/11: s between one beam's end and the next aim
-    width: 24, // proposta 12/11: px
     // proposta 12/11: was 0.15; a beam that landed took 7, less than a
     // drone's shot; proposta 13/11: 0.3 → 0.45, with the fence above, and
     // back to 0.3 once the doorway faced it (7 of 24 won at 0.45)
@@ -119,11 +129,13 @@ export default {
     maxSpeed: 60, // proposta 12/11: px/s
     arrive: 60, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The cycle per phase: the drift; the cage's side, the seconds it takes
-  // to close and its doorway's width; beams per cage and each one's aim;
-  // the rest. The first aim starts with the cage's warning.
-  // rest 3 and 2.4 (were 2.5 and 2): it was open a quarter of the time and
-  // the fight ran three minutes and more (12/11).
+  // The cycle: its first stage whole, then what the second adds (the stage
+  // rule, boss/phases.js): the drift; the cage's side, the seconds it takes
+  // to close and its doorway's width; beams per cage, each one's aim, the
+  // gap between them and their width (px); the rest; the emitters' flight
+  // to the corners. The first aim starts with the cage's warning.
+  // rest 3 (was 2.5): it was open a quarter of the time and the fight ran
+  // three minutes and more (12/11).
   cycle: [
     // proposta 13/11: closeTime 3 → 2.4 with a doorway (was a whole side
     // open, and the pilot left by it before the cage was solid); sizes 360
@@ -136,19 +148,33 @@ export default {
       door: 120, // proposta 13/11: 100 → 120 (good pilot 12 of 24 at 100)
       beams: 2,
       aim: 1.0,
+      gap: 0.5, // proposta 12/11: s between one beam's end and the next aim
+      beamWidth: 24, // proposta 12/11
       rest: 3,
+      // proposta 13/11: s the emitters fly to the corners, then the lines
+      // grow (`grid.project`): the warning. At 1.0 + 0.6 the test pilot
+      // flew out across the lines before they were solid every time (16 of
+      // 16 won, no fence touched): the cage was a formality. 0.8 + 0.35
+      // then 0.7 + 0.3.
+      deploy: 0.7,
     },
-    // proposta 13/11: tighter and faster below half health
-    {
-      drift: 1.2,
-      size: 260,
-      closeTime: 2.0,
-      door: 100, // proposta 13/11: 80 → 100
-      beams: 3,
-      aim: 0.8,
-      rest: 2.4,
-    },
-  ], // proposta 12/11, 13/11
+    // proposta 13/11: tighter past its stage mark. proposta 8/12: beams 3 →
+    // 4, beamWidth 24 → 48. The pace moves only the drift and the gaps (1 s
+    // of an 8 s cycle) and the third beam outlasted the cage, so cages per
+    // minute fell (7.2 → 6.2) and its hits per minute with them (2.2 →
+    // 2.0, five good-pilot fights): most beams missed by 80 px and more (a
+    // moving ship leaves a frozen line in its 0.4 s), and those that came
+    // close missed by less than the 12 px half-width. A slower cage (4.2 s)
+    // caught no more. The fight's second stage runs about 4 % longer.
+    { size: 260, door: 100, beams: 4, beamWidth: 48 }, // door: proposta 13/11, 80 → 100
+  ], // proposta 12/11, 13/11; the second stage's adds, proposta 8/12
+  // proposta 8/12 — the owner's play decides: the drift and the gap between
+  // beams are pace; the aim and the emitters' flight warn. The rest (it
+  // takes full damage), the cage's close, hold and fade and the beam's burn
+  // stay as written; the
+  // lines' growth (`grid.project`) and the beam's freeze are already under
+  // the warning floor.
+  timing: { pace: ['drift', 'gap'], warn: ['aim', 'deploy'] },
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [{ strategy: 'linear' }, { strategy: 'linear' }],
 };

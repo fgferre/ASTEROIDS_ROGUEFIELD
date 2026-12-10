@@ -7,11 +7,11 @@
 
 // proposta 18/10: rim strength (× the key light's colour × intensity) and how
 // tight it hugs the silhouette.
-export const RIM_STRENGTH = 0.14;
+const RIM_STRENGTH = 0.14;
 const RIM_POWER = 3;
 
 /** Shared by every rimmed material; Renderer3D sets it per preset. */
-export const RIM_UNIFORMS = { uRimStrength: { value: RIM_STRENGTH } };
+const RIM_UNIFORMS = { uRimStrength: { value: RIM_STRENGTH } };
 
 /** Turns the rim on (preset) or off. */
 export function setRimLight(enabled) {

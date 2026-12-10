@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from 'vitest';
-import * as CONSTANTS from '../../../src/core/GameConstants.js';
+import { ASTEROID_FRAGMENT_RULES } from '../../../src/data/enemies/asteroid-configs.js';
 import { GamePools } from '../../../src/core/GamePools.js';
 import {
   setupGlobalMocks,
@@ -45,7 +45,7 @@ describe('Asteroid Metrics - Fragmentation', () => {
         test(`${variant} ${size} fragmentation count matches rules`, () => {
           const rules =
             getFragmentRuleForVariant(variant) ??
-            CONSTANTS.ASTEROID_FRAGMENT_RULES.default;
+            ASTEROID_FRAGMENT_RULES.default;
           if (!rules) {
             return;
           }

@@ -17,12 +17,21 @@
 // play view the moment it closes up. Every number is in
 // data/constants/camera.js and the Wardens' recipes (src/content/bosses/).
 // Pure: the renderer poses the perspective camera from `pose` with the same
-// math (cameraShot.js, render3d/cameraRig.js).
+// math (cameraShot.js, render3d/cameraRig.js). The field (core/field.js) is
+// read live, so a stage of another size reaches a running director; what it
+// frames is never more than the view (cameraShot.js CAMERA_VIEW): on a field
+// larger than that, near and wide follow the ship and stop at the edges.
 
 import { CAMERA_DIRECTOR } from '../data/constants/camera.js';
-import { fieldFitDistance, projectToScreen, shotExtent } from './cameraShot.js';
+import {
+  fieldFitDistance,
+  projectToScreen,
+  shotExtent,
+  viewFrame,
+} from './cameraShot.js';
 import { dampTo } from './dampTo.js';
-import { SHIP_MAX_SPEED } from './GameConstants.js';
+import { field } from './field.js';
+import { SHIP_MAX_SPEED } from '../data/constants/physics.js';
 
 const DEG = Math.PI / 180;
 // The ship counts with this radius on screen.
@@ -96,11 +105,7 @@ export function createDirectorScene() {
   };
 }
 
-export function createDirector({
-  fieldWidth,
-  fieldHeight,
-  tuning = CAMERA_DIRECTOR,
-} = {}) {
+export function createDirector({ tuning = CAMERA_DIRECTOR } = {}) {
   const T = tuning;
   const topSpeed = T.maxSpeed * SHIP_MAX_SPEED;
   let lens = { tanV: Math.tan(19 * DEG), aspect: 4 / 3 };
@@ -127,25 +132,31 @@ export function createDirector({
 
   const nearAngles = { tilt: T.near.tilt * DEG, yaw: 0, roll: 0 };
   const wideAngles = { tilt: T.wide.tilt * DEG, yaw: 0, roll: 0 };
-  // The wide shot for the current screen shape (worked out when it changes).
-  const wide = { aspect: 0, x: 0, y: 0, distance: 1 };
+  // The box framed at most this frame (viewFrame): the whole field, or the
+  // view's size where the field is larger.
+  const frame = { width: 0, height: 0 };
+  // The wide shot: its distance and how far its target sits below the box's
+  // centre, worked out when the screen shape or the box changes; then
+  // placed on the box each frame.
+  const wideFit = { aspect: 0, width: 0, height: 0, distance: 1, lift: 0 };
+  const wide = { x: 0, y: 0, distance: 1 };
 
-  const px = { value: fieldWidth / 2, velocity: 0 };
-  const py = { value: fieldHeight / 2, velocity: 0 };
+  const px = { value: field.width / 2, velocity: 0 };
+  const py = { value: field.height / 2, velocity: 0 };
   const dist = { value: 1, velocity: 0 };
   const tilt = { value: nearAngles.tilt, velocity: 0 };
   const yaw = { value: 0, velocity: 0 };
   const goal = {
-    x: fieldWidth / 2,
-    y: fieldHeight / 2,
+    x: field.width / 2,
+    y: field.height / 2,
     distance: 1,
     tilt: 0,
     yaw: 0,
   };
 
   const pose = {
-    x: fieldWidth / 2,
-    y: fieldHeight / 2,
+    x: field.width / 2,
+    y: field.height / 2,
     distance: 1,
     tilt: nearAngles.tilt,
     yaw: 0,
@@ -161,7 +172,7 @@ export function createDirector({
   };
   const probe = { x: 0, y: 0, distance: 1, tilt: 0, yaw: 0, roll: 0 };
   const near = { x: 0, y: 0, distance: 1 };
-  // The near shot a wide screen would have (the field's width across): what
+  // The near shot a wide screen would have (the frame's width across): what
   // it leaves out opens the wide view, whatever the screen.
   const full = { x: 0, y: 0, distance: 1 };
   const extent = {};
@@ -195,37 +206,61 @@ export function createDirector({
     );
   }
 
-  // The wide shot: centred on the field, as close as it can be with the four
-  // corners inside the margin.
-  function updateWide() {
-    if (wide.aspect === lens.aspect) return;
-    wide.aspect = lens.aspect;
-    const e = shotExtent(1, wideAngles, lens, extent);
-    const limit = 1 - T.wide.margin;
-    const fits = (d) => {
-      wide.distance = d;
-      wide.x = fieldWidth / 2;
-      wide.y = fieldHeight / 2 + (d * (e.up - e.down)) / 2;
-      return (
-        onScreen(wide, wideAngles, 0, 0, limit) &&
-        onScreen(wide, wideAngles, fieldWidth, 0, limit) &&
-        onScreen(wide, wideAngles, fieldWidth, fieldHeight, limit) &&
-        onScreen(wide, wideAngles, 0, fieldHeight, limit)
-      );
-    };
-    let lo = 1;
-    // Far enough for the whole field at any screen shape, at any lens.
-    let hi = (1.4 * Math.max(fieldWidth, fieldHeight)) / lens.tanV;
-    for (let i = 0; i < 40; i += 1) {
-      const mid = (lo + hi) / 2;
-      if (fits(mid)) hi = mid;
-      else lo = mid;
-    }
-    fits(hi);
+  // Where a shot spanning `size` of the field's `length` along one axis
+  // centres: the field's middle when it spans it all, else `at` kept that
+  // far from the edges.
+  function centreOn(length, size, at) {
+    if (length <= size) return length / 2;
+    return Math.max(size / 2, Math.min(length - size / 2, at));
   }
 
-  // The near shot: the field's width fills the screen across its middle,
-  // centred; up and down it follows the ship a little ahead, at most
+  // The wide shot: centred on the frame (the whole field, or a view-sized box
+  // around the ship kept inside the field), as close as it can be with the
+  // frame's four corners inside the margin.
+  function updateWide(scene) {
+    const { width, height } = frame;
+    if (
+      wideFit.aspect !== lens.aspect ||
+      wideFit.width !== width ||
+      wideFit.height !== height
+    ) {
+      wideFit.aspect = lens.aspect;
+      wideFit.width = width;
+      wideFit.height = height;
+      const e = shotExtent(1, wideAngles, lens, extent);
+      const limit = 1 - T.wide.margin;
+      const fits = (d) => {
+        wide.distance = d;
+        wide.x = width / 2;
+        wide.y = height / 2 + (d * (e.up - e.down)) / 2;
+        return (
+          onScreen(wide, wideAngles, 0, 0, limit) &&
+          onScreen(wide, wideAngles, width, 0, limit) &&
+          onScreen(wide, wideAngles, width, height, limit) &&
+          onScreen(wide, wideAngles, 0, height, limit)
+        );
+      };
+      let lo = 1;
+      // Far enough for the whole frame at any screen shape, at any lens.
+      let hi = (1.4 * Math.max(width, height)) / lens.tanV;
+      for (let i = 0; i < 40; i += 1) {
+        const mid = (lo + hi) / 2;
+        if (fits(mid)) hi = mid;
+        else lo = mid;
+      }
+      fits(hi);
+      wideFit.distance = wide.distance;
+      wideFit.lift = wide.y - height / 2;
+    }
+    wide.distance = wideFit.distance;
+    wide.x = centreOn(field.width, width, scene.x);
+    wide.y = centreOn(field.height, height, scene.y) + wideFit.lift;
+  }
+
+  // The near shot: the frame's width fills the screen across its middle,
+  // centred on the field (on a field wider than the view it follows the ship
+  // sideways, never past the field's sides); up and down it follows the ship
+  // a little ahead, at most
   // `beyondEdge` of the half-view past the field's top or bottom edge. On a
   // small screen (T.small) it comes closer and follows sideways too, never
   // past the field's sides. In a dive it leans toward the boss that fell.
@@ -235,10 +270,13 @@ export function createDirector({
     const within = (low, high, v) =>
       low >= high ? (low + high) / 2 : Math.max(low, Math.min(high, v));
     const y = scene.y + lead * scene.leadY;
-    full.distance = fieldWidth / 2 / (lens.tanV * lens.aspect);
+    full.distance = frame.width / 2 / (lens.tanV * lens.aspect);
     const f = shotExtent(full.distance, nearAngles, lens, fullExtent);
-    full.x = fieldWidth / 2;
-    full.y = within(f.up * keep, fieldHeight - f.down * keep, y);
+    full.x =
+      field.width > frame.width
+        ? within(f.left, field.width - f.right, scene.x + lead * scene.leadX)
+        : field.width / 2;
+    full.y = within(f.up * keep, field.height - f.down * keep, y);
     pose.closer =
       lens.width > 0
         ? Math.min(T.small.most, Math.max(1, T.small.width / lens.width))
@@ -247,9 +285,9 @@ export function createDirector({
     const e = shotExtent(near.distance, nearAngles, lens, extent);
     near.x =
       pose.closer > 1
-        ? within(e.left, fieldWidth - e.right, scene.x + lead * scene.leadX)
+        ? within(e.left, field.width - e.right, scene.x + lead * scene.leadX)
         : full.x;
-    near.y = within(e.up * keep, fieldHeight - e.down * keep, y);
+    near.y = within(e.up * keep, field.height - e.down * keep, y);
     if (diveFor > 0 && fallen.radius > 0) towardFoe(scene, fallen);
   }
 
@@ -547,7 +585,8 @@ export function createDirector({
       diveFor = Math.max(0, diveFor - step);
       glanceFor = Math.max(0, glanceFor - step);
       handbackFor = Math.max(0, handbackFor - step);
-      updateWide();
+      viewFrame(frame);
+      updateWide(scene);
       updateNear(scene);
 
       const before = state;
@@ -576,8 +615,8 @@ export function createDirector({
       // under reduced motion).
       if (
         lastShip &&
-        (Math.abs(scene.x - lastShip.x) > fieldWidth / 2 ||
-          Math.abs(scene.y - lastShip.y) > fieldHeight / 2)
+        (Math.abs(scene.x - lastShip.x) > field.width / 2 ||
+          Math.abs(scene.y - lastShip.y) > field.height / 2)
       ) {
         sliding = !reducedMotion;
         if (reducedMotion) primed = false;
@@ -654,7 +693,7 @@ export function createDirector({
         return pose;
       }
       pose.zoom =
-        fieldFitDistance(pose, lens, fieldWidth, fieldHeight) / pose.distance;
+        fieldFitDistance(pose, lens, frame.width, frame.height) / pose.distance;
       keepShip(scene);
       return pose;
     },

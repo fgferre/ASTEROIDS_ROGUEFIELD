@@ -26,9 +26,9 @@ import { debugLog } from '../core/debugLogging.js';
 
 // Juice proposal 17/10 (docs/NORTE.md §2: translation + 1° max rotation);
 // the owner judges by playing.
-export const SHAKE_MAX_OFFSET = 12; // px at full trauma (was 8)
-export const SHAKE_MAX_ANGLE = Math.PI / 180; // 1° at full trauma (was 0, off)
-export const SHAKE_TRAUMA_EXPONENT = 1.6; // more mid-range punch (was 2)
+const SHAKE_MAX_OFFSET = 12; // px at full trauma (was 8)
+const SHAKE_MAX_ANGLE = Math.PI / 180; // 1° at full trauma (was 0, off)
+const SHAKE_TRAUMA_EXPONENT = 1.6; // more mid-range punch (was 2)
 
 export class ScreenShake {
   constructor(randomGenerator = null) {

@@ -46,21 +46,24 @@ export const PAD_STICK_GLYPHS = Object.freeze(['L-Stick', 'R-Stick']);
 
 /**
  * Default gamepad bindings of the remappable actions (settings `controls`):
- * Felipe's picks on controle-1 (20/11), dash on RB; the shield moved from LB
- * to LT when LB became the strafe hold (23/11). The sticks fly by their tilt
- * (flight.js, `pad` frames), not through bindings: classic, the left stick
- * thrusts (up), backs (down) and strafes (sideways), the
- * right one turns; modern, the left one points the way (with LB held, it
- * strafes) and the right one aims.
+ * Felipe's picks on controle-1 (20/11), the shield on LT (23/11). The strafe
+ * is one thing only (Felipe, 9/12: "tem que ser uma coisa só"): LB slides to
+ * port, RB to starboard, each on its own, so the dash moved to RT and the
+ * strafe hold has no pad button. The sticks fly by their tilt (flight.js,
+ * `pad` frames), not through bindings: classic, the left stick thrusts (up)
+ * and backs (down), the right one turns; modern, the left one points the way
+ * and the right one aims.
  */
 export const GAMEPAD_BINDINGS = Object.freeze({
   moveUp: [`button:${PAD_BUTTON.UP}`],
   moveDown: [`button:${PAD_BUTTON.DOWN}`],
   moveLeft: [`button:${PAD_BUTTON.LEFT}`],
   moveRight: [`button:${PAD_BUTTON.RIGHT}`],
-  strafeHold: [`button:${PAD_BUTTON.LB}`],
+  strafeLeft: [`button:${PAD_BUTTON.LB}`],
+  strafeRight: [`button:${PAD_BUTTON.RB}`],
+  strafeHold: [],
   activateShield: [`button:${PAD_BUTTON.LT}`],
-  dash: [`button:${PAD_BUTTON.RB}`],
+  dash: [`button:${PAD_BUTTON.RT}`],
   pause: [`button:${PAD_BUTTON.START}`],
   openSettings: [`button:${PAD_BUTTON.VIEW}`],
   confirm: [`button:${PAD_BUTTON.A}`],

@@ -37,26 +37,19 @@ const prime = getContent('bosses', 'prime');
  * @property {number} acceleration
  * @property {number} contactDamage
  * @property {number} projectileDamage
- * @property {number} spreadProjectileCount
  * @property {number} spreadProjectileSpeed
- * @property {number} spreadCooldown - Spread pattern cooldown (replaces spreadInterval)
  * @property {number} spreadVariance
  * @property {number} spreadArc
  * @property {number} spreadAngleVariance
- * @property {number} volleyBurstSize
  * @property {number} volleyShotDelay
- * @property {number} volleyCooldown - Volley pattern cooldown (replaces volleyInterval)
  * @property {number} volleyVariance
  * @property {number} volleyProjectileSpeed
  * @property {number} volleySpread
  * @property {string[]} minionTypes
- * @property {number} spawnCooldown - Minion spawn cooldown (replaces spawnInterval)
  * @property {number} spawnVariance
- * @property {number} chargeCooldown
  * @property {number} chargeDuration
  * @property {number} chargeRecovery
  * @property {number} chargeSpeedMultiplier
- * @property {number} chargeProjectileCount
  * @property {number} chargeProjectileSpeed
  * @property {number} chargeProjectileVariance
  * @property {number} chargeAimVariance

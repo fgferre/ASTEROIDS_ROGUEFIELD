@@ -93,6 +93,11 @@ const DESCENT = Object.freeze({
   winClimbsPressure: true,
   /** The run's end writes today's Daily Field record. */
   writesTodaysRecord: false,
+  /**
+   * The run's field (src/core/field.js: width, height, edges), or null for
+   * today's 800×600 with wrap. Set at the start in GameSessionService.
+   */
+  field: null,
   /** The mode a recording of the run keeps (src/core/replay.js). */
   replayMode: 'normal',
   /** Where the remote link into the run says it goes. */
@@ -164,11 +169,21 @@ function sectorMode(sector) {
  * nor Boss Rush; `bossRush` and `daily` true pick those. Left undefined, each
  * keeps what `previous` had (New Mission), except that a sector is dropped
  * once `daily` or `bossRush` is given (a mode picked without a sector).
+ * `field` is the run's own field, never kept from `previous`: only what
+ * starts the run knows it (a recording's, the dev address's); none is
+ * today's.
  */
 export function runModeFor(
-  { daily, bossRush, sector } = {},
+  { daily, bossRush, sector, field = null } = {},
   previous = DESCENT
 ) {
+  const mode = kindFor({ daily, bossRush, sector }, previous);
+  return field
+    ? Object.freeze({ ...mode, field: Object.freeze({ ...field }) })
+    : mode;
+}
+
+function kindFor({ daily, bossRush, sector }, previous) {
   const picked =
     sector !== undefined || daily !== undefined || bossRush !== undefined;
   const place = picked ? sectorById(sector ?? null) : previous.sector;

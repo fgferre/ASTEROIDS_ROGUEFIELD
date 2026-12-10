@@ -621,10 +621,11 @@ export class WaveManager {
    * The rock trickle, run each frame right before update(): while the
    * layer's rocks count, a rock spawns once the timer runs out if the plan
    * has rocks left and the field holds fewer than MAX_ASTEROIDS_ON_SCREEN
-   * enemies; the next waits ROCK_TRICKLE_DELAY times a 0.5-1 draw.
+   * enemies; the next waits ROCK_TRICKLE_DELAY times a 0.5-1 draw. Held
+   * waves (holdWaves) and a lost ship hold it too.
    */
   updateRockTrickle(deltaTime) {
-    if (!this.rocksActive) {
+    if (!this.rocksActive || this.wavePaused || this.shipDown()) {
       return;
     }
 
@@ -767,23 +768,27 @@ export class WaveManager {
   }
 
   /**
+   * The ship is lost (WorldSystem.playerAlive) until a Retry or a new run
+   * brings it back: nothing new arrives. The layer's schedule and its rock
+   * trickle hold, no layer completes and the break does not count down;
+   * what is on the field goes on (its enemies, a field event running).
+   */
+  shipDown() {
+    return this.enemySystem.getCachedWorld?.()?.playerAlive === false;
+  }
+
+  /**
    * Completes the layer once everything it scheduled has spawned and every
-   * enemy is gone.
+   * enemy is gone (field events still to come do not hold it open); never
+   * while the ship is down.
    */
   checkWaveCompletion(excludedEnemy = null) {
-    // Field events still to come do not hold the layer open.
     if (
-      !this.waveInProgress ||
-      this.layerSchedule.some((entry) => !entry.event) ||
-      this.rocksPending()
-    ) {
-      return;
-    }
-
-    const killsCleared =
-      this.enemiesKilledThisWave >= this.totalEnemiesThisWave;
-    if (
-      killsCleared &&
+      this.waveInProgress &&
+      !this.shipDown() &&
+      !this.layerSchedule.some((entry) => !entry.event) &&
+      !this.rocksPending() &&
+      this.enemiesKilledThisWave >= this.totalEnemiesThisWave &&
       this.getRemainingActiveEnemyCount(excludedEnemy) === 0
     ) {
       this.completeWave();
@@ -1017,7 +1022,8 @@ export class WaveManager {
   }
 
   /**
-   * Stops layer progression (until reset or resumeWaves): the run is over.
+   * Stops layer progression and the rock trickle (until reset or
+   * resumeWaves): the run is over.
    * `seconds` shows on the break timer and counts down, starting nothing (the
    * time left to gather what a sector's Warden dropped).
    */
@@ -1046,7 +1052,10 @@ export class WaveManager {
     if (this.wavePaused) {
       this.waveCountdown = Math.max(0, this.waveCountdown - deltaTime);
     } else {
-      if (this.waveInProgress) {
+      if (this.shipDown()) {
+        // Nothing new arrives; a field event already running ends on time.
+        this.layerEvents.updateFieldEvents(deltaTime);
+      } else if (this.waveInProgress) {
         this.schedule.updateLayerSchedule(deltaTime);
       } else {
         // Handle wave countdown

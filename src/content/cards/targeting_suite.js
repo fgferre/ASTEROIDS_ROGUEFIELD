@@ -56,6 +56,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance'],
   // What the locks and the lead do for each weapon (Weapons, beamAndFan.js,
   // firePatterns.js; the lead is reckoned at lance speed).
   weaponText: {

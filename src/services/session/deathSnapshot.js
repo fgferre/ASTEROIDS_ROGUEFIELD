@@ -61,9 +61,10 @@ export class DeathSnapshot {
   }
 
   /**
-   * The ship's build (level, cards, hull max, the card choices the win left
-   * unmade), to carry into the next sector: `restoreBuild` puts it back on
-   * freshly reset systems, at full health, the owed choices in line.
+   * The ship's build (level, cards, hull max and hull left, the card choices
+   * the win left unmade), to carry into the next sector: `restoreBuild` puts
+   * it back on freshly reset systems, at the hull it had, the owed choices in
+   * line. The session adds the retries left (`retries`).
    */
   captureBuild() {
     const player = resolveService('player', this.services);
@@ -71,6 +72,7 @@ export class DeathSnapshot {
     return {
       progression: progression.serialize(),
       maxHealth: player.maxHealth,
+      health: player.health,
       upgrades: Array.isArray(player.upgrades) ? [...player.upgrades] : null,
     };
   }
@@ -85,7 +87,8 @@ export class DeathSnapshot {
     });
     if (build.upgrades) player.upgrades = [...build.upgrades];
     if (build.maxHealth > 0) player.maxHealth = build.maxHealth;
-    player.health = player.maxHealth;
+    // A wrecked build keeps a sliver.
+    player.health = Math.min(player.maxHealth, Math.max(1, build.health));
     progression.emitExperienceChanged();
   }
 

@@ -20,10 +20,13 @@ vi.mock('../../src/modules/audio/engineModel.js', () => ({
 }));
 
 // A context whose resume() waits until the test lets it go, like a phone where
-// the first tap's pointerdown and touchstart both arrive before it settles.
+// the first tap's pointerdown and touchstart both arrive before it settles
+// (and where it never settles when that first touch is a drag).
 function stubAudioContexts() {
   const made = [];
   const resumes = [];
+  // onMade(context): a test's hook on each context as it is made.
+  const stubs = { made, resumes, onMade: null };
   function FakeAudioContext() {
     const context = createAudioContextStub({ state: 'suspended' });
     context.resume = vi.fn(
@@ -31,7 +34,7 @@ function stubAudioContexts() {
         new Promise((resolve, reject) => {
           resumes.push({
             resolve: () => {
-              context.state = 'running';
+              if (context.state !== 'closed') context.state = 'running';
               resolve();
             },
             reject,
@@ -42,10 +45,11 @@ function stubAudioContexts() {
       context.state = 'closed';
     });
     made.push(context);
+    stubs.onMade?.(context);
     return context;
   }
   vi.stubGlobal('window', { AudioContext: FakeAudioContext });
-  return { made, resumes };
+  return stubs;
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -108,29 +112,17 @@ describe('AudioSystem builds itself once', () => {
     expectOneWiredGraph();
   });
 
-  it('a failed resume leaves nothing half-built and a later call retries cleanly', async () => {
-    const failing = audio.init();
-    const alongside = audio.init();
-    await settle();
-    contexts.resumes[0].reject(new Error('not allowed'));
-    await expect(failing).resolves.toBeUndefined();
-    await expect(alongside).resolves.toBeUndefined();
-    expect(audio.initialized).toBe(false);
-    expect(audio.context).toBeNull();
-    expect(audio.masterGain).toBeNull();
-    expect(audio.musicGain).toBeNull();
-    expect(contexts.made[0].close).toHaveBeenCalledTimes(1);
-    expect(audio.duckingController.initialized).toBeFalsy();
-    expect(audio.fileTrackManager.initialized).toBeFalsy();
+  // An iPhone leaves resume() pending when the first touch is a drag, not a
+  // tap: a build waiting on it never finished, and the game stayed silent.
+  it('a resume that never settles, or fails, does not hold the build: the graph stands on the sleeping context', async () => {
+    await Promise.all([audio.init(), audio.init()]);
+    expectOneWiredGraph();
+    expect(audio.context.state).toBe('suspended');
 
-    const retry = audio.init();
+    contexts.resumes[0].reject(new Error('not allowed'));
     await settle();
-    expect(contexts.made).toHaveLength(2);
-    contexts.resumes[1].resolve();
-    await retry;
-    expect(audio.context).toBe(contexts.made[1]);
-    expect(audio.duckingController._musicSpliceTo).toBe(audio.musicGain);
-    expect(audio.fileTrackManager.context).toBe(contexts.made[1]);
+    expect(audio.initialized).toBe(true);
+    expect(contexts.made[0].close).not.toHaveBeenCalled();
   });
 
   // The duck stages exist from the effects bus on; the effects bus and the
@@ -183,10 +175,10 @@ describe('AudioSystem builds itself once', () => {
       ].forEach((part) => expect(part.context).toBeNull());
       expect(audio.sfxBus.ambientBus).toBeNull();
 
+      contexts.onMade = tag;
       const retry = audio.init();
       await settle();
-      tag(contexts.made[1]);
-      contexts.resumes[1].resolve();
+      contexts.resumes.forEach((resume) => resume.resolve());
       await retry;
       await settle();
       expect(audio.initialized).toBe(true);

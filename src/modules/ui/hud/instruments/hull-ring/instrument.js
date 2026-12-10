@@ -7,6 +7,8 @@
 // darken, and below 15 % each hit (and the drop under 15 %) shakes the image
 // in a short glitch — never with Reduce Motion or Reduce Flashing on.
 
+import { HUD_HEIGHT, HUD_WIDTH } from '../../../../../core/viewport.js';
+
 const SIZE = 140;
 const RING_R = 40;
 const SEGMENTS = 10;
@@ -117,8 +119,8 @@ export default {
     this.toggle('is-glitching', now < this.glitchUntil);
     if (showRing) this.ringUntil = now + FADE_MS;
     if (ship && now < this.ringUntil) {
-      const left = `${((ship.x / 800) * 100).toFixed(2)}%`;
-      const top = `${((ship.y / 600) * 100).toFixed(2)}%`;
+      const left = `${((ship.x / HUD_WIDTH) * 100).toFixed(2)}%`;
+      const top = `${((ship.y / HUD_HEIGHT) * 100).toFixed(2)}%`;
       if (left !== this.shown.left)
         this.ring.style.left = this.shown.left = left;
       if (top !== this.shown.top) this.ring.style.top = this.shown.top = top;

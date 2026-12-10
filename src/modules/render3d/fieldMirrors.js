@@ -3,10 +3,12 @@
 // XP orbs and hearts, ambient chips, particles, shockwaves and the screen
 // flash.
 
+import { poseOf } from '../../core/interpolation.js';
 import { PALETTE, withAlpha } from '../../data/constants/palette.js';
 import { getOrbConfig } from '../xp/orbClasses.js';
-import { HALF_H, HALF_W, SHOT_SHAPES, rgbOf } from './batches.js';
+import { sceneX, sceneZ, SHOT_SHAPES, rgbOf } from './batches.js';
 import { smoothstep } from './cameraRig.js';
+import { onScreen } from './drawnView.js';
 import { HEART_HEIGHT, orbHeight } from './fieldTokens.js';
 import {
   mirrorWeaponEffects,
@@ -43,6 +45,14 @@ const ORB_STREAK = {
 // proposta 20/10: a fused orb is born `scale` bigger and eases back to its
 // size over `seconds`.
 const FUSION_POP = { scale: 0.35, seconds: 0.3 };
+// What a shot's body and glow reach past its point, past its trail (an
+// evolved lance's head and needle sit 7 × 1.7 ahead, its glow 9 across):
+// the trail itself is measured shot by shot (shotOnScreen).
+const SHOT_REACH = 24;
+
+// The shots, orbs and hearts as drawn (poseOf), each read once into this
+// one place: the push helpers take it beside the body.
+const at = { x: 0, y: 0, rotation: 0 };
 
 export function mirrorProjectiles(t, combat) {
   if (!combat) return;
@@ -55,10 +65,13 @@ export function mirrorProjectiles(t, combat) {
   for (let i = 0; i < bullets.length; i += 1) {
     const b = bullets[i];
     if (!b || b.hit) continue;
-    if (b.kind === 'flak' && b.volley?.scrap) pushScrap(t.THREE, t, b, trail);
-    else if (b.kind === 'flak') pushFlakBolt(t.THREE, t, b, trail);
-    else if (b.kind === 'seeker') pushSeeker(t.THREE, t, b, trail);
-    else pushLance(t.THREE, t, look, evolved, b, trail);
+    poseOf(b, at);
+    if (!shotOnScreen(b, at)) continue;
+    if (b.kind === 'flak' && b.volley?.scrap)
+      pushScrap(t.THREE, t, b, at, trail);
+    else if (b.kind === 'flak') pushFlakBolt(t.THREE, t, b, at, trail);
+    else if (b.kind === 'seeker') pushSeeker(t.THREE, t, b, at, trail);
+    else pushLance(t.THREE, t, look, evolved, b, at, trail);
   }
   mirrorWeaponEffects(t.THREE, combat, t, t.flashes);
 
@@ -67,12 +80,14 @@ export function mirrorProjectiles(t, combat) {
   for (let i = 0; i < enemyBullets.length; i += 1) {
     const b = enemyBullets[i];
     if (!b || b.hit) continue;
+    poseOf(b, at);
+    if (!shotOnScreen(b, at)) continue;
     const rgb = b.color ? rgbOf(t.THREE, b.color) : t.threatRgb;
     const r = b.radius || 4;
-    pushTrail(t, b, rgb, r * 1.2, 1.2);
+    pushTrail(t, b, at, rgb, r * 1.2, 1.2);
     lances.push(
-      b.x,
-      b.y,
+      at.x,
+      at.y,
       3,
       Math.atan2(b.vy || 0, b.vx || 1),
       r * 1.6,
@@ -84,7 +99,21 @@ export function mirrorProjectiles(t, combat) {
   }
 }
 
-function pushTrail(t, bullet, rgb, width, gain) {
+// A shot is kept while any of it may show: the circle around its drawn
+// point and the oldest point of its trail, so a trail still crossing the
+// view behind a shot that has left it is drawn.
+function shotOnScreen(bullet, head) {
+  const tail = bullet.trail?.[0] || head;
+  const half = Math.hypot(head.x - tail.x, head.y - tail.y) / 2;
+  return onScreen(
+    (head.x + tail.x) / 2,
+    (head.y + tail.y) / 2,
+    half + SHOT_REACH
+  );
+}
+
+// `head`: where the bullet is drawn, the trail's last point.
+function pushTrail(t, bullet, head, rgb, width, gain) {
   const trail = bullet.trail;
   if (!trail || !trail.length) return;
   const { ribbons } = t;
@@ -95,8 +124,8 @@ function pushTrail(t, bullet, rgb, width, gain) {
     ribbons.py[n] = trail[i].y;
     n += 1;
   }
-  ribbons.px[n] = bullet.x;
-  ribbons.py[n] = bullet.y;
+  ribbons.px[n] = head.x;
+  ribbons.py[n] = head.y;
   ribbons.polyline(n + 1, 2.5, rgb, width, gain);
 }
 
@@ -115,9 +144,12 @@ export function mirrorPickups(t, time, xpOrbs, healthHearts, pickups) {
     const base = look.radius * fusionPop(orb, age);
     const pulse = 1 + 0.18 * Math.sin(age * 4 + i * 0.7);
     const h = orbHeight(base);
-    t.glow.push(orb.x, h, orb.y, rgb, base * 1.6 * pulse, 0.45, 1);
-    t.orbCrystals.pushOrb(orb, tier, base, age, rgb);
-    pushOrbStreak(t, orb, h, base, rgb);
+    poseOf(orb, at);
+    // its glow (1.6 × its size, pulsing) and its streak (ORB_STREAK)
+    if (!onScreen(at.x, at.y, base * 2 + ORB_STREAK.maxLength, h)) continue;
+    t.glow.push(at.x, h, at.y, rgb, base * 1.6 * pulse, 0.45, 1);
+    t.orbCrystals.pushOrb(orb, at, tier, base, age, rgb);
+    pushOrbStreak(t, orb, at, h, base, rgb);
   }
   t.orbCrystals.end();
 
@@ -130,14 +162,18 @@ export function mirrorPickups(t, time, xpOrbs, healthHearts, pickups) {
     const pulse = 1 + Math.sin(phase) * 0.12;
     const r = heart.radius || 14;
     const h = HEART_HEIGHT;
-    t.glow.push(heart.x, h, heart.y, t.statusRgb, r * 1.9 * pulse, 0.5, 1);
-    t.heartTokens.pushHeart(heart.x, heart.y, r, phase, t.statusRgb);
+    poseOf(heart, at);
+    // its glow, 1.9 × its radius, pulsing
+    if (!onScreen(at.x, at.y, r * 2.2, h)) continue;
+    t.glow.push(at.x, h, at.y, t.statusRgb, r * 1.9 * pulse, 0.5, 1);
+    t.heartTokens.pushHeart(at.x, at.y, r, phase, t.statusRgb);
   }
   t.heartTokens.end();
 
-  const field = pickups?.getActivePickups() || [];
-  t.pickups.update(field);
-  t.chests.update(field, t.glow);
+  // the tokens from the pickups themselves, read as drawn (pickupMirror):
+  // getActivePickups() copies their live places
+  t.pickups.update(pickups?.pickups || []);
+  t.chests.update(pickups?.getActivePickups() || [], t.glow);
 }
 
 function fusionPop(orb, age) {
@@ -145,16 +181,16 @@ function fusionPop(orb, age) {
   return 1 + FUSION_POP.scale * (1 - age / FUSION_POP.seconds) ** 2;
 }
 
-function pushOrbStreak(t, orb, h, size, rgb) {
+function pushOrbStreak(t, orb, at, h, size, rgb) {
   const speed = Math.hypot(orb.vx || 0, orb.vy || 0);
   if (!(speed > ORB_STREAK.minSpeed)) return;
   const k = Math.min(ORB_STREAK.seconds, ORB_STREAK.maxLength / speed);
   const fade = Math.min(1, (speed - ORB_STREAK.minSpeed) / ORB_STREAK.minSpeed);
   t.ribbons.streak(
-    orb.x - orb.vx * k,
-    orb.y - orb.vy * k,
-    orb.x,
-    orb.y,
+    at.x - orb.vx * k,
+    at.y - orb.vy * k,
+    at.x,
+    at.y,
     h,
     rgb,
     size * ORB_STREAK.width,
@@ -256,7 +292,7 @@ export function mirrorEffects(t, effects, impact) {
     const extent = wave.radius + width * 3 + 2;
     const { uniforms } = mesh.material;
     mesh.visible = true;
-    mesh.position.set(wave.x - HALF_W, 1.5, wave.y - HALF_H);
+    mesh.position.set(sceneX(wave.x), 1.5, sceneZ(wave.y));
     mesh.scale.set(extent, 1, extent);
     uniforms.uRadius.value = wave.radius;
     uniforms.uWidth.value = width;

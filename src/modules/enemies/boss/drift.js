@@ -5,14 +5,14 @@
 // `acceleration` px/s² per second. `drift` is the boss's content block
 // { acceleration, maxSpeed, arrive }.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 
 // Toward mid-field, slowing as it arrives.
 export function driftToCentre(boss, deltaTime, drift) {
   boss.movementStrategy = 'linear';
   const { acceleration, maxSpeed, arrive } = drift;
-  const dx = GAME_WIDTH / 2 - boss.x;
-  const dy = GAME_HEIGHT / 2 - boss.y;
+  const dx = field.halfWidth - boss.x;
+  const dy = field.halfHeight - boss.y;
   const distance = Math.hypot(dx, dy);
   const wanted = distance > 1 ? maxSpeed * Math.min(1, distance / arrive) : 0;
   const wx = distance > 1 ? (dx / distance) * wanted : 0;

@@ -1,16 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
 import SentinelGatekeeper from '../../../../../src/modules/enemies/types/bosses/gatekeeper.js';
 import {
   barrierHits,
   barrierOffset,
 } from '../../../../../src/modules/enemies/boss/barrier.js';
-import { SHIP_REACH } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import {
+  SHIP_REACH,
+  aimAhead,
+} from '../../../../../src/modules/enemies/boss/playerTarget.js';
 
 const GATE = BOSS_KINDS.gatekeeper;
 const STEP = 1 / 60;
@@ -35,6 +39,15 @@ const createGate = (x = 400, y = 300) => {
 
 const target = (position = SHIP, velocity = { vx: 0, vy: 0 }) => ({
   position: { ...position },
+  aim: { ...position },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -51,16 +64,15 @@ const onBarrier = (b, along) => ({
 });
 
 describe('Sentinel Gatekeeper', () => {
-  it('is a Sentinel boss with 80 % of Prime’s health on its layer', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createGate();
-    const prime =
-      1500 * 1.2 ** (GATE.layer - 1) * WARDEN_KINDS.prime.healthFactor;
+    const base = 1500 * 1.2 ** (GATE.layer - 1);
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('gatekeeper');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Gatekeeper');
-    expect(boss.maxHealth).toBe(Math.ceil(prime * 0.8));
+    expect(boss.maxHealth).toBe(Math.ceil(base * GATE.healthFactor));
   });
 
   it('bars the field with a gap away from the ship, wherever they stand', () => {
@@ -169,7 +181,7 @@ describe('Sentinel Gatekeeper', () => {
     expect(boss.shieldUp).toBeLessThan(0.5);
   });
 
-  it('below half health charges twice in a row after a shorter warning', () => {
+  it('past its stage mark charges twice in a row after a shorter warning', () => {
     const { boss } = createGate();
     boss.takeDamage(boss.maxHealth * 0.55);
     expect(boss.currentPhase).toBe(1);
@@ -185,6 +197,21 @@ describe('Sentinel Gatekeeper', () => {
       state = boss.gateState;
     }
     expect(charges).toBe(2);
+  });
+
+  it('lays its strip at the ship in its first stage, ahead of it in its last', () => {
+    const stripAngle = (stage) => {
+      const { boss } = createGate();
+      boss.currentPhase = stage;
+      runUntil(boss, 'lane-windup', leadTarget(boss, SHIP, { vx: 0, vy: 300 }));
+      return boss.telegraph.angle;
+    };
+
+    // the Gatekeeper at (400, 300), the ship at (700, 300)
+    expect(stripAngle(0)).toBeCloseTo(0);
+    expect(stripAngle(GATE.phaseCount - 1)).toBeCloseTo(
+      Math.atan2(300 * LAST_STAGE_LEAD, 300)
+    );
   });
 
   it('speaks its own lines by kind', () => {

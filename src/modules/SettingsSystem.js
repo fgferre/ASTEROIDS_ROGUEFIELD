@@ -21,6 +21,9 @@ const VISUAL_CATEGORIES = new Set([
 ]);
 
 const STORAGE_KEY = 'astro:settings:v1';
+// Written with every save (9/12, the bumpers' layout): a save that has it
+// skips the migrations of applyStoredValues.
+const SAVE_VERSION = 1;
 // Gamepad defaults before the 18/10 table (src/data/constants/gamepad.js).
 const PRE_1810_PAD_BINDINGS = {
   activateShield: ['button:2', 'button:4'],
@@ -31,6 +34,8 @@ const PRE_1810_PAD_BINDINGS = {
 // The shield's pad default before the strafe (23/11): LB, now the strafe hold.
 const PRE_STRAFE_SHIELD = ['button:4'];
 const STRAFE_ACTIONS = ['strafeLeft', 'strafeRight', 'strafeHold'];
+// The pad's hold and dash before the bumpers strafed (9/12): LB and RB.
+const PRE_SHOULDERS_PAD = { strafeHold: ['button:4'], dash: ['button:5'] };
 // Read only off the run: may share a key with a flight action.
 const MENU_ACTIONS = ['confirm'];
 
@@ -161,20 +166,81 @@ class SettingsSystem {
       });
     });
 
+    // A save written with its version is the player's as it stands: the
+    // steps below only bring a save from before it up to date (a deliberate
+    // hold on LB and dash on RB looks like the old pad defaults).
+    if (stored.version) {
+      return;
+    }
     this.migrateShiftFromShieldToDash(stored.controls);
     this.migratePadBindings(stored.controls);
     this.migrateTwoStickPad(stored.controls);
     this.migrateStrafe(stored.controls);
+    this.migrateShoulders(stored.controls);
+  }
+
+  // Before 9/12 the pad held the strafe on LB and dashed on RB, its strafe
+  // left and right unbound; now LB and RB strafe and RT dashes (Felipe: "tem
+  // que ser uma coisa só"). A save from then (no pad button on either strafe
+  // side) gives up a hold and a dash still on those old defaults (the dash
+  // only if no other action holds RT), and each empty side takes its bumper
+  // unless another action holds it: a button the player chose stays his. All
+  // or nothing: unless both sides end with a button and the dash keeps one
+  // (when it had one), the pad stays exactly as saved, his hold strafing
+  // with the stick as before: no half layout.
+  migrateShoulders(storedControls) {
+    if (
+      !storedControls ||
+      storedControls.strafeLeft?.gamepad?.length ||
+      storedControls.strafeRight?.gamepad?.length
+    ) {
+      return;
+    }
+    const controls = this.values.controls;
+    const saved = Object.entries(controls)
+      .filter(([, binding]) => Array.isArray(binding?.gamepad))
+      .map(([action, binding]) => [action, [...binding.gamepad]]);
+    const onPad = (action) => controls[action].gamepad.length > 0;
+    const dashHad = onPad('dash');
+    const defaultOf = (action) =>
+      this.findField('controls', action).default.gamepad;
+    // The hold first, so its LB is free for strafe left.
+    Object.entries(PRE_SHOULDERS_PAD).forEach(([action, old]) => {
+      const binding = controls[action];
+      if (JSON.stringify(binding.gamepad) !== JSON.stringify(old)) return;
+      const taken = this.heldByOthers(action, 'gamepad');
+      const now = defaultOf(action);
+      if (!now.some((button) => taken.includes(button))) {
+        binding.gamepad = [...now];
+      }
+    });
+    ['strafeLeft', 'strafeRight'].forEach((action) => {
+      if (onPad(action)) return;
+      const taken = this.heldByOthers(action, 'gamepad');
+      controls[action].gamepad = defaultOf(action).filter(
+        (button) => !taken.includes(button)
+      );
+    });
+    const whole =
+      onPad('strafeLeft') &&
+      onPad('strafeRight') &&
+      (!dashHad || onPad('dash'));
+    if (!whole) {
+      saved.forEach(([action, gamepad]) => {
+        controls[action].gamepad = gamepad;
+      });
+    }
   }
 
   // Before 23/11 the pad raised the shield on LB, which now holds the strafe
   // (Z and C on the keys, Space held). A save from then (no strafe binding)
   // moves a shield still on LB to LT, unless another action already holds LT
-  // (then it stays on LB). A strafe binding the save leaves empty (none at
-  // all, or the keys' hold from before Space held it) takes its default
-  // without any key or button another action holds, so none does two things
-  // in flight; the menus' confirm may share it (Space confirms there). One
-  // the player set stays as it is.
+  // (then it stays on LB). A strafe binding the save leaves empty on the keys
+  // (none at all, or the hold from before Space held it) takes its default
+  // without any key another action holds, so none does two things in flight;
+  // the menus' confirm may share it (Space confirms there). One the player
+  // set stays as it is. The pad's strafe buttons are migrateShoulders' (all
+  // or nothing): a bumper given to one side here made a half layout.
   migrateStrafe(storedControls) {
     if (!storedControls) {
       return;
@@ -192,13 +258,12 @@ class SettingsSystem {
       }
     }
     STRAFE_ACTIONS.forEach((action) => {
-      ['keyboard', 'gamepad'].forEach((device) => {
-        if (storedControls[action]?.[device]?.length) return;
-        const taken = this.heldByOthers(action, device);
-        controls[action][device] = this.findField('controls', action).default[
-          device
-        ].filter((input) => !taken.includes(input));
-      });
+      if (storedControls[action]?.keyboard?.length) return;
+      const taken = this.heldByOthers(action, 'keyboard');
+      controls[action].keyboard = this.findField(
+        'controls',
+        action
+      ).default.keyboard.filter((input) => !taken.includes(input));
     });
   }
 
@@ -287,7 +352,7 @@ class SettingsSystem {
   }
 
   persist() {
-    saveJSON(this.storageKey, this.values);
+    saveJSON(this.storageKey, { ...this.values, version: SAVE_VERSION });
   }
 
   findField(categoryId, key) {

@@ -1,6 +1,7 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
 import { BossEnemy } from '../BossEnemy.js';
 
@@ -32,6 +33,7 @@ export class SentinelKilnEngine extends BossEnemy {
       ...config,
       displayName: KILN.displayName,
       healthFactor: KILN.healthFactor,
+      damageFactor: KILN.damageFactor,
       radius: KILN.radius,
       rewards: KILN.rewards,
       phaseThresholds: KILN.phaseThresholds,
@@ -59,7 +61,7 @@ export class SentinelKilnEngine extends BossEnemy {
   }
 
   cycle() {
-    return KILN.cycle[Math.min(this.currentPhase, KILN.cycle.length - 1)];
+    return stageCycle(this, KILN);
   }
 
   get venting() {
@@ -105,7 +107,7 @@ export class SentinelKilnEngine extends BossEnemy {
   }
 
   updateKiln(deltaTime, target) {
-    const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.kilnTimer -= deltaTime;
     switch (this.kilnState) {
@@ -129,7 +131,7 @@ export class SentinelKilnEngine extends BossEnemy {
         break;
       default:
         driftToCentre(this, deltaTime, KILN.drift);
-        if (this.kilnTimer <= 0 && position) this.beginSectors(cycle, position);
+        if (this.kilnTimer <= 0 && aim) this.beginSectors(cycle, aim);
         break;
     }
     this.moveFins(this.venting ? 1 : 0, deltaTime);
@@ -150,17 +152,17 @@ export class SentinelKilnEngine extends BossEnemy {
     this.ventOpen += Math.max(-step, Math.min(step, goal - this.ventOpen));
   }
 
-  // HEAT SECTORS: wedge 0 is centred on the ship and burns first, so the
-  // ship has to move from where it stands.
+  // HEAT SECTORS: wedge 0 is centred where the stage aims (boss/phases.js
+  // stageLead) and burns first, so the ship has to move.
   beginSectors(cycle, position) {
     this.kilnState = 'sectors';
     const { count } = KILN.sectors;
     const width = TAU / count;
     const corners = [
       [0, 0],
-      [GAME_WIDTH, 0],
-      [0, GAME_HEIGHT],
-      [GAME_WIDTH, GAME_HEIGHT],
+      [field.width, 0],
+      [0, field.height],
+      [field.width, field.height],
     ];
     this.sectorSteps = cycle.sectorSteps;
     this.sectors = {
@@ -190,12 +192,8 @@ export class SentinelKilnEngine extends BossEnemy {
       s.phase = 'burn';
       s.solid = 1;
       s.timer = s.duration = cycle.sectorBurn;
-      // The hot wedges ignite: their sound (eventCues `boss-attack-started`).
-      this.getEventBus()?.emit?.('boss-attack-started', {
-        enemy: this,
-        enemyId: this.id,
-        position: { x: this.x, y: this.y },
-      });
+      // The hot wedges ignite: their sound.
+      this.announceAttack('ignite');
     } else if (this.sectorSteps > 0) {
       this.sectorSteps -= 1;
       s.offset += 1;
@@ -221,18 +219,17 @@ export class SentinelKilnEngine extends BossEnemy {
     return Boolean(s) && (this.sectorAt(point) + s.offset) % 2 === 0;
   }
 
-  // SLAG: the middle shot lands where the ship is heading, the others round
-  // it, the first of them on its heading; all inside the field.
+  // SLAG: the middle shot lands where the stage aims (boss/phases.js
+  // stageLead), the others round it, the first of them on the ship's
+  // heading; all inside the field.
   slagTargets(count, target) {
-    const ship = target?.position ?? { x: this.x, y: this.y };
+    const { x: cx, y: cy } = target?.aim ?? { x: this.x, y: this.y };
     const velocity = target?.player?.velocity ?? { vx: 0, vy: 0 };
-    const { lead, spread, edgeMargin } = KILN.slag;
-    const cx = ship.x + (velocity.vx || 0) * lead;
-    const cy = ship.y + (velocity.vy || 0) * lead;
+    const { spread, edgeMargin } = KILN.slag;
     const moving = Math.hypot(velocity.vx || 0, velocity.vy || 0) > 1;
     const heading = moving
       ? Math.atan2(velocity.vy, velocity.vx)
-      : Math.atan2(ship.y - this.y, ship.x - this.x);
+      : Math.atan2(cy - this.y, cx - this.x);
     const points = [{ x: cx, y: cy }];
     for (let i = 1; i < count; i += 1) {
       const angle = heading + ((i - 1) * TAU) / (count - 1);
@@ -242,8 +239,8 @@ export class SentinelKilnEngine extends BossEnemy {
       });
     }
     return points.map(({ x, y }) => ({
-      x: clamp(x, edgeMargin, GAME_WIDTH - edgeMargin),
-      y: clamp(y, edgeMargin, GAME_HEIGHT - edgeMargin),
+      x: clamp(x, edgeMargin, field.width - edgeMargin),
+      y: clamp(y, edgeMargin, field.height - edgeMargin),
     }));
   }
 
@@ -261,6 +258,8 @@ export class SentinelKilnEngine extends BossEnemy {
         burn: cycle.poolBurn,
       });
     }
+    // The slag is thrown (its file carries the landing): its sound.
+    this.announceAttack('slag');
   }
 
   // Each pool: flying (warn) → burning → gone.

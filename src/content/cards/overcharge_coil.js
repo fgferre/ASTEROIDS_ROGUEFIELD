@@ -33,6 +33,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance'],
   // The Furnace's pulses come sooner (firePatterns.js); the Scatter's bolts,
   // the Seeker's missiles and the Harmonic's beam as their `coil*` numbers
   // say (proposta 22/11, the rank-3 figures, a share before).

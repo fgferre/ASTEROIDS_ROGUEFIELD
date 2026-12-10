@@ -264,6 +264,24 @@ describe('WaveManager accounting', () => {
       rocksSpawned: 6,
     });
   });
+
+  it('trickles no rock while the waves are held, and again once resumed', () => {
+    const field = startWithRocks(10);
+    const spawnAsteroid = vi.fn(() => field.manager.countPlannedRock());
+    Object.assign(field.enemySystem, {
+      spawnAsteroid,
+      getActiveEnemyCount: () => 0,
+    });
+
+    field.manager.holdWaves(6); // a won sector's spoils
+    expect(field.manager.rocksPending()).toBe(true);
+    for (let t = 0; t < 15; t += 0.1) field.manager.updateRockTrickle(0.1);
+    expect(spawnAsteroid).not.toHaveBeenCalled();
+
+    field.manager.resumeWaves(); // the run went endless
+    field.manager.updateRockTrickle(5);
+    expect(spawnAsteroid).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('WaveManager Heralds', () => {
@@ -511,6 +529,148 @@ describe('WaveManager layer modifiers', () => {
     startLayer(field, 14);
     expect(field.manager.layerModifier).toBeNull();
     expect(eventsOf(field, 'layer-modifier-started')).toEqual([]);
+  });
+});
+
+describe('WaveManager while the ship is lost', () => {
+  // A field whose world says whether the ship is alive (WorldSystem).
+  const fieldWithWorld = () => {
+    const field = createField();
+    const world = {
+      playerAlive: true,
+      getBounds: () => ({ width: 800, height: 600 }),
+    };
+    field.world = world;
+    field.enemySystem.getCachedWorld = () => world;
+    return field;
+  };
+  const started = (field) =>
+    field.emits.filter(({ event }) => event === 'wave-started');
+  const completed = (field) =>
+    field.emits.filter(({ event }) => event === 'wave-complete');
+  const spawnAll = (field) => {
+    field.manager.update(60);
+    field.clearRocks();
+  };
+
+  it('does not start the next layer while the ship is down in the break', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 1);
+    spawnAll(field);
+    field.active.filter((e) => !e.destroyed).forEach(field.kill);
+    field.manager.update(0.1);
+    expect(completed(field)).toHaveLength(1);
+    const breakLeft = field.manager.waveCountdown;
+
+    field.world.playerAlive = false;
+    for (let t = 0; t < 10; t += 0.1) field.manager.update(0.1);
+
+    expect(started(field)).toHaveLength(1);
+    expect(field.manager.waveCountdown).toBe(breakLeft);
+
+    field.world.playerAlive = true; // a Retry or a new run
+    field.manager.update(breakLeft);
+    expect(started(field)).toHaveLength(2);
+    expect(field.manager.currentWave).toBe(2);
+  });
+
+  it('does not complete the layer when its last enemy dies after the ship', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 1);
+    spawnAll(field);
+    const [last, ...rest] = field.active.filter((e) => !e.destroyed);
+    rest.forEach(field.kill);
+
+    field.world.playerAlive = false;
+    field.kill(last);
+    for (let t = 0; t < 10; t += 0.1) field.manager.update(0.1);
+
+    expect(field.manager.waveInProgress).toBe(true);
+    expect(completed(field)).toHaveLength(0);
+    expect(started(field)).toHaveLength(1);
+
+    field.world.playerAlive = true;
+    field.manager.update(0.1);
+    expect(completed(field)).toHaveLength(1);
+  });
+
+  it('does not bring on an event still to come once the held layer is cleared', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 9);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    // All spawned by 42 s; the Gravity Well (45 s) to come.
+    [20, 20, 2].forEach((s) => field.manager.update(s));
+    field.clearRocks();
+
+    field.world.playerAlive = false;
+    field.active.forEach((enemy) => field.kill(enemy));
+    for (let t = 0; t < 10; t += 0.1) field.manager.update(0.1);
+
+    const kinds = field.emits
+      .filter(({ event }) => event === 'field-event-started')
+      .map(({ payload }) => payload.kind);
+    expect(kinds).toEqual(['sensor-jam']);
+  });
+
+  it('brings nothing new mid-layer while the ship is down, and runs on after a Retry', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 4);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    field.manager.update(5); // the first Mote is due at 8 s, a surge at 20 s
+    const scheduled = field.manager.layerSchedule.length;
+    const enemies = field.active.length;
+
+    field.world.playerAlive = false;
+    for (let t = 0; t < 15; t += 0.1) field.manager.update(0.1);
+
+    expect(field.active).toHaveLength(enemies);
+    expect(field.manager.layerSchedule).toHaveLength(scheduled);
+    expect(field.emits.map(({ event }) => event)).not.toContain(
+      'surge-started'
+    );
+
+    field.world.playerAlive = true; // the Retry puts the layer back
+    field.manager.update(3.1);
+    expect(ofType(field.active, 'drone')).toHaveLength(1);
+  });
+
+  // While the field still plays (until the game-over screen stops the run:
+  // GameSessionService.isRunning).
+  it('lets a field event running at the death tick on and end on its own time', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 2);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    field.manager.update(26); // the Sensor Jam starts, 10 s long
+
+    field.world.playerAlive = false;
+    field.manager.update(9.9);
+    expect(field.emits.map(({ event }) => event)).not.toContain(
+      'field-event-ended'
+    );
+    field.manager.update(0.2);
+    expect(field.emits).toContainEqual({
+      event: 'field-event-ended',
+      payload: { kind: 'sensor-jam' },
+    });
+  });
+
+  it('trickles no rock while the ship is down', () => {
+    const field = fieldWithWorld();
+    startLayer(field, 1);
+    const spawnAsteroid = vi.fn(() => field.manager.countPlannedRock());
+    Object.assign(field.enemySystem, {
+      spawnAsteroid,
+      getActiveEnemyCount: () => 0,
+    });
+    Object.assign(field.manager, {
+      rocksActive: true,
+      rocksTotal: 9,
+      rocksSpawned: 0,
+    });
+
+    field.world.playerAlive = false;
+    for (let t = 0; t < 15; t += 0.1) field.manager.updateRockTrickle(0.1);
+    expect(spawnAsteroid).not.toHaveBeenCalled();
   });
 });
 

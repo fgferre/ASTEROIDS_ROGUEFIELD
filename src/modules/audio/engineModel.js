@@ -12,6 +12,7 @@
  *   engine.update(dt);                              // every frame
  *   engine.shot({ recoil }); engine.dash(); engine.brake(); engine.stop();
  *   engine.running();   // already at its thrust, no ignition (a cinematic opens on it)
+ *   engine.setListener(level, pitch, pan);   // heard from a camera (render3d/engineEar.js)
  *
  * Inputs (all clamped):
  *   thrust  0..1   main engine
@@ -73,8 +74,12 @@ export function createEngineModel({
   buffers = {},
   random,
 }) {
+  // out -> destination. A camera's listener (setListener) splices its level
+  // and pan between the two, only on the ship it hears: the player's own
+  // engine keeps this path (a panner at rest takes 3 dB off a mono signal).
   const out = ctx.createGain();
   out.connect(destination);
+  let ear = null; // { level, pan, pitch } once a camera hears this engine
 
   // bed: loops -> tier compensation -> tone low-pass -> duck -> out
   const duck = ctx.createGain();
@@ -320,7 +325,7 @@ export function createEngineModel({
 
     for (const v of Object.values(voices)) {
       setParam(v.gain.gain, g[v.name]);
-      v.rate = r[v.name];
+      v.rate = r[v.name] * (ear?.pitch ?? 1);
       if (v.src) setParam(v.src.playbackRate, v.rate, 0.04);
     }
     setParam(bed.gain, target.bed, 0.05);
@@ -389,6 +394,26 @@ export function createEngineModel({
     running,
     dash: () => play('dash'),
     brake: () => play('brake'),
+    /**
+     * Heard from a camera (a cinematic's ship): `level` (linear), `pitch`
+     * (the Doppler's factor on every loop) and `pan`. The first call lands
+     * at once, not gliding from level 1.
+     */
+    setListener(level, pitch, pan) {
+      const tau = ear ? 0.04 : 0.001;
+      if (!ear) {
+        ear = {
+          level: ctx.createGain(),
+          pan: ctx.createStereoPanner(),
+          pitch: 1,
+        };
+        out.disconnect(destination);
+        out.connect(ear.level).connect(ear.pan).connect(destination);
+      }
+      ear.pitch = clamp(finite(pitch, 1), 0.25, 4);
+      setParam(ear.level.gain, clamp(finite(level, 0), 0, 16), tau);
+      setParam(ear.pan.pan, clamp(finite(pan, 0), -1, 1), tau);
+    },
     /** Master level of the engine and its one-shots (linear). */
     setVolume: (v) => setParam(out.gain, clamp(finite(v, 1), 0, 2), 0.02),
     /** Numbers for meters and checks: smoothed state, targets and the live AudioParam values. */

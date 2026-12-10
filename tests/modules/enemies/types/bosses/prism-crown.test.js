@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import { wardenTransmission } from '../../../../../src/modules/ui/transmissions.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelPrismCrown, {
   distanceToSegment,
   segmentToEdge,
@@ -27,7 +29,16 @@ const createCrown = (x = 400, y = 300) => {
 
 const target = (position = SHIP) => ({
   position: { ...position },
+  aim: { ...position },
   player: { velocity: { vx: 0, vy: 0 } },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
+  player: { velocity },
 });
 
 const run = (boss, seconds, aim = target()) => {
@@ -59,17 +70,15 @@ describe('Sentinel Prism Crown', () => {
     expect(corner.y2).toBeCloseTo(600);
   });
 
-  it('is a Sentinel boss with 70 % of Warden Choir’s health on layer 10', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createCrown();
     const base = 1500 * 1.2 ** (CROWN.layer - 1);
-    const choir = base * WARDEN_KINDS.choir.healthFactor;
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('prism-crown');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Prism Crown');
     expect(boss.maxHealth).toBe(Math.ceil(base * CROWN.healthFactor));
-    expect(boss.maxHealth / choir).toBeCloseTo(0.7, 3);
   });
 
   it('shows three separated paths, one through the ship, and hurts nothing while warning', () => {
@@ -96,6 +105,24 @@ describe('Sentinel Prism Crown', () => {
     run(boss, beams.duration - 0.05);
     expect(boss.beams.phase).toBe('warn');
     expect(system.applyDirectDamageToPlayer).not.toHaveBeenCalled();
+  });
+
+  it('aligns its first beam on the ship in its first stage, ahead of it in its last', () => {
+    // how far mirror 0's beam passes from `point` once it aligns
+    const miss = (stage, point) => {
+      const { boss } = createCrown();
+      boss.currentPhase = stage;
+      const flying = leadTarget(boss, SHIP, { vx: -300, vy: 0 });
+      runUntil(boss, () => boss.beams, flying);
+      const s = boss.beams.segments[1];
+      return distanceToSegment(point.x, point.y, s.x1, s.y1, s.x2, s.y2);
+    };
+    const ahead = { x: SHIP.x - 300 * LAST_STAGE_LEAD, y: SHIP.y };
+    const last = CROWN.phaseCount - 1;
+
+    expect(miss(0, SHIP)).toBeLessThan(5);
+    expect(miss(last, ahead)).toBeLessThan(5);
+    expect(miss(last, SHIP)).toBeGreaterThan(CROWN.beam.width);
   });
 
   it('fires along the shown paths, hurting a ship on a beam and not one between', () => {
@@ -183,12 +210,13 @@ describe('Sentinel Prism Crown', () => {
     expect(hit()).toBeCloseTo(100 * CROWN.coreDamageFactor);
   });
 
-  it('below half health turns four mirrors faster and rests shorter', () => {
+  it('past its stage mark turns four mirrors faster and rests as long', () => {
     const { boss } = createCrown();
     boss.health = boss.maxHealth * 0.45;
     boss.evaluatePhaseTransition();
     expect(boss.currentPhase).toBe(1);
-    expect(boss.cycle().rest).toBeLessThan(CROWN.cycle[0].rest);
+    expect(boss.cycle().rest).toBe(CROWN.cycle[0].rest);
+    expect(boss.cycle().drift).toBeLessThan(CROWN.cycle[0].drift);
     expect(boss.cycle().sweep).toBeGreaterThan(CROWN.cycle[0].sweep);
 
     for (let t = 0; t < 20 && !boss.beams; t += STEP) {
@@ -212,10 +240,16 @@ describe('Sentinel Prism Crown', () => {
     const { boss, eventBus } = createCrown();
     const attacks = () =>
       eventBus.emit.mock.calls.filter(
-        ([name]) => name === 'boss-attack-started'
+        ([name, payload]) =>
+          name === 'boss-attack-started' && payload.cue === 'beams'
       );
     runUntil(boss, () => boss.crownState === 'align');
     expect(attacks()).toHaveLength(0);
+    // The crown aligning names its warning move (its own sound).
+    expect(eventBus.emit).toHaveBeenCalledWith(
+      'boss-attack-started',
+      expect.objectContaining({ enemy: boss, cue: 'align' })
+    );
     runUntil(boss, () => boss.crownState === 'fire');
     expect(boss.beams.phase).toBe('burn');
     expect(attacks()).toHaveLength(1);

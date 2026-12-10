@@ -1,10 +1,11 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import {
   HERALD_FIELD_MARGIN,
   HERALD_KINDS,
   HERALD_SPAWN_INVULNERABILITY,
 } from '../../../data/enemies/herald.js';
 import { BaseEnemy } from '../base/BaseEnemy.js';
+import { emitAttack } from '../boss/attackCue.js';
 
 const TAU = Math.PI * 2;
 
@@ -20,7 +21,8 @@ const clampToField = (value, size) =>
  *   silence — blinks (a ring marks where), jams the radar while alive and
  *             fires a slow homing shard on its own clock.
  * Invulnerable for HERALD_SPAWN_INVULNERABILITY s after it appears.
- * Emits 'herald-spawned' {kind, x, y} and 'herald-defeated' {kind, x, y}.
+ * Emits 'herald-spawned' {kind, x, y} and 'herald-defeated' {kind, x, y};
+ * its attacks through boss/attackCue.js.
  */
 export class Herald extends BaseEnemy {
   constructor(system, config = {}) {
@@ -183,11 +185,11 @@ export class Herald extends BaseEnemy {
     this.orbitAngle = (this.orbitAngle + orbitSpeed * deltaTime) % TAU;
     const px = clampToField(
       target.x + Math.cos(this.orbitAngle) * orbitDistance,
-      GAME_WIDTH
+      field.width
     );
     const py = clampToField(
       target.y + Math.sin(this.orbitAngle) * orbitDistance,
-      GAME_HEIGHT
+      field.height
     );
     const dx = px - this.x;
     const dy = py - this.y;
@@ -199,7 +201,7 @@ export class Herald extends BaseEnemy {
   }
 
   // A line of small rocks across the way to the ship, halfway there,
-  // creeping toward it.
+  // creeping toward it; it sounds where it rises.
   raiseWall(target) {
     if (!target) return;
     const { wallRocks, wallSpacing, wallDrift, radius } = this.data;
@@ -222,6 +224,9 @@ export class Herald extends BaseEnemy {
         vy: uy * wallDrift,
       });
     }
+    emitAttack(this, 'boss-attack-started', 'wall', {
+      position: { x: cx, y: cy },
+    });
   }
 
   // The nearest rocks turn Volatile; a spread goes out at the ship.
@@ -246,7 +251,13 @@ export class Herald extends BaseEnemy {
     for (let i = 0; i < spreadShots; i += 1) {
       const offset =
         spreadShots > 1 ? (i / (spreadShots - 1) - 0.5) * spreadArc : 0;
-      this.fire(base + offset, shotSpeed, shotDamage, 'herald-spread');
+      this.fire(
+        'ignite',
+        base + offset,
+        shotSpeed,
+        shotDamage,
+        'herald-spread'
+      );
     }
   }
 
@@ -255,8 +266,8 @@ export class Herald extends BaseEnemy {
     const angle = this.random.range(0, TAU);
     const { blinkDistance } = this.data;
     return {
-      x: clampToField(this.x + Math.cos(angle) * blinkDistance, GAME_WIDTH),
-      y: clampToField(this.y + Math.sin(angle) * blinkDistance, GAME_HEIGHT),
+      x: clampToField(this.x + Math.cos(angle) * blinkDistance, field.width),
+      y: clampToField(this.y + Math.sin(angle) * blinkDistance, field.height),
     };
   }
 
@@ -271,7 +282,14 @@ export class Herald extends BaseEnemy {
     if (!target) return;
     const { shardSpeed, shardDamage, shardLifetime } = this.data;
     const angle = Math.atan2(target.y - this.y, target.x - this.x);
-    this.fire(angle, shardSpeed, shardDamage, 'herald-shard', shardLifetime);
+    this.fire(
+      'shard',
+      angle,
+      shardSpeed,
+      shardDamage,
+      'herald-shard',
+      shardLifetime
+    );
   }
 
   // The combat system keeps the shards (pooled bullets); the Herald steers
@@ -303,10 +321,9 @@ export class Herald extends BaseEnemy {
     }
   }
 
-  fire(angle, speed, damage, pattern, lifetime) {
-    this.getEventBus()?.emit?.('enemy-fired', {
-      enemy: this,
-      enemyId: this.id,
+  // A shot; `cue` names its attack in the Herald's content file (`cues`).
+  fire(cue, angle, speed, damage, pattern, lifetime) {
+    emitAttack(this, 'enemy-fired', cue, {
       enemyType: this.type,
       wave: this.wave,
       position: { x: this.x, y: this.y },

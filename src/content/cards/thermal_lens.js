@@ -28,6 +28,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance'],
   // What the lens reaches with each weapon (Projectiles, beamAndFan.js).
   weaponText: {
     // proposta 17/11

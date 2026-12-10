@@ -12,7 +12,7 @@ import { inputLayers } from '../input/inputLayers.js';
 // window: a second CreditsOverlay named 'changelog'.
 
 /** Every `[data-support-email]` link shows the support address and opens the player's mail program on it. */
-export function fillSupportEmail(root = document) {
+function fillSupportEmail(root = document) {
   root.querySelectorAll('[data-support-email]').forEach((link) => {
     link.textContent = SUPPORT_EMAIL;
     link.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Supporting Asteroid Roguefield')}`;

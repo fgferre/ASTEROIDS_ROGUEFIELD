@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { devFieldFromUrl, field, setField } from '../core/field.js';
 import { debugLog } from '../core/debugLogging.js';
 import { DEFAULT_HULL_ID, getShipModelById } from '../data/shipModels.js';
 import { bossRushStage } from '../data/layers.js';
@@ -148,6 +148,7 @@ export default class GameSessionService {
       services: this.services,
       hasDeathSnapshot: () => this.snapshots.hasDeathSnapshot(),
       getDeathSnapshot: () => this.snapshots.getDeathSnapshot(),
+      clearDeathSnapshot: () => this.snapshots.clearDeathSnapshot(),
       restoreFromSnapshot: (options) =>
         this.snapshots.restoreFromSnapshot(options),
       prepareRandomForScope: (scope, options) =>
@@ -445,13 +446,21 @@ export default class GameSessionService {
         ...picked
       } = this.replayStart);
       this.replayStart = null;
-    } else resolveService('hangar', this.services).useReplaySetup(null);
+    } else {
+      resolveService('hangar', this.services).useReplaySetup(null);
+      // Unless the start names one, a dev build flies the field the address
+      // asks for (`?arena=`, `?edges=`); a replay flies its recording's.
+      picked.field ??= devFieldFromUrl();
+    }
     // The run's kind is settled here, once (src/core/runMode.js). How it was
     // launched stays out of it: the story only from the map's launch button
     // and the journey only from the map or Next Sector (runCinematics.js),
     // New Mission keeping the last mode (the undefined options, read against
     // the last mode), an armed replay winning over the mode picked (above).
     this.runEnd.mode = runModeFor(picked, this.mode);
+    // The arena (core/field.js) is set here, before anything reads it: the
+    // run's mode carries it (null: today's), until a stage declares its own.
+    setField(this.mode.field ?? undefined);
     const difficulty = resolveService('difficulty', this.services);
     const seed = difficulty.beginRun({ mode: this.mode });
     this.state.randomSeed = seed;
@@ -465,6 +474,18 @@ export default class GameSessionService {
       );
     }
 
+    // `carry` (the victory screen's next sector): the ship keeps its build,
+    // its hull and the retries it has left, as they stood when the screen
+    // opened (the play stops there: what the spoils' hearts mended counts);
+    // a replay of such a run starts from the build it recorded.
+    const build = replay
+      ? replayBuild
+      : carry
+        ? {
+            ...this.snapshots.captureBuild(),
+            retries: this.retry.getRetryCount(),
+          }
+        : null;
     this.quitExplosion.cancel();
     this.retry.clearRetryCountdownTimers();
     this.runEnd.clearPendingGameOverTransition();
@@ -472,19 +493,15 @@ export default class GameSessionService {
     this.retry.isRetryCountdownActive = false;
     this.snapshots.clearDeathSnapshot();
     this.retry.hideRetryCountdown();
-    this.retry.setRetryCount(1);
+    this.retry.setRetryCount(
+      build?.retries ??
+        1 + resolveService('hangar', this.services).getModifiers().extraRetries
+    );
     this.retry.setRetryButtonEnabled(true);
 
     this.runEnd.endless = false;
     this.runEnd.bossRushWardens = 0;
     updateRecords({ newRun: true });
-    // `carry` (the victory screen's next sector): the ship keeps its build;
-    // a replay of such a run starts from the build it recorded.
-    const build = replay
-      ? replayBuild
-      : carry
-        ? this.snapshots.captureBuild()
-        : null;
     // Before the reset: the first layer's rock count already follows it.
     const waveManager = resolveService('enemies', this.services)?.waveManager;
     if (waveManager) {
@@ -662,8 +679,8 @@ export default class GameSessionService {
             : player && player.position
               ? { ...player.position }
               : {
-                  x: GAME_WIDTH / 2,
-                  y: GAME_HEIGHT / 2,
+                  x: field.halfWidth,
+                  y: field.halfHeight,
                 };
 
         if (effects && typeof effects.createEpicShipExplosion === 'function') {

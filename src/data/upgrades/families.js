@@ -11,20 +11,20 @@ export const FAMILY_APEX_THRESHOLD = 5;
 
 // Family bonuses — proposta 17/10: numbers for the owner to judge by playing.
 export const SYNERGY_OVERHEAT_DAMAGE_MULTIPLIER = 1.2;
-export const SYNERGY_MOMENTUM_SPEED_MULTIPLIER = 1.12;
-export const SYNERGY_MOMENTUM_ACCELERATION_MULTIPLIER = 1.12;
-export const SYNERGY_CHAIN_COMBO_WINDOW_BONUS = 1; // seconds
-export const SYNERGY_CHAIN_COMBO_STEP_BONUS = 0.05;
-export const SYNERGY_BULWARK_HULL_BONUS = 60;
+const SYNERGY_MOMENTUM_SPEED_MULTIPLIER = 1.12;
+const SYNERGY_MOMENTUM_ACCELERATION_MULTIPLIER = 1.12;
+const SYNERGY_CHAIN_COMBO_WINDOW_BONUS = 1; // seconds
+const SYNERGY_CHAIN_COMBO_STEP_BONUS = 0.05;
+const SYNERGY_BULWARK_HULL_BONUS = 60;
 export const SYNERGY_SCAVENGER_XP_MULTIPLIER = 1.15;
 // Maneuver — proposta 18/10.
-export const SYNERGY_AFTERBURN_LIFE = 0.6; // seconds the dash trail burns
-export const SYNERGY_AFTERBURN_DAMAGE = 6; // per tick, to each enemy on it
-export const SYNERGY_AFTERBURN_TICK = 0.25; // seconds between burn ticks
-export const SYNERGY_AFTERBURN_RADIUS = 26; // px reach of each trail point
-export const APEX_BLINK_HIDE_SECONDS = 0.12; // ship gone at the dash start
-export const APEX_BLINK_RADIUS = 100; // px of the landing shove ring
-export const APEX_BLINK_KNOCKBACK = 220; // px/s the ring shoves enemies
+const SYNERGY_AFTERBURN_LIFE = 0.6; // seconds the dash trail burns
+const SYNERGY_AFTERBURN_DAMAGE = 6; // per tick, to each enemy on it
+const SYNERGY_AFTERBURN_TICK = 0.25; // seconds between burn ticks
+const SYNERGY_AFTERBURN_RADIUS = 26; // px reach of each trail point
+const APEX_BLINK_HIDE_SECONDS = 0.12; // ship gone at the dash start
+const APEX_BLINK_RADIUS = 100; // px of the landing shove ring
+const APEX_BLINK_KNOCKBACK = 220; // px/s the ring shoves enemies
 
 /**
  * The tag families of the Ring's machine (docs/positioning.md promised

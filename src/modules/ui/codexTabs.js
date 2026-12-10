@@ -7,7 +7,7 @@
 
 import { wakeLogEntries, wakeTranscript } from './CampaignMap.js';
 
-export const CODEX_TABS = ['enemies', 'achievements', 'log'];
+const CODEX_TABS = ['enemies', 'achievements', 'log'];
 
 const MONTHS = [
   'Jan',
@@ -64,7 +64,7 @@ function unlockDateText(iso) {
 }
 
 /** One achievement card: glyph, title, description, then date or progress. */
-export function achievementCardMarkup(entry) {
+function achievementCardMarkup(entry) {
   const unlocked = Boolean(entry.unlockedAt);
   let status = 'Locked';
   let bar = '';

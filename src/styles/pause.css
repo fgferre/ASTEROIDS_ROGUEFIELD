@@ -223,6 +223,11 @@ body:not([data-controls='classic']) [data-scheme='classic'] {
   gap: var(--space-1);
 }
 
+/* The pad's strafe line its bindings do not use (bindingHints.js). */
+.controls-hints li[hidden] {
+  display: none;
+}
+
 .controls-hints__note {
   flex-basis: 100%;
   justify-content: center;

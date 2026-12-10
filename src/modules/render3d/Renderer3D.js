@@ -9,29 +9,27 @@
 // WebGL side is created on the first render().
 
 import { BaseSystem } from '../../core/BaseSystem.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
-import {
-  CAMERA_ZOOM,
-  createCamera,
-  resolveCameraMode,
-} from '../../core/camera.js';
+import { poolLife } from '../../core/ObjectPool.js';
+import { createCamera, resolveCameraMode } from '../../core/camera.js';
 import { epiloguePath, introPath } from '../../core/cinematics.js';
-import { CAMERA_DIRECTOR } from '../../data/constants/camera.js';
-import { HERALD_KINDS } from '../../data/enemies/herald.js';
-import { IS_DEV } from '../../core/env.js';
+import { publishRendererInfo } from '../../utils/PerformanceMonitor.js';
 import {
   StepInterpolator,
+  drawPoses,
   interpolationDisabledByUrl,
+  poseOf,
 } from '../../core/interpolation.js';
 import { AutoQuality, qualityFromUrl } from '../../core/qualityPresets.js';
-import { getViewport } from '../../core/viewport.js';
+import { HUD_HEIGHT, HUD_WIDTH, getViewport } from '../../core/viewport.js';
 import { BiomeTransition } from '../../data/biomes.js';
 import { resolveService } from '../../core/serviceUtils.js';
 import { sceneClock } from '../../core/sceneClock.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ENDING_SECTOR } from '../../data/story.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sectorById } from '../../data/sectors.js';
+import { sceneX, sceneZ } from './batches.js';
 import { CameraRig } from './cameraRig.js';
+import { setDrawnView } from './drawnView.js';
 import { EndingScene, isRevelationBeat } from './endingScene.js';
 import { markShadowCasters } from './enemyMirror.js';
 import {
@@ -48,9 +46,10 @@ import {
   ShotWisps,
 } from './hitSparks.js';
 import { PickupFx } from './pickupFx.js';
+import { ENDING_PLACES, wantPlaces } from './places/placeSets.js';
 import { BurnMarks } from './burnMarks.js';
 import { DECAL_KIND, SHIP_DECAL_ID } from './scorchDecals.js';
-import { hullLoss } from '../effects/ScreenFeedback.js';
+import { registerCameraEvents } from './cameraEvents.js';
 import { registerEffectEvents } from './effectEvents.js';
 import { ImpactKick, TRENCH_PULL, lensPull } from './impactPass.js';
 import {
@@ -61,28 +60,35 @@ import {
 } from './overlayMirror.js';
 import { SHIP_MIN_CASTER } from './playerMirror.js';
 import { setRimLight } from './rimLight.js';
-import { BLOOM, FOV, SCENE_FOV, setupThreeSteps } from './sceneSetup.js';
+import {
+  applyQualityToChain,
+  applyQualityToLights,
+  readGraphics,
+  sizeChain,
+} from './renderSetup.js';
+import {
+  FOV,
+  SCENE_FOV,
+  setStage,
+  setupScreen,
+  setupThreeSteps,
+  setupWorldSteps,
+} from './sceneSetup.js';
 import { runSlice } from '../../core/seededMathRandom.js';
 import { StoryScene } from './storyScene.js';
 import { pointStrength } from './three.js';
-import { buildTravelScene } from './travelScene.js';
-import { warmEnding, warmUp } from './warmUp.js';
+import { buildTravelScene, travelLeg } from './travelScene.js';
+import {
+  createPreparer,
+  launchQueue,
+  rankQueue,
+  readySector,
+  readyStory,
+  warmEnding,
+  watchRestore,
+  warmUp,
+} from './warmUp.js';
 
-// proposta 18/10: Settings > Bloom Intensity scales the preset's strength
-// (Bloom off is the toggle, which drops the pass).
-const BLOOM_INTENSITY = { low: 0.6, normal: 1, high: 1.4 };
-// proposta 17/10: what kicks the impact pass (strength 0..1); big
-// shockwaves kick it too (fieldMirrors.js).
-const KICK_PLAYER_HIT = 1;
-const KICK_BOSS_PHASE = 1;
-const KICK_DASH = 0.45;
-// proposta 18/10: the dash opens the shot for a beat (zoom × DASH_ZOOM_PULSE)
-// and the emergency brake leans in (× BRAKE_ZOOM_PULSE), each over its
-// seconds; none with reduced motion, like the slow-motion pulses.
-const DASH_ZOOM_PULSE = 0.94;
-const DASH_ZOOM_PULSE_SECONDS = 0.3;
-const BRAKE_ZOOM_PULSE = 1.04;
-const BRAKE_ZOOM_PULSE_SECONDS = 0.25;
 // Point sizes of the star layers are authored for a frame this tall.
 const STAR_FRAME_HEIGHT = 900;
 // The journey's rig holds the intro's first pose under its own camera.
@@ -92,22 +98,6 @@ const holdIntroStart = () => INTRO_START;
 // The pose of an entity's angle field, 0 when it has none.
 function angleOf(holder, key) {
   return holder && Number.isFinite(holder[key]) ? holder[key] : 0;
-}
-
-// r128's UnrealBloomPass blurs a fixed five mips (two draws each) and its
-// composite samples all five: fewer `mips` end the blur loop early and point
-// the composite's unused slots at `pass.blackMip` (a black texel, made in
-// setup). The active targets are resized to the composer's (`width` ×
-// `height`, skipped before the first).
-export function setBloomMips(pass, mips, width, height) {
-  if (pass.nMips === mips) return;
-  pass.nMips = mips;
-  const { uniforms } = pass.compositeMaterial;
-  pass.renderTargetsVertical.forEach((target, i) => {
-    uniforms[`blurTexture${i + 1}`].value =
-      i < mips ? target.texture : pass.blackMip;
-  });
-  if (width > 0) pass.setSize(width, height);
 }
 
 class Renderer3D extends BaseSystem {
@@ -125,19 +115,32 @@ class Renderer3D extends BaseSystem {
     // The ship's screen point as last drawn (trackShip), or null.
     this.shipOnScreen = null;
     this.shipPoint = { x: 0, y: 0 };
+    // The renderer, its post chain and the world the menu's opening and a
+    // run share (sceneSetup.js), made before the opening, a stage of that
+    // world; `three` is the same kit once the run's part is built on it.
+    this.base = null;
     this.three = null;
+    // The stages drawn once already (their first draw is seeded).
+    this.stagesDrawn = new WeakSet();
+    // A stage other than the game never kicks (renderStage).
+    this.calm = new ImpactKick();
     // The journey between sectors (travelScene.js), built with the scene.
     this.travel = null;
     // The story before the first campaign's journey (storyScene.js).
     this.story = null;
+    // What makes the world's pieces ready in the background (prepare.js),
+    // once the run's part is built, and the warm-up's queue of them
+    // (warmUp.js queueWarmUp).
+    this.preparer = null;
+    this.warmQueue = null;
+    // The sector the menu's launch flies and its menu mode (offerSector),
+    // and the run's (its journey, its layers): the places they may show are
+    // kept (wantPlaces).
+    this.offered = null;
+    this.offeredMode = 'campaign';
+    this.runSector = null;
     this.failed = false;
-    this.graphics = {
-      bloom: true,
-      bloomLevel: BLOOM_INTENSITY.normal,
-      postProcessing: true,
-      smaa: true,
-      aberration: true,
-    };
+    this.graphics = readGraphics();
     this.reducedMotion = false;
     this.flashScale = 1; // Reduce Flashing: 0.3
     // `?quality=` pins a preset (or 'auto') over the Graphics setting.
@@ -149,32 +152,14 @@ class Renderer3D extends BaseSystem {
         this.eventBus?.emit('quality-changed', change);
       },
     });
-    // Render interpolation (interpolation.js): poses captured per step,
-    // written into the entities only while a frame is drawn, then restored.
+    // Render interpolation (interpolation.js): poses captured per step.
+    // Every body, the ship too, is read as drawn (poseOf), never written.
     this.interp = interpolationDisabledByUrl() ? null : new StepInterpolator();
-    this.poseOut = { x: 0, y: 0, angle: 0 };
-    this.poseAlpha = 1;
-    this.posed = [];
     this.captureBody = (pos, holder, key, id) => {
       this.interp.capture(pos, pos.x, pos.y, angleOf(holder, key), id);
     };
-    this.poseBody = (pos, holder, key) => {
-      const angle = angleOf(holder, key);
-      const out = this.interp.sample(
-        pos,
-        pos.x,
-        pos.y,
-        angle,
-        this.poseAlpha,
-        this.poseOut
-      );
-      if (!out) return;
-      const turns = holder && Number.isFinite(holder[key]);
-      this.posed.push(pos, pos.x, pos.y, turns ? holder : null, key, angle);
-      pos.x = out.x;
-      pos.y = out.y;
-      if (turns) holder[key] = out.angle;
-    };
+    // The ship as drawn this frame (poseOf), one scratch for every reader.
+    this.shipAt = { x: 0, y: 0, rotation: 0 };
     this.impact = new ImpactKick();
     this.lensSide = { x: 0, y: 0 };
     this.lensAhead = { x: 0, y: 0 };
@@ -245,25 +230,40 @@ class Renderer3D extends BaseSystem {
     });
     this.registerEventListener('wave-started', (payload = {}) => {
       // A sector run shows its sector's look (the run's mode).
-      const sector = this.cachedEnemies?.waveManager?.mode.sector;
+      const mode = this.cachedEnemies?.waveManager?.mode;
+      const sector = mode?.sector;
       this.biome.enterLayer(payload.wave, sector);
+      // its place made at once if no journey prepared it (a replay, a dev
+      // door), under the layer's title, not under the story (its journey
+      // makes it, the ship back); the next one's prepared meanwhile. What
+      // the rest of its sector shows too, if the warm-up's queue has not.
+      this.runSector = sector?.id ?? null;
+      wantPlaces(this, !this.story?.active);
+      if (!this.story?.active) readySector(this, mode, payload.wave);
       // The last sector reached with no journey (the dev ?final=1 door):
       // the ending warms before the fight, as the journey would have.
       if (sector?.id === ENDING_SECTOR) warmEnding(this);
       this.camera.trigger('waveStart');
     });
-    // What opens the camera director's wide view (core/cameraDirector.js).
-    this.registerEventListener('wave-complete', () => {
-      this.camera.trigger('cleared');
+    // A sector offered (the menu's map, the victory screen's Next Sector):
+    // its places are prepared while the player decides.
+    this.registerEventListener('sector-picked', ({ sector } = {}) =>
+      this.offerSector(sector)
+    );
+    // The mode tab the menu shows: its launch's needs first in the queue.
+    this.registerEventListener('mode-picked', ({ mode } = {}) => {
+      this.offeredMode = mode;
+      rankQueue(this);
     });
-    this.registerEventListener('elite-spawned', (payload) => {
-      this.camera.trigger('elite', payload);
-    });
+    // A run starts: what its first sector shows is made ready now if not yet.
+    this.registerEventListener('game-started', ({ mode } = {}) =>
+      launchQueue(this, mode)
+    );
     // A Warden crossing the edge on its entrance lights the border there.
     this.registerEventListener('boss-arrival-crossed', (payload) => {
       this.three?.veil.flare(
-        payload.x - HALF_W,
-        payload.y - HALF_H,
+        sceneX(payload.x),
+        sceneZ(payload.y),
         payload.flare
       );
     });
@@ -273,22 +273,7 @@ class Renderer3D extends BaseSystem {
       const clock = this.cachedEnemies?.waveManager?.layerElapsed ?? 0;
       const until = clock + payload.warn;
       for (const { x, y } of this.formationMarks.add({ ...payload, until })) {
-        this.three?.veil.flare(x - HALF_W, y - HALF_H, PALETTE.threat);
-      }
-    });
-    // A look at an announced attack, only when its source is out of sight.
-    this.registerEventListener('boss-telegraph', (payload) => {
-      this.camera.trigger('telegraph', payload?.enemy);
-    });
-    // A boss falling mid-run: the view dives back near, with a short push
-    // from above.
-    this.registerEventListener('boss-defeated', ({ enemy } = {}) => {
-      this.camera.trigger('dive', enemy);
-      if (!this.reducedMotion) {
-        this.camera.pulseZoom(
-          CAMERA_ZOOM * CAMERA_DIRECTOR.bossDown.zoom,
-          CAMERA_DIRECTOR.bossDown.duration
-        );
+        this.three?.veil.flare(sceneX(x), sceneZ(y), PALETTE.threat);
       }
     });
     this.registerEventListener('layer-modifier-started', (payload = {}) => {
@@ -324,46 +309,8 @@ class Renderer3D extends BaseSystem {
     this.registerEventListener('shield-broken', () => {
       this.three?.shield.break(performance.now() / 1000, this.flashScale);
     });
-    this.registerEventListener('camera-zoom-pulse', ({ zoom, duration }) => {
-      this.camera.pulseZoom(zoom, duration);
-    });
-    // The hull took it: the lens kicks. The shield took it all: no kick and
-    // no hurt blink (the i-frames still run; only their look is held).
-    this.registerEventListener('player-took-damage', (payload = {}) => {
-      if (hullLoss(payload) > 0) {
-        this.impact.kick(KICK_PLAYER_HIT);
-        this.strikeHull(payload);
-      } else this.three?.player.holdBlink(performance.now() / 1000 + 0.5);
-    });
-    this.registerEventListener('boss-phase-changed', ({ enemy } = {}) => {
-      this.impact.kick(KICK_BOSS_PHASE);
-      this.camera.trigger('dive', enemy);
-    });
-    this.registerEventListener('herald-defeated', ({ kind, x, y } = {}) => {
-      this.camera.trigger('dive', { x, y, radius: HERALD_KINDS[kind]?.radius });
-    });
-    this.registerEventListener('player-dashed', () => {
-      this.impact.kick(KICK_DASH);
-      if (!this.reducedMotion) {
-        this.camera.pulseZoom(
-          CAMERA_ZOOM * DASH_ZOOM_PULSE,
-          DASH_ZOOM_PULSE_SECONDS
-        );
-      }
-    });
-    // Its ring is an EffectsSystem shockwave: mirrorEffects draws it.
-    this.registerEventListener('player-braked', () => {
-      if (!this.reducedMotion) {
-        this.camera.pulseZoom(
-          CAMERA_ZOOM * BRAKE_ZOOM_PULSE,
-          BRAKE_ZOOM_PULSE_SECONDS
-        );
-      }
-    });
-    this.registerEventListener('weapon-beam-fired', (data) => {
-      this.impact.kick(data.kick);
-    });
     registerEffectEvents(this);
+    registerCameraEvents(this);
   }
 
   /**
@@ -377,9 +324,9 @@ class Renderer3D extends BaseSystem {
     const t = this.three;
     if (!t) return null;
     const v = this.projected || (this.projected = new t.THREE.Vector3());
-    v.set(x - HALF_W, 0, y - HALF_H).project(t.camera);
-    out.x = ((v.x + 1) / 2) * GAME_WIDTH;
-    out.y = ((1 - v.y) / 2) * GAME_HEIGHT;
+    v.set(sceneX(x), 0, sceneZ(y)).project(t.camera);
+    out.x = ((v.x + 1) / 2) * HUD_WIDTH;
+    out.y = ((1 - v.y) / 2) * HUD_HEIGHT;
     return out;
   }
 
@@ -391,7 +338,8 @@ class Renderer3D extends BaseSystem {
    */
   trackShip(player) {
     const t = this.three;
-    const at = t.player.group.visible && player?.position;
+    const at =
+      t.player.group.visible && player?.position && this.shipPose(player);
     // The pose updateCamera set, before the draw would apply it.
     t.camera.updateMatrixWorld();
     this.shipOnScreen = at
@@ -409,14 +357,14 @@ class Renderer3D extends BaseSystem {
       this.impact.lens(0.5, 0.5, 0.1, 0.1, 0);
       return;
     }
-    const { x, y } = player.position;
+    const { x, y } = this.shipPose(player);
     const side = this.worldToScreen(x + brake.radius, y, this.lensSide);
     const ahead = this.worldToScreen(x, y + brake.radius, this.lensAhead);
     this.impact.lens(
-      at.x / GAME_WIDTH,
-      1 - at.y / GAME_HEIGHT,
-      Math.hypot(side.x - at.x, side.y - at.y) / GAME_WIDTH,
-      Math.hypot(ahead.x - at.x, ahead.y - at.y) / GAME_HEIGHT,
+      at.x / HUD_WIDTH,
+      1 - at.y / HUD_HEIGHT,
+      Math.hypot(side.x - at.x, side.y - at.y) / HUD_WIDTH,
+      Math.hypot(ahead.x - at.x, ahead.y - at.y) / HUD_HEIGHT,
       lensPull(brake.slowFraction)
     );
   }
@@ -440,15 +388,15 @@ class Renderer3D extends BaseSystem {
       trench.y + ((trench.ex - trench.x) / length) * trench.reach,
       side
     );
-    const sx = t.width / GAME_WIDTH;
-    const sy = t.height / GAME_HEIGHT;
+    const sx = t.width / HUD_WIDTH;
+    const sy = t.height / HUD_HEIGHT;
     const dx = (b.x - a.x) * sx;
     const dy = -(b.y - a.y) * sy;
     const k = trench.life / trench.maxLife;
     const strength = Math.min(1, (1 - k) * 8) * Math.min(1, k * 3);
     this.impact.line(
-      (a.x + b.x) / 2 / GAME_WIDTH,
-      1 - (a.y + b.y) / 2 / GAME_HEIGHT,
+      (a.x + b.x) / 2 / HUD_WIDTH,
+      1 - (a.y + b.y) / 2 / HUD_HEIGHT,
       dx,
       dy,
       Math.hypot(dx, dy) / 2,
@@ -475,12 +423,17 @@ class Renderer3D extends BaseSystem {
     if (!this.ready()) return false;
     if (!this.startCinematic(holdIntroStart, 1, true, 'travel')) return false;
     const freeze = this.cameraRig.cinematicFreeze;
+    // both ends made at once if they are not ready yet, under the cut
+    const { from, to: reached } = travelLeg(to);
+    [from, reached].forEach((id) => this.three.backdrop.places.need(id));
     this.travel.start(
       to,
       durationMs,
       this.cachedPlayer,
       freeze?.kind === 'travel' ? freeze.t : null
     );
+    this.runSector = sectorById(to)?.id ?? null;
+    wantPlaces(this);
     // The way to the Crucible warms its ending (warmUp.js) at the cut into
     // the journey (one held frame, ~80 ms, once a page). Not at the story's
     // start: its lights key other programs, and the warm compiled a hundred
@@ -497,8 +450,9 @@ class Renderer3D extends BaseSystem {
     if (!this.ready()) return false;
     if (!this.startCinematic(holdIntroStart, 1, true, 'story')) return false;
     const freeze = this.cameraRig.cinematicFreeze;
-    if (!this.story.built) this.warmStory();
-    this.story.start(freeze?.kind === 'story' ? freeze.t : null);
+    readyStory(this);
+    const at = freeze?.kind === 'story' ? freeze.t : null;
+    this.seeded(() => this.story.start(at)); // seeded: StoryScene.start
     return true;
   }
 
@@ -515,11 +469,6 @@ class Renderer3D extends BaseSystem {
     this.story?.stop();
   }
 
-  // Seeded: three names what the story builds and draws with Math.random.
-  warmStory() {
-    this.seeded(() => this.story.warm(this.three.camera));
-  }
-
   /**
    * The journey is over: the Ring and the field are back, and the run's
    * sector shows its own place already (its first layer may wait for cards).
@@ -529,6 +478,7 @@ class Renderer3D extends BaseSystem {
     this.travel.stop();
     const sector = this.cachedEnemies?.waveManager?.mode.sector;
     if (sector) this.biome.enterLayer(sector.layers[0], sector);
+    wantPlaces(this);
   }
 
   /** The victory pull-back; it holds its last shot until endCinematic(). */
@@ -544,16 +494,35 @@ class Renderer3D extends BaseSystem {
   playEndingBeat(id, durationMs, ending) {
     const kind = isRevelationBeat(id) ? 'revelation' : 'ending';
     const drawn = this.startCinematic(holdIntroStart, 1, true, kind);
-    // Warmed on the way to the Crucible; a door that skips it (the dev
-    // ?content= capture) warms it here, or the last image has no slip.
-    if (drawn) warmEnding(this);
-    return drawn && this.ending.start(id, durationMs, ending);
+    if (!drawn) return false;
+    // Prepared through the Crucible's fight; made at once here when not
+    // (a door that skips it: the dev ?content= capture), under the cut.
+    ENDING_PLACES.forEach((place) => this.three.backdrop.places.need(place));
+    // Warmed on the way to the Crucible; a door that skips it warms it
+    // here, or the last image has no slip.
+    warmEnding(this);
+    return this.ending.start(id, durationMs, ending);
+  }
+
+  /**
+   * The menu offers a launch to sector `sector` in menu mode `mode` (its
+   * map's pick, the victory screen's Next Sector; app.js on the loading
+   * screen: Quick Launch's): its places, and what its first sector shows,
+   * are prepared first while the player decides.
+   */
+  offerSector(sector, mode = 'campaign') {
+    this.offered = sectorById(sector)?.id ?? null;
+    this.offeredMode = mode;
+    wantPlaces(this);
+    rankQueue(this);
   }
 
   startCinematic(path, durationMs, hold, kind) {
     if (this.failed || !this.camera.isEnabled() || this.reducedMotion) {
       return false;
     }
+    // the menu's stage hands the world back now, not over what the scene poses
+    this.enterStage(null);
     this.cameraRig.startCinematic(path, durationMs, hold, kind);
     return true;
   }
@@ -583,52 +552,31 @@ class Renderer3D extends BaseSystem {
     this.impact.kick(strength);
   }
 
-  // The graphics settings: postProcessing off drops the effects (bloom, SMAA,
-  // the impact pass), never the composer: the scene still draws at the
-  // preset's size and ends in the tone curve and sRGB (syncSize, drawFrame);
-  // antialiasing 'None' drops the SMAA pass.
+  // The graphics settings (renderSetup.js readGraphics, the menu's too).
   applyGraphicsPreferences(values = {}) {
-    this.graphics.postProcessing = values.postProcessing !== false;
-    this.graphics.bloom = values.bloom !== false;
-    this.graphics.bloomLevel =
-      BLOOM_INTENSITY[values.bloomIntensity] ?? BLOOM_INTENSITY.normal;
-    this.graphics.smaa = values.antialiasing !== 'None';
-    this.graphics.aberration = values.chromaticAberration !== false;
+    this.graphics = readGraphics(values);
     if (!this.qualityUrl) this.quality.setMode(values.quality);
     this.camera.setMode(resolveCameraMode(values.cameraMode));
-    this.applyBloomStrength();
     this.syncPasses();
   }
 
-  // The bloom strength: the preset's scale times Bloom Intensity (or the
-  // `?bloom=<n>` scale when given). biomes.update writes it next frame.
-  applyBloomStrength() {
-    const t = this.three;
-    if (!t) return;
-    const level = t.bloomSet ? t.bloomScale : this.graphics.bloomLevel;
-    t.biomes.targets.bloomBase =
-      BLOOM.strength * level * this.quality.settings.bloomScale;
-    t.biomes.applied = null;
-  }
-
-  // The current preset (qualityPresets.js) on the live scene. Resolution
-  // follows in syncSize, which compares the scale every frame.
+  // The current preset (qualityPresets.js) on the shared world and, once
+  // built, the run's part. Resolution follows in syncSize, every frame.
   applyQuality() {
-    const t = this.three;
-    if (!t) return;
+    const t = this.three ?? this.base;
+    if (!t?.scene) return;
     const q = this.quality.settings;
-    this.applyBloomStrength();
-    t.biomes.targets.fillScale = q.fillScale;
-    t.biomes.targets.hemiScale = q.hemiScale;
-    setBloomMips(t.bloomPass, q.bloomMips, t.width, t.height);
-    t.enemies.setSurfaceMaps(q.surfaceMaps);
-    t.player.setSurfaceMaps(q.surfaceMaps);
+    t.rockViews.setSurfaceMaps(q.surfaceMaps);
     this.applyShadows(q.shadows);
-    t.debris.limit = q.debrisCap;
-    setRimLight(q.rimLight);
-    t.decals.setEnabled(q.decals);
     t.space.setLayers(q.spaceLayers);
-    t.backdrop.places.setDetail(q.placeDetail);
+    if (this.three) {
+      t.enemies.setSurfaceMaps(q.surfaceMaps);
+      t.player.setSurfaceMaps(q.surfaceMaps);
+      t.debris.limit = q.debrisCap;
+      setRimLight(q.rimLight);
+      t.decals.setEnabled(q.decals);
+      t.backdrop.places.setDetail(q.placeDetail);
+    }
     this.syncPasses();
   }
 
@@ -640,7 +588,7 @@ class Renderer3D extends BaseSystem {
   // the target the frame draws to, or it compiles a screen-encoded program
   // for every material, mid-play.
   applyShadows(size) {
-    const { renderer, key, scene, camera, composer } = this.three;
+    const { renderer, key, scene, camera, composer } = this.three ?? this.base;
     const on = size > 0;
     renderer.shadowMap.enabled = on;
     key.castShadow = on;
@@ -654,8 +602,16 @@ class Renderer3D extends BaseSystem {
     }
   }
 
-  /** After every simulation step (app.js): captures poses to interpolate. */
+  /**
+   * After every simulation step (app.js), where the step hands over to the
+   * draw: flushes the step's muzzle flashes and captures poses to
+   * interpolate.
+   */
   snapshot() {
+    // The step's muzzle flashes become particles at its end, as many steps
+    // as a frame batches: the particle list (which the determinism suites
+    // read) never depends on how often frames are drawn.
+    this.cachedEffects?.flushMuzzleFlashQueue();
     if (!this.interp) return;
     this.interp.beginStep();
     this.visitBodies(this.captureBody);
@@ -665,8 +621,8 @@ class Renderer3D extends BaseSystem {
   // Every entity drawn at an interpolated pose: visit(pos, angleHolder,
   // angleKey, id), pos holding x/y.
   visitBodies(visit) {
-    const enemies = this.cachedEnemies?.getActiveEnemies() || [];
-    for (let i = 0; i < enemies.length; i += 1) {
+    const enemies = this.cachedEnemies?.getActiveEnemies();
+    for (let i = 0; i < (enemies?.length ?? 0); i += 1) {
       const e = enemies[i];
       if (e) visit(e, e, 'rotation', e.id);
     }
@@ -682,28 +638,18 @@ class Renderer3D extends BaseSystem {
     ];
     for (let l = 0; l < lists.length; l += 1) {
       const list = lists[l] || [];
+      // pooled (shots, orbs) they have no id: their pool life tells a
+      // reused one's new life from its last, so it starts where it spawned
       for (let i = 0; i < list.length; i += 1) {
         const item = list[i];
-        if (item) visit(item, null, null, item.id);
+        if (item) visit(item, null, null, poolLife(item));
       }
     }
   }
 
-  applyPoses(alpha) {
-    // alpha 1 is the latest step: the live pose itself
-    if (!this.interp || !(alpha < 1)) return;
-    this.poseAlpha = alpha;
-    this.visitBodies(this.poseBody);
-  }
-
-  restorePoses() {
-    const p = this.posed;
-    for (let i = 0; i < p.length; i += 6) {
-      p[i].x = p[i + 1];
-      p[i].y = p[i + 2];
-      if (p[i + 3]) p[i + 3][p[i + 4]] = p[i + 5];
-    }
-    p.length = 0;
+  // Where `player`'s ship is drawn this frame (poseOf): x, y, rotation.
+  shipPose(player) {
+    return poseOf(player.position, this.shipAt, player, 'angle');
   }
 
   // The game's Reduce Motion, or the system's (the camera page's rule).
@@ -718,15 +664,24 @@ class Renderer3D extends BaseSystem {
     this.impact.scale = this.flashScale;
   }
 
+  // The preset and the graphics settings on the one post chain, and on the
+  // game's bloom strength and fill lights once its scene exists, as the
+  // menu puts them on its own (renderSetup.js applyQualityToLights).
   syncPasses() {
-    const t = this.three;
+    const t = this.three ?? this.base;
     if (!t) return;
-    const { bloom, postProcessing, smaa } = this.graphics;
-    t.bloomPass.enabled = bloom && postProcessing && t.bloomUrl;
-    t.smaaPass.enabled = smaa && postProcessing && this.quality.settings.smaa;
+    const q = this.quality.settings;
+    applyQualityToChain(t, q, this.graphics);
+    if (!t.biomes) return;
+    const level = t.bloomSet ? t.bloomScale : this.graphics.bloomLevel;
+    applyQualityToLights(t.biomes, q, level);
   }
 
   onReset() {
+    // a run starts or ends: its places stay until the next moment's wants
+    // (wantPlaces) say otherwise; the menu offers its launch again
+    this.offered = null;
+    this.runSector = null;
     this.camera.reset();
     this.cameraRig.reset();
     this.lastRenderTime = null;
@@ -757,7 +712,9 @@ class Renderer3D extends BaseSystem {
   // The WebGL side as a generator: each `yield` a place the loading screen
   // may repaint (setupSlice). `three` is set once the whole is built.
   *setupSteps() {
-    const t = yield* setupThreeSteps(this.seeded);
+    const screen = this.screen();
+    if (!screen) throw new Error('no screen to build on');
+    const t = yield* setupThreeSteps(this.seeded, screen);
     yield;
     this.travel = yield* buildTravelScene(t, (event, payload) =>
       this.eventBus?.emit(event, payload)
@@ -768,7 +725,40 @@ class Renderer3D extends BaseSystem {
     );
     this.ending = new EndingScene(t, this.eventBus, this.story);
     this.three = t;
+    this.preparer = createPreparer(this, t);
+    watchRestore(this, t.canvas);
+    t.backdrop.places.prepareWith(this.preparer);
     this.applyQuality();
+  }
+
+  /**
+   * The one renderer, canvas and post chain (sceneSetup.js setupScreen),
+   * made on first use, seeded: the menu's opening asks for it first, the
+   * game builds on it. Null once setup has failed.
+   */
+  screen() {
+    if (this.failed) return null;
+    if (this.base) return this.base;
+    try {
+      this.base = this.seeded(() => setupScreen(this.seeded));
+    } catch (error) {
+      this.failed = true;
+      console.error('[Renderer3D] WebGL setup failed:', error);
+      return null;
+    }
+    this.syncPasses();
+    return this.base;
+  }
+
+  // The world the menu's opening and a run share (sceneSetup.js), in the
+  // preset it will draw in: steps the menu runs seeded before its opening.
+  *worldSteps() {
+    const t = this.screen();
+    if (!t) throw new Error('no screen to build on');
+    if (t.scene) return t;
+    yield* setupWorldSteps(this.seeded, t);
+    this.applyQuality();
+    return t;
   }
 
   // The WebGL side, built on first use (what a sliced build left, at once);
@@ -809,11 +799,11 @@ class Renderer3D extends BaseSystem {
   /** `alpha`: the fixed stepper's leftover fraction (1 = latest step). */
   render(alpha = 1) {
     if (!this.ready()) return;
-    this.applyPoses(alpha);
+    drawPoses(this.interp, alpha);
     try {
       this.drawFrame();
     } finally {
-      this.restorePoses();
+      drawPoses(null);
     }
   }
 
@@ -829,6 +819,7 @@ class Renderer3D extends BaseSystem {
     // takes no step (a Warden's entrance flies on its springs).
     const sceneTime = sceneClock.now() / 1000;
     this.syncSize();
+    this.enterStage(null);
 
     const player = this.cachedPlayer;
     const effects = this.cachedEffects;
@@ -852,10 +843,12 @@ class Renderer3D extends BaseSystem {
     travel?.frame(t.camera, t.height);
     story?.frame(t.camera, sceneTime);
     this.ending?.frame(t.camera);
-    // The ambient field spawns around the view and muzzle flashes are queued
-    // until a draw: both are fed here, once per frame.
+    // what the camera as posed sees: the mirrors skip the rest (drawnView.js)
+    setDrawnView(t.camera, t.keyDir);
+    // The ambient field spawns around the view: drawn dust from a fork
+    // nothing else rolls, kept out of the determinism suites (Particles.js),
+    // so feeding it the view as drawn moves no simulation state.
     effects?.setAmbientView(this.camera.getView());
-    effects?.flushMuzzleFlashQueue();
 
     t.ribbons.begin();
     t.lances.begin();
@@ -960,7 +953,9 @@ class Renderer3D extends BaseSystem {
     const pointScale = this.pointScale(lens);
     this.biome.update(dt);
     t.biomes.update(travel?.look ?? this.ending?.look ?? this.biome, fog);
-    const ship = t.player.group.visible && (travel?.focus || player?.position);
+    const ship =
+      t.player.group.visible &&
+      (travel?.focus || (player?.position && this.shipPose(player)));
     const view = travel?.focus || this.camera;
     t.space.update(view.x, view.y, dt, {
       ship: ship || null,
@@ -975,25 +970,18 @@ class Renderer3D extends BaseSystem {
     t.smoke.end(pointScale);
     t.debris.end();
     t.bodies.end();
-    this.aimLens(
-      player,
-      this.graphics.postProcessing && this.quality.settings.impactPass
-    );
-    this.aimTrench(
-      this.graphics.postProcessing && this.quality.settings.impactPass
-    );
+    this.aimLens(player, t.kicks);
+    this.aimTrench(t.kicks);
     this.impact.apply(
       t.impactPass,
       t.width,
       t.height,
       this.impact.update(
         dt,
-        this.graphics.postProcessing &&
-          !this.reducedMotion &&
-          this.quality.settings.impactPass,
+        t.kicks && !this.reducedMotion,
         this.graphics.aberration
       ),
-      this.graphics.postProcessing && this.quality.settings.filmGrain
+      t.grain
     );
 
     t.renderer.info.reset();
@@ -1007,6 +995,11 @@ class Renderer3D extends BaseSystem {
     t.renderer.render(t.overlay, t.camera);
     t.renderer.autoClear = true;
     this.recordStats();
+    // What is being made ready, in what this frame left of its time; only
+    // under the field's own scene: the story and the ending's home beats
+    // borrow the ship (its light), and a program built meanwhile would be
+    // keyed on a light count the field never draws with.
+    if (drawn === t.scene) this.preparer?.step(performance.now() - now);
   }
 
   // Pixels per unit of tan(half `lens`) on the frame the composer draws, the
@@ -1019,40 +1012,86 @@ class Renderer3D extends BaseSystem {
   // one size (syncSize) and one colour path, the tone curve and sRGB at its
   // end; without effects only the scene and that last step run.
   present(drawn, dt) {
-    const { composer } = this.three;
-    composer.passes[0].scene = drawn;
-    composer.render(dt);
+    const t = this.three;
+    this.showStage(drawn, t.camera, null);
+    t.composer.render(dt);
   }
 
-  // The canvas stays at native size; the composer draws at the preset's
-  // pixel-ratio cap and its last pass scales up. t.width/height are the
-  // composer's pixels (point sizes, impact pass).
-  syncSize() {
-    const t = this.three;
-    const width = Math.max(1, t.canvas.width);
-    const height = Math.max(1, t.canvas.height);
-    const scale = Math.min(
-      1,
-      this.quality.settings.pixelRatio / (getViewport().dpr || 1)
-    );
-    if (
-      width === t.canvasWidth &&
-      height === t.canvasHeight &&
-      scale === t.scale
-    ) {
-      return;
+  /**
+   * What the one canvas shows: `scene` through `camera`, `overlay` ({ scene,
+   * camera } or null) over it, in the chain's two scene passes; the game's
+   * scene, or the menu's opening with its hull.
+   */
+  showStage(scene, camera, overlay) {
+    const { renderPass, overlayPass } = this.three ?? this.base;
+    renderPass.scene = scene;
+    renderPass.camera = camera;
+    overlayPass.enabled = Boolean(overlay);
+    overlayPass.scene = overlay?.scene ?? null;
+    overlayPass.camera = overlay?.camera ?? null;
+  }
+
+  // The world set for the frame's stage, null the game's (sceneSetup.js).
+  enterStage(stage) {
+    setStage(this.three ?? this.base, stage);
+  }
+
+  /**
+   * A frame of a stage other than the game's (app.js: the menu's opening,
+   * MenuBackgroundSystem.stage), on the same canvas through the same chain:
+   * sized as the game's (syncSize), `stage.update(dt, view)` given the
+   * chain's size (`view`: width, height, canvasWidth, canvasHeight), then
+   * drawn, its first frame seeded (three names what it makes lazily with
+   * Math.random); the next ones make nothing and enter no swap. No kick,
+   * the preset's grain and vignette.
+   */
+  renderStage(stage, dt) {
+    const t = this.screen();
+    if (!t) return;
+    if (this.stagesDrawn.has(stage)) this.drawStage(t, stage, dt);
+    else {
+      this.stagesDrawn.add(stage);
+      this.seeded(() => this.drawStage(t, stage, dt));
     }
-    t.canvasWidth = width;
-    t.canvasHeight = height;
-    t.scale = scale;
-    t.width = Math.max(1, Math.round(width * scale));
-    t.height = Math.max(1, Math.round(height * scale));
-    t.renderer.setSize(width, height, false);
-    t.composer.setSize(t.width, t.height);
-    t.camera.aspect = width / height;
+    publishRendererInfo(t.canvas, t.renderer);
+    // What is being made ready, while the player decides: a long frame gets
+    // its turn all the same (no fight here to keep the time for, and on a
+    // machine whose every frame is long the queue would never move: all of
+    // it would fall on the launch's held frame).
+    this.preparer?.step();
+  }
+
+  drawStage(t, stage, dt) {
+    this.syncSize();
+    this.enterStage(stage);
+    stage.update(dt, t);
+    this.showStage(stage.scene, stage.camera, stage.overlay);
+    this.calm.apply(t.impactPass, t.width, t.height, false, t.grain);
+    t.renderer.info.reset();
+    t.composer.render(dt);
+  }
+
+  // The canvas stays at native size (viewport.js); the composer draws at
+  // the preset's pixel-ratio cap and its last pass scales up, for every
+  // stage (renderSetup.js sizeChain). t.width/height are the composer's
+  // pixels (point sizes, impact pass). The game's camera follows the
+  // canvas's shape once it exists.
+  syncSize() {
+    const t = this.three ?? this.base;
+    sizeChain(
+      t,
+      t.renderer,
+      Math.max(1, t.canvas.width),
+      Math.max(1, t.canvas.height),
+      this.quality.settings,
+      getViewport().dpr
+    );
+    const aspect = t.canvasWidth / t.canvasHeight;
+    if (!t.camera || t.camera.aspect === aspect) return;
+    t.camera.aspect = aspect;
     t.camera.updateProjectionMatrix();
     // The logical camera frames the field for this screen (getView, clamp).
-    this.camera.setAspect(t.camera.aspect);
+    this.camera.setAspect(aspect);
   }
 
   // The follow point kept inside the field (cameraRig.js).
@@ -1070,14 +1109,15 @@ class Renderer3D extends BaseSystem {
   mirrorShield(player, time) {
     const { shield, player: ship } = this.three;
     const state = player?.getShieldState();
-    const alive = ship.group.visible && player?.position;
+    const alive =
+      ship.group.visible && player?.position && this.shipPose(player);
     shield.setFlicker(this.flashScale === 1);
     shield.update(
       time,
       Boolean(alive && state?.isActive),
       state?.maxHits > 0 ? state.currentHits / state.maxHits : 1,
-      alive ? player.position.x - HALF_W : 0,
-      alive ? player.position.y - HALF_H : 0,
+      alive ? sceneX(alive.x) : 0,
+      alive ? sceneZ(alive.y) : 0,
       alive ? ship.shieldRadius : 0
     );
   }
@@ -1153,9 +1193,7 @@ class Renderer3D extends BaseSystem {
     this.stats.drawCalls = t.renderer.info.render.calls;
     this.stats.triangles = t.renderer.info.render.triangles;
     this.stats.frames += 1;
-    if (IS_DEV && this.stats.frames % 30 === 0) {
-      t.canvas.dataset.drawCalls = String(this.stats.drawCalls);
-    }
+    publishRendererInfo(t.canvas, t.renderer);
   }
 }
 

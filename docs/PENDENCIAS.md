@@ -4,16 +4,30 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 70.**
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 78.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
 
-## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
+## O BASTÃO — onde as sessões pararam (9/12) — a `main` está publicada até a versão 0.8.4 (PR 328, do `luz/cenarios`, 9/12)
+
+**9/12, publicação da 0.8.4 (vale sobre o que estiver mais abaixo e disser outra coisa):** depois de eu dizer que a
+cópia de teste estava completa, que a checagem passava aqui e no GitHub e que só faltava ele jogar, ele perguntou _"O
+que que falta fazer agora? Me explica."_ e _"Minha dúvida é se daquele relatório que você recebeu do Gemini, se você
+conseguiu resolver todos os problemas."_; à resposta (14 de 16 pontos resolvidos, os outros 2 de fora por decisão dele)
+disse _"ok pode juntar publica limpar."_. Eu não fiz a pergunta de publicar: o sim veio dele, sem a lista na frente.
+Entram os itens 70 a 77: o som no iPhone, o fim de setor, os sons dos chefes, a dificuldade dos chefes, a auditoria de
+8/12, as vozes novas do Wake e do Anel, a fala de morte e o controle. A versão tem uma novidade (a peça do Hangar que dá
+um Retry a mais), 31 melhorias e 24 consertos. **Nenhum desses itens fecha com a publicação:** ele não disse que jogou
+com o controle de verdade, que ouviu a fala de morte no jogo, nem que ouviu os sons dos chefes e o som proposto para a
+parede do Herald of Dust. Ninguém conferiu um controle, um celular nem o Safari de verdade; o intervalo entre chefes do
+Boss Rush, a morte entre duas camadas e a morte no mesmo instante do último inimigo têm só teste automático. Ficam de
+fora por decisão dele: o botão de copiar o diagnóstico e as arenas maiores que a tela (até o primeiro mapa grande). O
+`PLAN.md` de 30/11 sai da raiz com esta publicação; seus quatro passos sem marca ficam na história do git.
 
 **29/11, publicação da 0.8.3 (vale sobre o que estiver mais abaixo e disser outra coisa):** terminada a revisão de
 sobras, ele disse _"me avisa quando terminar, aeh podemos publicar."_; à pergunta "Publico como versão 0.8.3, com esta
 lista e a limpeza das pastas e ramos?", _"Sim, publica"_. Entram os itens 66 a 69 (as auditorias 9 e 10, o menu em
 funil, as leituras do Codex e do Gemini) e a revisão de sobras; os botões Save replay e Open replay não entram (item
 62). A versão não tem novidade: cinco melhorias e oito consertos. Ficam de fora, como antes: as vozes das cinco falas
-novas do final, o passe de equilíbrio, a segunda parte da abertura que ele ainda não viu rodar no Tesla, um botão no
+novas do final, a segunda parte da abertura que ele ainda não viu rodar no Tesla, um botão no
 celular para as Settings sobre as cartas e quatro sobras de tela pequena. Nenhum item fecha antes de ele jogar: ele não
 disse que jogou o jogo de teste, e ninguém conferiu um controle, um celular nem o Safari de verdade. O passo novo de
 publicar (a cópia pronta do jogo clássico) roda no GitHub pela primeira vez nesta publicação.
@@ -76,7 +90,7 @@ iPhone; os números de sensação seguem dele.
 
 Os replays gravados antes desta versão deixam de tocar; progresso, pilotos e Hangar ficam intactos.
 
-**Fica de fora:** as vozes das cinco falas novas do final (37); o equilíbrio completo (27); a segunda parte da abertura
+**Fica de fora:** as vozes das cinco falas novas do final (37); a segunda parte da abertura
 (o carregamento que trava no Tesla e no celular; o trabalho está guardado no ramo `abertura/sem-travar`); um botão no
 celular para abrir as Settings com as cartas ou a escolha do final na tela (botão novo na tela é escolha dele); quatro
 sobras de desenho em tela pequena (no `BACKLOG.md`).
@@ -102,7 +116,7 @@ botões de toque; os números de sensação seguem dele.
 Os replays gravados antes desta versão deixam de tocar (o voo mudou); progresso, pilotos e Hangar ficam intactos.
 
 **Fica de fora:** o final novo (49), que ele aprovou em três atos com cinco falas novas e está sendo construído no
-ramo `historia/final`; o equilíbrio completo (27); as vozes (37); a segunda parte da abertura (o carregamento em
+ramo `historia/final`; as vozes (37); a segunda parte da abertura (o carregamento em
 fatias, espera o teste dele no Tesla).
 
 **23/11 (vale sobre o que estiver mais abaixo e disser outra coisa):** a versão 0.8.0 vai ao ar por ordem dele — à
@@ -117,8 +131,7 @@ pela PR do `publicar/conjunto` para a `main`. Entra:
 
 Os replays gravados antes desta versão deixam de tocar (o voo mudou); progresso, pilotos e Hangar ficam intactos.
 
-**Fica de fora:** o equilíbrio completo (27), que ele deixou para depois desta publicação (_"Sim, fica para depois"_);
-as vozes (37); a segunda parte da abertura (o carregamento em fatias, espera o teste dele no Tesla).
+**Fica de fora:** as vozes (37); a segunda parte da abertura (o carregamento em fatias, espera o teste dele no Tesla).
 
 **21/11, à noite (vale sobre o que estiver mais abaixo e disser outra coisa):** a sexta auditoria de fora vai ao ar
 por ordem dele — à pergunta "Publico os cinco consertos de pilotos e replays?", _"Sim, publica"_ — pela PR do
@@ -291,7 +304,6 @@ o que está aberto; (h) **maquete antes de código** para interface e câmera (e
 - **Veredito dele, jogando (20/10):** _"por enquanto eu diria que a gente está numa fase beta. O jogo ainda não tem
   conteúdo suficiente… algo que a gente tem aqui para poucos minutos de jogo… nada do trabalho que a gente fez é
   perdido, mas eu acho que falta uma visão grande das fases, da história e do mapa"_.
-  - Balanceamento: _"vem mais para frente"_.
   - Som (revisar _"mais para frente"_): o tiro _"está com um barulho constante, um pouco chato… tinha que ser um pouco
     mais sutil"_; ao motor _"falta… umas camadas de som mais graves"_; ao começar a partida _"tem um barulhinho que
     parece que foi herdado do modelo antigo… precisa refazer"_; a trilha _"vai fazendo umas frequências chatas… para
@@ -541,13 +553,71 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   navegador (só por teste), um controle e um celular de verdade, e com que frequência a falha do som acontece num
   aparelho real.
 
+- **(71)** Fim de setor: o espólio, o retry e a vida (8/12, jogando a cópia de teste da 0.8.4): _"quando as fases
+  terminam e tá dando aquele contador, né? Não dá tempo suficiente para coletar, às vezes, os espólios depois que a gente
+  mata o inimigo final. Eu acho que tinha que ter um pouco mais de tempo antes desse menu entrar. [...] E também volta o
+  retry, né? O retry ele não deveria voltar, não deveria resetar esse retry. A não ser que a pessoa compre novos retries
+  na loja, né? Outra coisa que eu percebo é que a vida da nave também volta para 100%."_ À pergunta do que zerar no
+  próximo setor: _"Só vida e retry"_. Medido no jogo rodando (5 partidas, quadro a quadro): a experiência chega toda à
+  nave em ~2 s; o que ficava para trás eram o baú do chefe, as 2 fichas e os corações, que não andavam — por isso subir
+  a contagem de 2,5 para 6 s em 12/11 não tinha resolvido. Feito no ramo `fim-de-setor/espolio-retry-vida`: baú, fichas
+  e corações voam para a nave com a experiência, a tela espera por eles e, se o tempo acabar, as cartas do baú são
+  entregues do mesmo jeito; no "próximo setor" a nave leva a vida e os retries que tinha (partida nova do mapa: vida
+  cheia e 1 retry). O pedido literal era mais tempo: a contagem ficou como estava. A vida viajar é leitura minha da
+  frase dele. Números de sensação novos: o baú voa a 0,6 do passo das fichas; a proteção da nave vai de 9 para 15 s.
+  O item de retry da loja é o "Emergency Reserve" do Hangar: +1 retry por partida, permanente, 300 de preço
+  como proposta (número dele). Fecha quando ele jogar.
+
 ## Som (palavras dele, 19/11)
 
 - **(37)** Vozes e roteiro (19/11, na conferência): _"sinto quie poderia ter mais efeito nessas vozes e acho que
   falta emoçao certa na entonaçao, nao sei se isso é possivel para os modelos que temos usado para geracao."_ E da
   cena da história: _"acho que a história falada da primeira cena do Wake nao faz sentido, está solta demais. tem que
   rever esse roteiro de falas e diálogos, nao tem muita conexao entre uma frase e outra as vezes..."_ Da música: _"talvez
-  valha uma analise a mais em volumes e transicoes."_ Fecha quando ele aprovar ouvindo.
+  valha uma analise a mais em volumes e transicoes."_ As vozes novas do Wake e do Anel, gravadas com emoção por
+  fala, estão no item (75). Fecha quando ele aprovar ouvindo.
+
+- **(70)** Sem som no iPhone, na 0.8.3 publicada (3/12): _"a versão que está publicada, 0.8.3, no app que está
+  instalado no meu iPhone, naquele atalho lá instalado como web app, ele não tem mais tocado o som. Não sei o que é, se
+  é um problema no meu iPhone, mas está muito estranho isso."_ Causa achada e reproduzida num iPhone simulado (iOS
+  26.5): o som nunca é montado no primeiro toque, seja arrasto ou toque rápido, e fica mudo a sessão inteira, em toda
+  abertura; entrou na 0.8.3. _"Não volta, mesmo fechando o app por completo."_ (3/12). Consertado no ramo da 0.8.4 e
+  conferido no mesmo iPhone simulado, ao lado do jogo publicado. Ele abriu a cópia consertada no Safari do iPhone dele
+  em 4/12 e respondeu _"Toca"_. O ícone instalado na tela de início só mostra o conserto depois da publicação: fecha
+  quando ele ouvir o som ali.
+
+- **(72)** Tiros dos chefes sem som (8/12, jogando a cópia de teste da 0.8.4): _"tem vários tipos de tiro no jogo que
+  não tem efeito sonoro. [...] Eu acho que não fica muito bacana não ter efeito sonoro nos tiros dos inimigos, né? Não
+  sei se são todos, não posso te dizer qual que tem, qual que não tem."_ Conferido no jogo rodando, ataque por ataque:
+  todos os inimigos comuns têm som; os mudos são de chefe (o leque e a rajada do Prime, o leque do Coro, o anel e as
+  placas do Null, as rajadas do Sovereign, a investida do Gatekeeper, os feixes travados do Interdictor, a escória do
+  Kiln Engine, as salvas de pedras do Quarry Maw, o aviso antes dos ataques de todos) e a parede de pedras do arauto
+  Dust. Nunca tiveram som: não é coisa que se perdeu. Ligado no ramo `som/tiros-dos-chefes` (8/12): seis sons novos
+  (tiros dos chefes grandes, feixe do Interdictor, escória do Kiln Engine, pedras do Quarry Maw, investida do
+  Gatekeeper, aviso antes do golpe grande) mais dois reaproveitados, escolhidos por ele na página de escuta em 8/12
+  (os seis que eram a sugestão: baque de canhão, estalo de solda, arremesso longo e respingo, pá de aço e cascalho,
+  aço raspando nos trilhos, buzina grave que sobe); todas as etapas de todos os chefes conferidas no jogo rodando, som
+  por ataque. Em 9/12, na cópia do marco: cada chefe e cada arauto passou a declarar os seus sons no próprio
+  cadastro, por um caminho só, e um teste acusa ataque ou aviso que fique sem som e sem motivo escrito; o que se ouve
+  não mudou (as lutas de todos os chefes, etapa por etapa, soam iguais às de antes). A parede de pedras do arauto
+  Dust ganhou som: o som de chegada do próprio arauto, reaproveitado, como proposta. Continuam mudos, agora com o
+  motivo escrito: a cunha do leque (Prime e Coro), as linhas do coro e a sucção e o aviso de cuspida do Quarry Maw.
+  Avisos que hoje nem mandam evento, e por isso seguem mudos: o anel de puxão do Null; o aviso do braço, a montagem e
+  os golpes pequenos da Foundry Mother; os avisos de faixa, de divisão e de virada do Sovereign; a cunha do Kiln
+  Engine; o aviso do feixe do Prism Crown. Os volumes são proposta. Fecha quando ele ouvir os sons no jogo.
+- **(73)** Os chefes: a dificuldade sobe? (8/12, na página de escolha; 9/12, a junção). Às três perguntas da página
+  ele respondeu: "Quanto a última etapa deve apertar?" — _"Claramente mais forte, o dobro"_; "Qual forma a campanha
+  deve ter?" — _"Sobe, com um respiro no começo de cada capítulo"_; "Quanto o chefe deve ler você?" — _"Aprende no
+  meio da luta"_. Feito em três rodadas no ramo dos chefes e medido em simulação (página `cartoes/chefes-fase3`): a
+  última etapa de cada chefe vem cerca de duas vezes mais forte que a primeira, o ritmo sobe pela campanha com um
+  respiro no primeiro chefe de cada capítulo, a mira passa de onde a nave está para onde ela vai, e um golpe só não
+  tira mais de um quinto do casco. Mudaram de desenho: o Prime (persegue e dispara rajadas no meio, investe no fim),
+  a Foundry Mother (golpes pequenos e seguidos, volta ao meio, varre de volta com aviso), o Interdictor (quatro
+  feixes mais largos no fim, com o aviso da largura do golpe), o Null (fecha as placas ao investir), o Sovereign (a
+  muralha descansa depois de acertar) e o Quarry Maw (cinco pedras). À pergunta "junto os chefes na cópia do
+  marco?" ele respondeu em 9/12: _"Sim, junta"_. Ele não disse que jogou: tudo foi medido com piloto automático e
+  fotografado, nada foi jogado à mão. Os números são proposta. Fecha quando ele jogar os chefes, na campanha em
+  ordem.
 
 ## Modelos 3D (palavras dele, 12/11)
 
@@ -563,13 +633,6 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
 
 ## Campanha (palavras dele, 12/11, jogando no site)
 
-- **(27)** Equilíbrio como no Vampire Survivors (13/11, ao não escolher alvo para a fase final): _"acho que temos que
-  repensar o equilíbrio como é hoje em Vampire Survivors (nossa inspiração além do Asteroids). Hoje você só consegue
-  avançar no Vampire Survivors depois que começa a comprar itens de power-ups na loja com a moeda do jogo. Já havia
-  pedido um estudo sobre isso, deve estar no repo. Precisamos lançar isso para ser investigado e implementado
-  corretamente no jogo. Não vamos fazer isso agora, mas deixe registrado."_ → o estudo é `docs/GAME_DESIGN_MASTER_PLAN.md`
-  (§3 e a parte de meta entre partidas); o jogo já tem moeda (Salvage) e loja (Hangar). Não começar sem ele pedir; até
-  lá, não calibrar a campanha para ser vencível sem loja.
 - **(49)** O final da campanha (23/11, depois de zerar): _"Decidi uma coisa, precisamos pensar em um endgame mais
   interessante. Tem que ter uma animação um fechamento melhor para história, um cutscne mais poderoso."_ Ao primeiro
   cartão: _"pense numa coisa menos maluca e mais reveladora de plot twist para o final. mas está mutio etéreo e sem pé
@@ -583,8 +646,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   Anel foi feito para guardar a gente; os quarenta vivos estão a bordo do Wake); a escolha vem depois, com o texto de
   sempre. Depois da escolha: o Crisol responde à vista, a volta para casa (o Wake inteiro, os reatores firmes; em
   Severance a nave entra no hangar, o Anel apaga e o Wake vai embora; em Stewardship ninguém vai para casa) e a última
-  imagem (outro Wake num berço do Crisol, vazio, uma janela acesa). Cinco falas são novas e ainda não têm voz gravada
-  (37). Fora das cenas, só a morte de Sovereign mudou: ele não se quebra em pedaços (onde a cena não é desenhada,
+  imagem (outro Wake num berço do Crisol, vazio, uma janela acesa). Cinco falas eram novas e sem voz; ganharam voz com as
+  gravações novas do Wake e do Anel (75). Fora das cenas, só a morte de Sovereign mudou: ele não se quebra em pedaços (onde a cena não é desenhada,
   como com movimento reduzido, queima no lugar). Toda vitória no Crisol toca o final, também para quem já venceu.
   Cartão de conferência `final-do-jogo-5` (25/11) com os dois finais filmados pelo jogo; à pergunta "o final está
   como queria?", depois de ver o cartão: _"Está bom"_. Ele não disse que jogou. Fecha quando ele aprovar jogando.
@@ -673,3 +736,65 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   finas). O quadro custa cerca de 5% a mais neste Mac (medido lado a lado), jogo pronto um pouco antes (0,1 a 0,4 s).
   Junto (auditoria 8, B3): durante a partida a tela do menu deixa de segurar cerca de 380 MB da placa. Fecha quando
   ele jogar a versão nova.
+
+## Auditoria de fora (palavras dele, 8/12)
+
+- **(74)** Auditoria do Antigravity (modelo Carbon) sobre o candidato da 0.8.4, colada por ele em 8/12: _"fez uma
+  auditoria muito comprehensive do nosso projeto e gerou um relatório que acho que vai ajudar muito a gente melhorar
+  as bases para continuar desenvolvendo a nossa app, para arrumar a arquitetura antes da gente continuar gastando
+  muitos tokens com coisas que talvez a gente gastaria menos com a casa arrumada [...] E eu queria que você
+  coordenasse isso e setasse as prioridades, que a gente não vai publicar nada enquanto a gente não tiver com todos os
+  pontos que esse relatório e todos os trabalhos que a gente tem em aberto nesse momento feitos, para eu ver como é
+  que vai estar a próxima versão. Antes mesmo da 084, eu quero fazer tudo isso. Eu quero que a 084 seja um marco."_
+  Cada ponto é conferido no jogo rodando antes de virar trabalho (a auditoria leu a cópia de antes da junção de 8/12,
+  e parte dos números dela vem de sondas que falharam no próprio registro dela). Feito até aqui: os trabalhos abertos
+  juntos no ramo `marco/0.8.4` (fim de setor, sons dos chefes, vozes, música das viagens); a ferramenta de captura e
+  de sonda volta a abrir o navegador neste Mac. Respondido por ele em 8/12: a ordem proposta está aprovada (ferramenta
+  de medição; o que o jogador sente; chefes e som por um caminho só; casa arrumada; vozes e ele joga tudo); o botão
+  de copiar diagnóstico no jogo publicado _"Não entra"_ (fica a decisão de novembro de não pôr ferramenta técnica na
+  tela do jogador); as arenas maiores que a tela ficam _"para o dia em que formos desenhar o primeiro setor/modo de
+  mapa grande"_, com uma linha no BACKLOG. O número da versão fica 0.8.4. A memória num iPhone de verdade ele testa
+  jogando; daqui mede-se a contagem de geometrias e texturas ao atravessar setores seguidos.
+- **(75)** As vozes novas do Wake e do Anel (3/12 a 9/12). Em 3/12, à pergunta se entravam na 0.8.4 ou na versão
+  seguinte: _"Entram na 0.8.4"_; e se as gravações feitas no Gemini (Google AI Studio) vão no jogo publicado: _"Sim,
+  vão"_. As de 3/12 saíram muito mais longas que as antigas e esticaram cenas e viagens, então foram regravadas num
+  ritmo mais vivo. Em 8/12, sobre a chave paga que apareceu ligada no AI Studio: _"Foi sem querer"_ (a chave foi desligada antes de se gravar de novo; a página mostrava o uso gratuito no começo de cada lote; se a conta de cobrança criada naquela janela continua ligada à conta Google dele, só ele vê); e sobre o Anel rápido em três amostras: _"Soa bem"_. Em 9/12, colado das páginas de escuta: _"A Wake mais
+  rápida: Serve: grava as outras 17 assim, com a pausa curta onde passar do limite (minha sugestão)"_; _"As 5 do Anel
+  que passam do limite: Podem ficar (minha sugestão) — obs: as rápidas, certo?"_ (sim, as rápidas); e, às dez falas
+  do Wake que ainda passam do tempo: _"Podem ficar"_. No jogo de teste: as 44 do Anel e 19 das 23 do Wake regravadas;
+  as quatro falas da abertura seguem com as de 3/12 (as rápidas não couberam nas imagens). Medido com as contas do
+  jogo, não ouvido nele: os dois finais com 34,8 e 32,9 s, a revelação com 46,3 s, toda viagem dentro da música de
+  18 s menos a do Crisol (24,1 s; os últimos 3,4 s tocam com a música do setor). Na fala do Quarantine Grid a
+  checagem automática ouviu uma palavra diferente do texto. Os chefes seguem com as vozes de antes. Os créditos
+  passam a citar o Gemini. Ele não disse que ouviu as 19 do Wake uma a uma. Fecha quando ele ouvir as vozes no jogo.
+- **(76)** A fala de morte dita duas vezes (9/12, jogando a cópia de teste da 0.8.4 com as vozes novas): _"Eu percebi
+  um problema na fala quando o jogador morre. Aquela fala 'The field keeps the whole'. […] quando fala isso, está
+  falando duas vezes. Isso aconteceu aqui agora comigo."_ (a fala é "The Field keeps the hull"). Duas causas achadas, as duas medidas. Do jogo (provado no jogo
+  rodando, 9/12): um letreiro que aparece com a fala no ar corta a fala e ela recomeçava do início; se a nave morre no
+  intervalo entre camadas, ou com a camada quase limpa, a camada seguinte começava por baixo da fala de morte e o
+  letreiro dela fazia a fala tocar de novo, já sobre a tela de fim de jogo. Vale para qualquer fala, não só a de
+  morte. Eu disse a ele duas vezes, antes dessa prova, que o jogo não repetia: estava errado, e disse isso a ele.
+  Do arquivo: a multidão por baixo da voz do Anel passou a terminar depois da voz nas tomadas rápidas (0,97 s na
+  fala de morte; 42 das 44 falas). Construído: com a nave morta a partida não passa para a camada seguinte; uma
+  fala cortada por um letreiro continua de onde parou. A multidão das 44 falas do Anel foi refeita para terminar
+  junto com a voz, sem regravar; ele ouviu nove falas em antes e depois numa página (9/12) e à pergunta "a fala
+  ainda soa repetida?" respondeu: _"Não, ficou boa"_. Isso foi na página, não no jogo. Uma revisão do conserto
+  achou e fechou mais pontos: depois da morte nada novo chega até o Retry (inimigos em campo seguem e um evento já
+  em curso segue contando, até a tela de fim de jogo abrir, quando o campo inteiro para, como sempre parou); uma fala cortada antes de se ouvir qualquer coisa começa do início. Ele ouviu o
+  antes e depois de uma fala cortada, gravado do jogo (página de 9/12), e à pergunta "a fala continuar de onde
+  parou, com a pausa no meio, soa certo?" respondeu: _"Sim, fica assim"_. Fecha quando ele ouvir no jogo.
+- **(77)** O controle do Xbox (9/12, jogando a mesma cópia): _"Eu também achei os controles o default dos controles
+  aqui no controle do Xbox muito difícil de mexer. Eu queria que você trouxesse uma proposta mais parecida com a
+  média do que os jogos de nave fazem hoje. Principalmente eu achei complicado o acionamento do strafe. Eu gosto do
+  acionamento pelo RB, mas eu acho que tem que ser uma coisa só. Enfim, traz uma proposta do zero de como que a
+  gente tem que acionar esses controles, o mais usual, que seria mais fácil sobre o ponto de vista de controles. Ver
+  o que faz um jogo similar de nave que tem esse movimento de strafe. Talvez o próprio The Chorus faz isso."_ Pede
+  uma proposta, não a mudança: nada muda nos controles antes de ele escolher.
+  Proposta levada a ele em 9/12 numa página com três jeitos de deslizar (A, os ombros: LB desliza para a esquerda,
+  RB para a direita, dash no gatilho direito; B, um ombro segurado; C, só o analógico). Ele escolheu: _"A, os
+  ombros"_. Não disse que testou com o controle na mão. Construído: o analógico de lado deixa de deslizar; depois da
+  Flight Computer os ombros (e Z e C no teclado, decisão minha) deslizam com o nariz parado; os botões salvos de quem
+  já joga passam para o novo padrão, menos os que a pessoa trocou à mão; a primeira dica de voo, que não saía com o
+  analógico, agora sai. A troca dos botões salvos é tudo ou nada: se um botão que a pessoa trocou à mão impede o
+  padrão novo inteiro, nada dela muda e a pausa mostra o jeito dela de deslizar; e roda uma vez só. Conferido só
+  com controle imitado. Fecha quando ele jogar com o controle de verdade.

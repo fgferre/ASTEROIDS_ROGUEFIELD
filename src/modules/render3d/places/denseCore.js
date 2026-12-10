@@ -7,8 +7,9 @@
 // cracks in the chamber's floor: what the Choir sings shut. They gape when
 // the hymn breaks.
 
+import { createSeededRandom } from '../asteroidMesh.js';
 import { gradientDisc } from './kit.js';
-import { SEAM_LIGHT, crack, seams, under } from './pieces.js';
+import { SEAM_LIGHT, crack, rock, seams, under } from './pieces.js';
 
 // proposta 12/11: the ribs' arc (centre height, radius, angles from wall
 // to wall through the bottom), their count, spacing and section; the wall
@@ -26,13 +27,51 @@ const RIBS = {
   flange: 330,
   wallDown: 34,
 };
+// The star's side of each flange (kit.js header, "how a set takes light"):
+// nothing lies under the ribs to take a shadow, so the flange takes its own.
+// Its star side stands a step `height` up to `end` (across, from its
+// middle), its edge a bevel `tilt` degrees toward the star, `bevel` thick;
+// the cracks at the step's foot light the shelf in its shadow.
+const STEP = {
+  height: 70,
+  end: 80,
+  tilt: 40,
+  bevel: 16,
+  crackLight: { reach: 150, strength: 1.8 },
+};
+// What the ribs are made of (1/12, "texturas, materiais, detalhes"): the
+// 'stone' family, `tile` set units a repeat, every segment laid with its
+// strata's normal across the rib (`segment`), so the bands run along the
+// curve; `scree` on the loose rock. Each rib its own stone, whole (`pick`:
+// 0 dark, 1 mid, 2 ashen), flange and step one value, the rim lighter, its
+// loose rock between.
+const STONE = { tile: 360, scree: 70 };
+const RIB_STONE = {
+  flange: ['#2f2720', '#3e342c', '#4a3e33'],
+  loose: ['#342b24', '#433830', '#504338'],
+  rim: ['#463a2f', '#554739', '#625242'],
+  pick: [1, 2, 0, 1, 2, 0, 1, 2],
+};
+// The wear (its own draw, `seed`): a rim broken off on `notch` of the
+// segments, `keep` of it left; `clusters` of rubble a rib at the step's
+// brink, `pieces` each, `size` across; a loose stone under `facets` across
+// takes the rock's small shape.
+const WEAR = {
+  seed: 0xdc0e,
+  notch: 0.1,
+  keep: [0.35, 0.6],
+  rubble: { clusters: 5, pieces: [3, 6], size: [12, 30] },
+  facets: 24,
+};
 
 export function buildDenseCore(THREE, kit) {
   const { tone, random } = kit;
   const frame = kit.parts();
   const glow = kit.parts();
   const ribTones = [tone('#332c25'), tone('#2d2721'), tone('#38302a')];
-  const flangeTone = tone('#3d342c');
+  const flangeTones = RIB_STONE.flange.map((css) => tone(css));
+  const rimTones = RIB_STONE.rim.map((css) => tone(css));
+  const looseTones = RIB_STONE.loose.map((css) => tone(css));
   const plateTones = [tone('#211c18'), tone('#1c1815'), tone('#251f1a')];
   const ember = tone('#ff9a3a', 0.4);
   const DEG = Math.PI / 180;
@@ -44,49 +83,93 @@ export function buildDenseCore(THREE, kit) {
   const arc = (a, r) => [Math.cos(a) * r, centre + Math.sin(a) * r];
   const z0 = (-(RIBS.count - 1) / 2) * RIBS.gap;
   const along = (a) => a + Math.PI / 2;
+  const rTop = R - RIBS.web / 2 - 14;
+  const tilt = STEP.tilt * DEG;
+  const bevelEnd = -RIBS.flange / 2 + STEP.height / Math.tan(tilt);
+  // A segment's box in the stone's axes: its own x radial, y across the rib,
+  // z along it (`size` given as [along, radial, across], as the rib reads),
+  // tipped `tip` about its length.
+  const segment = (color, at, [l, h, w], a, tip = 0) =>
+    kit.box(
+      frame,
+      color,
+      at,
+      [h, w, l],
+      [Math.PI / 2 + tip, Math.PI / 2, along(a), 'ZXY']
+    );
+  // The rim's bevel at `a` on the rib at `z`, `share` of a segment long.
+  const rimRadius = rTop - STEP.height / 2 + (Math.cos(tilt) * STEP.bevel) / 2;
+  const rimPiece = (color, a, z, share) =>
+    segment(
+      color,
+      [
+        ...arc(a, rimRadius),
+        z +
+          (-RIBS.flange / 2 + bevelEnd) / 2 +
+          (Math.sin(tilt) * STEP.bevel) / 2,
+      ],
+      [
+        da * (rTop - STEP.height / 2) * 1.02 * share,
+        STEP.bevel,
+        STEP.height / Math.sin(tilt),
+      ],
+      a,
+      -tilt
+    );
+  const ribs = [];
+  kit.surface('stone', { tile: STONE.tile });
 
   for (let i = 0; i < RIBS.count; i += 1) {
     const z = z0 + i * RIBS.gap;
     const ribTone = ribTones[i % ribTones.length];
+    const flangeTone = flangeTones[RIB_STONE.pick[i]];
+    const rimTone = rimTones[RIB_STONE.pick[i]];
+    const rib = { z, flangeTone, rimTone, parts: [], lit: new Set() };
+    ribs.push(rib);
+    let lit = -2;
     for (let j = 0; j < segments; j += 1) {
       const a = a0 + (j + 0.5) * da;
-      const turn = [0, 0, along(a)];
       // The rib: a deep web, a broad inner flange, an outer cap (an I).
       const [x, y] = arc(a, R);
-      kit.box(
-        frame,
-        ribTone,
-        [x, y, z],
-        [seg * 1.03, RIBS.web, RIBS.depth],
-        turn
-      );
+      segment(ribTone, [x, y, z], [seg * 1.03, RIBS.web, RIBS.depth], a);
       const [fx, fy] = arc(a, R - RIBS.web / 2);
-      kit.box(
-        frame,
+      const flange = segment(
         flangeTone,
         [fx, fy, z],
         [seg * 1.03, 28, RIBS.flange],
-        turn
+        a
       );
+      // The flange's star side raised a step, its edge bevelled toward the
+      // star (the rim); the step's lee face throws its shadow on the shelf.
+      const [sx, sy] = arc(a, rTop - STEP.height / 2);
+      const step = segment(
+        flangeTone,
+        [sx, sy, z + (bevelEnd + STEP.end) / 2],
+        [da * rTop * 1.01, STEP.height, STEP.end - bevelEnd],
+        a
+      );
+      const rim = rimPiece(rimTone, a, z, 1);
+      rib.parts.push({ a, flange, step, rim });
       const [cx, cy] = arc(a, R + RIBS.web / 2);
-      kit.box(
-        frame,
-        ribTone,
-        [cx, cy, z],
-        [seg * 1.03, 24, RIBS.flange * 0.7],
-        turn
-      );
-      // A crack of light along the flange's face, here and there.
+      segment(ribTone, [cx, cy, z], [seg * 1.03, 24, RIBS.flange * 0.7], a);
+      // A crack of light here and there at the step's foot, warming the
+      // shelf in its shadow (one of two side by side lights: their pools
+      // would meet in a hard seam, one light per face).
       if (random() < 0.1) {
-        const [gx, gy] = arc(a, R - RIBS.web / 2 - 16);
-        const off = (random() - 0.5) * RIBS.flange * 0.6;
-        kit.box(
+        const [gx, gy] = arc(a, rTop - 2);
+        const off = (random() - 0.5) * 10;
+        const crackLight = kit.box(
           glow,
           ember,
-          [gx, gy, z + off],
+          [gx, gy, z + STEP.end + 10 + off],
           [seg * (0.25 + random() * 0.3), 2, 3],
-          [0, (random() - 0.5) * 0.5, along(a), 'ZYX']
+          [0, (random() - 0.5) * 0.04, along(a), 'ZYX']
         );
+        if (lit !== j - 1) {
+          kit.light(crackLight, { ...STEP.crackLight, strip: true });
+          lit = j;
+          rib.lit.add(j);
+        }
       }
       // The wall between this rib and the next: plates high on the sides
       // only, thinning out as the wall falls away.
@@ -95,15 +178,104 @@ export function buildDenseCore(THREE, kit) {
       if (fromEnd > RIBS.wallDown || random() < fromEnd / RIBS.wallDown)
         continue;
       const [px, py] = arc(a, R + RIBS.web / 2 + 30);
-      kit.box(
-        frame,
+      segment(
         plateTones[Math.floor(random() * plateTones.length)],
         [px, py, z + RIBS.gap / 2],
         [seg * 0.96, 34, RIBS.gap - RIBS.depth - 20],
-        turn
+        a
       );
     }
   }
+  // The shelf under a lit ember crack stays plain: a surface there would
+  // take from its pool.
+  ribs.forEach((rib) =>
+    rib.lit.forEach((j) => {
+      rib.parts[j].flange.tile = 0;
+    })
+  );
+
+  // The rock's wear (1/12), from a draw of its own so nothing that stood
+  // before moves: a rim broken off here and there, its cut ends crumbled
+  // and its pieces fallen below; rubble at the step's brink. Every loose
+  // piece the game's rock shape (pieces.js rock). None of it near a lit
+  // ember (a raised part there would take from its pool).
+  const draw = createSeededRandom(WEAR.seed);
+  const stepTop = rTop - STEP.height;
+  // A loose stone `size` across, the game's rock shape, resting (a little
+  // sunk) on the face at radius `r` of the arc at `a`.
+  let shape = 0;
+  const stone = (color, a, r, z, size) => {
+    const flat = 0.55 + draw() * 0.3;
+    rock(
+      kit,
+      frame,
+      color,
+      [...arc(a, r - size * flat * 0.3), z],
+      [size * 0.5, size * flat * 0.5, size * (0.35 + draw() * 0.25)],
+      [(draw() - 0.5) * 0.5, draw() * Math.PI * 2, along(a)],
+      { shape: (shape += 1), detail: size < WEAR.facets ? 0 : 1 }
+    );
+  };
+  ribs.forEach((rib, i) => {
+    const near = (j) =>
+      rib.lit.has(j - 1) || rib.lit.has(j) || rib.lit.has(j + 1);
+    const looseTone = looseTones[RIB_STONE.pick[i]];
+    // the breaks: what is left of the rim at one end, its cut crumbled,
+    // its pieces fallen on the flange below
+    rib.parts.forEach(({ a, rim }, j) => {
+      if (near(j) || draw() > WEAR.notch) return;
+      frame.splice(frame.indexOf(rim), 1);
+      const keep = WEAR.keep[0] + draw() * (WEAR.keep[1] - WEAR.keep[0]);
+      const side = draw() < 0.5 ? -1 : 1;
+      kit.surface('stone', { tile: STONE.tile });
+      rimPiece(rib.rimTone, a + (side * (1 - keep) * da) / 2, rib.z, keep);
+      kit.surface('stone', { tile: STONE.scree });
+      const zRim =
+        rib.z +
+        (-RIBS.flange / 2 + bevelEnd) / 2 +
+        (Math.sin(tilt) * STEP.bevel) / 2;
+      [a + side * da * (0.5 - keep), a - (side * da) / 2].forEach((end, k) =>
+        stone(
+          rib.rimTone,
+          end,
+          rimRadius + 6,
+          zRim + (draw() - 0.5) * 20,
+          k ? 30 : 44
+        )
+      );
+      for (let k = 0; k < 3; k += 1) {
+        const size = 14 + draw() * 20;
+        stone(
+          rib.rimTone,
+          a - (side * da) / 2 + side * (0.15 + draw() * 0.7) * (1 - keep) * da,
+          rTop,
+          rib.z - RIBS.flange / 2 + size * 0.6 + draw() * 50,
+          size
+        );
+      }
+    });
+    // rubble gathered at the step's brink
+    kit.surface('stone', { tile: STONE.scree });
+    for (let c = 0; c < WEAR.rubble.clusters; c += 1) {
+      const j = Math.floor(draw() * segments);
+      if (near(j)) continue;
+      const at = a0 + (j + 0.2 + draw() * 0.6) * da;
+      const [p0, p1] = WEAR.rubble.pieces;
+      const count = p0 + Math.floor(draw() * (p1 - p0 + 1));
+      for (let k = 0; k < count; k += 1) {
+        const [s0, s1] = WEAR.rubble.size;
+        const size = s0 + draw() ** 2 * (s1 - s0);
+        stone(
+          looseTone,
+          at + ((draw() - 0.5) * 110) / stepTop,
+          stepTop,
+          rib.z + STEP.end - size * (0.6 + draw() * 2.5),
+          size
+        );
+      }
+    }
+    kit.surface('stone', { tile: STONE.tile });
+  });
   // The deep light under the chamber, seen between the ribs: soft pools.
   for (let k = 0; k < 3; k += 1) {
     kit.put(

@@ -27,7 +27,7 @@ describe('Key hints follow the bindings', () => {
       dash: kbd('Shift', 'dash', 'keyboard'),
       wasd: kbd('WASD', 'moveUp moveLeft moveDown moveRight', 'keyboard'),
       up: kbd('↑', 'moveUp', 'keyboard', '1'),
-      pad: kbd('RB', 'dash', 'gamepad'),
+      pad: kbd('RT', 'dash', 'gamepad'),
     };
     const root = { querySelectorAll: () => Object.values(hints) };
     const controls = defaults();
@@ -46,7 +46,7 @@ describe('Key hints follow the bindings', () => {
 
     fillBindingHints(defaults(), root);
     expect(hints.dash.textContent).toBe('Shift');
-    expect(hints.pad.textContent).toBe('RB');
+    expect(hints.pad.textContent).toBe('RT');
     expect(hints.wasd.textContent).toBe('WASD');
   });
 
@@ -83,14 +83,44 @@ describe('Key hints follow the bindings', () => {
     expect(shield.textContent).toBe('Q');
   });
 
+  it("show a pad that strafes on its hold its hold and the stick, not the bumpers'", () => {
+    const line = (padStrafe, kbds = []) => ({
+      dataset: { padStrafe },
+      hidden: padStrafe === 'hold',
+      kbds,
+    });
+    const hold = kbd('LB', 'strafeHold', 'gamepad');
+    const lines = [line('bumpers'), line('hold', [hold])];
+    const root = {
+      querySelectorAll: (selector) =>
+        selector === '[data-pad-strafe]' ? lines : [hold],
+    };
+    const controls = defaults();
+    fillBindingHints(controls, root);
+    expect(lines.map((l) => l.hidden)).toEqual([false, true]);
+
+    // A save kept as it was: no bumper strafes, the hold on RB.
+    controls.strafeLeft.gamepad = [];
+    controls.strafeRight.gamepad = [];
+    controls.strafeHold.gamepad = ['button:5'];
+    fillBindingHints(controls, root);
+    expect(lines.map((l) => l.hidden)).toEqual([true, false]);
+    expect(hold.textContent).toBe('RB');
+    const pauseHold = html.match(
+      /<li data-pad-strafe="hold" hidden>\s*<kbd data-binding="strafeHold">LB<\/kbd> \+\s*<kbd>L-Stick<\/kbd> strafe/
+    );
+    expect(pauseHold).not.toBeNull();
+  });
+
   // The menu's list left with the flight keys' manual (Felipe's pick C,
   // 28/11): the pause keeps it.
   it('are marked in the pause lists and the briefing', () => {
     expect(html.match(/<kbd data-binding="dash">Shift<\/kbd>/g)).toHaveLength(
       1
     );
-    expect(html.match(/<kbd data-binding="dash">RB<\/kbd>/g)).toHaveLength(1);
+    expect(html.match(/<kbd data-binding="dash">RT<\/kbd>/g)).toHaveLength(1);
     const briefing = html.slice(html.indexOf('id="flight-screen"'));
     expect(briefing).toMatch(/<kbd data-binding="strafeLeft">Z<\/kbd>/);
+    expect(briefing).toMatch(/<kbd data-binding="strafeRight">RB<\/kbd>/);
   });
 });

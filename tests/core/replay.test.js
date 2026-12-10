@@ -199,6 +199,7 @@ describe('deserialize rejects damaged recordings', () => {
       hangar: {
         hullMultiplier: 1.05,
         extraRerolls: 1,
+        extraRetries: 1,
         extraBanishes: 0,
         dashCooldownMultiplier: 0.9,
         pickupRadiusMultiplier: 1,
@@ -333,7 +334,9 @@ describe('a carried build and the hand-overs', () => {
       },
     },
     maxHealth: 140,
+    health: 90,
     upgrades: null,
+    retries: 0,
   });
   const made = () => {
     const recorder = createRecorder({
@@ -428,6 +431,9 @@ describe('a carried build and the hand-overs', () => {
     ['a key no build writes', (b) => (b.progression.damage = 9)],
     ['a key missing', (b) => delete b.progression.owed],
     ['ship cards that are not names', (b) => (b.upgrades = [1])],
+    ['a hull left below nothing', (b) => (b.health = -1)],
+    ['half a Retry', (b) => (b.retries = 0.5)],
+    ['a thousand Retries', (b) => (b.retries = 1000)],
   ])('rejects a build with %s', (_name, damage) => {
     const json = made();
     damage(json.build);
@@ -456,5 +462,30 @@ describe('a carried build and the hand-overs', () => {
     damage(json.build);
     expect(() => deserialize(json)).not.toThrow();
     expect(() => deserialize(json, { cardRanks: ranks })).toThrow(/replay/);
+  });
+});
+
+describe('the run’s field', () => {
+  const walled = { width: 1600, height: 1200, edges: 'walls' };
+  const roundTrip = (options) =>
+    deserialize(serialize(createRecorder({ seed: 7, ...options }).toJSON()));
+
+  it('a run on today’s field writes none, and its file reads back without one', () => {
+    const recorder = createRecorder({ seed: 7 });
+    expect('field' in recorder.toJSON()).toBe(false);
+    expect('field' in roundTrip({})).toBe(false);
+  });
+
+  it('a run on another field keeps it, and reads it back', () => {
+    expect(roundTrip({ field: walled }).field).toEqual(walled);
+  });
+
+  it.each([
+    ['a size that is not a whole number', { ...walled, width: 1600.5 }],
+    ['an unknown edge', { ...walled, edges: 'bounce' }],
+    ['a missing key', { width: 1600, height: 1200 }],
+  ])('rejects a field with %s', (_name, field) => {
+    const json = createRecorder({ seed: 7 }).toJSON();
+    expect(() => deserialize({ ...json, field })).toThrow(/replay/);
   });
 });

@@ -1,15 +1,5 @@
 // src/core/GameConstants.js
 
-// Import from focused configuration files
-import * as PhysicsConstants from '../data/constants/physics.js';
-import * as GameplayConstants from '../data/constants/gameplay.js';
-import * as VisualConstants from '../data/constants/visual.js';
-import * as AsteroidConfigs from '../data/enemies/asteroid-configs.js';
-import * as BossConfigs from '../data/enemies/boss.js';
-
-// === DIMENSÕES DO JOGO ===
-export const GAME_WIDTH = 800;
-export const GAME_HEIGHT = 600;
 export const DEFAULT_SAFE_SPAWN_DISTANCE = 300;
 export const PLAYER_SAFE_SPAWN_DISTANCE = 300;
 
@@ -96,18 +86,3 @@ export const PROGRESSION_UPGRADE_BANISHES_PER_RUN = 1;
 export const PROGRESSION_COMBO_TIMEOUT = 3.0;
 export const PROGRESSION_COMBO_MULTIPLIER_STEP = 0.1;
 export const PROGRESSION_COMBO_MULTIPLIER_CAP = 2.0;
-
-// Re-export all constants from focused files for backward compatibility
-export * from '../data/constants/physics.js';
-export * from '../data/constants/gameplay.js';
-export * from '../data/constants/visual.js';
-export * from '../data/enemies/asteroid-configs.js';
-
-// Namespace exports for optional direct module access
-export {
-  PhysicsConstants,
-  GameplayConstants,
-  VisualConstants,
-  AsteroidConfigs,
-  BossConfigs,
-};

@@ -1,9 +1,11 @@
 // Explosions light their surroundings: a fixed pool of point lights, all
 // created up front (Three recompiles every lit material when the light count
 // changes), idle at intensity 0. Each new shockwave lights one, which decays
-// fast; the oldest is reused when the pool is full.
+// fast; the oldest is reused when the pool is full. One pool for the world
+// the menu's opening and a run share (sceneSetup.js setupWorldSteps): the
+// opening's bursts light it too (lightAt).
 
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { POINT_DECAY, pointStrength } from './three.js';
 
 // proposta 17/10: pool size, height over the plane, reach and decay.
@@ -61,12 +63,37 @@ export class FlashLights {
 
   /** Lights the next pooled light at (x, y) logical. */
   light(x, y, r, g, b, intensity) {
-    const light = this.lights[this.next];
-    this.next = (this.next + 1) % this.lights.length;
+    const light = this.take();
     light.color.setRGB(r, g, b);
-    light.position.set(x - HALF_W, LIGHT_HEIGHT, y - HALF_H);
+    light.position.set(sceneX(x), LIGHT_HEIGHT, sceneZ(y));
     light.distance = LIGHT_DISTANCE;
     light.intensity = pointStrength(light, intensity);
+  }
+
+  /**
+   * Lights the next pooled light at world `position` in `color`, reaching
+   * `distance` units at `intensity` (the menu's opening, whose bursts are
+   * not on the field).
+   */
+  lightAt(position, color, distance, intensity) {
+    const light = this.take();
+    light.color.copy(color);
+    light.position.copy(position);
+    light.distance = distance;
+    light.intensity = pointStrength(light, intensity);
+  }
+
+  take() {
+    const light = this.lights[this.next];
+    this.next = (this.next + 1) % this.lights.length;
+    return light;
+  }
+
+  /** All out at once: a stage leaves the world (Renderer3D.enterStage). */
+  clear() {
+    for (let i = 0; i < this.lights.length; i += 1) {
+      this.lights[i].intensity = 0;
+    }
   }
 
   /** A shot of `rgb` and `damage` hit something at (x, y) logical. */
@@ -80,7 +107,7 @@ export class FlashLights {
       if (strength(other) < strength(light)) light = other;
     }
     light.color.setRGB(rgb[0], rgb[1], rgb[2]);
-    light.position.set(x - HALF_W, HIT_HEIGHT, y - HALF_H);
+    light.position.set(sceneX(x), HIT_HEIGHT, sceneZ(y));
     light.distance = HIT_REACH;
     light.intensity = pointStrength(
       light,
@@ -119,6 +146,8 @@ export class VeinLights {
       this.lights.push(light);
     }
     this.picked = [];
+    // made once, so a frame allocates no callback
+    this.consider = (view) => this.pick(view);
   }
 
   /**
@@ -127,32 +156,43 @@ export class VeinLights {
    * move a light from rock to rock).
    */
   update(views) {
-    const picked = this.picked;
-    picked.length = 0;
-    const rank = (view) => view.look.veinGlow * view.radius;
-    if (this.enabled) {
-      for (const view of views.values()) {
-        if (!view.look?.vein || view.look.veinLight === false) continue;
-        if (view.hidden || !view.object.visible) continue;
-        if (picked.length === VEIN_COUNT) {
-          if (rank(view) <= rank(picked[VEIN_COUNT - 1])) continue;
-          picked.pop();
-        }
-        picked.push(view);
-        picked.sort((a, b) => rank(b) - rank(a));
-      }
-    }
-    this.lights.forEach((light, i) => {
-      const view = picked[i];
+    this.picked.length = 0;
+    if (this.enabled) views.forEach(this.consider);
+    for (let i = 0; i < this.lights.length; i += 1) {
+      const light = this.lights[i];
+      const view = this.picked[i];
       if (!view) {
         light.intensity = 0;
-        return;
+        continue;
       }
       const { position } = view.object;
       light.color.copy(view.rock.vein);
       light.position.set(position.x, view.radius * VEIN_RISE, position.z);
       light.distance = view.radius * VEIN_REACH;
       light.intensity = pointStrength(light, VEIN_PEAK * view.rock.glow[0]);
-    });
+    }
   }
+
+  // update, one view: kept in `picked` (brightest first, equal ranks in
+  // arrival order) when it outranks the dimmest, inserted in place.
+  pick(view) {
+    if (!view.look?.vein || view.look.veinLight === false) return;
+    if (view.hidden || !view.object.visible) return;
+    const picked = this.picked;
+    const rank = veinRank(view);
+    if (picked.length === VEIN_COUNT) {
+      if (rank <= veinRank(picked[VEIN_COUNT - 1])) return;
+      picked.pop();
+    }
+    let i = picked.length;
+    picked.push(view);
+    for (; i > 0 && veinRank(picked[i - 1]) < rank; i -= 1) {
+      picked[i] = picked[i - 1];
+    }
+    picked[i] = view;
+  }
+}
+
+function veinRank(view) {
+  return view.look.veinGlow * view.radius;
 }

@@ -3,7 +3,7 @@
 // the way it will fly in, and an edge formation lights the field's edge
 // where it comes through (Renderer3D, fieldVeil.js flares).
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 
 // proposta 20/10: the ring's radius as it closes (px), its dashes, line
 // width and height over the plane; the dash's length; the gain, pulsing
@@ -23,9 +23,9 @@ const FLARE_GAP = 120;
 // Where a point of a formation coming in from `edge` crosses it.
 const ON_EDGE = {
   top: ({ x }) => ({ x, y: 0 }),
-  bottom: ({ x }) => ({ x, y: GAME_HEIGHT }),
+  bottom: ({ x }) => ({ x, y: field.height }),
   left: ({ y }) => ({ x: 0, y }),
-  right: ({ y }) => ({ x: GAME_WIDTH, y }),
+  right: ({ y }) => ({ x: field.width, y }),
 };
 
 export class FormationMarks {

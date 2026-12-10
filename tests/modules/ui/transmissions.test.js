@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mountScreens } from '../../__helpers__/screenRig.js';
 import RandomService from '../../../src/core/RandomService.js';
 import { runModeFor } from '../../../src/core/runMode.js';
 import { STORY } from '../../../src/data/story.js';
@@ -103,17 +104,21 @@ describe('TransmissionQueue', () => {
     ]);
   });
 
-  it('cuts a line when a banner opens and replays it afterwards', () => {
+  it('cuts a line when a banner opens and carries it on afterwards from where it stopped', () => {
     const hud = fakeHud();
     const shown = [];
     const cut = [];
     const queue = new TransmissionQueue(
       hud,
-      (entry) => shown.push(entry.key),
+      (entry, onScreenMs, resumed) =>
+        shown.push([entry.key, onScreenMs, resumed]),
       () => {},
       (entry) => cut.push(entry.key)
     );
-    queue.push(wardenTransmission(10, 'warning'));
+    const line = wardenTransmission(10, 'warning');
+    const typingMs = (line.text.length / TRANSMISSION_CHARS_PER_SECOND) * 1000;
+    const fullMs = typingMs + TRANSMISSION_HOLD_MS;
+    queue.push(line);
     queue.update(0);
     hud.busy = true;
     queue.update(500);
@@ -122,7 +127,73 @@ describe('TransmissionQueue', () => {
     hud.busy = false;
     queue.update(2000);
     expect(hud.showing).toBe(STORY.speaker.choir);
-    expect(shown).toEqual(['boss:choir:warning', 'boss:choir:warning']);
+    // Not typed again from the first letter: the 500 ms typed so far at once.
+    expect(hud.text).toBe(
+      line.text.slice(0, TRANSMISSION_CHARS_PER_SECOND / 2)
+    );
+    expect(shown).toEqual([
+      ['boss:choir:warning', fullMs, false],
+      ['boss:choir:warning', fullMs - 500, true],
+    ]);
+    queue.update(2000 + fullMs - 500 - 1);
+    expect(hud.showing).toBe(STORY.speaker.choir);
+    queue.update(2000 + fullMs - 500);
+    expect(hud.showing).toBeNull();
+  });
+
+  it('a line cut by two banners in a row comes back once, after the last', () => {
+    const hud = fakeHud();
+    const shown = [];
+    const queue = new TransmissionQueue(hud, (entry, _, resumed) =>
+      shown.push(resumed)
+    );
+    queue.push(wardenTransmission(10, 'warning'));
+    queue.update(0);
+    hud.busy = true;
+    queue.update(500); // a layer title
+    queue.update(1500); // then a surge's, before the line could come back
+    queue.update(3000);
+    hud.busy = false;
+    queue.update(4000);
+    expect(shown).toEqual([false, true]);
+    expect(hud.text).toBe(
+      STORY.boss.choir.warning.slice(0, TRANSMISSION_CHARS_PER_SECOND / 2)
+    );
+  });
+
+  it('drops a line a banner cut on the skip key, a Retry or a death line', () => {
+    const cutUnderBanner = (extra = () => {}) => {
+      const hud = fakeHud();
+      const shown = [];
+      const finished = [];
+      const queue = new TransmissionQueue(
+        hud,
+        (entry, _, resumed) => shown.push([entry.key, resumed]),
+        (entry) => finished.push(entry.key)
+      );
+      queue.push(sightingTransmission('caster'));
+      queue.update(0);
+      hud.busy = true;
+      queue.update(500);
+      extra(queue);
+      hud.busy = false;
+      queue.update(2000);
+      return { shown: shown.slice(1), finished };
+    };
+
+    expect(cutUnderBanner((queue) => queue.next())).toEqual({
+      shown: [],
+      finished: ['sighting:caster'],
+    });
+    expect(cutUnderBanner((queue) => queue.dropCut())).toEqual({
+      shown: [],
+      finished: ['sighting:caster'],
+    });
+    const death = deathTransmission({ int: () => 0 }, 1);
+    expect(cutUnderBanner((queue) => queue.interrupt(death))).toEqual({
+      shown: [[death.key, false]],
+      finished: ['sighting:caster'],
+    });
   });
 
   it('reports a line finished after its hold, or when it is dropped', () => {
@@ -162,6 +233,29 @@ describe('TransmissionQueue', () => {
     expect(finished).toEqual(['boss:null:defeated']);
   });
 
+  it('a line cut in its last frame finishes without showing again', () => {
+    const hud = fakeHud();
+    const shown = [];
+    const finished = [];
+    const queue = new TransmissionQueue(
+      hud,
+      (entry) => shown.push(entry.key),
+      (entry) => finished.push(entry.key)
+    );
+    queue.push(wardenTransmission(5, 'warning'));
+    queue.update(0, true);
+    hud.busy = true;
+    queue.update(TRANSMISSION_HOLD_MS, true);
+    hud.busy = false;
+    hud.showTransmission = () => {
+      throw new Error('shown again');
+    };
+    queue.update(TRANSMISSION_HOLD_MS + 1000, true);
+    expect(shown).toEqual(['boss:prime:warning']);
+    expect(finished).toEqual(['boss:prime:warning']);
+    expect(queue.active).toBe(false);
+  });
+
   it('reports each line still waiting dropped when the queue is cleared', () => {
     const hud = fakeHud();
     const finished = [];
@@ -191,6 +285,44 @@ describe('TransmissionQueue', () => {
     queue.push(wardenTransmission(15, 'warning'));
     queue.update(0, true);
     expect(hud.text).toBe(STORY.boss.null.warning);
+  });
+
+  it('shows the whole line again when it comes back after a banner, with reduced motion', () => {
+    const hud = fakeHud();
+    const queue = new TransmissionQueue(hud, () => {});
+    queue.push(wardenTransmission(15, 'warning'));
+    queue.update(0, true);
+    hud.busy = true;
+    queue.update(500, true);
+    hud.busy = false;
+    queue.update(2000, true);
+    expect(hud.text).toBe(STORY.boss.null.warning);
+  });
+
+  it('a Retry drops the line a banner cut; it does not come back over the new try', () => {
+    const rig = mountScreens();
+    try {
+      const hud = fakeHud();
+      const finished = [];
+      const queue = new TransmissionQueue(
+        hud,
+        () => {},
+        (entry) => finished.push(entry.key)
+      );
+      rig.ui.transmissions = queue;
+      queue.push(sightingTransmission('caster'));
+      queue.update(0);
+      hud.busy = true;
+      queue.update(500);
+      rig.bus.emit('session-retry-countdown', { phase: 'start' });
+      expect(finished).toEqual(['sighting:caster']);
+      hud.busy = false;
+      queue.update(2000);
+      expect(hud.showing).toBeNull();
+      expect(rig.errors()).toEqual([]);
+    } finally {
+      rig.destroy();
+    }
   });
 });
 

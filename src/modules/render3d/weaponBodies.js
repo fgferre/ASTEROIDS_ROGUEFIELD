@@ -5,11 +5,11 @@
 // Nothing is allocated per frame.
 
 import { PALETTE } from '../../data/constants/palette.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import { SHINE, shiny, takeSceneSky } from './hullModel.js';
 
 // proposta 20/10: bodies of each kind at once.
-export const WEAPON_BODY_CAPACITY = 48;
+const WEAPON_BODY_CAPACITY = 48;
 
 // A shard: a flat diamond, long along +x (its travel), thin in y.
 function bladeGeometry(THREE) {
@@ -80,7 +80,7 @@ export class WeaponBodies {
   // length and width in world units.
   push(mesh, x, y, h, angle, length, width) {
     if (mesh.count >= WEAPON_BODY_CAPACITY) return;
-    this.position.set(x - HALF_W, h, y - HALF_H);
+    this.position.set(sceneX(x), h, sceneZ(y));
     this.quaternion.setFromAxisAngle(this.up, -angle);
     this.scale.set(length, width, width);
     this.matrix.compose(this.position, this.quaternion, this.scale);

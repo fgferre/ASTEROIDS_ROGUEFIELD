@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
 import {
-  BOSS_KINDS,
-  WARDEN_KINDS,
-} from '../../../../../src/data/enemies/boss.js';
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
 import SentinelQuarryMaw from '../../../../../src/modules/enemies/types/bosses/quarry-maw.js';
+import { ASTEROID_SIZES } from '../../../../../src/core/GameConstants.js';
 
 const MAW = BOSS_KINDS['quarry-maw'];
 const STEP = 1 / 60;
@@ -39,6 +42,15 @@ const createMaw = (rocks = []) => {
 
 const target = (velocity = { vx: 0, vy: 0 }) => ({
   position: { ...SHIP },
+  aim: { ...SHIP },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, velocity) => ({
+  position: { ...SHIP },
+  aim: aimAhead(SHIP, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -48,16 +60,15 @@ const runUntil = ({ boss, step }, state, aim = target()) => {
 };
 
 describe('Sentinel Quarry Maw', () => {
-  it('is a Sentinel boss with 70 % of Prime’s health on its layer', () => {
+  it('is a Sentinel boss with its own health on its layer', () => {
     const { boss } = createMaw();
-    const prime =
-      1500 * 1.2 ** (MAW.layer - 1) * WARDEN_KINDS.prime.healthFactor;
+    const base = 1500 * 1.2 ** (MAW.layer - 1);
 
     expect(boss.type).toBe('boss');
     expect(boss.bossKind).toBe('quarry-maw');
     expect(boss.tier).toBe('sentinel');
     expect(boss.displayName).toBe('Quarry Maw');
-    expect(boss.maxHealth).toBe(Math.ceil(prime * 0.7));
+    expect(boss.maxHealth).toBe(Math.ceil(base * MAW.healthFactor));
   });
 
   it('swallows the rocks its intake pulls in, paying nothing', () => {
@@ -120,26 +131,38 @@ describe('Sentinel Quarry Maw', () => {
     expect(spat(20)).toBe(MAW.eject.max);
   });
 
-  it('changes phase once at half health: a faster cycle, a wider fan', () => {
+  it('changes phase once at its mark: a faster cycle, a wider fan', () => {
     const { boss } = createMaw();
     boss.jawOpen = 1;
 
-    boss.takeDamage(boss.maxHealth * 0.45);
+    boss.takeDamage(boss.maxHealth * (0.95 - boss.phaseThresholds[0]));
     expect(boss.currentPhase).toBe(0);
     boss.takeDamage(boss.maxHealth * 0.1);
 
     expect(boss.currentPhase).toBe(1);
     expect(boss.cycle().drift).toBeLessThan(MAW.cycle[0].drift);
+    expect(boss.cycle().intake).toBe(MAW.cycle[0].intake);
     expect(boss.cycle().fanArc).toBeGreaterThan(MAW.cycle[0].fanArc);
     boss.invulnerable = false;
     boss.takeDamage(boss.maxHealth * 0.3);
     expect(boss.currentPhase).toBe(1);
   });
 
+  it('throws rocks that hit with its damage factor', () => {
+    const { boss, system } = createMaw();
+    system.acquireEnemyViaFactory.mockClear();
+    boss.eject(boss.cycle());
+    const rocks = system.acquireEnemyViaFactory.mock.results.map(
+      (r) => r.value
+    );
+    expect(rocks.length).toBeGreaterThan(0);
+    for (const rock of rocks) expect(rock.damageFactor).toBe(MAW.damageFactor);
+  });
+
   it('spits twice in its second phase: more rocks, faster, a heavy one, the second fan through the gaps', () => {
     const { boss, system } = createMaw();
-    const second = MAW.cycle[1];
     boss.currentPhase = 1;
+    const second = boss.cycle();
     boss.beginEject(second);
     system.acquireEnemyViaFactory.mockClear();
     const rocks = () =>
@@ -162,6 +185,94 @@ describe('Sentinel Quarry Maw', () => {
     }
     expect(rocks()).toHaveLength(second.ejectMin * 2 - 1);
     expect(boss.mawState).toBe('drift');
+  });
+
+  it('spits a full fan at the ship in its first stage, more and faster in its second', () => {
+    // a 3-rock fan at 170 px/s never reached a ship that stepped aside
+    const spit = (stage) => {
+      const { boss, system } = createMaw();
+      boss.currentPhase = stage;
+      boss.beginEject(boss.cycle());
+      for (let t = 0; t < 3 && boss.mawState !== 'drift'; t += STEP) {
+        boss.updateMaw(STEP, target());
+      }
+      return system.acquireEnemyViaFactory.mock.calls
+        .filter(([type]) => type === 'asteroid')
+        .map(([, rock]) => rock);
+    };
+
+    const { ejectMin, ejectSpeed } = MAW.cycle[0];
+    expect(ejectMin).toBeGreaterThanOrEqual(5);
+    expect(ejectMin % 2).toBe(1);
+    expect(ejectSpeed).toBeGreaterThanOrEqual(200);
+    const first = spit(0);
+    expect(first).toHaveLength(ejectMin);
+    const centre = first[(ejectMin - 1) / 2];
+    expect(Math.atan2(centre.vy, centre.vx)).toBeCloseTo(0, 2);
+    expect(Math.hypot(centre.vx, centre.vy)).toBeCloseTo(ejectSpeed);
+    const second = spit(1);
+    expect(second.length).toBeGreaterThan(first.length);
+    expect(Math.hypot(second[0].vx, second[0].vy)).toBeGreaterThan(ejectSpeed);
+  });
+
+  it('bears every salvo’s rocks apart, the centre one at the mouth, each warned from where it is born', () => {
+    // born on one point, they knocked each other off their lines
+    for (const stage of [0, 1]) {
+      for (let swallowed = 0; swallowed <= MAW.eject.max; swallowed += 1) {
+        for (const salvo of [0, 1]) {
+          const { boss, system } = createMaw();
+          boss.currentPhase = stage;
+          boss.swallowed = swallowed;
+          boss.beginEject(boss.cycle());
+          boss.salvo = salvo;
+          boss.aimFan(boss.cycle());
+          system.acquireEnemyViaFactory.mockClear();
+          boss.eject(boss.cycle());
+          const rocks = system.acquireEnemyViaFactory.mock.calls.map(
+            ([, rock]) => rock
+          );
+          rocks.forEach((a, i) => {
+            const line = boss.telegraph.lines[i];
+            expect([line.x, line.y]).toEqual([a.x, a.y]);
+            expect(line.angle).toBeCloseTo(Math.atan2(a.vy, a.vx));
+            for (const b of rocks.slice(i + 1)) {
+              expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(
+                ASTEROID_SIZES[a.size] + ASTEROID_SIZES[b.size]
+              );
+            }
+          });
+          if (rocks.length % 2) {
+            const centre = rocks[(rocks.length - 1) / 2];
+            expect(centre.x).toBeCloseTo(boss.mouthPoint().x);
+            expect(centre.y).toBeCloseTo(boss.mouthPoint().y);
+            expect(Math.atan2(centre.vy, centre.vx)).toBeCloseTo(boss.facing);
+          }
+        }
+      }
+    }
+  });
+
+  it('spits its fan at the ship in its first stage, ahead of it in its last', () => {
+    const fanAngle = (stage) => {
+      const { boss, system } = createMaw();
+      boss.currentPhase = stage;
+      boss.beginEject(boss.cycle());
+      const aim = leadTarget(boss, { vx: 0, vy: 300 });
+      for (let t = 0; t < boss.cycle().ejectWindup + 0.05; t += STEP) {
+        boss.updateMaw(STEP, aim);
+      }
+      const angles = system.acquireEnemyViaFactory.mock.calls
+        .filter(([type]) => type === 'asteroid')
+        .map(([, rock]) => Math.atan2(rock.vy, rock.vx));
+      return angles.reduce((sum, a) => sum + a, 0) / angles.length;
+    };
+
+    expect(fanAngle(0)).toBeCloseTo(0, 2);
+    // the ship at (700, 300), the Maw at (400, 300)
+    expect(fanAngle(MAW.phaseCount - 1)).toBeCloseTo(
+      Math.atan2(300 * LAST_STAGE_LEAD, 300),
+      2
+    );
   });
   it('announces its attack once, as the jaws open on the intake', () => {
     const maw = createMaw();

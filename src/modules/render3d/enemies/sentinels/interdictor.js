@@ -1,6 +1,7 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
+import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
-import { HALF_H, HALF_W, colorOf } from '../../batches.js';
+import { sceneX, sceneZ, colorOf } from '../../batches.js';
 import {
   RIM,
   CORE_COLD,
@@ -126,33 +127,50 @@ void main() {
 }
 `;
 
-// The locked beam (uMode 0 aim, 1 freeze, 2 burn): a flickering thread
-// while it aims, a steady line once frozen, a white-hot core in a red
-// sheath as it burns, the burn running out along it from the muzzle.
+// The locked beam (uMode 0 aim, 1 freeze, 2 burn), drawn as wide as it
+// hits (uHalf px each side of its line, the strip a pixel wider for its
+// soft edge), in the Sentinels' danger language: while it aims, a
+// flickering thread in a faint band, dashed edges marching out from the
+// muzzle; frozen, the thread steady and the edges solid; burning, a
+// white-hot core in a red sheath that runs out along it from the muzzle,
+// and bright rails at the hit's edges the whole way from the first frame.
 const BEAM_FRAGMENT = `
 uniform vec3 uColor;
 uniform float uTime;
 uniform float uMode;
 uniform float uK;
+uniform float uHalf;
+uniform float uDraw;
 varying float vAlong;
 varying float vLen;
 varying float vAcross;
+// 1 on a line w px wide at distance x px, soft over a pixel
+float line(float x, float w) {
+  return 1.0 - smoothstep(w * 0.5, w * 0.5 + 1.0, abs(x));
+}
 void main() {
-  float a = abs(vAcross);
+  float off = abs(vAcross) * uDraw;
+  float d = off / uHalf;
+  float sheath = clamp(1.0 - d * d, 0.0, 1.0);
+  float edge = line(off - uHalf + 1.0, 2.0);
+  float thread = exp(-off * off * 2.5);
   float glow;
   vec3 tint = uColor;
   if (uMode < 0.5) {
     float tick = step(0.45, fract(vAlong / 18.0 - uTime * 3.0));
-    glow = exp(-a * a * 30.0) * (0.15 + 0.35 * uK) * (0.5 + 0.5 * tick);
+    float dash = step(0.5, fract(vAlong / 14.0 - uTime * 2.0));
+    glow = thread * (0.2 + 0.4 * uK) * (0.5 + 0.5 * tick)
+      + edge * dash * (0.3 + 0.5 * uK) + (0.03 + 0.1 * uK) * sheath;
   } else if (uMode < 1.5) {
-    glow = exp(-a * a * 30.0) * (0.8 + 0.2 * sin(uTime * 40.0));
+    float beat = 0.8 + 0.2 * sin(uTime * 40.0);
+    glow = thread * beat + edge * 0.85 * beat + 0.13 * sheath;
   } else {
     float run = smoothstep(uK * 3.0 * vLen + 40.0, uK * 3.0 * vLen, vAlong);
-    float sheath = exp(-a * a * 4.0) * 0.4;
-    float core = exp(-a * a * 60.0);
+    float core = exp(-d * d * 26.0);
     float ripple = 0.8 + 0.2 * sin(vAlong * 0.12 - uTime * 30.0);
-    glow = (sheath * ripple + 1.0 * core) * run;
-    tint = mix(uColor, vec3(1.0, 0.85, 0.8), core * 0.5);
+    float body = (0.08 + 0.3 * sheath) * ripple;
+    glow = (body + core) * run + edge * (0.6 + 0.4 * run);
+    tint = mix(uColor, vec3(1.0, 0.85, 0.8), clamp(core * 0.5 + edge * 0.25 * run, 0.0, 1.0));
   }
   gl_FragColor = vec4(tint * glow, 1.0);
 }
@@ -405,7 +423,7 @@ export default function createInterdictor(sk) {
     // On the field, in field px: the emitters (bodies and lit lenses, four
     // instances each), the fences and the beam.
     const field = new THREE.Group();
-    field.position.set(-HALF_W, 0, -HALF_H);
+    field.position.set(sceneX(0), 0, sceneZ(0));
     const emitters = new THREE.InstancedMesh(emitterBody, panelMaterial, 4);
     const lensMaterial = new THREE.MeshBasicMaterial({
       color: threat.clone(),
@@ -425,6 +443,8 @@ export default function createInterdictor(sk) {
     const beam = stripMesh(1, BEAM_FRAGMENT, {
       uMode: { value: 0 },
       uK: { value: 0 },
+      uHalf: { value: 12 },
+      uDraw: { value: 13.5 },
     });
     field.add(emitters, lenses, fences, beam);
     kit.scene.add(field);
@@ -520,7 +540,9 @@ export default function createInterdictor(sk) {
     const { fences } = view.telegraph;
     const g = boss.grid;
     const u = fences.material.uniforms;
-    u.uTime.value = time;
+    // Wrapped, as the shield's: the crackle's hash takes floor(uTime * 30),
+    // and a session's seconds unwrapped wear its sin() down to banding.
+    u.uTime.value = time % 1000;
     if (!g) {
       commit(fences, 0);
       return;
@@ -575,11 +597,16 @@ export default function createInterdictor(sk) {
       .multiplyScalar([0.8 + 1.4 * k, 2.4, 2.8][mode]);
     u.uMode.value = mode;
     u.uK.value = k;
+    const at = poseOf(boss);
     const from = {
-      x: boss.x + Math.cos(l.angle) * MUZZLE * radius,
-      y: boss.y + Math.sin(l.angle) * MUZZLE * radius,
+      x: at.x + Math.cos(l.angle) * MUZZLE * radius,
+      y: at.y + Math.sin(l.angle) * MUZZLE * radius,
     };
-    const half = [3, 4, (l.width || 24) * 0.75][mode];
+    // as wide as it hits, and a pixel and a half for its soft edge
+    const hit = (l.width || 24) / 2;
+    const half = hit + 1.5;
+    u.uHalf.value = hit;
+    u.uDraw.value = half;
     placeStrip(
       beam,
       0,

@@ -1,4 +1,4 @@
-// The playtest bot's reading of hazards and its plans (src/bootstrap/botPilot.js).
+// The playtest bot's reading of hazards and its plans (tests/playtest/pilot/botPilot.js).
 import { describe, expect, it } from 'vitest';
 import {
   DIRECTIONS,
@@ -7,7 +7,7 @@ import {
   hazardAt,
   pickCard,
   rollout,
-} from '../../src/bootstrap/botPilot.js';
+} from '../playtest/pilot/botPilot.js';
 
 const KNOBS = { horizon: 0.7, substeps: 5 };
 

@@ -15,7 +15,8 @@ import {
   EXPLOSION_SIZE_BY_ENEMY_TYPE,
 } from '../../data/audio/explosions.js';
 import { SAMPLE_CUES, SAMPLE_PLAYBACK } from '../../data/audio/samples.js';
-import { GAME_WIDTH } from '../../core/GameConstants.js';
+import { viewFrame } from '../../core/cameraShot.js';
+import { field } from '../../core/field.js';
 import { getContent } from '../../content/registry.js';
 import { createBatchedCues } from './sfx/batched.js';
 import { createExplosionCues } from './sfx/explosions.js';
@@ -76,15 +77,18 @@ export function resolveExplosionSize(payload = {}) {
   return size;
 }
 
+const PAN_FRAME = { width: 0, height: 0 };
+
 /**
  * Stereo pan for a source at `sourceX` heard from `listenerX` (the player):
- * half a screen away reaches the ±AUDIO_STEREO_PAN_MAX edge. Centred when the
- * source position is unknown.
+ * half a screen away (the camera's view, not the field, which may be larger)
+ * reaches the ±AUDIO_STEREO_PAN_MAX edge. Centred when the source position is
+ * unknown; heard from the field's centre before there is a player.
  */
-export function resolveStereoPan(sourceX, listenerX = GAME_WIDTH / 2) {
+export function resolveStereoPan(sourceX, listenerX = field.halfWidth) {
   if (!Number.isFinite(sourceX)) return 0;
-  const reference = Number.isFinite(listenerX) ? listenerX : GAME_WIDTH / 2;
-  const offset = (sourceX - reference) / (GAME_WIDTH / 2);
+  const reference = Number.isFinite(listenerX) ? listenerX : field.halfWidth;
+  const offset = (sourceX - reference) / (viewFrame(PAN_FRAME).width / 2);
   return Math.max(-1, Math.min(1, offset)) * AUDIO_STEREO_PAN_MAX;
 }
 
@@ -847,26 +851,13 @@ class SFXBus {
   playHeartPickup() {}
 
   // The journey between sectors: only its samples (samples.js picks a
-  // moment's by its id; the burn loops until stopped).
+  // moment's by its id).
   playTravelMoment() {}
-
-  playTravelBurn() {}
-
-  /** The burn fades out (the ship brakes in). */
-  stopTravelBurn() {
-    this.samples.stop(
-      [SAMPLE_CUES.playTravelBurn.sample],
-      SAMPLE_PLAYBACK.loopFadeSeconds
-    );
-  }
 
   /** The journey is over (ended, skipped, torn down): all its sounds fade. */
   stopTravelSounds() {
     this.samples.stop(
-      [
-        SAMPLE_CUES.playTravelBurn.sample,
-        ...Object.values(SAMPLE_CUES.playTravelMoment.sample),
-      ],
+      Object.values(SAMPLE_CUES.playTravelMoment.sample),
       SAMPLE_PLAYBACK.cutFadeSeconds
     );
   }

@@ -89,7 +89,7 @@ export const QUALITY_PRESETS = {
   },
 };
 export const QUALITY_LEVELS = Object.keys(QUALITY_PRESETS);
-export const QUALITY_MODES = ['auto', ...QUALITY_LEVELS];
+const QUALITY_MODES = ['auto', ...QUALITY_LEVELS];
 
 // Slower than 50 fps for 3 s → one step down.
 export const SLOW_FRAME_MS = 20;
@@ -102,8 +102,8 @@ export const FAST_HOLD_SECONDS = 20;
 export const MIN_CHANGE_GAP_SECONDS = 5;
 // Each time a preset proves too slow, going back up to it takes this much
 // longer (×2, ×4 … up to the cap), so a borderline machine stops flipping.
-export const RETRY_BACKOFF = 2;
-export const MAX_RETRY_FACTOR = 8;
+const RETRY_BACKOFF = 2;
+const MAX_RETRY_FACTOR = 8;
 // A longer frame (tab in background, debugger) counts as this long.
 const MAX_SAMPLE_SECONDS = 0.25;
 

@@ -69,4 +69,24 @@ describe('EnemySystem.waveState', () => {
       enemySystem.bosses.createInitialBossHudState()
     );
   });
+
+  it("carries a boss's own phase thresholds into the Warden HUD state", () => {
+    harness = createEnemySystemHarness();
+    const { enemySystem } = harness;
+    enemySystem.bosses.handleBossSpawned({
+      enemy: {
+        id: 'b1',
+        name: 'Boss',
+        phase: 0,
+        phaseCount: 3,
+        phaseThresholds: [0.8, 0.55],
+        health: 100,
+        maxHealth: 100,
+      },
+    });
+
+    const state = enemySystem.getBossHudState();
+    expect(state.phaseCount).toBe(3);
+    expect(state.phaseThresholds).toEqual([0.8, 0.55]);
+  });
 });

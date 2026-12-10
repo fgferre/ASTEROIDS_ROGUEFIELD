@@ -2,7 +2,7 @@
 
 import { listContent } from '../content/registry.js';
 import { deepFreeze } from '../utils/deepFreeze.js';
-import { bossTier } from './enemies/boss.js';
+import { bossKindForLayer, bossTier } from './enemies/boss.js';
 
 // Sector runs: a stretch of a chapter's layers on its own, won when the boss
 // on the sector's last layer dies. `headStart` card picks come before the
@@ -47,6 +47,33 @@ export function localLayer(sector, layer) {
 export function sectorBossTier(sector) {
   const tier = sector.boss ? bossTier(sector.boss) : 'warden';
   return tier[0].toUpperCase() + tier.slice(1);
+}
+
+// The campaign step (Felipe, 8/12/2026, the bosses page: "Sobe, com um
+// respiro no começo de cada capítulo"): how hard a boss presses for its place
+// in the campaign, the same wherever it is met (a sector, Boss Rush, the
+// Daily Field, a Descent). Each chapter starts CHAPTER_STEP above the one
+// before, and each boss after the first of its chapter SECTOR_STEP above the
+// one before it, so the first boss of a chapter is a breath after the last
+// of the one before. The stage rule multiplies it into its pace
+// (src/modules/enemies/boss/phases.js). Numbers: proposta 8/12.
+const CHAPTER_STEP = 0.25;
+const SECTOR_STEP = 0.15;
+
+const RUNGS = (() => {
+  const rungs = {};
+  for (const sector of SECTORS) {
+    const kind = sector.boss ?? bossKindForLayer(sector.layers[1]);
+    const place = chapterSectors(sector.chapter).indexOf(sector);
+    rungs[kind] ??=
+      1 + CHAPTER_STEP * (sector.chapter - 1) + SECTOR_STEP * place;
+  }
+  return rungs;
+})();
+
+/** A boss kind's campaign step (1 for a kind no sector ends with). */
+export function bossRung(kind) {
+  return RUNGS[kind] ?? 1;
 }
 
 /** True when the next sector goes on in the same chapter. */

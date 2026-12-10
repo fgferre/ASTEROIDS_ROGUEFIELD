@@ -35,9 +35,11 @@ export const TRAVEL = Object.freeze({
 });
 
 // The story before a campaign launch's journey (render3d/storyScene.js):
-// its six shots' lengths, ms, in order. proposta 18/11.
+// its six shots' lengths, ms, in order. proposta 18/11; 3/12, the new
+// voices (0.8.4): each shot with a line lasts at least its line's lead, its
+// recording and 300 ms before the cut (the first three and the fifth grew).
 export const STORY_SHOT_MS = Object.freeze([
-  4500, 4300, 4300, 4300, 4000, 4000,
+  6000, 4900, 5600, 4300, 4400, 4000,
 ]);
 export const STORY_MS = STORY_SHOT_MS.reduce((sum, ms) => sum + ms, 0);
 // Each shot's line (data/story.js STORY.prologue) starts this far into it.

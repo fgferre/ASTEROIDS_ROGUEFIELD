@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { GameDebugLogger } from '../../../utils/dev/GameDebugLogger.js';
 
 /**
@@ -11,14 +11,14 @@ export default {
   init(enemy, { margin, spread }) {
     const off =
       enemy.x < -margin ||
-      enemy.x > GAME_WIDTH + margin ||
+      enemy.x > field.width + margin ||
       enemy.y < -margin ||
-      enemy.y > GAME_HEIGHT + margin;
+      enemy.y > field.height + margin;
     if (!off) return;
     GameDebugLogger.log('ERROR', `${enemy.type} spawned off the field`, {
       position: { x: enemy.x, y: enemy.y },
     });
-    enemy.x = GAME_WIDTH / 2 + enemy.random.range(-spread, spread);
-    enemy.y = GAME_HEIGHT / 2 + enemy.random.range(-spread, spread);
+    enemy.x = field.halfWidth + enemy.random.range(-spread, spread);
+    enemy.y = field.halfHeight + enemy.random.range(-spread, spread);
   },
 };

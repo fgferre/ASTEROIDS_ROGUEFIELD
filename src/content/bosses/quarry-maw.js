@@ -4,7 +4,8 @@
 // the jaws open and pull: rocks in the cone are swallowed, the ship is drawn
 // gently in, the open core takes full damage), EJECT (the jaws shut, it turns
 // to the ship and spits what it ate as a fan of small rocks), a drift, again.
-// Below `phaseThresholds` one phase change: a faster cycle, a wider fan.
+// Below `phaseThresholds` one phase change: the stage rule speeds the cycle
+// (phases.js), and it spits twice, wider, with a heavy rock.
 // Behavior: src/modules/enemies/types/bosses/quarry-maw.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -20,14 +21,33 @@ export default {
     glyph:
       '<path d="M-12,-9 L2,-11 L12,-3 L3,-3 L-3,-5 L-12,-5Z"/><path d="M-12,9 L2,11 L12,3 L3,3 L-3,5 L-12,5Z"/><circle class="eye" cx="3" r="2.5"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    'intake-warn': {
+      silent:
+        'the cone shows the suction coming; it sounds as it pulls (`intake`)',
+    },
+    intake: 'quarry-maw-intake',
+    'eject-warn': {
+      silent:
+        'the lines show where the rocks will fly; the salvo sounds as it leaves (`eject`)',
+    },
+    eject: 'quarry-maw-eject',
+  },
   layer: 5, // proposta 12/11: the layer it fights on (health scales by it)
-  // 70 % of Warden Prime's health on the same layer (prime.js).
-  healthFactor: 0.7, // proposta 12/11
+  healthFactor: 0.592, // proposta 8/12: was 0.7; its fight back to its length
+  damageFactor: 0.34, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 0.5],
   radius: 66, // proposta 12/11
   // XP on top of the type-wide boss drop (RewardManager, the same for every
   // boss): 100 + 500 = 600, 60 % of a Warden's 500 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.68],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, jaws flung open, they slam shut when it
@@ -56,14 +76,14 @@ export default {
   mouthReach: 34, // proposta 12/11: px round the open mouth that hurt
   mouthDamageFactor: 0.6, // proposta 12/11: of contactDamage
   eject: { max: 8, size: 'small', heavySize: 'medium' }, // proposta 12/11
-  // The cycle per phase: drift (recovery), the intake's warning and pull,
-  // the eject's warning; the fan's arc, its fewest rocks and their speed.
-  // `shipPull` (px/s²; the ship thrusts 280) draws the ship in. `salvos`
-  // fans leave one after another, `salvoGap` s apart, each aimed through the
-  // gaps of the one before; `heavy` rocks at a fan's centre are bigger ones
-  // that break into more. The second phase (owner, 12/11: "não inova, não
-  // fica mais difícil… 3 asteroides que são muito fáceis de destruir") spits
-  // twice, faster, with a heavy rock, and pulls harder.
+  // The first stage's cycle (the stage rule, phases.js): drift (recovery),
+  // the intake's warning and pull, the eject's warning; the fan's arc, its
+  // fewest rocks and their speed. `shipPull` (px/s²; the ship thrusts 280)
+  // draws the ship in. `salvos` fans leave one after another, `salvoGap` s
+  // apart (the next fan's lines show meanwhile), each aimed through the gaps
+  // of the one before; `heavy` rocks at a fan's centre are bigger ones that
+  // break into more. The intake is the open mouth, the damage window: as
+  // written at every stage.
   cycle: [
     {
       drift: 2.4,
@@ -71,27 +91,36 @@ export default {
       intake: 3,
       ejectWindup: 0.9,
       fanArc: 0.8,
-      ejectMin: 3,
-      ejectSpeed: 170,
+      // proposta 8/12: the first stage's fan landed almost nothing (3 rocks
+      // at 170 px/s: the good pilot took 7 % hull/min from it against 46 in
+      // the second stage): a ship more than 180 px off stepped out of it
+      // every time. Fuller (the centre rock still at the ship) and faster,
+      // its thrown rocks took the good pilot 10 → 17 % hull/min (9 → 14
+      // hits, 20 campaign seeds); the second stage still spits twice,
+      // wider, faster and pulls harder.
+      ejectMin: 5, // was 3
+      ejectSpeed: 220, // was 170
       shipPull: 90,
       salvos: 1,
-      salvoGap: 0,
+      salvoGap: 0.55,
       heavy: 0,
     },
+    // The second stage (owner, 12/11: "não inova, não fica mais difícil… 3
+    // asteroides que são muito fáceis de destruir") spits twice (the second
+    // fan through the gaps of the first: more rocks), wider and faster, with
+    // a heavy one, and pulls harder.
     {
-      drift: 1.4,
-      intakeWindup: 1.0,
-      intake: 2.6,
-      ejectWindup: 0.7,
+      salvos: 2,
+      heavy: 1,
       fanArc: 1.5,
-      ejectMin: 5,
       ejectSpeed: 230,
       shipPull: 150,
-      salvos: 2,
-      salvoGap: 0.55,
-      heavy: 1,
     },
-  ], // proposta 12/11
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: {
+    pace: ['drift'],
+    warn: ['intakeWindup', 'ejectWindup'],
+  }, // proposta 8/12 — the owner's play decides
   movementPhases: [
     {
       strategy: 'seeking',

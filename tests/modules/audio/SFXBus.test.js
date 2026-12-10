@@ -4,9 +4,14 @@ import { fileURLToPath } from 'node:url';
 import SFXBus, {
   resolveDistanceMix,
   resolveExplosionSize,
+  resolveStereoPan,
 } from '../../../src/modules/audio/SFXBus.js';
+import { setField } from '../../../src/core/field.js';
 import { TRANSMISSION_VOICE } from '../../../src/data/audio/stingers.js';
-import { AUDIO_DISTANCE_MIX } from '../../../src/data/audio/mix.js';
+import {
+  AUDIO_DISTANCE_MIX,
+  AUDIO_STEREO_PAN_MAX,
+} from '../../../src/data/audio/mix.js';
 import { EXPLOSION_PROFILES } from '../../../src/data/audio/explosions.js';
 import { STORY } from '../../../src/data/story.js';
 import AudioSystem from '../../../src/modules/AudioSystem.js';
@@ -917,6 +922,22 @@ describe('SFXBus explosion-size routing (enemy-destroyed → small/medium/large)
     expect(route({ enemy: { type: 'drone', elite: true } })).toBe('medium');
     expect(route({ enemyType: 'boss', elite: true })).toBe('large');
     expect(route({ enemyType: 'mine' })).toBeNull();
+  });
+});
+
+describe('SFXBus stereo pan', () => {
+  it('reaches the edge half a screen from the ship, on any field', () => {
+    const edge = AUDIO_STEREO_PAN_MAX;
+    expect(resolveStereoPan(600, 400)).toBeCloseTo(edge / 2, 9);
+    expect(resolveStereoPan(0, 400)).toBeCloseTo(-edge, 9);
+    setField({ width: 1600, height: 1200 });
+    try {
+      expect(resolveStereoPan(1400, 1200)).toBeCloseTo(edge / 2, 9);
+      expect(resolveStereoPan(1600, 1200)).toBeCloseTo(edge, 9);
+      expect(resolveStereoPan(1000)).toBeCloseTo(edge / 2, 9);
+    } finally {
+      setField();
+    }
   });
 });
 

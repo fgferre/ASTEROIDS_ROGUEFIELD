@@ -149,6 +149,7 @@ export default function createPrismCrown(sk) {
       const m = boss.mirrors?.[i];
       mesh.visible = Boolean(m);
       if (!m) return;
+      // live minus live: the mirror keeps its place on the drawn body
       mesh.position.set((m.x - boss.x) / radius, 0, (m.y - boss.y) / radius);
       // its face bisects the way back to the core and the way its beam goes
       mesh.rotation.y = -Math.atan2(

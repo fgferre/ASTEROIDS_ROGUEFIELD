@@ -70,6 +70,7 @@
   "transmission-finished",
   "transmission-queued",
   "transmission-shown",
+  "travel-engine",
   "travel-moment",
   "travel-planned",
   "ui-hover",

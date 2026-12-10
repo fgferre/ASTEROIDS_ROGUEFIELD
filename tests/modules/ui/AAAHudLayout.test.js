@@ -447,7 +447,7 @@ describe('AAAHudLayout off-screen arrows around the panels', () => {
 
 describe('AAAHudLayout boss bar segments', () => {
   it('splits a Warden bar at its phase thresholds and marks the current phase', () => {
-    const at = (phase) => bossSegments(3, phase);
+    const at = (phase) => bossSegments(3, phase, [0.66, 0.33]);
     expect(at(0).map(({ left, width }) => [left, width])).toEqual([
       [0, 33],
       [33, 33],
@@ -467,6 +467,15 @@ describe('AAAHudLayout boss bar segments', () => {
       'current',
       'spent',
       'spent',
+    ]);
+  });
+
+  it("splits a bar at the boss's own thresholds", () => {
+    expect(
+      bossSegments(2, 0, [0.7]).map(({ left, width }) => [left, width])
+    ).toEqual([
+      [0, 70],
+      [70, 30],
     ]);
   });
 

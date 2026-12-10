@@ -1,6 +1,6 @@
 {
   "name": "asteroids_roguefield",
-  "version": "0.8.3",
+  "version": "0.8.4",
   "description": "Roguelike game inspired by Asteroids mechanics",
   "type": "module",
   "main": "app.js",
@@ -28,6 +28,7 @@
     "test:physics": "node scripts/pinned-node.mjs scripts/vitest-group.mjs run tests/physics",
     "playtest": "node scripts/pinned-node.mjs scripts/playtest.mjs",
     "capture": "node scripts/capture.mjs",
+    "sonda": "node scripts/sonda.mjs",
     "cartao": "node scripts/cartao.mjs"
   },
   "devDependencies": {

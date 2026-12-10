@@ -47,6 +47,15 @@ export function fillBindingHints(controls, root = document) {
         : joinKeyLabels(bound.map((code) => formatBindingLabel(code, device)))
       : '—';
   });
+  // A pad with no button on either strafe side and one on its hold (a save
+  // kept from before the bumpers strafed) strafes with the hold and the
+  // stick: its hints say so (`data-pad-strafe="hold"`), not the bumpers'.
+  const pad = (action) => controls?.[action]?.gamepad?.length > 0;
+  const onHold = !pad('strafeLeft') && !pad('strafeRight') && pad('strafeHold');
+  root.querySelectorAll('[data-pad-strafe]').forEach((hint) => {
+    if (!hint.dataset.padStrafe) return;
+    hint.hidden = (hint.dataset.padStrafe === 'hold') !== onHold;
+  });
 }
 
 /** Fills the hints now and again whenever the control settings change. */

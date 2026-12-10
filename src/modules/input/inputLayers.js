@@ -25,7 +25,10 @@
 // under it; `noSettings`: Settings does not open over it (the loading
 // screen: the game is not ready, the gate wakes on any key; the HUD editor:
 // Settings' own page, drawn above it; the link into a run, drawn over every
-// screen); `pointer`: the pad's pointer works
+// screen); `settingsButton`: on top, by touch, the touch controls' Settings
+// button shows over it (the cards, the ending's choice: the pause button's
+// corner; input/touchControls.js), told by 'input-layers-changed' on each
+// push and remove; `pointer`: the pad's pointer works
 // over it without `element` (ui/padPointer.js). All but `name` and `passes`
 // may be left out. While any layer is up, nothing held moves the ship
 // (InputSystem.sampleInputFrame).
@@ -98,6 +101,7 @@ class InputLayerStack {
     const under = this.top()?.staysOnTop ? 1 : 0;
     this.layers.splice(this.layers.length - under, 0, layer);
     runHolds.hold(layer.name);
+    this.bus?.emit('input-layers-changed');
   }
 
   /** The menu's own keys (the campaign map, Escape back to the title):
@@ -112,6 +116,7 @@ class InputLayerStack {
   remove(layer, { keepHold = false } = {}) {
     this.layers = this.layers.filter((entry) => entry !== layer);
     if (!keepHold) runHolds.release(layer.name);
+    this.bus?.emit('input-layers-changed');
   }
 
   top() {

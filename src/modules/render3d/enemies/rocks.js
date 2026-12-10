@@ -4,9 +4,11 @@
 // Dense Fog's fade and the baked surface maps' quality toggle.
 
 import { PALETTE } from '../../../data/constants/palette.js';
+import { poseOf } from '../../../core/interpolation.js';
 import { createAsteroidGeometry, createSeededRandom } from '../asteroidMesh.js';
 import { bakeRockMaps } from '../bakedMaps.js';
-import { colorOf } from '../batches.js';
+import { colorOf, fieldX, fieldY } from '../batches.js';
+import { onScreen, shadowReach } from '../drawnView.js';
 import { SHINE } from '../hullModel.js';
 import { SPARK_KIND } from '../hitSparks.js';
 import { RockInstances } from '../rockInstances.js';
@@ -23,10 +25,14 @@ const ROCK_DETAIL = 4;
 // Rock geometry is unit-radius with craters cut in; this keeps the visible
 // silhouette close to the collision radius.
 const ROCK_SCALE = 1.08;
+// What a rock's bumps and stretch reach past that radius, generously: what
+// decides whether it shows (or casts into view) when it is off screen.
+const ROCK_BOUND = 1.5;
 // Amber stays amber up to ~1.4 (above that green clips → yellow); bloom
-// starts at ~1.0 (threshold 0.75).
-const CRACK_GLOW = [0, 0.8, 1.15, 1.4];
-const CRACK_REVEAL = [0, 0.35, 0.65, 1];
+// starts at ~1.0 (threshold 0.75). The menu's opening lights its rocks'
+// cracks by these too (menu/openingRocks.js).
+export const CRACK_GLOW = [0, 0.8, 1.15, 1.4];
+export const CRACK_REVEAL = [0, 0.35, 0.65, 1];
 const TAU = Math.PI * 2;
 // proposta 21/11 (35, tiro/na-pedra): a shot knocks the rock it hits, in
 // the picture only, as the machines' jolt (the sim keeps its path, so
@@ -167,12 +173,15 @@ function paintRock(THREE, geometry, seed) {
 }
 
 /**
- * Rock views.
- * @param {object} kit - the mirror's toolkit (enemyMirror.js createKit), never
- *   the mirror itself.
+ * Rock views, one set for the world the menu's opening and a run share
+ * (sceneSetup.js setupWorldSteps): drawn into `scene`; `seeded` wraps what
+ * three names with Math.random (a break's cut shapes); `mapSeed` the baked
+ * maps' (enemyMirror.js MAP_SEED). Their surface maps follow the quality
+ * preset on their own (setSurfaceMaps).
  */
-export function createRockViews(kit) {
-  const { THREE } = kit;
+export function createRockViews({ THREE, scene, seeded, mapSeed }) {
+  const quality = { surfaceMaps: true };
+  const kit = { THREE, scene, seeded };
   const rockGeometries = [];
   for (let i = 0; i < ROCK_SHAPES; i += 1) {
     const seed = 11.3 + i * 7.77;
@@ -188,7 +197,7 @@ export function createRockViews(kit) {
     );
     rockGeometries.push(geometry);
   }
-  const rockMaps = bakeRockMaps(THREE, kit.mapSeed);
+  const rockMaps = bakeRockMaps(THREE, mapSeed);
   const turnAxis = new THREE.Vector3();
   const turnStep = new THREE.Quaternion();
   const rockNormal = {
@@ -198,8 +207,7 @@ export function createRockViews(kit) {
   const stoneMaps = {
     ...rockNormal,
     uRockNormalScale: { value: ROCK_NORMAL_SCALE },
-    uRockRoughnessMap: { value: rockMaps.roughnessMap },
-    uRockAoMap: { value: rockMaps.aoMap },
+    uRockSurfaceMap: { value: rockMaps.aoMap },
     uRockAoIntensity: { value: ROCK_AO },
   };
   const crystalMaps = {
@@ -216,12 +224,7 @@ export function createRockViews(kit) {
     },
   };
   const rockFamilies = createRockFamilies();
-  const rocks = new RockInstances(
-    THREE,
-    kit.scene,
-    rockGeometries,
-    rockFamilies
-  );
+  const rocks = new RockInstances(THREE, scene, rockGeometries, rockFamilies);
   const breaks = createRockBreak(kit, rocks);
 
   // The instanced rocks' two shared materials: stone (each variant's colour
@@ -316,7 +319,7 @@ export function createRockViews(kit) {
     const { defines } = material;
     delete defines.ROCK_NORMAL;
     delete defines.ROCK_SURFACE;
-    if (kit.quality.surfaceMaps) {
+    if (quality.surfaceMaps) {
       defines.ROCK_NORMAL = '';
       if (material.userData.rockMaps === stoneMaps) {
         defines.ROCK_SURFACE = '';
@@ -325,9 +328,12 @@ export function createRockViews(kit) {
     material.needsUpdate = true;
   }
 
-  // Quality preset flipped (EnemyMirror.setSurfaceMaps): every rock
-  // material again (one recompile each).
-  function refreshSurfaceMaps() {
+  // The quality preset's baked surface maps on or off (Renderer3D
+  // .applyQuality, EnemyMirror.setSurfaceMaps): every rock material again
+  // (one recompile each).
+  function setSurfaceMaps(enabled) {
+    if (enabled === quality.surfaceMaps) return;
+    quality.surfaceMaps = enabled;
     rockMaterials.forEach(applySurfaceMaps);
   }
 
@@ -415,7 +421,8 @@ export function createRockViews(kit) {
     if (look.nearRate) {
       const target = enemy.system?.getCachedPlayer?.()?.position;
       if (target) {
-        const distance = Math.hypot(target.x - enemy.x, target.y - enemy.y);
+        const at = poseOf(enemy);
+        const distance = Math.hypot(target.x - at.x, target.y - at.y);
         const near = clamp01(
           (PARASITE_FAR - distance) / (PARASITE_FAR - PARASITE_NEAR)
         );
@@ -432,7 +439,7 @@ export function createRockViews(kit) {
     }
     const { object, look } = view;
     object.scale.setScalar((enemy.radius || 12) * ROCK_SCALE);
-    object.rotation.y = -(enemy.rotation || 0);
+    object.rotation.y = -(poseOf(enemy).rotation || 0);
     object.rotation.x = view.spinPhase + time * view.spinRate;
     object.rotation.z = view.lean;
     const dt = view.lastTime === null ? 0 : Math.max(0, time - view.lastTime);
@@ -458,7 +465,26 @@ export function createRockViews(kit) {
     g[2] = Math.max(0.035 + stage * 0.012, look.width || 0);
     g[3] = flash * 0.6;
     object.updateMatrixWorld();
+    if (!view.hidden && rockOnScreen(object, enemy)) rocks.push(view);
+  }
+
+  // A rock its caller poses (the menu's opening throws its own, posed in
+  // the world): its break settles on the pose just set (a new piece eases
+  // off its rock, a cut face cools, cracks reach by `view.body.crackStage`)
+  // and it is drawn, `dt` s on.
+  function drawRock(view, dt) {
+    breaks.settle(view, view.body, dt);
+    view.object.updateMatrixWorld();
     if (!view.hidden) rocks.push(view);
+  }
+
+  // Every rock casts (one draw a mesh), so one off screen is drawn while its
+  // shadow can still fall into view (drawnView.js).
+  function rockOnScreen(object, enemy) {
+    const e = object.matrixWorld.elements;
+    const r = (enemy.radius || 12) * ROCK_SCALE * ROCK_BOUND;
+    const top = Math.max(0, e[13] + r);
+    return onScreen(fieldX(e[12]), fieldY(e[14]), r + shadowReach(top), e[13]);
   }
 
   // A rock a Quarry Maw swallowed (its crushedIn) is crushed in the mouth:
@@ -483,8 +509,9 @@ export function createRockViews(kit) {
     createRock,
     bindRock,
     updateRock,
+    drawRock,
     updateFog,
-    refreshSurfaceMaps,
+    setSurfaceMaps,
     kick,
     struck: breaks.struck,
     split: breaks.split,

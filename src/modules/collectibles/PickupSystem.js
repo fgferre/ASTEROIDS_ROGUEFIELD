@@ -10,7 +10,7 @@
 
 import { BaseSystem } from '../../core/BaseSystem.js';
 import { requireService, resolveService } from '../../core/serviceUtils.js';
-import { GAME_WIDTH, GAME_HEIGHT } from '../../core/GameConstants.js';
+import { field } from '../../core/field.js';
 import { withAlpha } from '../../data/constants/palette.js';
 import {
   CHEST,
@@ -36,6 +36,9 @@ const KIND_WEIGHTS = Object.values(PICKUP_KINDS).map((kind) => ({
 }));
 // Tuning key CombatSystem stores the Overcharge multiplier under.
 const OVERCHARGE_TUNING = { upgradeId: 'pickup-overcharge', level: 1 };
+// The win's spoils (gatherSpoils): a chest flies at this share of the
+// Magnet's pace, heavier than the tokens and hearts, and lands last.
+const SPOILS_CHEST_PACE = 0.6; // proposta 8/12
 
 export class PickupSystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -63,6 +66,8 @@ export class PickupSystem extends BaseSystem {
     this.overchargeRemaining = 0;
     this.rockDropChance = 0;
     this.layer = 1;
+    // The win's spoils on their way to the ship (gatherSpoils), or null.
+    this.spoils = null;
     this.chests = new Chests({
       player: this.player,
       progression: this.progression,
@@ -188,7 +193,14 @@ export class PickupSystem extends BaseSystem {
     const canCollect =
       !player.isDead && !player.isRetrying && !player._quitExplosionHidden;
     const position = player.getPosition();
+    if (this.spoils) {
+      this.spoils.elapsed += deltaTime;
+      if (canCollect) this.pullSpoils(deltaTime, position);
+    }
     this.chests.update(deltaTime, canCollect ? position : null);
+    if (this.spoils && this.spoils.elapsed >= this.spoils.seconds) {
+      this.settleSpoils();
+    }
     if (!this.pickups.length) return;
 
     const reachSq = PICKUP_TOKEN.pickupRadius * PICKUP_TOKEN.pickupRadius;
@@ -212,13 +224,13 @@ export class PickupSystem extends BaseSystem {
       pickup.vy *= damping;
       pickup.x += pickup.vx * deltaTime;
       pickup.y += pickup.vy * deltaTime;
-      if (pickup.x < margin || pickup.x > GAME_WIDTH - margin) {
+      if (pickup.x < margin || pickup.x > field.width - margin) {
         pickup.vx = -pickup.vx;
-        pickup.x = Math.min(GAME_WIDTH - margin, Math.max(margin, pickup.x));
+        pickup.x = Math.min(field.width - margin, Math.max(margin, pickup.x));
       }
-      if (pickup.y < margin || pickup.y > GAME_HEIGHT - margin) {
+      if (pickup.y < margin || pickup.y > field.height - margin) {
         pickup.vy = -pickup.vy;
-        pickup.y = Math.min(GAME_HEIGHT - margin, Math.max(margin, pickup.y));
+        pickup.y = Math.min(field.height - margin, Math.max(margin, pickup.y));
       }
 
       const dx = pickup.x - position.x;
@@ -236,11 +248,78 @@ export class PickupSystem extends BaseSystem {
     this.pickups = kept;
   }
 
+  /**
+   * The win's spoils (session/runEnd.js): for `seconds` of play every orb
+   * flies to the ship (a Magnet's pull) and so do the tokens, the hearts and
+   * the chests, a chest at SPOILS_CHEST_PACE of that pace. A chest that
+   * reaches the ship opens and grants its cards as a touched one does. When
+   * the seconds are spent, whatever is still out is taken at once and every
+   * chest gives all its cards (settleSpoils): nothing is lost.
+   */
+  gatherSpoils(seconds) {
+    const { pullSpeed, pullAcceleration } = PICKUP_KINDS.magnet;
+    this.xpOrbs.startGlobalPull(seconds, pullSpeed, pullAcceleration);
+    this.spoils = { seconds, elapsed: 0, pullSpeed, pullAcceleration };
+  }
+
+  /** True until the win's spoils are all with the ship (gatherSpoils). */
+  spoilsPending() {
+    return this.spoils !== null;
+  }
+
+  // One step of the spoils' flight, the Magnet's pull's: faster each second.
+  pullSpoils(deltaTime, ship) {
+    const { pullSpeed, pullAcceleration, elapsed } = this.spoils;
+    const step = (pullSpeed + pullAcceleration * elapsed) * deltaTime;
+    const toShip = (item, reach) => {
+      const dx = ship.x - item.x;
+      const dy = ship.y - item.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance === 0) return;
+      const move = Math.min(reach, distance) / distance;
+      item.x += dx * move;
+      item.y += dy * move;
+    };
+    for (const pickup of this.pickups) {
+      pickup.vx = 0;
+      pickup.vy = 0;
+      toShip(pickup, step);
+    }
+    for (const chest of this.chests.list) {
+      if (chest.state === 'closed') toShip(chest, step * SPOILS_CHEST_PACE);
+    }
+    for (const heart of this.hearts().hearts) toShip(heart, step);
+  }
+
+  // The spoils' time is up: the tokens and hearts still out are taken, every
+  // chest grants the cards it has left at once, and the field is clear.
+  settleSpoils() {
+    this.spoils = null;
+    // A Pulse taken here can drop more (an Elite it kills): taken too.
+    while (this.pickups.length) {
+      for (const pickup of this.pickups.splice(0)) this.collect(pickup);
+    }
+    const hearts = this.hearts();
+    for (const heart of hearts.hearts) {
+      if (!heart.isCollected()) hearts.collectHeart(heart);
+    }
+    hearts.hearts = [];
+    this.chests.settle();
+  }
+
+  // The field's hearts (HealthHeartSystem), which the spoils carry too.
+  hearts() {
+    return resolveService('healthHearts', this.dependencies);
+  }
+
   collect(pickup) {
     const { kind, x, y } = pickup;
     if (kind === 'magnet') {
       const { duration, pullSpeed, pullAcceleration } = PICKUP_KINDS.magnet;
-      this.xpOrbs.startGlobalPull(duration, pullSpeed, pullAcceleration);
+      // The spoils' pull already draws every orb, for longer.
+      if (!this.spoils) {
+        this.xpOrbs.startGlobalPull(duration, pullSpeed, pullAcceleration);
+      }
     } else if (kind === 'pulse') {
       this.firePulse();
     } else if (kind === 'overcharge') {
@@ -398,6 +477,7 @@ export class PickupSystem extends BaseSystem {
   }
 
   onReset() {
+    this.spoils = null;
     this.pickups = [];
     this.chests.reset();
     this.overchargeRemaining = 0;

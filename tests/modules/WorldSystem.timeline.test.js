@@ -84,4 +84,18 @@ describe('run timeline', () => {
       ['Sunheart', 'furnace-corona'],
     ]);
   });
+
+  it('the ship is already lost for whoever hears its death: a kill counted then completes no layer', () => {
+    const game = createHeadlessGame();
+    game.session.startNewRun({ source: 'test' });
+    const { enemies, world } = game.services;
+    const heard = [];
+    game.eventBus.on('player-died', () =>
+      heard.push(enemies.waveManager.shipDown())
+    );
+
+    world.handlePlayerDeath();
+
+    expect(heard).toEqual([true]);
+  });
 });

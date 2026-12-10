@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { GamePools } from '../../../src/core/GamePools.js';
+import { setField } from '../../../src/core/field.js';
 import { WEAPONS } from '../../../src/data/weapons.js';
 import { Projectiles } from '../../../src/modules/combat/Projectiles.js';
 
@@ -91,6 +92,30 @@ describe('Projectiles', () => {
     expect(expired).toHaveLength(1);
     expect(expired[0].payload.position.x).toBeCloseTo(460, 3);
     expect(expired[0].payload.velocity).toEqual({ x: 100, y: 0 });
+  });
+
+  it("a wall ends a shot at once, where today's edge gives the ship's shots a grace", () => {
+    const projectiles = makeProjectiles();
+    projectiles.createBullet({ x: 790, y: 300 }, { x: 900, y: 300 }, 10);
+    projectiles.updateBullets(0.03); // past today's edge, in its grace
+    expect(projectiles.bullets).toHaveLength(1);
+    projectiles.reset();
+
+    setField({ width: 1600, height: 1200, edges: 'walls' });
+    try {
+      projectiles.createBullet({ x: 1590, y: 600 }, { x: 1700, y: 600 }, 10);
+      projectiles.createEnemyBullet({
+        position: { x: 1590, y: 600 },
+        velocity: { x: 500, y: 0 },
+        projectile: { lifetime: 5 },
+      });
+      projectiles.updateBullets(0.03);
+      projectiles.updateEnemyBullets(0.03);
+      expect(projectiles.bullets).toHaveLength(0);
+      expect(projectiles.enemyBullets).toHaveLength(0);
+    } finally {
+      setField();
+    }
   });
 
   it('compacts the shot arrays in place, keeping survivors in order', () => {

@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { CAMERA_ZOOM, createCamera } from '../../../src/core/camera.js';
+import { setField } from '../../../src/core/field.js';
 import {
   CameraRig,
+  fieldFitDistance,
   footprint,
 } from '../../../src/modules/render3d/cameraRig.js';
 import { FOV } from '../../../src/modules/render3d/sceneSetup.js';
@@ -84,5 +86,28 @@ describe('CameraRig field fit', () => {
       const before = (W / CAMERA_ZOOM / (2 * tanV * (4 / 3))) * dolly;
       expect(rig.frameShot(4 / 3)).toBeCloseTo(before, 9);
     }
+  });
+});
+
+describe('CameraRig on a field larger than the view', () => {
+  afterEach(() => setField());
+
+  it('pulls out no farther than on today’s field, follows in the middle and stops at the far corner', () => {
+    const fits = [1, 4 / 3, 16 / 9, 21 / 9].map((a) => fieldFitDistance(a));
+    setField({ width: 1600, height: 1200 });
+    [1, 4 / 3, 16 / 9, 21 / 9].forEach((aspect, i) => {
+      expect(fieldFitDistance(aspect), `aspect ${aspect}`).toBe(fits[i]);
+    });
+    const { camera, rig } = rigAt(16 / 9, CAMERA_ZOOM);
+    const distance = rig.frameShot(16 / 9);
+    const { halfWidth, down } = footprint(distance, 16 / 9);
+    camera.snapTo(800, 600);
+    const middle = rig.clampToField(distance, 16 / 9);
+    expect(middle.x).toBeCloseTo(800, 6);
+    expect(middle.y).toBeCloseTo(600, 6);
+    camera.snapTo(1600, 1200);
+    const far = rig.clampToField(distance, 16 / 9);
+    expect(far.x + halfWidth).toBeCloseTo(1600, 6);
+    expect(far.y + down).toBeCloseTo(1200, 6);
   });
 });

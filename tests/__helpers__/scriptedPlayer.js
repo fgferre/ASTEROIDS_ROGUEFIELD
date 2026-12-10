@@ -31,11 +31,8 @@
  *   - boss.currentPhase, boss.health
  */
 
-import {
-  SHIP_MAX_SPEED,
-  GAME_WIDTH,
-  GAME_HEIGHT,
-} from '../../src/core/GameConstants.js';
+import { SHIP_MAX_SPEED } from '../../src/data/constants/physics.js';
+import { field } from '../../src/core/field.js';
 
 const DODGE_FRACTION = 0.5; // fraction of SHIP_MAX_SPEED applied as dodge nudge
 const DODGE_DISTANCE_THRESHOLD = 220; // px — only dodge projectiles closer than this
@@ -114,9 +111,9 @@ export function createScriptedPlayer({ player, combat, enemies } = {}) {
       // 4) Clamp inside bounds.
       if (player.position) {
         if (player.position.x < 0) player.position.x = 0;
-        if (player.position.x > GAME_WIDTH) player.position.x = GAME_WIDTH;
+        if (player.position.x > field.width) player.position.x = field.width;
         if (player.position.y < 0) player.position.y = 0;
-        if (player.position.y > GAME_HEIGHT) player.position.y = GAME_HEIGHT;
+        if (player.position.y > field.height) player.position.y = field.height;
       }
 
       // 5) Observe boss state.

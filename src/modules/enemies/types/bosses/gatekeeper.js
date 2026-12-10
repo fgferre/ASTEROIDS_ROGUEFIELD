@@ -1,7 +1,8 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { angleBetween } from '../../base/frontalShield.js';
 import { fieldSpan, pressBarrier, tickBarrier } from '../../boss/barrier.js';
+import { stageCycle } from '../../boss/phases.js';
 import { BossEnemy } from '../BossEnemy.js';
 
 const GATE = BOSS_KINDS.gatekeeper;
@@ -18,8 +19,8 @@ const wrapAngle = (angle) => {
 function roomAhead(x, y, ux, uy, margin) {
   let room = Infinity;
   for (const [p, u, size] of [
-    [x, ux, GAME_WIDTH],
-    [y, uy, GAME_HEIGHT],
+    [x, ux, field.width],
+    [y, uy, field.height],
   ]) {
     if (u > 1e-6) room = Math.min(room, (size - margin - p) / u);
     else if (u < -1e-6) room = Math.min(room, (margin - p) / u);
@@ -32,11 +33,13 @@ function roomAhead(x, y, ux, uy, margin) {
 //   barrier-windup — it stops; the barrier warns (solid 0) across the field;
 //   lane-windup    — the barrier is solid; a strip toward the ship warns;
 //   charging       — the dash along the strip, to its end (field edge or
-//                    `charge.distance`); below half health a second strip
+//                    `charge.distance`); past its stage mark a second strip
 //                    and dash follow at once;
 //   recover        — plate lowered, still: full damage from any side;
 //   then the reposition again. The barrier keeps its own clock: it holds
-//   `cycle.barrier` s once solid, then fades.
+//   `cycle.barrier` s once solid, then fades. The barrier and the strips
+//   are laid toward where the stage aims (boss/phases.js stageLead); the
+//   plate turns to the ship.
 // What the view reads:
 //   facing    — radians, where the plate looks (also `rotation`);
 //   shieldUp  — 0..1, the plate raised (1) or lowered (0);
@@ -52,6 +55,7 @@ export class SentinelGatekeeper extends BossEnemy {
       ...config,
       displayName: GATE.displayName,
       healthFactor: GATE.healthFactor,
+      damageFactor: GATE.damageFactor,
       radius: GATE.radius,
       rewards: GATE.rewards,
       phaseThresholds: GATE.phaseThresholds,
@@ -62,7 +66,10 @@ export class SentinelGatekeeper extends BossEnemy {
     this.bossKind = 'gatekeeper';
     this.tier = GATE.tier;
     this.subtitle = GATE.subtitle;
-    this.facing = Math.atan2(GAME_HEIGHT / 2 - this.y, GAME_WIDTH / 2 - this.x);
+    this.facing = Math.atan2(
+      field.halfHeight - this.y,
+      field.halfWidth - this.x
+    );
     this.rotation = this.facing;
     this.gateTimer = this.cycle().drift;
     return this;
@@ -80,7 +87,7 @@ export class SentinelGatekeeper extends BossEnemy {
   }
 
   cycle() {
-    return GATE.cycle[Math.min(this.currentPhase, GATE.cycle.length - 1)];
+    return stageCycle(this, GATE);
   }
 
   get recovering() {
@@ -133,6 +140,7 @@ export class SentinelGatekeeper extends BossEnemy {
 
   updateGate(deltaTime, target) {
     const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.gateTimer -= deltaTime;
     switch (this.gateState) {
@@ -141,14 +149,10 @@ export class SentinelGatekeeper extends BossEnemy {
         this.turnTo(position, GATE.turnRate, deltaTime);
         if (this.gateTimer <= 0) {
           // The barrier turns solid this step (its clock ran with this
-          // windup's): its sound (eventCues `boss-attack-started`).
-          this.getEventBus()?.emit?.('boss-attack-started', {
-            enemy: this,
-            enemyId: this.id,
-            position: { x: this.x, y: this.y },
-          });
+          // windup's): its sound.
+          this.announceAttack('barrier');
           this.chargesLeft = cycle.charges;
-          this.beginLane(cycle, position);
+          this.beginLane(cycle, aim);
         }
         break;
       case 'lane-windup':
@@ -160,7 +164,7 @@ export class SentinelGatekeeper extends BossEnemy {
       case 'charging':
         this.chargeAlong(deltaTime);
         if (this.lane.travelled >= this.lane.length) {
-          this.endCharge(cycle, position);
+          this.endCharge(cycle, aim);
         }
         break;
       case 'recover':
@@ -173,7 +177,7 @@ export class SentinelGatekeeper extends BossEnemy {
         break;
       default:
         this.turnTo(position, GATE.turnRate, deltaTime);
-        if (this.gateTimer <= 0 && position) this.beginBarrier(cycle, position);
+        if (this.gateTimer <= 0 && aim) this.beginBarrier(cycle, aim);
         break;
     }
     this.moveShield(this.recovering ? 0 : 1, deltaTime);
@@ -277,17 +281,20 @@ export class SentinelGatekeeper extends BossEnemy {
       length: Math.min(GATE.charge.distance, room),
       travelled: 0,
     };
-    this.setTelegraph({
-      type: 'lane',
-      x: this.x,
-      y: this.y,
-      angle,
-      length: this.lane.length,
-      width: this.radius * 2,
-      duration: cycle.laneWindup,
-      timer: cycle.laneWindup,
-      charging: false,
-    });
+    this.setTelegraph(
+      {
+        type: 'lane',
+        x: this.x,
+        y: this.y,
+        angle,
+        length: this.lane.length,
+        width: this.radius * 2,
+        duration: cycle.laneWindup,
+        timer: cycle.laneWindup,
+        charging: false,
+      },
+      'dash-warn'
+    );
   }
 
   launch() {
@@ -296,6 +303,8 @@ export class SentinelGatekeeper extends BossEnemy {
     this.facing = this.lane.angle;
     this.telegraph.charging = true;
     this.telegraph.timer = 0;
+    // The dash: its sound.
+    this.announceAttack('dash');
   }
 
   // Along the strip, on it: whatever pushed it this frame, it is put back on

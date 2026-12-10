@@ -12,7 +12,7 @@ export const FIXED_STEP_SECONDS = 1 / 60;
 // dropped (brief slow motion) rather than spiralling into ever-longer frames.
 export const MAX_STEPS_PER_FRAME = 5;
 // A frame longer than this (tab in background, debugger) is treated as this.
-export const MAX_FRAME_SECONDS = 0.25;
+const MAX_FRAME_SECONDS = 0.25;
 
 export function createFixedStepper({
   step = FIXED_STEP_SECONDS,

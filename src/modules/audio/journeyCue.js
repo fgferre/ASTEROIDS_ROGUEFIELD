@@ -3,7 +3,9 @@
 // `url` (the story's, STORY_CUE), played on the music path so
 // the music slider, Mute All and the voices' duck apply. Each file has its
 // "jump hit" JOURNEY_CUE_HIT_SECONDS in; a journey with a leap starts the
-// file so the hit lands on the leap, a hop's at the start. `end` fades it
+// file so the hit lands on the leap (a leap later than the hit: the file
+// waits for it), a hop's at the start. A file that runs out before its
+// journey ends calls `onRunOut` (the sector's music comes in). `end` fades it
 // over MUSIC_JOURNEY.fadeSeconds, or MUSIC_JOURNEY.skipFadeSeconds when the
 // journey is cut short; a new run or the audio's teardown stop it too.
 // Under Settings over its scene it holds with the picture (`pause`: stopped
@@ -39,11 +41,14 @@ export function createJourneyCue({
   const buffers = new Map(); // url -> Promise<AudioBuffer | null>
   // url -> Promise<ArrayBuffer | null>: fetched before the audio woke.
   const prefetched = new Map();
-  let playing = null; // { context, source, out, decoded, from, endAt, timer }
+  // { context, source, out, take (begin's), from, timer }
+  let playing = null;
   let token = 0;
   let loading = null; // { startedAt } of a cue still loading
   let pausedAt = null; // the context's time when the scene paused
-  let held = null; // { decoded, at, endAt } the cue paused, `at` s in
+  // { decoded, at, endAt, onRunOut } the cue paused, `at` s in (negative:
+  // still waiting for its start)
+  let held = null;
 
   function buffer(url) {
     const context = getContext();
@@ -110,6 +115,7 @@ export function createJourneyCue({
   /**
    * Starts the recording of `chapter` (or `url`) for a journey whose `moments`
    * ([{ id, at }]) and end (`duration`) fall that many seconds from now.
+   * `onRunOut()` when the file ends on its own, the journey still on.
    * False when nothing will play; true when it plays (once loaded).
    */
   function play({
@@ -117,6 +123,7 @@ export function createJourneyCue({
     duration,
     chapter,
     url = JOURNEY_CUES[chapter],
+    onRunOut,
   } = {}) {
     stop();
     const context = getContext();
@@ -133,34 +140,48 @@ export function createJourneyCue({
     loading = job;
     const leap = moments.find((m) => m.id === 'leap')?.at;
     // Where the file stands as the journey starts: negative = it waits.
-    const base =
-      leap === undefined ? 0 : Math.max(0, JOURNEY_CUE_HIT_SECONDS - leap);
+    const base = leap === undefined ? 0 : JOURNEY_CUE_HIT_SECONDS - leap;
     pending.then((decoded) => {
       if (mine !== token || !decoded) return;
       loading = null;
       const now = pausedAt ?? context.currentTime;
       // Late by the load, the file catches up.
       const position = base + (now - job.startedAt);
-      begin(context, decoded, position, job.startedAt + duration);
+      begin(context, {
+        decoded,
+        at: position,
+        endAt: job.startedAt + duration,
+        onRunOut,
+      });
     });
     return true;
   }
 
-  // The file from `position` s in, now; paused, it waits for resume().
-  function begin(context, decoded, position, endAt) {
+  // The file from `at` s in, now (negative: it starts that many s from now);
+  // paused, it waits for resume().
+  function begin(context, take) {
     if (pausedAt !== null) {
-      held = { decoded, at: position, endAt };
+      held = take;
       return;
     }
+    const { decoded, at, onRunOut } = take;
     const now = context.currentTime;
     const source = context.createBufferSource();
     source.buffer = decoded;
     const out = context.createGain();
     source.connect(out);
     out.connect(getDestination());
-    const cue = { context, source, out, decoded, from: now - position, endAt };
-    source.onended = () => release(cue);
-    source.start(now, Math.min(position, decoded.duration));
+    const cue = { context, source, out, take, from: now - at };
+    // pause, end and stop let it go first: only its own end runs out.
+    source.onended = () => {
+      const ranOut = playing === cue;
+      release(cue);
+      if (ranOut) onRunOut?.();
+    };
+    source.start(
+      now + Math.max(0, -at),
+      Math.min(Math.max(0, at), decoded.duration)
+    );
     playing = cue;
   }
 
@@ -172,7 +193,7 @@ export function createJourneyCue({
     const cue = playing;
     if (!cue) return;
     playing = null;
-    held = { decoded: cue.decoded, at: pausedAt - cue.from, endAt: cue.endAt };
+    held = { ...cue.take, at: pausedAt - cue.from };
     fadeOut(cue, MUSIC_JOURNEY.skipFadeSeconds);
   }
 
@@ -185,7 +206,7 @@ export function createJourneyCue({
     if (loading) loading.startedAt += away;
     const cue = held;
     held = null;
-    if (cue) begin(context, cue.decoded, cue.at, cue.endAt + away);
+    if (cue) begin(context, { ...cue, endAt: cue.endAt + away });
   }
 
   /** The journey ended: a cut short (a skip) fades fast, else gently. */
@@ -196,7 +217,7 @@ export function createJourneyCue({
     if (!cue) return;
     playing = null;
     const early =
-      cue.context.currentTime < cue.endAt - MUSIC_JOURNEY.earlySeconds;
+      cue.context.currentTime < cue.take.endAt - MUSIC_JOURNEY.earlySeconds;
     fadeOut(
       cue,
       early ? MUSIC_JOURNEY.skipFadeSeconds : MUSIC_JOURNEY.fadeSeconds

@@ -5,11 +5,13 @@
 // victory's wake (FieldBackdrop.setWake) the far end lights as the Ring
 // does and the disc brightens and turns faster, pulled back toward it.
 
+import { createSeededRandom } from '../asteroidMesh.js';
 import { mergeStatic } from '../mergeStatic.js';
 import { ringMaterial } from '../ring/ringMaterial.js';
 import { ringParts } from '../ring/ringParts.js';
 import { RING } from '../ring/ringShape.js';
 import { gradientDisc } from './kit.js';
+import { rock } from './pieces.js';
 
 // proposta 12/11: the gap between the two ends (Ring units of arc), the
 // modules of the far end shown, and the disc (radius, turn per second).
@@ -19,6 +21,46 @@ const DISC = { radius: 750, spin: 0.02, rocks: 360 };
 // proposta 12/11: at full wake the disc turns `spin` times faster and its
 // dust glows `gain` times brighter, toward `color`.
 const DISC_WAKE = { spin: 6, gain: 2.2, color: '#d8d0ff' };
+// What the disc's rock is (1/12, "texturas, materiais, detalhes"): the
+// 'stone' family, a rock's tile about one and a half times its width so it
+// shows one to three strata (`tiles`: [size up to, tile]); three kinds in
+// broad bands that wind across the disc (`band` set units a turn, `edge`
+// of the band's swing to the darker basalt or the paler dust), each kind a
+// pair of tones, all darker and duller than the play's rocks. From a draw of
+// its own (`seed`), so no rock that stood before moves. Each rock is the
+// game's own rock shape (pieces.js rock): its few big facets from `facets`
+// across, the cheapest under it. Every rock at least `host` across is a
+// boulder, one or two more `lumps` (share of its size) grown into it, sunk
+// to `grown` of its size off its middle so the whole reads as one broken
+// mass, and `gather` chips (octahedra `chip` across) lie round it, thickest
+// near it, out to `reach` of its size.
+const ROCK = {
+  seed: 1931,
+  tiles: [
+    [8, 24],
+    [13, 40],
+    [19, 64],
+    [Infinity, 100],
+  ],
+  band: 170,
+  edge: 0.35,
+  kinds: [
+    ['#141317', '#18171c'],
+    ['#302b2f', '#2d292b'],
+    ['#5e5559', '#5a5252'],
+  ],
+  facets: 12,
+  host: 24,
+  lumps: [0.5, 0.75],
+  grown: [0.3, 0.5],
+  gather: 5,
+  chip: [1.5, 5],
+  reach: [1.4, 3.6],
+};
+// The seven boxes are wreckage torn from the Ring: a hull plate bent up
+// along a tear, on its ribs, plain dark paint (no stone), within the old
+// box's 64 by 40.
+const WRECK = { hull: '#37353a', frame: '#242328' };
 
 // The far end: the torn end's first modules mirrored across the middle of
 // the gap (faces turned back the right way round).
@@ -53,6 +95,93 @@ function farEnd(THREE, mirror) {
   return geometry;
 }
 
+// The disc's rock: which kind stands where, its tones and tiles, and the
+// boulders and chips its big rocks gather (ROCK).
+function rockKinds(kit) {
+  const draw = createSeededRandom(ROCK.seed);
+  const kinds = ROCK.kinds.map((pair) => pair.map((css) => kit.tone(css)));
+  let tile = null;
+  const tileFor = (size) => {
+    const next = ROCK.tiles.find(([most]) => size < most)[1];
+    if (next !== tile) kit.surface('stone', { tile: next });
+    tile = next;
+  };
+  const tone = (kind) => kinds[kind][draw() < 0.5 ? 0 : 1];
+  const kindAt = ([x, , z]) => {
+    const f = Math.sin(Math.hypot(x, z) / ROCK.band + Math.atan2(z, x));
+    if (f > ROCK.edge) return 0;
+    return f < -ROCK.edge ? 2 : 1;
+  };
+  const near = ({ at, size }, from, to, lift) => {
+    const angle = draw() * Math.PI * 2;
+    const d = size * (from + draw() ** 1.5 * (to - from));
+    return [
+      at[0] + Math.cos(angle) * d,
+      at[1] + (draw() - 0.5) * size * lift,
+      at[2] + Math.sin(angle) * d,
+    ];
+  };
+  const turn = () => [draw() * 6, draw() * 6, draw() * 6];
+  let shape = 0;
+  const boulder = (parts, host) => {
+    const lumps = draw() < 0.5 ? 1 : 2;
+    for (let i = 0; i < lumps; i += 1) {
+      const s =
+        host.size * (ROCK.lumps[0] + draw() * (ROCK.lumps[1] - ROCK.lumps[0]));
+      tileFor(s);
+      rock(
+        kit,
+        parts,
+        tone(host.kind),
+        near(host, ...ROCK.grown, 0.3),
+        [s, s * (0.6 + draw() * 0.4), s * (0.7 + draw() * 0.5)],
+        turn(),
+        { shape: (shape += 1) }
+      );
+    }
+    tileFor(ROCK.chip[1]);
+    for (let i = 0; i < ROCK.gather; i += 1) {
+      const s = ROCK.chip[0] + draw() * (ROCK.chip[1] - ROCK.chip[0]);
+      kit.put(
+        parts,
+        kit.unit.octahedron,
+        tone(host.kind),
+        near(host, ...ROCK.reach, 0.6),
+        [s, s * (0.5 + draw() * 0.5), s * (0.7 + draw() * 0.5)],
+        turn()
+      );
+    }
+  };
+  return { kindAt, tileFor, tone, boulder };
+}
+
+// One of the seven wrecks in its own frame (kit.moved puts it where its box
+// stood): a hull plate bent up along a tear, on two ribs, one torn off
+// short; the odd ones a smaller, flatter piece of the same plate on one rib
+// (1/12: the truss read as a box with sticks). Plain paint.
+function wreck(kit, i) {
+  const parts = [];
+  const hull = kit.tone(WRECK.hull);
+  const frame = kit.tone(WRECK.frame);
+  const box = (color, at, size, turn) => kit.box(parts, color, at, size, turn);
+  if (i % 2 === 0) {
+    box(hull, [-14, 0, 0], [36, 3, 40]);
+    box(hull, [17, 5, 1], [30, 3, 37], [0, 0, 0.38]);
+    box(frame, [-18, -4, -11], [44, 6, 5]);
+    box(frame, [-18, -4, 11], [44, 6, 5]);
+    box(frame, [16, 1, -11], [28, 6, 5], [0, 0, 0.38]);
+    box(frame, [-43, -4, 14], [12, 5, 5], [0, 0.6, 0]);
+  } else {
+    box(hull, [-8, 0, 0], [40, 3, 30], [0, 0.1, 0]);
+    box(hull, [19, 3, 2], [18, 3, 24], [0, 0.1, 0.3]);
+    box(frame, [-6, -4, 4], [48, 5, 5], [0, 0.1, 0]);
+  }
+  parts.forEach((part) => {
+    part.tile = 0;
+  });
+  return parts;
+}
+
 export function buildWardensReach(THREE, kit) {
   const { tone, random } = kit;
   const mirror = RING.stump + GAP / RING.radius / 2;
@@ -64,37 +193,42 @@ export function buildWardensReach(THREE, kit) {
   const end = new THREE.Mesh(farEnd(THREE, mirror), material);
   end.renderOrder = -10;
 
-  // The disc in the gap: rubble thickest in two arms, and its dust.
+  // The disc in the gap: rubble thickest in two arms, and its dust. Each
+  // rock keeps its old draws; its kind, stone and what gathers round it
+  // come from the stone's own (rockKinds).
   const rubble = kit.parts();
-  const shades = [tone('#2a2724'), tone('#221f1d'), tone('#302c28')];
+  const stone = rockKinds(kit);
+  const hosts = [];
   for (let i = 0; i < DISC.rocks; i += 1) {
     const r = DISC.radius * (0.15 + 0.85 * Math.sqrt(random()));
     const arm =
       (i % 2) * Math.PI + (r / DISC.radius) * 2.4 + (random() - 0.5) * 1.1;
     const size = 4 + random() ** 3 * 26;
-    kit.put(
+    const at = [
+      Math.cos(arm) * r,
+      (random() - 0.5) * 40 * (1 - r / DISC.radius),
+      Math.sin(arm) * r,
+    ];
+    const kind = stone.kindAt(at);
+    stone.tileFor(size);
+    rock(
+      kit,
       rubble,
-      kit.unit.rock,
-      shades[i % 3],
-      [
-        Math.cos(arm) * r,
-        (random() - 0.5) * 40 * (1 - r / DISC.radius),
-        Math.sin(arm) * r,
-      ],
+      stone.tone(kind),
+      at,
       [size, size * (0.5 + random() * 0.5), size * (0.6 + random() * 0.6)],
-      [random() * 6, random() * 6, random() * 6]
+      [random() * 6, random() * 6, random() * 6],
+      { shape: i, detail: size < ROCK.facets ? 0 : 1 }
     );
+    if (size >= ROCK.host) hosts.push({ at, size, kind });
   }
+  hosts.forEach((host) => stone.boulder(rubble, host));
   for (let i = 0; i < 7; i += 1) {
     const a = random() * 6.3;
     const r = DISC.radius * (0.3 + random() * 0.6);
-    kit.box(
-      rubble,
-      shades[2],
-      [Math.cos(a) * r, 0, Math.sin(a) * r],
-      [64, 18, 40],
-      [random(), random() * 6, random()]
-    );
+    const at = [Math.cos(a) * r, 0, Math.sin(a) * r];
+    const turn = [random(), random() * 6, random()];
+    rubble.push(...kit.moved(wreck(kit, i), at, turn));
   }
   const dust = kit.parts();
   kit.put(

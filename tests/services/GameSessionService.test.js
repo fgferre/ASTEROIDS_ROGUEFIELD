@@ -106,6 +106,11 @@ function createServiceHarness(options = {}) {
     startGlobalPull: vi.fn(),
   };
   const healthHearts = { reset: vi.fn() };
+  const pickups = {
+    reset: vi.fn(),
+    gatherSpoils: vi.fn(),
+    spoilsPending: () => false,
+  };
   const effects = {
     reset: vi.fn(),
     createEpicShipExplosion: vi.fn(),
@@ -130,12 +135,17 @@ function createServiceHarness(options = {}) {
       physics,
       'xp-orbs': xpOrbs,
       healthHearts,
+      pickups,
       world,
       effects,
       combat,
       renderer,
       difficulty: new DifficultyService({ settings, bootSeed: 1 }),
-      hangar: { useReplaySetup: vi.fn(), hullFor: (hullId) => hullId },
+      hangar: {
+        useReplaySetup: vi.fn(),
+        hullFor: (hullId) => hullId,
+        getModifiers: () => ({ extraRetries: 0 }),
+      },
     },
   });
 
@@ -272,6 +282,20 @@ describe('GameSessionService lifecycle flows', () => {
     expect(capped.service.getScreen()).toBe('playing');
     vi.advanceTimersByTime(1);
     expect(capped.service.getScreen()).toBe('gameover');
+  });
+
+  it('the field plays on after a death until the game over screen opens, then stands still, retries left or not', () => {
+    vi.useFakeTimers();
+    [1, 0].forEach((retries) => {
+      const { service } = createServiceHarness();
+      service.startNewRun({ source: 'spec' });
+      service.retry.setRetryCount(retries);
+      service.handlePlayerDeath({ reason: 'spec' });
+      expect(service.isRunning()).toBe(true);
+      vi.advanceTimersByTime(3000);
+      expect(service.getScreen()).toBe('gameover');
+      expect(service.isRunning()).toBe(false);
+    });
   });
 
   it('restores retry button and player state when snapshot restoration fails', () => {

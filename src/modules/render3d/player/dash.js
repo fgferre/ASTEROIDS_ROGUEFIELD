@@ -8,7 +8,7 @@ import {
   DASH_GHOST_LIFE,
 } from '../../../data/constants/gameplay.js';
 import { PALETTE } from '../../../data/constants/palette.js';
-import { HALF_H, HALF_W, colorOf } from '../batches.js';
+import { sceneX, sceneZ, colorOf } from '../batches.js';
 import { VISUAL_SCALE } from '../hullModel.js';
 
 // Dash i-frames: brighter cyan rim and a thin ring (proposta 18/10), its
@@ -124,7 +124,7 @@ export function updateGhosts(mirror, list) {
     }
     const alpha = GHOST_ALPHA * Math.max(0, 1 - ghost.age / DASH_GHOST_LIFE);
     mesh.visible = alpha > 0.01;
-    mesh.position.set(ghost.x - HALF_W, 0, ghost.y - HALF_H);
+    mesh.position.set(sceneX(ghost.x), 0, sceneZ(ghost.y));
     mesh.rotation.y = -(ghost.angle || 0);
     mesh.material.color.copy(mirror.ghostRgb).multiplyScalar(alpha);
   }

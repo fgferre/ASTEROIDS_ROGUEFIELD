@@ -11,8 +11,8 @@ import { UPGRADE_FAMILIES } from './upgrades/families.js';
 // Colours the palette does not have: the white-hot orange of a burning
 // lance and the light violet of a gravitic one (PALETTE.boss is too dark to
 // read on an additive trail).
-export const WEAPON_COLOR_INCENDIARY = '#ffc98a';
-export const WEAPON_COLOR_GRAVITIC = '#b38cff';
+const WEAPON_COLOR_INCENDIARY = '#ffc98a';
+const WEAPON_COLOR_GRAVITIC = '#b38cff';
 
 /**
  * The weapons by id, one file each in src/content/weapons/ (lance.js says
@@ -67,6 +67,17 @@ export const WEAPON_FORMS = deepFreeze(
 /** A weapon's first `fire` entry of this pattern ('beam', ...), or null. */
 export function firePattern(weapon, pattern) {
   return weapon.fire.find((entry) => entry.pattern === pattern) ?? null;
+}
+
+// The fire patterns that never read the aim: they strike round the ship
+// (fireOrbit, fireAura). Every other pattern fires along the aim or at a lock.
+const AIMLESS_PATTERNS = new Set(['orbit', 'aura']);
+
+/** Whether aiming changes anything for weapon `id`: some form fires along it. */
+export function weaponAims(id) {
+  return Object.values(WEAPON_FORMS[id]).some((form) =>
+    form?.fire.some(({ pattern }) => !AIMLESS_PATTERNS.has(pattern))
+  );
 }
 
 // How a lance looks before any evolution. `trailLength`, `width` and
@@ -131,11 +142,11 @@ export const WEAPON_EVOLUTIONS = deepFreeze({
 
 // Apex colours: whiter versions of each evolution's colour, so a second
 // stage reads hotter than the first on the additive trails.
-export const APEX_COLOR_FLARE = '#ffeccc';
-export const APEX_COLOR_COIL = '#c8fbff';
-export const APEX_COLOR_STORM = '#e6ffb0';
-export const APEX_COLOR_SINGULARITY = '#ded0ff';
-export const APEX_COLOR_MOTHERLODE = '#fff0a0';
+const APEX_COLOR_FLARE = '#ffeccc';
+const APEX_COLOR_COIL = '#c8fbff';
+const APEX_COLOR_STORM = '#e6ffb0';
+const APEX_COLOR_SINGULARITY = '#ded0ff';
+const APEX_COLOR_MOTHERLODE = '#fff0a0';
 
 /**
  * Family → Apex evolution, switched on at FAMILY_APEX_THRESHOLD cards of the

@@ -11,7 +11,7 @@
 // nothing here is lit or takes shadows.
 
 import { createSeededRandom } from './asteroidMesh.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
 import {
   DriftingMap,
   FAR_BAKE_FRAGMENT,
@@ -65,7 +65,7 @@ export const TWINKLE = { amount: 0.15, rate: [0.25, 0.9] };
 // power, clamped to [min, max]; brightness with the same factor, never
 // above 1. ref ≈ the mid layer at the follow shot, so a dolly-out shrinks the
 // near layer more than the far one.
-export const STAR_FALLOFF = { ref: 1900, power: 0.5, min: 0.5, max: 1.4 };
+const STAR_FALLOFF = { ref: 1900, power: 0.5, min: 0.5, max: 1.4 };
 // proposta 18/10: the nebula in three depths, each wider than the last shot
 // sees (layerSpan × 2.2).
 // FAR: the old fbm, baked once into a `texture`-texel target as structure
@@ -155,7 +155,7 @@ const CLOUD_SHAPE = {
 };
 // proposta 18/10: layers drawn per `spaceLayers` of the quality preset.
 // 1: far nebula only; 2: + mid bands; 3: + near wisps and clouds.
-export const SPACE_LAYERS = { mid: 2, near: 3 };
+const SPACE_LAYERS = { mid: 2, near: 3 };
 // Highest camera any shot takes (the intro, ~3.2× the follow distance) and
 // the footprint slope of the widest view: a layer at depth D spans
 // (CAMERA_REACH + D) × SPAN either side, so no top-down shot sees its edge.
@@ -198,7 +198,7 @@ export const SKY = {
 // The tilted camera looks "up" the field: deeper layers centre further up.
 const LEAD = 0.4;
 // Dust: a slab around the play plane, wrapped around the camera target.
-export const DUST = {
+const DUST = {
   count: 700,
   top: 40,
   bottom: -80,
@@ -602,13 +602,13 @@ function skyStars(THREE, material, random) {
   return points;
 }
 
-// Four lumpy cloud shapes in a 2×2 atlas (opacity in red): a few soft blobs
-// near each cell's centre under a round window that reaches zero inside the
-// cell, so linear filtering never pulls a neighbour in.
+// Four lumpy cloud shapes in a 2×2 atlas (opacity, one red byte a texel): a
+// few soft blobs near each cell's centre under a round window that reaches
+// zero inside the cell, so linear filtering never pulls a neighbour in.
 function cloudAtlas(THREE, random) {
   const cell = DUST_CLOUDS.texture;
   const size = cell * 2;
-  const data = new Uint8Array(size * size * 4);
+  const data = new Uint8Array(size * size);
   const values = new Float32Array(cell * cell);
   const { blobs, spread, radius, window } = CLOUD_SHAPE;
   for (let k = 0; k < 4; k += 1) {
@@ -635,13 +635,13 @@ function cloudAtlas(THREE, random) {
     const oy = Math.floor(k / 2) * cell;
     for (let y = 0; y < cell; y += 1) {
       for (let x = 0; x < cell; x += 1) {
-        const i = ((oy + y) * size + ox + x) * 4;
-        data[i] = Math.round((values[y * cell + x] / peak) * 255);
-        data[i + 3] = 255;
+        data[(oy + y) * size + ox + x] = Math.round(
+          (values[y * cell + x] / peak) * 255
+        );
       }
     }
   }
-  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  const texture = new THREE.DataTexture(data, size, size, THREE.RedFormat);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
@@ -1112,6 +1112,10 @@ export class SpaceField {
 
   /** The quality preset's `spaceLayers` (SPACE_LAYERS). */
   setLayers(count) {
+    // Below the mid plane its keys are never drawn: their memory goes back.
+    if (count < SPACE_LAYERS.mid && this.layerCount >= SPACE_LAYERS.mid) {
+      this.midMap.release();
+    }
     this.layerCount = count;
     this.clouds.visible = count >= SPACE_LAYERS.near;
     this.showPlanes();
@@ -1160,11 +1164,11 @@ export class SpaceField {
     this.pixel.value = pixel;
     const u = this.dustUniforms;
     u.uScale.value = pointScale;
-    u.uCenter.value.set(cx - HALF_W, cy - HALF_H);
+    u.uCenter.value.set(sceneX(cx), sceneZ(cy));
     this.cloudUniforms.uCenter.value.copy(u.uCenter.value);
     u.uShipGlow.value = ship
       ? DUST_LIGHT.base + DUST_LIGHT.perIntensity * shipLight
       : 0;
-    if (ship) u.uShip.value.set(ship.x - HALF_W, 0, ship.y - HALF_H);
+    if (ship) u.uShip.value.set(sceneX(ship.x), 0, sceneZ(ship.y));
   }
 }

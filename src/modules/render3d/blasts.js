@@ -7,11 +7,13 @@
 // and seed. The sparks and the incandescent fragments are HitSparks'
 // (SPARK_KIND.blast); the light it throws on the hulls round it, FlashLights'.
 
-import { HALF_H, HALF_W } from './batches.js';
+import { sceneX, sceneZ } from './batches.js';
+import { onScreen } from './drawnView.js';
 
 // proposta 17/11 (efeito/impacto, lote 4): pool, height, and per look the
 // quad's half size (× the burst radius), the fire's time, the whole life
-// (s) and how much soot it leaves.
+// (s) and how much soot it leaves. A ring: past BLAST_CAP live, a new blast
+// takes the oldest one's slot (cut short), so the latest always shows.
 export const BLAST_CAP = 24;
 const BLAST_HEIGHT = 7;
 export const BLAST_LOOK = Object.freeze({
@@ -189,7 +191,9 @@ export class Blasts {
         slot.look = null;
         continue;
       }
-      this.position.set(slot.x - HALF_W, BLAST_HEIGHT, slot.y - HALF_H);
+      // aged all the same; off screen, not drawn (drawnView.js)
+      if (!onScreen(slot.x, slot.y, slot.size, BLAST_HEIGHT)) continue;
+      this.position.set(sceneX(slot.x), BLAST_HEIGHT, sceneZ(slot.y));
       this.scale.set(slot.size, slot.size, slot.size);
       this.matrix.compose(this.position, camera.quaternion, this.scale);
       this.mesh.setMatrixAt(n, this.matrix);

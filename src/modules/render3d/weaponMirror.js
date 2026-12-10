@@ -8,6 +8,7 @@
 // from any angle: trails, bolts, arcs and beams are camera-facing tubes,
 // rings are tori; blades and missile casings are matte (weaponBodies.js).
 
+import { poseOf } from '../../core/interpolation.js';
 import { PALETTE } from '../../data/constants/palette.js';
 import { ION_TRAIL_GAP } from '../../data/constants/gameplay.js';
 import { WEAPON_APEX, WEAPON_EVOLUTIONS } from '../../data/weapons.js';
@@ -27,6 +28,17 @@ const BEAM_H = 3.2;
 const ARC_H = 8;
 const TRAIL_H = 2;
 const ION_KINK = 14; // px, the most an ion segment bends off its line
+// The ship as drawn, and how far that is from its live place: what the
+// sim keeps on the ship each step (beams, blades, the aura) moves by it.
+const shipAt = { x: 0, y: 0, rotation: 0 };
+const lag = { x: 0, y: 0 };
+
+function shipLag(player) {
+  const ship =
+    player?.position && poseOf(player.position, shipAt, player, 'angle');
+  lag.x = ship ? ship.x - player.position.x : 0;
+  lag.y = ship ? ship.y - player.position.y : 0;
+}
 // proposta 18/10: Afterburn (the dash trail) band and core widths, point
 // glow size, all when fresh.
 const AFTERBURN_BAND = 7;
@@ -157,14 +169,15 @@ function pushStatic(ribbons, enemy, rgb, white, strength) {
   const h = STATIC_H + r * STATIC_RISE;
   const strike = Math.floor(staticFrame / STATIC_FRAMES);
   const id = (hashId(enemy.id) % 9973) * 0.37 + strike * 1.618;
+  const at = poseOf(enemy);
   for (let a = 0; a < STATIC_ARCS; a += 1) {
     const seed = id + a * 5.3;
     const angle = glint(seed, 1) * Math.PI * 2;
     const from = r * (0.15 + 0.55 * glint(seed, 2));
     const run = angle + Math.PI * (0.35 + 0.3 * glint(seed, 3));
     const step = (r * (0.5 + 0.4 * glint(seed, 4))) / (STATIC_KINKS - 1);
-    let x = enemy.x + Math.cos(angle) * from;
-    let y = enemy.y + Math.sin(angle) * from;
+    let x = at.x + Math.cos(angle) * from;
+    let y = at.y + Math.sin(angle) * from;
     for (let k = 0; k < STATIC_KINKS; k += 1) {
       const kink = (glint(seed, 5 + k) - 0.5) * r * 0.35;
       ribbons.px[k] = x - Math.sin(run) * kink;
@@ -334,16 +347,25 @@ function pushRail(batches, flashes, arc, k, s, railRgb, white) {
 /**
  * One evolved or base lance: body bolt, trail, and an arrowhead once evolved.
  * An Apex adds a wider `outer` ribbon, a white core ribbon and needle, a
- * thicker head, and Motherlode's gold glints along the trail.
+ * thicker head, and Motherlode's gold glints along the trail. `at`: where
+ * the bullet is drawn (poseOf), as for every shot below.
  */
-export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
+export function pushLance(
+  THREE,
+  batches,
+  look,
+  evolved,
+  bullet,
+  at,
+  pushTrail
+) {
   const angle = Math.atan2(bullet.vy || 0, bullet.vx || 1);
   if (look.outer) {
-    pushTrail(bullet, rgbOf(THREE, look.outer), 6 * look.width, 0.45);
+    pushTrail(bullet, at, rgbOf(THREE, look.outer), 6 * look.width, 0.45);
   }
-  pushTrail(bullet, rgbOf(THREE, look.trail), 2.4 * look.width, 1.3);
+  pushTrail(bullet, at, rgbOf(THREE, look.trail), 2.4 * look.width, 1.3);
   if (look.apex) {
-    pushTrail(bullet, rgbOf(THREE, PALETTE.text), 0.9 * look.width, 1.7);
+    pushTrail(bullet, at, rgbOf(THREE, PALETTE.text), 0.9 * look.width, 1.7);
   }
   if (look.sparkle) {
     const rgb = rgbOf(THREE, look.sparkle);
@@ -356,8 +378,8 @@ export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
     }
   }
   batches.lances.push(
-    bullet.x,
-    bullet.y,
+    at.x,
+    at.y,
     LANCE_H,
     angle,
     6.5 * look.headLength,
@@ -370,8 +392,8 @@ export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
   const reach = HEAD_REACH * look.headLength;
   const headWidth =
     HEAD_WIDTH * Math.max(0.8, look.width) * (look.apex ? 1.4 : 1);
-  const hx = bullet.x + Math.cos(angle) * reach;
-  const hy = bullet.y + Math.sin(angle) * reach;
+  const hx = at.x + Math.cos(angle) * reach;
+  const hy = at.y + Math.sin(angle) * reach;
   batches.lances.push(
     hx,
     hy,
@@ -402,15 +424,15 @@ export function pushLance(THREE, batches, look, evolved, bullet, pushTrail) {
  * A flak bolt: tracer and white-hot core trails, and a slug in the tracer's
  * colour that runs white-hot at its heart, in its weapon's colours.
  */
-export function pushFlakBolt(THREE, batches, bullet, pushTrail) {
+export function pushFlakBolt(THREE, batches, bullet, at, pushTrail) {
   const { colors } = bullet;
   const tracer = rgbOf(THREE, colors.tracer);
   const core = rgbOf(THREE, colors.core);
-  pushTrail(bullet, tracer, FLAK_TRACER_WIDTH, 1.5);
-  pushTrail(bullet, core, FLAK_CORE_WIDTH, 2);
+  pushTrail(bullet, at, tracer, FLAK_TRACER_WIDTH, 1.5);
+  pushTrail(bullet, at, core, FLAK_CORE_WIDTH, 2);
   batches.lances.push(
-    bullet.x,
-    bullet.y,
+    at.x,
+    at.y,
     FLAK_H,
     Math.atan2(bullet.vy || 0, bullet.vx || 1),
     FLAK_HEAD_LENGTH,
@@ -419,15 +441,7 @@ export function pushFlakBolt(THREE, batches, bullet, pushTrail) {
     2,
     SHOT_SHAPES.flak
   );
-  batches.glow.push(
-    bullet.x,
-    FLAK_H + 1,
-    bullet.y,
-    tracer,
-    FLAK_HEAD_GLOW,
-    0.45,
-    1.2
-  );
+  batches.glow.push(at.x, FLAK_H + 1, at.y, tracer, FLAK_HEAD_GLOW, 0.45, 1.2);
 }
 
 /**
@@ -435,25 +449,25 @@ export function pushFlakBolt(THREE, batches, bullet, pushTrail) {
  * in the tracer colour over a hot core, a flame and glow at the tail and a
  * small light at the nose.
  */
-export function pushSeeker(THREE, batches, bullet, pushTrail) {
+export function pushSeeker(THREE, batches, bullet, at, pushTrail) {
   const { colors } = bullet;
   const tracer = rgbOf(THREE, colors.tracer);
   const core = rgbOf(THREE, colors.core);
-  pushTrail(bullet, tracer, 2.2, 0.45);
-  pushTrail(bullet, core, 0.7, 1.1);
+  pushTrail(bullet, at, tracer, 2.2, 0.45);
+  pushTrail(bullet, at, core, 0.7, 1.1);
   const angle = Math.atan2(bullet.vy || 0, bullet.vx || 1);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   batches.bodies.casing(
-    bullet.x,
-    bullet.y,
+    at.x,
+    at.y,
     SEEKER_H,
     angle,
     SEEKER_LENGTH,
     SEEKER_WIDTH
   );
-  const tx = bullet.x - cos * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
-  const ty = bullet.y - sin * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
+  const tx = at.x - cos * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
+  const ty = at.y - sin * (SEEKER_LENGTH + SEEKER_FLAME * 0.6);
   batches.lances.push(
     tx,
     ty,
@@ -466,8 +480,8 @@ export function pushSeeker(THREE, batches, bullet, pushTrail) {
     SHOT_SHAPES.bolt
   );
   batches.glow.push(tx, SEEKER_H, ty, core, SEEKER_GLOW, 0.4, 1.2);
-  const nx = bullet.x + cos * SEEKER_LENGTH;
-  const ny = bullet.y + sin * SEEKER_LENGTH;
+  const nx = at.x + cos * SEEKER_LENGTH;
+  const ny = at.y + sin * SEEKER_LENGTH;
   batches.glow.push(nx, SEEKER_H + 0.5, ny, rgbOf(THREE, colors.burst), 2, 0.8);
 }
 
@@ -481,7 +495,11 @@ function mirrorBlades(THREE, combat, batches) {
   const edge = rgbOf(THREE, colors.edge);
   const core = rgbOf(THREE, colors.core);
   blades.forEach((blade) => {
-    const { x, y, angle, size, cx, cy, radius, around, spin } = blade;
+    const { angle, size, radius, around, spin } = blade;
+    const x = blade.x + lag.x;
+    const y = blade.y + lag.y;
+    const cx = blade.cx + lag.x;
+    const cy = blade.cy + lag.y;
     if (blade.index === 0) {
       ribbons.ring(cx, cy, radius, BLADE_H, edge, 0.8, 0.14);
     }
@@ -520,33 +538,21 @@ function mirrorAura(THREE, combat, batches, flashes) {
   if (aura) {
     const heat = rgbOf(THREE, aura.colors.heat);
     const k = aura.heat;
-    ribbons.ring(
-      aura.x,
-      aura.y,
-      aura.radius,
-      AURA_H,
-      heat,
-      AURA_HAZE,
-      0.04 + 0.08 * k
-    );
-    ribbons.ring(
-      aura.x,
-      aura.y,
-      aura.radius,
-      AURA_H,
-      heat,
-      AURA_CORE,
-      0.2 + 0.7 * k
-    );
+    const x = aura.x + lag.x;
+    const y = aura.y + lag.y;
+    ribbons.ring(x, y, aura.radius, AURA_H, heat, AURA_HAZE, 0.04 + 0.08 * k);
+    ribbons.ring(x, y, aura.radius, AURA_H, heat, AURA_CORE, 0.2 + 0.7 * k);
   }
   pulses.forEach((pulse) => {
     const heat = rgbOf(THREE, pulse.colors.heat);
     const core = rgbOf(THREE, pulse.colors.core);
     const k = pulse.life / pulse.maxLife;
     const r = pulse.maxRadius * (PULSE_FROM + (1 - PULSE_FROM) * (1 - k));
-    ribbons.ring(pulse.x, pulse.y, r, AURA_H, heat, 2 + 9 * k, 1.1 * k);
-    ribbons.ring(pulse.x, pulse.y, r * 0.96, AURA_H, core, 1.4, 1.6 * k);
-    glow.push(pulse.x, AURA_H, pulse.y, heat, pulse.maxRadius * 1.1, 0.16 * k);
+    const x = pulse.x + lag.x;
+    const y = pulse.y + lag.y;
+    ribbons.ring(x, y, r, AURA_H, heat, 2 + 9 * k, 1.1 * k);
+    ribbons.ring(x, y, r * 0.96, AURA_H, core, 1.4, 1.6 * k);
+    glow.push(x, AURA_H, y, heat, pulse.maxRadius * 1.1, 0.16 * k);
     flashes.observe(pulse, heat);
   });
 }
@@ -735,11 +741,12 @@ function mirrorShards(THREE, combat, batches) {
     // the rock it came from
     const len = Math.min(14 + 26 * k, 0.6 * speed * flung.age);
     if (len < 2) return;
+    const at = poseOf(enemy);
     ribbons.streak(
-      enemy.x - ux * (r + len),
-      enemy.y - uy * (r + len),
-      enemy.x - ux * r,
-      enemy.y - uy * r,
+      at.x - ux * (r + len),
+      at.y - uy * (r + len),
+      at.x - ux * r,
+      at.y - uy * r,
       ARC_H,
       tail,
       4,
@@ -749,9 +756,9 @@ function mirrorShards(THREE, combat, batches) {
       const back = r + len * (0.2 + 0.25 * j);
       const side = (glint(flung.seed, j) - 0.5) * 8;
       glow.push(
-        enemy.x - ux * back - uy * side,
+        at.x - ux * back - uy * side,
         ARC_H,
-        enemy.y - uy * back + ux * side,
+        at.y - uy * back + ux * side,
         head,
         2.5,
         0.7 * k * glint(j, flung.seed + 1),
@@ -850,6 +857,7 @@ function mirrorImplosions(THREE, implosions, ribbons, white) {
 export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
   const { ribbons, glow, smoke } = batches;
   const white = rgbOf(THREE, PALETTE.text);
+  shipLag(combat.weapons.player());
   mirrorBlades(THREE, combat, batches);
   mirrorAura(THREE, combat, batches, flashes);
   if (combat.weapons.scars.length)
@@ -1044,15 +1052,19 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
     if (burst.lit) flashes.observe(burst, rgbOf(THREE, burst.colors.burst));
   });
 
+  // A beam rides the muzzle (CardEffects moves it there every step): its
+  // origin goes where the ship is drawn, its far end stays where it struck.
   combat.weapons.beams.forEach((beam) => {
     const { colors } = beam;
     const k = beam.life / beam.maxLife;
+    const x = beam.x + lag.x;
+    const y = beam.y + lag.y;
     BEAM_LAYERS.forEach(([key, width, gain, length]) => {
       ribbons.tube(
-        beam.x,
-        beam.y,
-        beam.x + (beam.ex - beam.x) * length,
-        beam.y + (beam.ey - beam.y) * length,
+        x,
+        y,
+        x + (beam.ex - x) * length,
+        y + (beam.ey - y) * length,
         BEAM_H,
         rgbOf(THREE, colors[key]),
         beam.width * width,
@@ -1062,9 +1074,9 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
     const glowRgb = rgbOf(THREE, colors.glow);
     const [along, nose] = BEAM_NOSE;
     glow.push(
-      beam.x + (beam.ex - beam.x) * along,
+      x + (beam.ex - x) * along,
       BEAM_H + 1,
-      beam.y + (beam.ey - beam.y) * along,
+      y + (beam.ey - y) * along,
       glowRgb,
       beam.width * nose,
       k,

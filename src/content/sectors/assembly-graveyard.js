@@ -11,6 +11,11 @@ export default {
   biome: 'wardens-reach',
   layers: [11, 15],
   headStart: 16, // proposta 12/11
+  score: {
+    stage: 'assembly-graveyard-stage.mp3',
+    boss: 'assembly-graveyard-boss.mp3',
+    loopSeconds: 163.736,
+  },
   // proposta 12/11: grey-green industrial murk among dead hulls, dim.
   look: {
     backdrop: 'assembly-graveyard',

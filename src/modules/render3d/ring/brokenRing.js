@@ -10,8 +10,13 @@
 // field, so from the gameplay camera it parallaxes like something much
 // deeper than it sits; a scene that flies to it sets follow to 0. `offset`
 // moves it off its place (the journey lays it along the ship's flight).
+// It bakes the plating it wears as it is made (the places' `plating`
+// family, baked once for every set and the Ring; the backdrop is built in
+// a slice of the loading screen, sceneSetup.js).
 
+import { drain } from '../../../core/seededMathRandom.js';
 import { mergeStatic } from '../mergeStatic.js';
+import { surfaceMaps } from '../places/surfaces.js';
 import { ringMaterial } from './ringMaterial.js';
 import { ringParts } from './ringParts.js';
 import { MODULE_COUNT, RING, moduleStart } from './ringShape.js';
@@ -25,7 +30,7 @@ export const RING_LOD = { mid: 520, near: 240 };
 const CHUNK_PAD = 120;
 
 /** One merged geometry: modules [from, to) at `lod` (0 far .. 2 near). */
-export function ringGeometry(THREE, options) {
+function ringGeometry(THREE, options) {
   return mergeStatic(THREE, ringParts(THREE, options));
 }
 
@@ -48,7 +53,7 @@ export function ringChunks() {
 }
 
 // Distance from a Ring-local point to a chunk's stretch of the centre line.
-export function chunkDistance(chunk, x, y, z) {
+function chunkDistance(chunk, x, y, z) {
   const turn = Math.atan2(z, x) - chunk.phi;
   const wrapped = turn - 2 * Math.PI * Math.round(turn / (2 * Math.PI));
   const at = chunk.phi + Math.max(-chunk.half, Math.min(chunk.half, wrapped));
@@ -62,9 +67,13 @@ export function chunkDistance(chunk, x, y, z) {
 export class BrokenRing {
   constructor(THREE) {
     this.THREE = THREE;
-    const { material, uniforms } = ringMaterial(THREE);
+    const { material, uniforms } = ringMaterial(THREE, true);
     this.material = material;
     this.uniforms = uniforms;
+    // the places' plating, kept for the page's life (surfaces.js)
+    const { map, normalMap } = drain(surfaceMaps(THREE, 'plating'));
+    uniforms.uPlateMap.value = map;
+    uniforms.uPlateNormal.value = normalMap;
     this.follow = RING.follow;
     this.offset = new THREE.Vector3();
     // Null: each chunk by its distance; 0..2 forces that level everywhere.

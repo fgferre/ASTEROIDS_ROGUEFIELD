@@ -13,7 +13,11 @@ import manifest from '../../../src/public/audio/voice/manifest.json' with { type
 import { STORY } from '../../../src/data/story.js';
 import { SECTORS } from '../../../src/data/sectors.js';
 import { BIOMES } from '../../../src/data/biomes.js';
-import { TRAVEL } from '../../../src/core/cinematics.js';
+import {
+  STORY_LINE_LEAD_MS,
+  STORY_SHOT_MS,
+  TRAVEL,
+} from '../../../src/core/cinematics.js';
 import { runModeFor } from '../../../src/core/runMode.js';
 import { sceneClock } from '../../../src/core/sceneClock.js';
 import {
@@ -48,7 +52,8 @@ import { createAudioContextStub } from '../../__helpers__/stubs.js';
 
 const VOICE_DIR = new URL('../../../src/public/audio/voice/', import.meta.url)
   .pathname;
-const VOICE_BUDGET_BYTES = 6 * 1024 * 1024;
+// 8 MB since the Wake's and the Ring's new voices (0.8.4): about 7.5 MB.
+const VOICE_BUDGET_BYTES = 8 * 1024 * 1024;
 
 // Every line the game can say, through the same builders it uses.
 function everyLine() {
@@ -127,6 +132,14 @@ describe('recorded lines (src/public/audio/voice)', () => {
       .filter(([, recording]) => !lines.some((l) => voiceFor(l) === recording))
       .map(([id]) => id);
     expect(stale).toEqual([]);
+  });
+
+  it('every line of the Wake and the Ring is said by its recording', () => {
+    const voiced = [STORY.speaker.wake, STORY.speaker.ring];
+    const silent = everyLine()
+      .filter((l) => voiced.includes(l.speaker) && !voiceFor(l))
+      .map((l) => l.key);
+    expect(silent).toEqual([]);
   });
 
   it('the voice folder stays within its size budget', () => {
@@ -248,6 +261,18 @@ describe('the journey fits its spoken lines', () => {
   });
 });
 
+describe('the story fits its spoken lines', () => {
+  it("each line's recording ends 300 ms before its shot's cut", () => {
+    prologueTransmissions().forEach((line, i) => {
+      const voice = voiceFor(line);
+      expect(voice).toBeTruthy();
+      expect(
+        STORY_LINE_LEAD_MS + voice.seconds * 1000 + 300
+      ).toBeLessThanOrEqual(STORY_SHOT_MS[i]);
+    });
+  });
+});
+
 describe('createVoicePlayer', () => {
   const line = chapterTransmission('outer-ring');
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -345,6 +370,86 @@ describe('createVoicePlayer', () => {
     player.release(line);
     player.resume();
     expect(sources).toHaveLength(1);
+  });
+
+  it('a line a banner cut plays on from where it stopped as it comes back, the music up in the gap', async () => {
+    const { player, sources, duck, unduck, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.hold(line);
+    expect(sources[0].stop).toHaveBeenCalledWith(10.5 + 0.08);
+    expect(unduck).toHaveBeenCalled();
+    context.currentTime = 14;
+    expect(player.play(line)).toBe(true);
+    expect(sources).toHaveLength(2);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+    expect(duck).toHaveBeenLastCalledWith(1.5);
+  });
+
+  it('a voice that had ended when its line was cut says nothing as it comes back', async () => {
+    const { player, sources } = await readyPlayer();
+    player.play(line);
+    sources[0].onended();
+    player.hold(line);
+    player.play(line);
+    expect(sources).toHaveLength(1);
+  });
+
+  it('another line shown after a cut plays from its start, and the cut voice is let go', async () => {
+    const other = chapterTransmission('dense-core');
+    const { player, sources, context } = await readyPlayer();
+    player.queue(other);
+    await settle();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.hold(line);
+    player.play(other);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0);
+    player.play(line);
+    expect(sources[2].start).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('Settings over a cut line does not bring its voice back under the banner', async () => {
+    const { player, sources, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.hold(line);
+    player.pause();
+    player.resume();
+    expect(sources).toHaveLength(1);
+    player.play(line);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+  });
+
+  it('a line cut while Settings holds its voice plays on from there as it comes back', async () => {
+    const { player, sources, context } = await readyPlayer();
+    context.currentTime = 10;
+    player.play(line);
+    context.currentTime = 10.5;
+    player.pause();
+    player.hold(line);
+    player.resume();
+    expect(sources).toHaveLength(1);
+    player.play(line);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0.5);
+  });
+
+  it('a cut line dropped, or the run left, says nothing more', async () => {
+    const { player, sources } = await readyPlayer();
+    player.play(line);
+    player.hold(line);
+    player.release(line);
+    player.queue(line);
+    await settle();
+    player.play(line);
+    expect(sources[1].start).toHaveBeenCalledWith(0, 0);
+    player.hold(line);
+    player.clear();
+    player.play(line);
+    expect(sources).toHaveLength(2);
   });
 
   it('a cleared line stops its voice and lets the music back up', async () => {
@@ -503,6 +608,44 @@ describe('createVoicePlayer', () => {
     expect(sources).toHaveLength(1);
     await show(3000, 1.2);
     expect(sources).toHaveLength(1);
+  });
+
+  it('a line cut while its file loads, nothing heard yet, is spoken from the top as it comes back', async () => {
+    let deliver;
+    const { player, sources, at } = makePlayer({
+      arrive: () => new Promise((resolve) => (deliver = resolve)),
+    });
+    player.queue(line);
+    at(10);
+    player.play({ ...line, onScreenMs: 3500 });
+    at(12.5);
+    player.hold(line); // the file has still not come
+    at(14);
+    // Back with 1 s left of its 3.5 s on screen: a fresh line all the same.
+    player.play({ ...line, onScreenMs: 1000, resumed: true, elapsedMs: 2500 });
+    at(14.5);
+    deliver();
+    await settle();
+    await settle();
+    expect(sources).toHaveLength(1);
+    expect(sources[0].start).toHaveBeenCalledWith(0, 0);
+  });
+
+  it('a line whose file came during the banner, nothing heard yet, is spoken from the top', async () => {
+    let deliver;
+    const { player, sources, at } = makePlayer({
+      arrive: () => new Promise((resolve) => (deliver = resolve)),
+    });
+    player.queue(line);
+    at(10);
+    player.play({ ...line, onScreenMs: 3500 });
+    player.hold(line);
+    deliver();
+    await settle();
+    await settle();
+    expect(sources).toHaveLength(0);
+    player.play({ ...line, onScreenMs: 3000, resumed: true, elapsedMs: 500 });
+    expect(sources[0].start).toHaveBeenCalledWith(0, 0);
   });
 
   it('a late voice counts only scene time: a pause under Settings while it loads costs it nothing', async () => {

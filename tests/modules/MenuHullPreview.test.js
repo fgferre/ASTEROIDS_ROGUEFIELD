@@ -119,6 +119,62 @@ describe('MenuHullPreview', () => {
     preview.update(1 / 60, element, false);
     expect(centreY() - first).toBeGreaterThan(400);
   });
+
+  // Above 1440×900 the menu screens are zoomed (--menu-scale, 2.4 here): the
+  // box comes back zoomed (current engines) or not (WebKit before the
+  // standard's zoom), the hull lands on the same place.
+  it('places the hull the same whichever meaning the engine gives the box under zoom', () => {
+    vi.stubGlobal('window', { innerWidth: 3840, innerHeight: 2160 });
+    const css = { left: 1204, top: 153, width: 300, height: 176 };
+    const zoomed = Object.fromEntries(
+      Object.entries(css).map(([key, value]) => [key, value * 2.4])
+    );
+    const placed = (rect) => {
+      const camera = new THREE.PerspectiveCamera(60, 3840 / 2160, 0.1, 1000);
+      const preview = new MenuHullPreview(THREE, camera);
+      preview.setHull('default-hull');
+      const element = { offsetWidth: 300, getBoundingClientRect: () => rect };
+      preview.update(1 / 60, element, true);
+      camera.updateMatrixWorld(true);
+      const centre = preview.root
+        .getWorldPosition(new THREE.Vector3())
+        .project(camera);
+      return {
+        x: ((centre.x + 1) / 2) * 3840,
+        y: ((1 - centre.y) / 2) * 2160,
+        scale: preview.root.scale.x,
+      };
+    };
+    const current = placed(zoomed);
+    const older = placed(css);
+    expect(current.x).toBeCloseTo((css.left + css.width / 2) * 2.4, 3);
+    expect(current.y).toBeCloseTo((css.top + css.height / 2) * 2.4, 3);
+    expect(older.x).toBeCloseTo(current.x, 6);
+    expect(older.y).toBeCloseTo(current.y, 6);
+    expect(older.scale).toBeCloseTo(current.scale, 9);
+  });
+
+  // No room beside the menu's content (menuMission.css): no hull, not a speck.
+  it('draws no hull in a stage box under 96 px wide', () => {
+    vi.stubGlobal('window', { innerWidth: 1024, innerHeight: 768 });
+    let width = 60;
+    const element = {
+      getBoundingClientRect: () => ({
+        left: 900,
+        top: 100,
+        width,
+        height: 130,
+      }),
+    };
+    const camera = new THREE.PerspectiveCamera(60, 1024 / 768, 0.1, 1000);
+    const preview = new MenuHullPreview(THREE, camera);
+    preview.setHull('default-hull');
+    preview.update(1 / 60, element, false);
+    expect(preview.root.visible).toBe(false);
+    width = 120;
+    preview.update(1 / 60, element, false);
+    expect(preview.root.visible).toBe(true);
+  });
 });
 
 // the hull's livery paints in a canvas

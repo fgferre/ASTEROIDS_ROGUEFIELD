@@ -44,6 +44,7 @@ import { AFFIX_XP_BONUS } from '../../../data/enemies/affixes.js';
 import { ENEMY_REWARDS } from '../../../data/constants/visual.js';
 import { XP_ORB_BURST } from '../../../data/constants/gameplay.js';
 import { debugLog } from '../../../core/debugLogging.js';
+import { field } from '../../../core/field.js';
 import RandomService, { hashString } from '../../../core/RandomService.js';
 import {
   normalizeDependencies,
@@ -610,10 +611,7 @@ export class RewardManager {
 
     if (totalBonus > 0 && xpOrbSystem) {
       // Create bonus orb at screen center
-      const worldBounds = enemySystem?.getCachedWorld()?.getBounds() || {
-        width: 800,
-        height: 600,
-      };
+      const worldBounds = enemySystem?.getCachedWorld()?.getBounds() || field;
 
       try {
         xpOrbSystem.createXPOrb(

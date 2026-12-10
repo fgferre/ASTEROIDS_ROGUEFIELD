@@ -14,7 +14,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { setupGlobalMocks, cleanupGlobalState } from '../__helpers__/setup.js';
 import { createTestContainer } from '../__helpers__/test-container.js';
-import * as CONSTANTS from '../../src/core/GameConstants.js';
+import { LEVEL_UP_SCREEN_DELAY_SECONDS } from '../../src/core/GameConstants.js';
 import ProgressionSystem from '../../src/modules/ProgressionSystem.js';
 
 // Distinct from AIM_REGRESSION_SEED (0xA1A1) per D-05 / D-13 convention.
@@ -94,7 +94,7 @@ function runWave5Simulation(
     for (let i = 0; i < 10; i += 1) {
       progression.collectXP(chunk);
       // The pick screen opens after the level-up delay (simulation time).
-      progression.update(CONSTANTS.LEVEL_UP_SCREEN_DELAY_SECONDS);
+      progression.update(LEVEL_UP_SCREEN_DELAY_SECONDS);
       while (pendingOptions && pendingOptions.length > 0) {
         const optionId = pendingOptions[0]?.id;
         pendingOptions = null;

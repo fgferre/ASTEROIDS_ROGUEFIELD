@@ -275,6 +275,80 @@ describe('PickupSystem', () => {
     expect(pickups.layer).toBe(6);
   });
 
+  describe("the win's spoils", () => {
+    function spoilsGame() {
+      const game = startGame();
+      const cards = [];
+      game.eventBus.on('chest-card', (payload) => cards.push(payload));
+      return { game, cards, ...game.services };
+    }
+    // Keeps the chest out of the ship's reach while `hold()` says so.
+    function stepUntilSettled(game, chest, hold = () => true) {
+      const { pickups } = game.services;
+      for (let i = 0; i < 2000 && pickups.spoilsPending(); i += 1) {
+        if (chest.state === 'closed' && hold()) {
+          chest.x = 760;
+          chest.y = 560;
+        }
+        game.step();
+      }
+      expect(pickups.spoilsPending()).toBe(false);
+    }
+
+    it('brings every token, heart and chest to the ship and opens the chest before they end', () => {
+      const { game, cards, pickups, healthHearts } = spoilsGame();
+      pickups.spawnPickup('pulse', 700, 100);
+      healthHearts.spawnHeart(60, 60);
+      const chest = pickups.chests.spawn('warden', 760, 560);
+      pickups.gatherSpoils(6);
+
+      stepFor(game, 5.5);
+      expect(tokens(pickups)).toEqual([]);
+      expect(healthHearts.hearts).toEqual([]);
+      expect(chest.state).toBe('spent');
+      expect(cards).toHaveLength(chest.cards);
+      expect(pickups.spoilsPending()).toBe(true);
+      stepUntilSettled(game, chest);
+      expect(pickups.chests.list).toEqual([]);
+    });
+
+    it('grants a chest that never reached the ship all its cards when they end', () => {
+      const { game, cards, pickups } = spoilsGame();
+      const chest = pickups.chests.spawn('warden', 760, 560);
+      pickups.gatherSpoils(1);
+      stepUntilSettled(game, chest);
+      expect(chest.state).toBe('spent');
+      expect(cards).toHaveLength(chest.cards);
+      expect(pickups.chests.list).toEqual([]);
+    });
+
+    it('grants the rest of a chest touched in their last moments at once', () => {
+      const { game, cards, pickups, player } = spoilsGame();
+      const chest = pickups.chests.spawn('warden', 760, 560);
+      pickups.gatherSpoils(1);
+      let touched = null;
+      stepUntilSettled(game, chest, () => {
+        if (pickups.spoils.elapsed < 0.9) return true;
+        Object.assign(chest, player.getPosition());
+        touched ??= cards.length;
+        return false;
+      });
+      // Touched with its cards still to come.
+      expect(touched).toBe(0);
+      expect(chest.state).toBe('spent');
+      expect(cards).toHaveLength(chest.cards);
+    });
+
+    it('keeps its own pull on the orbs when a Magnet is taken meanwhile', () => {
+      const { game, pickups } = spoilsGame();
+      pickups.gatherSpoils(6);
+      dropOnPlayer(game, 'magnet');
+      expect(game.services['xp-orbs'].globalPull.remaining).toBeGreaterThan(
+        PICKUP_KINDS.magnet.duration
+      );
+    });
+  });
+
   // The step and the snapshot read reuse their lists; the outcome is the one
   // the filter()/map() versions gave.
   describe('without per-step lists', () => {

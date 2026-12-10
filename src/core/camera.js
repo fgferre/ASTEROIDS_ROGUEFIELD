@@ -1,12 +1,15 @@
-// Game camera (docs/NORTE.md §2 "Câmera"): frames the 800×600 logical field
-// at a zoom on a screen of any aspect. The view never outgrows the field and
-// is clamped to it, so nothing past the edges (and no wrap seam) is ever
-// visible. The renderer tells it how far its tilted shot really reaches
-// (setReach); headless, the flat view is the shot.
+// Game camera (docs/NORTE.md §2 "Câmera"): frames the view (cameraShot.js
+// CAMERA_VIEW, at most what one screen shows) at a zoom on a screen of any
+// aspect, and is clamped to the field (core/field.js, read live, so a stage
+// of another size reaches it). The view never outgrows the field, so nothing
+// past the edges (and no wrap seam) is ever visible. The renderer tells it
+// how far its tilted shot really reaches (setReach); headless, the flat view
+// is the shot.
 //
 // Modes: 'dynamic' (default) hands the shot to the camera director
 // (cameraDirector.js, PLAN.md 14.2b): top-down, near (the field's width,
-// following the ship up and down) or wide on the whole field, and free to
+// following the ship up and down) or wide on the whole field (at most the
+// view's size, around the ship), and free to
 // show past the field's edge; 'classic' is the plain
 // follow with a dead zone and a smoothed lag (`?camera=1`, or Settings →
 // Graphics), which is also what the dynamic mode does without a scene;
@@ -21,7 +24,9 @@ import {
   MOMENTS,
 } from './cameraDirector.js';
 import { IS_DEV } from './env.js';
-import { GAME_HEIGHT, GAME_WIDTH, SHIP_MAX_SPEED } from './GameConstants.js';
+import { viewFrame } from './cameraShot.js';
+import { field } from './field.js';
+import { SHIP_MAX_SPEED } from '../data/constants/physics.js';
 
 export const CAMERA_ZOOM = 1.3;
 const DEAD_ZONE_HALF_WIDTH = 30;
@@ -131,16 +136,13 @@ function outsideDeadZone(delta, half) {
   return delta - clamp(delta, -half, half);
 }
 
-export function createCamera({
-  zoom = CAMERA_ZOOM,
-  fieldWidth = GAME_WIDTH,
-  fieldHeight = GAME_HEIGHT,
-} = {}) {
+export function createCamera({ zoom = CAMERA_ZOOM } = {}) {
   let enabled = true;
   let mode = 'dynamic';
   let lead = 'aim';
-  // How much wider than the field the screen is (aspect ÷ field aspect).
-  let stretch = 1;
+  // The screen's width ÷ height, null until a renderer sets it (the view's
+  // own shape stands in).
+  let aspect = null;
   // How far the rendered shot reaches from the follow point (setReach);
   // null until a renderer sets it, and the flat view stands in.
   let shot = null;
@@ -148,17 +150,18 @@ export function createCamera({
   let baseZoom = zoom;
   let pulse = null;
   let pulseFactor = 1;
-  const director = createDirector({ fieldWidth, fieldHeight });
+  const director = createDirector();
   director.force(momentFromUrl());
   // The director's shot of the last update, null when it did not direct.
   let directed = null;
   const leadOut = { x: 0, y: 0 };
-  const size = { width: fieldWidth, height: fieldHeight };
+  const frame = { width: 0, height: 0 };
+  const size = { width: 0, height: 0 };
   const flat = { halfWidth: 0, up: 0, down: 0 };
 
   const camera = {
-    x: fieldWidth / 2,
-    y: fieldHeight / 2,
+    x: field.width / 2,
+    y: field.height / 2,
     zoom,
 
     get effectiveZoom() {
@@ -202,7 +205,7 @@ export function createCamera({
         directed = director.update(scene, dt, pulseFactor);
         camera.x = directed.x;
         camera.y = directed.y;
-        camera.zoom = directed.zoom * Math.max(stretch, 1);
+        camera.zoom = directed.zoom * Math.max(stretch(), 1);
         lastTarget = { x: targetX, y: targetY };
         return;
       }
@@ -211,8 +214,8 @@ export function createCamera({
       // The field wraps: a jump of more than half of it is a wrap, not motion.
       const wrapped =
         lastTarget &&
-        (Math.abs(targetX - lastTarget.x) > fieldWidth / 2 ||
-          Math.abs(targetY - lastTarget.y) > fieldHeight / 2);
+        (Math.abs(targetX - lastTarget.x) > field.width / 2 ||
+          Math.abs(targetY - lastTarget.y) > field.height / 2);
       lastTarget = { x: targetX, y: targetY };
       if (wrapped) {
         camera.snapTo(targetX, targetY);
@@ -229,7 +232,8 @@ export function createCamera({
 
     applyTransform(ctx) {
       const z = camera.effectiveZoom;
-      ctx.translate(fieldWidth / 2, fieldHeight / 2);
+      const { width, height } = viewFrame(frame);
+      ctx.translate(width / 2, height / 2);
       ctx.scale(z, z);
       ctx.translate(-camera.x, -camera.y);
     },
@@ -252,8 +256,8 @@ export function createCamera({
     },
 
     /** The screen's width ÷ height (the renderer's canvas). */
-    setAspect(aspect) {
-      stretch = aspect / (fieldWidth / fieldHeight);
+    setAspect(next) {
+      aspect = next;
       clampToField();
     },
 
@@ -313,8 +317,8 @@ export function createCamera({
     },
 
     reset() {
-      camera.x = fieldWidth / 2;
-      camera.y = fieldHeight / 2;
+      camera.x = field.width / 2;
+      camera.y = field.height / 2;
       camera.zoom = baseZoom;
       lastTarget = null;
       pulse = null;
@@ -371,13 +375,23 @@ export function createCamera({
     pulseFactor = from + (pulse.peak / baseZoom - from) * envelope;
   }
 
-  // The field units the view spans: the field's height over the zoom, as
-  // wide as the screen's aspect, shrunk until it fits the field (at 4:3,
-  // fieldWidth/zoom × fieldHeight/zoom, the whole field from zoom 1 down).
+  // How much wider than the framed box (viewFrame) the screen is: the
+  // screen's aspect ÷ the box's, 1 until a renderer tells the aspect.
+  function stretch() {
+    if (aspect === null) return 1;
+    const { width, height } = viewFrame(frame);
+    return aspect / (width / height);
+  }
+
+  // The field units the view spans: the framed box's height over the zoom,
+  // as wide as the screen's aspect, shrunk until it fits the box (at 4:3,
+  // width/zoom × height/zoom, the whole box from zoom 1 down).
   function viewSize(z) {
-    const fit = Math.max(z, stretch, 1);
-    size.width = (fieldWidth * stretch) / fit;
-    size.height = fieldHeight / fit;
+    const s = stretch();
+    const { width, height } = viewFrame(frame);
+    const fit = Math.max(z, s, 1);
+    size.width = (width * s) / fit;
+    size.height = height / fit;
     return size;
   }
 
@@ -394,8 +408,8 @@ export function createCamera({
 
   function clampToField() {
     const { halfWidth, up, down } = reach();
-    camera.x = clamp(camera.x, halfWidth, fieldWidth - halfWidth);
-    camera.y = clamp(camera.y, up, fieldHeight - down);
+    camera.x = clamp(camera.x, halfWidth, field.width - halfWidth);
+    camera.y = clamp(camera.y, up, field.height - down);
   }
 
   return camera;

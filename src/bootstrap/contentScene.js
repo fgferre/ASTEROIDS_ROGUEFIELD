@@ -17,7 +17,7 @@
  */
 
 import { getContent, listContent } from '../content/registry.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import { SENTINEL_KINDS, bossKindForLayer } from '../data/enemies/boss.js';
 import { HERALD_KINDS } from '../data/enemies/herald.js';
 import UPGRADE_LIBRARY from '../data/upgrades/index.js';
@@ -39,17 +39,18 @@ export const NO_LEVEL_UP_XP = 1e9;
 const INVULNERABLE_SECONDS = 1e9;
 const CARD_PICK_LEVEL = 10; // cards unlock by pilot level; lifted for the pick
 
-// Logical 800x600 field: the ship at the left middle, facing right.
-const SHIP = Object.freeze({ x: 120, y: GAME_HEIGHT / 2 });
+// The ship at the left middle of the field, facing right. These places read
+// the field when the scene is built, not at import.
+const shipSpot = () => ({ x: 120, y: field.halfHeight });
 const HOLD_TICK_MS = 16;
 const SINGLE_ENEMY_DISTANCE = 300;
-const BOSS_POSITION = Object.freeze({ x: 560, y: GAME_HEIGHT / 2 });
+const bossSpot = () => ({ x: 560, y: field.halfHeight });
 // Several enemies: a centered grid in the right two-thirds of the field.
-const GRID_AREA = Object.freeze({
-  left: GAME_WIDTH / 3 + 40,
-  right: GAME_WIDTH - 40,
+const gridArea = () => ({
+  left: field.width / 3 + 40,
+  right: field.width - 40,
   top: 40,
-  bottom: GAME_HEIGHT - 40,
+  bottom: field.height - 40,
 });
 const GRID_MAX_SPACING = 70;
 
@@ -209,10 +210,11 @@ export function readContentScene(search) {
  */
 export function enemyPositions(count) {
   if (count <= 1) {
-    return [{ x: SHIP.x + SINGLE_ENEMY_DISTANCE, y: SHIP.y }];
+    const ship = shipSpot();
+    return [{ x: ship.x + SINGLE_ENEMY_DISTANCE, y: ship.y }];
   }
 
-  const { left, right, top, bottom } = GRID_AREA;
+  const { left, right, top, bottom } = gridArea();
   const width = right - left;
   const height = bottom - top;
   const columns = Math.ceil(Math.sqrt((count * width) / height));
@@ -352,14 +354,14 @@ function composeBoss({ id }, { enemies }) {
     spawnViaFactory(enemies, 'herald', {
       heraldKind: id,
       wave: layer,
-      ...BOSS_POSITION,
+      ...bossSpot(),
     });
     return;
   }
   const { bossWave } = enemies.waveManager;
   const entry = bossWave.generateBossWave().boss;
   const boss = bossWave.spawnBossEnemy(
-    { ...entry, bossKind: id, spawnPosition: { ...BOSS_POSITION } },
+    { ...entry, bossKind: id, spawnPosition: bossSpot() },
     { enemies: [] }
   );
   if (!boss) console.warn(`[contentScene] Warden "${id}" did not spawn.`);
@@ -403,8 +405,9 @@ const COMPOSERS = {
 };
 
 function placeShip(player) {
-  player.position.x = SHIP.x;
-  player.position.y = SHIP.y;
+  const ship = shipSpot();
+  player.position.x = ship.x;
+  player.position.y = ship.y;
   player.velocity.vx = 0;
   player.velocity.vy = 0;
   player.angle = 0;

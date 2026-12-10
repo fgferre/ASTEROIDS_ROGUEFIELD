@@ -6,7 +6,7 @@
 // range and in the camera's view, the rim markers and crowds beyond the
 // range, the blip budget and the calm / threat / Warden mode.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import RandomService from '../../../core/RandomService.js';
 import { CASTER_SHELL_RADIUS } from '../../../content/enemies/caster.js';
 
@@ -15,7 +15,7 @@ export const RADAR_BUDGET = 80;
 export const RADAR_RESERVED = 8;
 // More than RADAR_CROWD of a kind in one of RADAR_SECTORS directions beyond
 // the range merge into one wedge with a count.
-export const RADAR_CROWD = 6;
+const RADAR_CROWD = 6;
 const RADAR_SECTORS = 16;
 const SECTOR = (Math.PI * 2) / RADAR_SECTORS;
 // Threat mode starts at once and holds this long after the last threat.
@@ -30,7 +30,6 @@ const HAZE_MAX = 16;
 // Sensor Jam: noise dots instead of contacts, re-rolled every RADAR_NOISE_MS.
 const RADAR_NOISE_DOTS = 28;
 const RADAR_NOISE_MS = 90;
-const FIELD = Object.freeze({ width: GAME_WIDTH, height: GAME_HEIGHT });
 // Kept first when the budget is short: lower first, then the nearest.
 const RANK = {
   herald: 0,
@@ -72,7 +71,7 @@ const byRank = (a, b) => RANK[a.kind] - RANK[b.kind] || a.distance - b.distance;
  * first, the rest by rank up to RADAR_BUDGET; the most important last, so
  * they draw on top.
  */
-export function budgetBlips(blips) {
+function budgetBlips(blips) {
   const sorted = blips.slice().sort(byRank);
   const kept = [];
   const others = [];
@@ -92,7 +91,7 @@ export function budgetBlips(blips) {
  * chevron each, or one wedge (`count`) for more than RADAR_CROWD of a kind
  * in one sector.
  */
-export function rimMarkers(beyond) {
+function rimMarkers(beyond) {
   const groups = new Map();
   for (let i = 0; i < beyond.length; i += 1) {
     const b = beyond[i];
@@ -140,7 +139,7 @@ function rim(b) {
 }
 
 /** Next radar mode: the Warden's fight, else threat (held), else calm. */
-export function radarMode(memory, { warden, threat, now }) {
+function radarMode(memory, { warden, threat, now }) {
   if (threat) memory.threatUntil = now + THREAT_HOLD_MS;
   if (warden) return 'warden';
   return now < memory.threatUntil ? 'threat' : 'calm';
@@ -248,7 +247,7 @@ export function buildRadarState(input, memory) {
   }
 
   const mode = radarMode(memory, { warden, threat, now });
-  const state = { range, jammed: input.jammed, mode, ship, field: FIELD, view };
+  const state = { range, jammed: input.jammed, mode, ship, field, view };
   if (input.jammed) {
     state.blips = noise(memory, now);
     state.haze = [];

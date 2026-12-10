@@ -88,7 +88,7 @@ const box = [
   [0, 100],
 ];
 /** The game's letter as strokes, cap height 100; `[strokes, width]`. */
-export function gameLetter(ch) {
+function gameLetter(ch) {
   const bar = (y, to = W * 0.82) => [
     [0, y],
     [to, y],

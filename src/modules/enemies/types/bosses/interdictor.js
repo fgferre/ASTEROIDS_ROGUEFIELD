@@ -1,6 +1,7 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../../core/GameConstants.js';
+import { field } from '../../../../core/field.js';
 import { BOSS_KINDS, wardenComponents } from '../../../../data/enemies/boss.js';
 import { driftToCentre } from '../../boss/drift.js';
+import { stageCycle } from '../../boss/phases.js';
 import { SHIP_REACH } from '../../boss/playerTarget.js';
 import { BossEnemy } from '../BossEnemy.js';
 import { distanceToSegment, segmentToEdge } from './prism-crown.js';
@@ -64,9 +65,10 @@ export function cageFences(x, y, size, open, door) {
 // Sentinel Interdictor (src/content/bosses/interdictor.js), one loop:
 //   drift — it steers toward mid-field, the cage down, its emitters docked;
 //   grid  — it stops and throws its four emitters out to the corners of a
-//           square of `cycle.size` px round where the ship will be in
-//           `grid.lead` s (kept inside the field): they fly `grid.deploy` s, anchor, and project thin lines
-//           for `grid.project` s (the warning); then the cage is solid:
+//           square of `cycle.size` px round where the stage aims
+//           (boss/phases.js stageLead; kept inside the field): they fly
+//           `cycle.deploy` s, anchor, and project thin lines for
+//           `grid.project` s (the warning); then the cage is solid:
 //           three fences and, in the side that faces the boss, two stubs
 //           round a doorway `cycle.door` px wide. Solid, it closes in round
 //           its centre to `grid.close` of its side over `cycle.closeTime` s
@@ -76,11 +78,11 @@ export function cageFences(x, y, size, open, door) {
 //           A solid fence touched hurts once (then none for `grid.grace` s)
 //           and pushes the ship back; squeezed between two, it is spat out
 //           of the doorway (rocks, enemies and bullets ignore the fences). From the warning on it fires `cycle.beams` locked
-//           beams one after another, `lock.gap` s apart: each aims at the
-//           ship for `cycle.aim` s, freezes for `lock.freeze` s, then burns
-//           along the frozen line to the field's edge for `lock.burn` s (a
-//           tick every `burnTick` s while the ship's centre is within
-//           `width / 2` of it);
+//           beams one after another, `cycle.gap` s apart: each tracks where
+//           the stage aims for `cycle.aim` s, freezes for `lock.freeze` s,
+//           then burns along the frozen line to the field's edge for
+//           `lock.burn` s (a tick every `burnTick` s while the ship's centre
+//           is within half `cycle.beamWidth` of it);
 //   rest  — cage and beams gone, the vents open: full damage, for
 //           `cycle.rest` s; then the drift again.
 // Outside the rest its shell lets `shellDamageFactor` in.
@@ -106,6 +108,7 @@ export class SentinelInterdictor extends BossEnemy {
       ...config,
       displayName: INTERDICTOR.displayName,
       healthFactor: INTERDICTOR.healthFactor,
+      damageFactor: INTERDICTOR.damageFactor,
       radius: INTERDICTOR.radius,
       rewards: INTERDICTOR.rewards,
       phaseThresholds: INTERDICTOR.phaseThresholds,
@@ -118,8 +121,8 @@ export class SentinelInterdictor extends BossEnemy {
     this.subtitle = INTERDICTOR.subtitle;
     this.movementStrategy = 'linear';
     this.aimAngle = Math.atan2(
-      GAME_HEIGHT / 2 - this.y,
-      GAME_WIDTH / 2 - this.x
+      field.halfHeight - this.y,
+      field.halfWidth - this.x
     );
     this.gridTimer = this.cycle().drift;
     this.emitters = DOCKS.map(() => ({
@@ -152,10 +155,9 @@ export class SentinelInterdictor extends BossEnemy {
     this.emitters = [];
   }
 
+  // This stage's cycle (boss/phases.js: the stage rule).
   cycle() {
-    return INTERDICTOR.cycle[
-      Math.min(this.currentPhase, INTERDICTOR.cycle.length - 1)
-    ];
+    return stageCycle(this, INTERDICTOR);
   }
 
   get resting() {
@@ -201,13 +203,13 @@ export class SentinelInterdictor extends BossEnemy {
   }
 
   updateInterdictor(deltaTime, target) {
-    const position = target?.position ?? null;
+    const aim = target?.aim ?? null;
     const cycle = this.cycle();
     this.gridTimer -= deltaTime;
     switch (this.gridState) {
       case 'grid':
         this.holdStill();
-        this.updateLocks(deltaTime, position);
+        this.updateLocks(deltaTime, aim);
         if (!this.grid && !this.lock && this.locksLeft <= 0) {
           this.gridState = 'rest';
           this.gridTimer = cycle.rest;
@@ -222,9 +224,7 @@ export class SentinelInterdictor extends BossEnemy {
         break;
       default:
         driftToCentre(this, deltaTime, INTERDICTOR.drift);
-        if (this.gridTimer <= 0 && position) {
-          this.beginGrid(cycle, position, target.player?.velocity);
-        }
+        if (this.gridTimer <= 0 && aim) this.beginGrid(cycle, aim);
         break;
     }
     const step = INTERDICTOR.ventSpeed * deltaTime;
@@ -243,34 +243,30 @@ export class SentinelInterdictor extends BossEnemy {
     this.vy = 0;
   }
 
-  // GRID: the square round the ship, inside the field; its doorway in the
+  // GRID: the square round `at`, inside the field; its doorway in the
   // side that faces the boss (proposta 13/11: the open side was the
   // farthest from it, then the next one clockwise, and the pilot left by
   // it before the cage was solid: now the way out runs toward its beam).
-  beginGrid(cycle, ship, velocity = null) {
+  beginGrid(cycle, at) {
     const spec =
       this.cages === 0 ? { ...cycle, ...INTERDICTOR.grid.first } : cycle;
     this.cages += 1;
     const { size } = spec;
-    const { lead } = INTERDICTOR.grid;
-    const ahead = {
-      x: ship.x + (velocity?.vx ?? 0) * lead,
-      y: ship.y + (velocity?.vy ?? 0) * lead,
-    };
-    const { x, y } = this.placeCage(ahead, size);
+    const { x, y } = this.placeCage(at, size);
     let near = Infinity;
     cageSides(x, y, size).forEach((s, i) => {
       const mx = (s.x1 + s.x2) / 2;
       const my = (s.y1 + s.y2) / 2;
       // never on the field's edge: out by it, the ship wraps across the field
-      if (mx <= 0 || my <= 0 || mx >= GAME_WIDTH || my >= GAME_HEIGHT) return;
+      if (mx <= 0 || my <= 0 || mx >= field.width || my >= field.height) return;
       const mid = Math.hypot(mx - this.x, my - this.y);
       if (mid < near) {
         near = mid;
         this.openSide = i;
       }
     });
-    const { deploy, project } = INTERDICTOR.grid;
+    const { deploy } = spec;
+    const { project } = INTERDICTOR.grid;
     this.gridState = 'grid';
     this.recall = null;
     this.grid = {
@@ -297,6 +293,8 @@ export class SentinelInterdictor extends BossEnemy {
     this.locksLeft = spec.beams;
     this.lockAim = spec.aim;
     this.lockGap = 0;
+    // The cage warns: its sound.
+    this.announceAttack('cage-warn');
   }
 
   /** True when its body lies outside the square of `size` round (x, y). */
@@ -307,7 +305,7 @@ export class SentinelInterdictor extends BossEnemy {
     );
   }
 
-  // Where the cage goes: round `at` (where the ship is heading), inside
+  // Where the cage goes: round `at` (where the stage aims), inside
   // the field, slid away from its own body along the axis the ship is
   // farther on, then the other, until the body is outside it (proposta
   // 13/11: a cage round the ship held the boss inside most of the time
@@ -316,8 +314,8 @@ export class SentinelInterdictor extends BossEnemy {
   placeCage(at, size) {
     const half = size / 2;
     const fit = (p) => ({
-      x: clamp(p.x, half, GAME_WIDTH - half),
-      y: clamp(p.y, half, GAME_HEIGHT - half),
+      x: clamp(p.x, half, field.width - half),
+      y: clamp(p.y, half, field.height - half),
     });
     const plain = fit(at);
     const dx = at.x - this.x;
@@ -349,11 +347,7 @@ export class SentinelInterdictor extends BossEnemy {
       g.phase = 'solid';
       g.solid = 1;
       g.timer = g.duration = g.closeTime + INTERDICTOR.grid.hold;
-      this.getEventBus()?.emit?.('boss-attack-started', {
-        enemy: this,
-        enemyId: this.id,
-        position: { x: this.x, y: this.y },
-      });
+      this.announceAttack('cage');
     } else if (g.phase === 'solid' && g.timer <= 0) {
       g.phase = 'fade';
       g.timer = g.duration = INTERDICTOR.grid.fade;
@@ -514,22 +508,23 @@ export class SentinelInterdictor extends BossEnemy {
     );
   }
 
-  // LOCK, one beam after another while any are left: aim (tracking the
-  // ship) → freeze → burn → the gap before the next.
-  updateLocks(deltaTime, position) {
+  // LOCK, one beam after another while any are left: aim (tracking where
+  // the stage aims) → freeze → burn → the gap before the next.
+  updateLocks(deltaTime, aim) {
     const l = this.lock;
     if (!l) {
       this.lockGap -= deltaTime;
-      if (this.locksLeft > 0 && this.lockGap <= 0) this.beginLock(position);
+      if (this.locksLeft > 0 && this.lockGap <= 0) this.beginLock(aim);
       return;
     }
     l.timer -= deltaTime;
     if (l.phase === 'aim') {
-      if (position)
-        this.pointLock(Math.atan2(position.y - this.y, position.x - this.x));
+      if (aim) this.pointLock(Math.atan2(aim.y - this.y, aim.x - this.x));
       if (l.timer <= 0) {
         l.phase = 'freeze';
         l.timer = l.duration = INTERDICTOR.lock.freeze;
+        // The beam locks: its sound.
+        this.announceAttack('lock');
       }
     } else if (l.phase === 'freeze' && l.timer <= 0) {
       l.phase = 'burn';
@@ -537,11 +532,11 @@ export class SentinelInterdictor extends BossEnemy {
     } else if (l.phase === 'burn' && l.timer <= 0) {
       this.lock = null;
       this.locksLeft -= 1;
-      this.lockGap = INTERDICTOR.lock.gap;
+      this.lockGap = this.cycle().gap;
     }
   }
 
-  beginLock(position) {
+  beginLock(aim) {
     this.lock = {
       type: 'lock',
       x: this.x,
@@ -552,12 +547,10 @@ export class SentinelInterdictor extends BossEnemy {
       phase: 'aim',
       timer: this.lockAim,
       duration: this.lockAim,
-      width: INTERDICTOR.lock.width,
+      width: this.cycle().beamWidth,
     };
     this.pointLock(
-      position
-        ? Math.atan2(position.y - this.y, position.x - this.x)
-        : this.aimAngle
+      aim ? Math.atan2(aim.y - this.y, aim.x - this.x) : this.aimAngle
     );
   }
 
@@ -594,7 +587,7 @@ export class SentinelInterdictor extends BossEnemy {
       {
         cause: 'boss-beam',
         position: { ...ship },
-        radius: INTERDICTOR.lock.width / 2,
+        radius: this.cycle().beamWidth / 2,
         source: this,
       }
     );

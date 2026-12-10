@@ -61,8 +61,10 @@ function dataTexture(THREE, data, size, height = size) {
   return texture;
 }
 
-// Height (texel rows = +v) → the three maps. `strength` scales the Sobel
-// slope; AO falls with cavity (local mean above the texel) times `occlusion`.
+// Height (texel rows = +v) → the maps. `strength` scales the Sobel slope;
+// AO falls with cavity (local mean above the texel) times `occlusion`. AO and
+// roughness are one texture (R = AO, G = roughness: the channels three's
+// aoMap and roughnessMap read), handed out under both names.
 function bakeMaps(
   THREE,
   size,
@@ -71,8 +73,7 @@ function bakeMaps(
   roughnessAt
 ) {
   const normal = new Uint8Array(size * size * 4);
-  const rough = new Uint8Array(size * size * 4);
-  const ao = new Uint8Array(size * size * 4);
+  const surface = new Uint8Array(size * size * 4);
   const mean = blur(height, size, aoRadius);
   const h = (x, y) => height[wrap(x, size) + wrap(y, size) * size];
   for (let y = 0; y < size; y += 1) {
@@ -103,16 +104,16 @@ function bakeMaps(
       normal[p + 2] = Math.round(255 * (inv * 0.5 + 0.5));
       const cavity = Math.max(0, mean[i] - height[i]);
       const occluded = Math.max(0.2, 1 - cavity * occlusion);
-      const r = Math.round(255 * Math.min(1, roughnessAt(i, cavity)));
-      ao[p] = ao[p + 1] = ao[p + 2] = Math.round(255 * occluded);
-      rough[p] = rough[p + 1] = rough[p + 2] = r;
-      normal[p + 3] = rough[p + 3] = ao[p + 3] = 255;
+      surface[p] = Math.round(255 * occluded);
+      surface[p + 1] = Math.round(255 * Math.min(1, roughnessAt(i, cavity)));
+      normal[p + 3] = surface[p + 3] = 255;
     }
   }
+  const surfaceMap = dataTexture(THREE, surface, size);
   return {
     normalMap: dataTexture(THREE, normal, size),
-    roughnessMap: dataTexture(THREE, rough, size),
-    aoMap: dataTexture(THREE, ao, size),
+    roughnessMap: surfaceMap,
+    aoMap: surfaceMap,
   };
 }
 

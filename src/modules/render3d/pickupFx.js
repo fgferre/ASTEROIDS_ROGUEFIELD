@@ -9,6 +9,7 @@
 // ribbon batches; plain typed arrays, jitter from a hash of a running counter
 // (never Math.random).
 
+import { poseOf } from '../../core/interpolation.js';
 import { PICKUP_KINDS, PICKUP_TOKEN } from '../../data/pickups.js';
 import { rgbOf } from './batches.js';
 import { VISUAL_SCALE } from './hullModel.js';
@@ -128,7 +129,8 @@ export class PickupFx {
     this.hullSeed = new Uint32Array(HULL_POOL);
     this.hullNext = 0;
     this.roll = 0;
-    // the posed ship (pose) and the last hull point (at)
+    // the ship as drawn (pose) and the last hull point (at)
+    this.shipAt = { x: 0, y: 0, rotation: 0 };
     this.sx = this.sy = this.cos = this.sin = 0;
     this.nose = this.tail = this.span = this.reach = 0;
     this.px = this.py = 0;
@@ -249,10 +251,12 @@ export class PickupFx {
     return out;
   }
 
+  // The ship as drawn (poseOf): the bits land on the hull on screen.
   pose(player, hull) {
-    const angle = player.angle || 0;
-    this.sx = player.position.x;
-    this.sy = player.position.y;
+    const at = poseOf(player.position, this.shipAt, player, 'angle');
+    const angle = at.rotation || 0;
+    this.sx = at.x;
+    this.sy = at.y;
     this.cos = Math.cos(angle);
     this.sin = Math.sin(angle);
     this.nose = hull.maxX * VISUAL_SCALE;

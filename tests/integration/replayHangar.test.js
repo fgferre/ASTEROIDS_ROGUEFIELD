@@ -198,6 +198,24 @@ describe('replay Hangar setup', () => {
     expect(bEnd).toEqual({ ...aEnd, label: bEnd.label });
   });
 
+  it('plays a recording made with the Emergency Reserve with its extra Retry', () => {
+    const live = createHeadlessGame();
+    resolveService('hangar', live.session.services).owned['emergency-reserve'] =
+      true;
+    live.session.startNewRun({ source: 'test' });
+    for (let i = 0; i < 5; i += 1) live.step();
+    const recording = deserialize(
+      serialize(live.session.replayRecorder.toJSON())
+    );
+
+    restoreDom();
+    restoreDom = installDomStubs();
+    const viewer = createHeadlessGame();
+    viewer.controller.arm(recording);
+    viewer.session.startNewRun({ source: 'test' });
+    expect(viewer.session.retry.getRetryCount()).toBe(2);
+  });
+
   it("retries a replay's death on the recorder's setup, not the viewer's", () => {
     const live = createHeadlessGame();
     const hangar = resolveService('hangar', live.session.services);

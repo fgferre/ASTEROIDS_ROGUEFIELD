@@ -27,6 +27,15 @@
 //               (samplePlayer.js stop).
 
 import { deepFreeze } from '../../utils/deepFreeze.js';
+import { listContent } from '../../content/registry.js';
+
+// Every sample a boss's `cues` names, each picked by its own id.
+const BOSS_SAMPLES = Object.fromEntries(
+  listContent('bosses')
+    .flatMap(({ cues = {} }) => Object.values(cues))
+    .filter((sound) => typeof sound === 'string')
+    .map((id) => [id, id])
+);
 
 export const SAMPLE_CUES = deepFreeze({
   // A weapon listed here has a shot of its own (audition 14/11); a weapon not
@@ -110,30 +119,18 @@ export const SAMPLE_CUES = deepFreeze({
     facade: true,
   },
   playBossDefeated: { sample: 'boss-defeated', bus: 'ambient', facade: true },
-  // A Warden's signature attack, by its kind (eventCues `boss-attack-started`,
-  // and Prime's charge and the Choir's chorus from their shots; auditions
-  // 13/11 and 14/11). Gains, cap 1 and gaps in the manifest: propostas.
+  // A boss's attack or warning: the sample its content file names under
+  // `cues` (src/content/bosses; eventCues `cueOf` passes it as `sample`).
+  // Auditions 13/11 and 14/11, provisional picks of 8/12
+  // (.planning/som-chefes/provisorio.md); gains, cap 1 and gaps in the
+  // manifest. A burst of shots plays once: warden-volley's gap outlasts it.
   playBossAttack: {
-    pick: {
-      path: 'kind',
-      samples: {
-        'quarry-maw': 'quarry-maw-intake',
-        gatekeeper: 'gatekeeper-barrier',
-        'kiln-engine': 'kiln-engine-ignite',
-        'prism-crown': 'prism-crown-beam',
-        'foundry-mother': 'foundry-mother-sweep',
-        interdictor: 'interdictor-cage',
-        sovereign: 'sovereign-protect',
-        prime: 'prime-charge',
-        choir: 'choir-chorus',
-        null: 'null-pull',
-      },
-    },
+    pick: { path: 'sample', samples: BOSS_SAMPLES },
     bus: 'ambient',
     spatialArg: 0,
   },
   // The journey between sectors (eventCues `travel-moment`; audition 13/11),
-  // by its moment's id (render3d/travel/moments.js); the burn is a loop.
+  // by its moment's id (render3d/travel/moments.js).
   // Gains in the manifest: proposta 13/11.
   playTravelMoment: {
     sample: {
@@ -145,7 +142,6 @@ export const SAMPLE_CUES = deepFreeze({
     },
     bus: 'ambient',
   },
-  playTravelBurn: { sample: 'travel-burn', bus: 'ambient', loop: true },
   // The story before the first journey (eventCues `story-moment`, by the
   // moment's id: render3d/storyScene.js): the reactors' stutter loops from
   // the first shot to the launch.

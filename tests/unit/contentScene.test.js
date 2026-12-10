@@ -15,7 +15,7 @@ import {
   undoWhenRunEnds,
 } from '../../src/bootstrap/contentScene.js';
 import { EventBus } from '../../src/core/EventBus.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../../src/core/GameConstants.js';
+import { field } from '../../src/core/field.js';
 
 // `?content=<id>` (PLAN.md 0a.2): the URL parsing, the lookup order and the
 // spawn layout are pure and tested here; the scene on a live run, for every
@@ -162,7 +162,7 @@ describe('enemyPositions', () => {
     const [only, ...rest] = enemyPositions(1);
 
     expect(rest).toEqual([]);
-    expect(only.y).toBe(GAME_HEIGHT / 2);
+    expect(only.y).toBe(field.height / 2);
     expect(only.x).toBeGreaterThan(300);
     expect(only.x).toBeLessThan(500);
   });
@@ -176,12 +176,12 @@ describe('enemyPositions', () => {
         count
       );
       for (const { x, y } of positions) {
-        expect(x).toBeGreaterThan(GAME_WIDTH / 3);
-        expect(x).toBeLessThan(GAME_WIDTH);
+        expect(x).toBeGreaterThan(field.width / 3);
+        expect(x).toBeLessThan(field.width);
         expect(y).toBeGreaterThan(0);
-        expect(y).toBeLessThan(GAME_HEIGHT);
+        expect(y).toBeLessThan(field.height);
         // The ship is at the left middle: nothing near it.
-        expect(Math.hypot(x - 120, y - GAME_HEIGHT / 2)).toBeGreaterThan(
+        expect(Math.hypot(x - 120, y - field.height / 2)).toBeGreaterThan(
           SHIP_CLEARANCE
         );
       }
@@ -206,8 +206,10 @@ describe('enemyPositions', () => {
       positions.reduce((sum, position) => sum + position[key], 0) /
       positions.length;
 
-    expect(mean('x')).toBeCloseTo((GAME_WIDTH / 3 + 40 + GAME_WIDTH - 40) / 2);
-    expect(mean('y')).toBeCloseTo(GAME_HEIGHT / 2);
+    expect(mean('x')).toBeCloseTo(
+      (field.width / 3 + 40 + field.width - 40) / 2
+    );
+    expect(mean('y')).toBeCloseTo(field.height / 2);
   });
 });
 
@@ -296,8 +298,8 @@ describe('composeContentScene', () => {
     const services = { player, ...rest };
 
     composeContentScene({ scene: enemyScene(), services });
-    expect(player.position.x).toBeLessThan(GAME_WIDTH / 3);
-    expect(player.position.y).toBe(GAME_HEIGHT / 2);
+    expect(player.position.x).toBeLessThan(field.width / 3);
+    expect(player.position.y).toBe(field.height / 2);
     expect(player.angle).toBe(0);
     expect(player.velocity).toEqual({ vx: 0, vy: 0 });
 
@@ -305,7 +307,7 @@ describe('composeContentScene', () => {
     player.position.x = 400;
     player.velocity.vx = 90;
     vi.advanceTimersByTime(50);
-    expect(player.position.x).toBeLessThan(GAME_WIDTH / 3);
+    expect(player.position.x).toBeLessThan(field.width / 3);
     expect(player.velocity.vx).toBe(0);
 
     // Steered: the pilot's from then on, even after the key is released.
@@ -382,7 +384,7 @@ describe('leaving the scene', () => {
       expect(waveManager.update).not.toBe(update);
       services.player.position.x = 400;
       vi.advanceTimersByTime(50);
-      expect(services.player.position.x).toBeLessThan(GAME_WIDTH / 3);
+      expect(services.player.position.x).toBeLessThan(field.width / 3);
     }
   );
 

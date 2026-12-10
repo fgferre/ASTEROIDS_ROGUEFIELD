@@ -9,7 +9,7 @@
 // payloads into `cardEffects` from the upgrade events and ticks it after the
 // hits land.
 
-import { SHIP_SIZE } from '../../core/GameConstants.js';
+import { SHIP_SIZE } from '../../data/constants/physics.js';
 import {
   COMBAT_TARGETING_RANGE,
   BULLET_SPEED,
@@ -36,7 +36,7 @@ const ARC_JITTER = 7; // px, perpendicular
 
 // Deterministic −1..1 from an integer (arc jaggedness, card rolls and the 2D
 // sparkle; no game RNG used).
-export const hashUnit = (n) => {
+const hashUnit = (n) => {
   const v = Math.sin(n * 12.9898) * 43758.5453;
   return (v - Math.floor(v)) * 2 - 1;
 };

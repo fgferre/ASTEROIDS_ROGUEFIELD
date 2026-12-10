@@ -1,5 +1,5 @@
 import { BaseSystem } from '../core/BaseSystem.js';
-import { GAME_HEIGHT, GAME_WIDTH } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import { familyForm } from '../data/weapons.js';
 
 const WORLD_SERVICE_MAP = {
@@ -98,7 +98,7 @@ class WorldSystem extends BaseSystem {
   }
 
   getBounds() {
-    return { width: GAME_WIDTH, height: GAME_HEIGHT };
+    return { width: field.width, height: field.height };
   }
 
   update() {
@@ -252,13 +252,14 @@ class WorldSystem extends BaseSystem {
     // system clears them as it hears the death (session/deathSnapshot.js).
     this.shotsAtDeath = this.combat.getSnapshotState();
 
-    // Emit player-died FIRST so explosion triggers
-    this.eventBus?.emit?.('player-died', data);
-
-    // Mark world state as player not alive (but DON'T stop enemies - they keep wandering)
+    // Mark world state as player not alive before anyone hears the death: a
+    // kill counted while player-died goes out (the blast that killed the
+    // ship) must not complete the layer (WaveManager.shipDown). DON'T stop
+    // enemies - they keep wandering while the player is dead/retrying.
     this.playerAlive = false;
 
-    // DON'T stop enemies - let them keep moving while player is dead/retrying
+    // Emit player-died so the explosion triggers
+    this.eventBus?.emit?.('player-died', data);
   }
 
   reset(options) {

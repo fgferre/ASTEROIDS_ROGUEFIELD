@@ -330,10 +330,12 @@ describe('sample layer', () => {
     const manifest = JSON.parse(
       readFileSync(new URL(`${SFX}manifest.json`, import.meta.url), 'utf8')
     );
-    const kinds = Object.entries(SAMPLE_CUES.playBossAttack.pick.samples);
-    expect(kinds).toHaveLength(10);
+    // The samples the bosses' content files name (src/content/bosses `cues`).
+    const ids = Object.entries(SAMPLE_CUES.playBossAttack.pick.samples);
+    expect(ids).toHaveLength(16);
 
-    for (const [kind, id] of kinds) {
+    for (const [sample, id] of ids) {
+      expect(sample).toBe(id);
       const entry = manifest[id];
       expect(entry, id).toBeDefined();
       entry.files.forEach((file) =>
@@ -346,7 +348,7 @@ describe('sample layer', () => {
       const ambientInput = vi.spyOn(bus, '_ambientInput');
       const play = (time) => {
         context.currentTime = time;
-        bus.playBossAttack({ kind, pan: -0.3, distance: null });
+        bus.playBossAttack({ sample, pan: -0.3, distance: null });
       };
 
       // A ring or volley of shots calls it once per shot, the same frame.
@@ -362,9 +364,9 @@ describe('sample layer', () => {
       expect(context.createOscillator).not.toHaveBeenCalled();
     }
 
-    // A boss with no attack sound plays nothing at all.
+    // A sample no boss names plays nothing at all.
     const { bus, context, sources } = makeBus();
-    bus.playBossAttack({ kind: 'dust', pan: 0, distance: null });
+    bus.playBossAttack({ sample: 'ship-hit', pan: 0, distance: null });
     expect(sources).toHaveLength(0);
     expect(context.createOscillator).not.toHaveBeenCalled();
   });
@@ -379,7 +381,7 @@ describe('sample layer', () => {
     await bus.samples.load(fetchFor({ [id]: manifest[id] }));
     const fight = (time) => {
       context.currentTime = time;
-      bus.playBossAttack({ kind: 'sovereign', pan: 0, distance: null });
+      bus.playBossAttack({ sample: id, pan: 0, distance: null });
     };
     const scene = (time) => {
       context.currentTime = time;
@@ -428,15 +430,18 @@ describe('sample layer', () => {
     expect(context.createOscillator).not.toHaveBeenCalled();
   });
 
-  it('the journey plays each moment by its id, loops the burn faded in, and fades it all out at the end', async () => {
+  it('the journey plays each moment by its id, has no burn loop, and fades it all out at the end', async () => {
     const manifest = JSON.parse(
       readFileSync(new URL(`${SFX}manifest.json`, import.meta.url), 'utf8')
     );
-    const ids = [
-      SAMPLE_CUES.playTravelBurn.sample,
-      ...Object.values(SAMPLE_CUES.playTravelMoment.sample),
-    ];
-    expect(ids).toHaveLength(6);
+    // The engine is the game's own now (render3d/engineEar.js): no loop of
+    // its own, no file of it left.
+    expect(manifest['travel-burn']).toBeUndefined();
+    expect(existsSync(new URL(`${SFX}travel-burn/`, import.meta.url))).toBe(
+      false
+    );
+    const ids = Object.values(SAMPLE_CUES.playTravelMoment.sample);
+    expect(ids).toHaveLength(5);
     const entries = Object.fromEntries(ids.map((id) => [id, manifest[id]]));
     ids.forEach((id) =>
       expect(
@@ -445,44 +450,17 @@ describe('sample layer', () => {
     );
 
     const { bus, context, sources } = makeBus();
-    const gains = [];
-    context.createGain = vi.fn(() => {
-      const node = createGainStub();
-      gains.push(node);
-      return node;
-    });
     await bus.samples.load(fetchFor(entries));
+    context.currentTime = 30;
     bus.playTravelMoment('ignite');
-    bus.playTravelMoment('burn'); // the loop's own cue starts it
+    bus.playTravelMoment('burn'); // no such moment any more: nothing
     expect(sources).toHaveLength(1);
     expect(sources[0].buffer.path).toBe('travel-ignite/1.mp3');
 
-    bus.playTravelBurn();
-    const burn = sources[1];
-    const burnEntry = entries['travel-burn'];
-    expect(burn.loop).toBe(true);
-    expect(burn.loopStart).toBe(burnEntry.loopStart);
-    expect(burn.loopEnd).toBe(burnEntry.loopEnd);
-    const burnGain = gains.at(-1).gain;
-    expect(burnGain.setValueAtTime).toHaveBeenCalledWith(0, 0);
-    expect(burnGain.linearRampToValueAtTime).toHaveBeenCalledWith(
-      expect.any(Number),
-      SAMPLE_PLAYBACK.loopFadeSeconds
-    );
-
-    // Still looping long after its file's length; braking fades it out.
-    context.currentTime = 30;
-    bus.playTravelMoment('leap');
-    expect(burn.stop).not.toHaveBeenCalled();
-    bus.stopTravelBurn();
-    expect(burn.stop).toHaveBeenCalledWith(
-      30 + SAMPLE_PLAYBACK.loopFadeSeconds
-    );
-
     // The end (or a skip) fades whatever still plays.
-    bus.playTravelBurn();
+    bus.playTravelMoment('leap');
     bus.stopTravelSounds();
-    [2, 3].forEach((i) =>
+    [0, 1].forEach((i) =>
       expect(sources[i].stop).toHaveBeenCalledWith(
         30 + SAMPLE_PLAYBACK.cutFadeSeconds
       )
@@ -567,6 +545,25 @@ describe('sample layer', () => {
     });
     expect(sources).toHaveLength(2);
     expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 3.5]);
+  });
+
+  it("a Warden's burst of plain shots plays its volley once, though the game calls it once per shot", async () => {
+    const manifest = JSON.parse(
+      readFileSync(new URL(`${SFX}manifest.json`, import.meta.url), 'utf8')
+    );
+    const entry = manifest['warden-volley'];
+    const { bus, context, sources } = makeBus();
+    await bus.samples.load(fetchFor({ 'warden-volley': entry }));
+    // Prime's volley: five shots 0.16 s apart (content/bosses/prime.js);
+    // then the Sovereign's lanes, three shots 0.12 s apart (sovereign.js),
+    // the next lanes 1.17 s after (its stage 2, the shortest cycle).
+    [0, 0.16, 0.32, 0.48, 0.64, 3, 3.12, 3.24, 4.17, 4.29, 4.41].forEach(
+      (time) => {
+        context.currentTime = time;
+        bus.playBossAttack({ sample: 'warden-volley', pan: 0, distance: null });
+      }
+    );
+    expect(sources.map((s) => s.start.mock.calls[0][0])).toEqual([0, 3, 4.17]);
   });
 
   it('the sfx folder stays within its size budget', () => {

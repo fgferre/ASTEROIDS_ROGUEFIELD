@@ -53,6 +53,8 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: ['lance'],
   // The Harmonic's beam stays one; the other weapons grow their own way.
   weaponText: {
     harmonic: {

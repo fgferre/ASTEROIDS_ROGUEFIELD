@@ -3,10 +3,12 @@
 // SECTORS (it stops; the field round it splits into `sectors.count` wedges
 // and every other one burns: marked, then hot for a while, then the pattern
 // steps one wedge over and burns again), SLAG (it lobs shots at marked
-// circles round where the ship is and is heading; each landing leaves a
-// burning pool), VENT (the fins open: the damage window), a drift toward
+// circles round where the stage aims, phases.js stageLead: at the ship in
+// the first stage, ahead of it in the last; each landing leaves a burning
+// pool), VENT (the fins open: the damage window), a drift toward
 // mid-field, again. Shut, its shell lets `shellDamageFactor` through. Below
-// `phaseThresholds`: one more step, one more slag shot, a shorter vent.
+// `phaseThresholds`: one more step, one more slag shot; the stage rule
+// (phases.js) shortens the drift and the warnings, never the vent.
 // Behavior: src/modules/enemies/types/bosses/kiln-engine.js; listed by
 // src/data/enemies/boss.js (SENTINEL_KINDS). Seconds, field px, radians.
 // Numbers: proposta 12/11 — the owner's play decides.
@@ -22,15 +24,26 @@ export default {
     glyph:
       '<polygon points="0,-10 8.7,-5 8.7,5 0,10 -8.7,5 -8.7,-5"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(0)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(60)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(120)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(180)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(240)"/><rect x="-2" y="-15" width="4" height="5" transform="rotate(300)"/><circle class="eye" r="3.5"/>',
   },
+  // Its attacks and warnings, by the name its code announces each with
+  // (enemies/boss/attackCue.js): a sample (sfx/manifest.json), { cue: an
+  // SFXBus cue, played with its kind }, or { silent: why }.
+  cues: {
+    ignite: 'kiln-engine-ignite',
+    slag: 'kiln-engine-slag',
+  },
   layer: 10, // proposta 12/11: the layer it fights on (health scales by it)
-  // 55 % of Warden Choir's health on the same layer: Choir is Prime's base ×
-  // its 1.1 (choir.js), so 0.55 × 1.1 (was 65 %: the first Sentinel of
+  // Own health on its layer (was 65 % of Choir's: the first Sentinel of
   // chapter II outlasted Warden Choir, its fight about 3 minutes long).
   healthFactor: 0.605, // proposta 12/11
+  damageFactor: 0.94, // proposta 8/12: explained in prime.js
+  // proposta 8/12: explained in prime.js
+  stageDamage: [1, 1.41],
   radius: 72, // proposta 12/11
   // XP on top of the type-wide boss drop, like the other Sentinels: 100 + 500.
   rewards: { xp: 100 }, // proposta 12/11
-  phaseThresholds: [0.5], // proposta 12/11
+  // proposta 8/12: where each stage starts, so the last stage lasts at
+  // least as long as the first (kill rates measured per stage)
+  phaseThresholds: [0.8],
   phaseCount: 2,
   invulnerabilityDuration: 1, // proposta 12/11: s, at the phase change
   // Its entrance: heavy and short, the fins flung open, shut when it stops.
@@ -62,7 +75,6 @@ export default {
   slag: {
     radius: 55, // proposta 12/11: px, the pool
     damageFactor: 0.15, // proposta 12/11
-    lead: 0.6, // proposta 12/11: s, the middle one lands ahead of the ship
     spread: 110, // proposta 12/11: px, the others round it
     edgeMargin: 30, // proposta 12/11: px, landings stay inside the field
   },
@@ -71,9 +83,12 @@ export default {
     maxSpeed: 60, // proposta 12/11: px/s
     arrive: 60, // proposta 12/11: px, it slows inside this of the centre
   },
-  // The cycle per phase: the drift; the first wedge warning, the next ones'
-  // warning, each burn, how many times the pattern steps; slag shots, their
-  // flight (the marks' warning), how long a pool burns; the vent.
+  // The first stage's cycle (the stage rule, phases.js): the drift; the
+  // first wedge warning, the next ones' warning, each burn, how many times
+  // the pattern steps; slag shots, their flight (the marks' warning), how
+  // long a pool burns; the vent (the damage window: as written at every
+  // stage; a shorter one in a shorter cycle made it easier). The second
+  // stage steps once more and lobs one more shot.
   cycle: [
     {
       drift: 1.8,
@@ -86,18 +101,12 @@ export default {
       poolBurn: 4,
       vent: 3.6,
     },
-    {
-      drift: 1.4,
-      sectorWarn: 1.6,
-      sectorStepWarn: 1.1,
-      sectorBurn: 2.5,
-      sectorSteps: 2,
-      slagShots: 5,
-      slagFlight: 1.0,
-      poolBurn: 4,
-      vent: 3,
-    },
-  ], // proposta 12/11
+    { sectorSteps: 2, slagShots: 5 },
+  ], // proposta 12/11; the stage step, proposta 8/12 — the owner's play decides
+  timing: {
+    pace: ['drift'],
+    warn: ['sectorWarn', 'sectorStepWarn', 'slagFlight'],
+  }, // proposta 8/12 — the owner's play decides
   // It steers itself (the drift above); the phases only name the strategy.
   movementPhases: [{ strategy: 'linear' }, { strategy: 'linear' }],
 };

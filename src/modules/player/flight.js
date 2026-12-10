@@ -24,7 +24,7 @@
 //   holds ("Assim, um terço do estouro").
 // PlayerSystem owns one; its updateMovement runs this, then the turret, then
 // the thruster events with the step this returns. The playtest bot's start
-// (bootstrap/botPilotGlide.js) plans with the exported numbers.
+// (tests/playtest/pilot/botPilotGlide.js) plans with the exported numbers.
 
 import {
   GLIDE_ACCEL_SCALE,

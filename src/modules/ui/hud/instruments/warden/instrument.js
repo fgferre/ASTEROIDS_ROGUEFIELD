@@ -117,7 +117,11 @@ export default {
     if (phase !== this.shown.phase)
       this.phase.textContent = this.shown.phase = phase;
 
-    const segments = bossSegments(state.phaseCount, state.phase);
+    const segments = bossSegments(
+      state.phaseCount,
+      state.phase,
+      state.phaseThresholds
+    );
     const layout = segments.map((seg) => `${f(seg.width)}fr`).join(' ');
     if (layout !== this.shown.layout) {
       this.shown.layout = layout;

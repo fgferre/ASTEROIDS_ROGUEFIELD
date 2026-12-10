@@ -1,6 +1,6 @@
 // src/modules/PlayerSystem.js
 import { BaseSystem } from '../core/BaseSystem.js';
-import { GAME_HEIGHT, GAME_WIDTH, SHIP_SIZE } from '../core/GameConstants.js';
+import { field } from '../core/field.js';
 import shipModels from '../data/shipModels.js';
 import { HullArt } from './player/hullArt.js';
 import { computeHullMetrics, getHullThrusterPort } from './player/hullShape.js';
@@ -20,6 +20,7 @@ import {
   TURRET_PIVOT_X,
   TURRET_RESPONSE,
   TURRET_TURN_RATE,
+  SHIP_SIZE,
 } from '../data/constants/physics.js';
 import { UPGRADE_FAMILIES } from '../data/upgrades/families.js';
 import { routeCardEffects } from './cardEffectRoutes.js';
@@ -32,6 +33,13 @@ import {
 // 'classic' (every run's start): A/D rotate, W thrusts, Asteroids-style.
 // 'modern' (the Flight Computer card, NORTE §4b): WASD moves on the screen
 // axes and the hull faces the motion.
+
+// The most of the maximum hull one hit of a boss can take (its shots, its
+// hazards, its body, the rocks the Quarry Maw throws), on every difficulty:
+// one touch of the Interdictor's cage or beam took 26-31 % of a 100 hull and
+// decided fights. Its escorts and minions hit as they hit. Proposta 8/12: the
+// owner's play decides.
+export const BOSS_HIT_CEILING = 0.2;
 
 // Momentum Rounds: the share of the top speed that switches it on (proposta
 // 16/11).
@@ -59,8 +67,8 @@ class PlayerSystem extends BaseSystem {
     this.aimPoint = null;
     // Right-stick direction (unit) while it is held past GAMEPAD_AIM_ENGAGE.
     this.aimStick = null;
-    const startX = Number.isFinite(position?.x) ? position.x : GAME_WIDTH / 2;
-    const startY = Number.isFinite(position?.y) ? position.y : GAME_HEIGHT / 2;
+    const startX = Number.isFinite(position?.x) ? position.x : field.halfWidth;
+    const startY = Number.isFinite(position?.y) ? position.y : field.halfHeight;
 
     // === APENAS MOVIMENTO E POSIÇÃO ===
     this.position = { x: startX, y: startY };
@@ -432,8 +440,13 @@ class PlayerSystem extends BaseSystem {
     });
   }
 
+  /**
+   * A cursed card's drain on the hull (Overclocked Core). The win's guard
+   * (guardSteadily) covers the ship from its own card too: no drain until
+   * the run goes on.
+   */
   updateHullDrain(deltaTime) {
-    if (!this.hullDrain) return;
+    if (!this.hullDrain || this.steadyGuard) return;
     const { amount, interval, floorFraction } = this.hullDrain;
     this.hullDrainTimer += deltaTime;
     while (this.hullDrainTimer >= interval) {
@@ -532,11 +545,38 @@ class PlayerSystem extends BaseSystem {
     this.position.x += this.velocity.vx * deltaTime;
     this.position.y += this.velocity.vy * deltaTime;
 
+    if (field.edges === 'walls') {
+      this.slideAlongWalls();
+      return;
+    }
+
     // Screen wrapping
-    if (this.position.x < 0) this.position.x = GAME_WIDTH;
-    if (this.position.x > GAME_WIDTH) this.position.x = 0;
-    if (this.position.y < 0) this.position.y = GAME_HEIGHT;
-    if (this.position.y > GAME_HEIGHT) this.position.y = 0;
+    if (this.position.x < 0) this.position.x = field.width;
+    if (this.position.x > field.width) this.position.x = 0;
+    if (this.position.y < 0) this.position.y = field.height;
+    if (this.position.y > field.height) this.position.y = 0;
+  }
+
+  // Walls rule for the ship (a proposal, to be judged by flying it): the hull
+  // stops with its edge on the wall and loses only the part of its velocity
+  // that pushes into it, so it slides along; no bounce, no damage.
+  slideAlongWalls() {
+    const radius = this.getHullBoundingRadius();
+    const { position, velocity } = this;
+    if (position.x < radius) {
+      position.x = radius;
+      velocity.vx = Math.max(0, velocity.vx);
+    } else if (position.x > field.width - radius) {
+      position.x = field.width - radius;
+      velocity.vx = Math.min(0, velocity.vx);
+    }
+    if (position.y < radius) {
+      position.y = radius;
+      velocity.vy = Math.max(0, velocity.vy);
+    } else if (position.y > field.height - radius) {
+      position.y = field.height - radius;
+      velocity.vy = Math.min(0, velocity.vy);
+    }
   }
 
   // === UTILITÁRIOS ===
@@ -654,7 +694,10 @@ class PlayerSystem extends BaseSystem {
   // reach the hull is kept by value (enemies are pooled) for the death recap.
   // Every hit is scaled by the difficulty preset's enemyDamage.
   // Grav Anchor cuts the hit while the engines are idle; Ablative Plating
-  // takes a fixed bite off what reaches the hull.
+  // takes a fixed bite off what reaches the hull. What a boss's hit takes off
+  // the hull stops at BOSS_HIT_CEILING: the hit comes from the boss (`type`
+  // 'boss', its shots' copied source too) or from a rock it threw (the only
+  // enemies with a `damageFactor`).
   takeDamage(amount, source = null) {
     const damageAmount =
       Math.max(0, amount) *
@@ -677,6 +720,12 @@ class PlayerSystem extends BaseSystem {
     }
     if (this.hullArmor > 0 && remainingDamage > 0) {
       remainingDamage = Math.max(1, remainingDamage - this.hullArmor);
+    }
+    if (source?.type === 'boss' || Number.isFinite(source?.damageFactor)) {
+      remainingDamage = Math.min(
+        remainingDamage,
+        BOSS_HIT_CEILING * this.maxHealth
+      );
     }
 
     const previousHealth = this.health;
@@ -873,8 +922,8 @@ class PlayerSystem extends BaseSystem {
 
     this.resetStats();
     this.position = {
-      x: GAME_WIDTH / 2,
-      y: GAME_HEIGHT / 2,
+      x: field.halfWidth,
+      y: field.halfHeight,
     };
     this.velocity = { vx: 0, vy: 0 };
     this.angle = 0;

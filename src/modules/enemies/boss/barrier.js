@@ -9,7 +9,7 @@
 // and pushes the ship away outside the gap; rocks, enemies and bullets
 // ignore it.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { SHIP_REACH } from './playerTarget.js';
 
 /**
@@ -20,8 +20,8 @@ export function fieldSpan(x, y, ux, uy) {
   let from = -Infinity;
   let to = Infinity;
   for (const [p, u, size] of [
-    [x, ux, GAME_WIDTH],
-    [y, uy, GAME_HEIGHT],
+    [x, ux, field.width],
+    [y, uy, field.height],
   ]) {
     if (Math.abs(u) < 1e-6) continue;
     const a = (0 - p) / u;
@@ -29,7 +29,7 @@ export function fieldSpan(x, y, ux, uy) {
     from = Math.max(from, Math.min(a, b));
     to = Math.min(to, Math.max(a, b));
   }
-  return from < to ? [from, to] : [-GAME_WIDTH, GAME_WIDTH];
+  return from < to ? [from, to] : [-field.width, field.width];
 }
 
 /**

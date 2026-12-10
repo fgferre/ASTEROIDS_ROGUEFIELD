@@ -9,6 +9,7 @@
 
 import dust from '../../../content/bosses/dust.js';
 import { PALETTE } from '../../../data/constants/palette.js';
+import { poseOf } from '../../../core/interpolation.js';
 import { createSeededRandom } from '../asteroidMesh.js';
 import { colorOf } from '../batches.js';
 
@@ -275,14 +276,15 @@ export function createDustView(kit, recipeViews) {
   // one as it winds up, and the haze warms.
   function updateDust(view, herald, time, flash) {
     const charge = clamp01(herald.telegraphRatio || 0);
-    view.object.rotation.y = -(herald.rotation || 0);
+    const turn = poseOf(herald).rotation || 0;
+    view.object.rotation.y = -turn;
     const { lights } = view;
     for (let i = 0; i < lights.length; i += 1) {
       const lit = clamp01(charge * lights.length - i);
       kit.setGain(lights[i].tone, 0.25 + 1.6 * lit + flash * 0.6);
       lights[i].anchor.scale.setScalar(lights[i].size * (1 + 0.5 * lit));
     }
-    view.haze.rotation.y = time * 0.15 + (herald.rotation || 0);
+    view.haze.rotation.y = time * 0.15 + turn;
     view.hazeMaterial.opacity = 0.5 + 0.35 * charge;
     view.hazeMaterial.emissiveIntensity = 0.45 * charge;
   }

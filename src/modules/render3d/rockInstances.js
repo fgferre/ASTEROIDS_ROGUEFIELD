@@ -3,8 +3,11 @@
 // live rocks' poses and looks as per-instance attributes the rock shader
 // reads (enemyMirror.js). A mesh with no rock this frame is hidden, so it
 // costs no draw call, in the main pass or the shadow pass. A full mesh
-// doubles its buffers in place (still one draw): a live rock is never left
-// undrawn, since an unseen rock still hits.
+// doubles its buffers in place (still one draw): a live rock on screen is
+// never left undrawn, since an unseen rock still hits; one off screen with
+// its shadow is not pushed at all (rocks.js, drawnView.js).
+
+import { doubled, tellGrowth } from './growBuffer.js';
 
 export const ROCK_INSTANCE_CAP = 64;
 
@@ -15,7 +18,7 @@ export const ROCK_INSTANCE_CAP = 64;
 // reveal, width, hit flash), the first struck point the cracks grow from
 // (rock-space direction, reach; reach 0 = cracks everywhere), the last one
 // and the heat of a cut face (rockCut.js).
-export const ROCK_ATTRIBUTES = {
+const ROCK_ATTRIBUTES = {
   aBase: 4,
   aVein: 4,
   aSeed: 4,
@@ -147,22 +150,17 @@ export class RockInstances {
     return attribute;
   }
 
-  // Doubles a full mesh's instance buffers, keeping what this frame already
-  // packed; new buffer objects, so the renderer uploads them at their size.
-  // The old GL buffers are freed first (mesh and geometry dispose; the
-  // renderer re-creates whatever is still in use on the next draw).
+  // Doubles a full mesh's instance buffers (growBuffer.js). The old GL
+  // buffers are freed first (mesh and geometry dispose; the renderer
+  // re-creates whatever is still in use on the next draw).
   grow(mesh) {
-    const bigger = (attribute) => {
-      const array = new Float32Array(attribute.array.length * 2);
-      array.set(attribute.array);
-      return this.instanceBuffer(array, attribute.itemSize);
-    };
     mesh.dispose();
     mesh.geometry.dispose();
-    mesh.instanceMatrix = bigger(mesh.instanceMatrix);
+    mesh.instanceMatrix = doubled(mesh.instanceMatrix);
     Object.keys(ROCK_ATTRIBUTES).forEach((name) =>
-      mesh.geometry.setAttribute(name, bigger(mesh.geometry.attributes[name]))
+      mesh.geometry.setAttribute(name, doubled(mesh.geometry.attributes[name]))
     );
+    tellGrowth(this, mesh.instanceMatrix.count);
   }
 
   /** Uploads what was pushed; empty meshes are hidden. */

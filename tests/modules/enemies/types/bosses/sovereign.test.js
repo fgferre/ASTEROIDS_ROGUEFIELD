@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BOSS_KINDS } from '../../../../../src/data/enemies/boss.js';
+import {
+  LAST_STAGE_LEAD,
+  stageLead,
+} from '../../../../../src/modules/enemies/boss/phases.js';
+import { aimAhead } from '../../../../../src/modules/enemies/boss/playerTarget.js';
+import { bossRung } from '../../../../../src/data/sectors.js';
 import Sovereign from '../../../../../src/modules/enemies/types/bosses/sovereign.js';
 
 const SOV = BOSS_KINDS.sovereign;
@@ -39,6 +45,15 @@ const createSovereign = (rocks = []) => {
 
 const target = (position = SHIP, velocity = { vx: 0, vy: 0 }) => ({
   position: { ...position },
+  aim: { ...position },
+  player: { velocity },
+});
+
+// What the boss is handed in play (boss/playerTarget.js): its aim leads the
+// ship by its stage's lead.
+const leadTarget = (boss, position, velocity) => ({
+  position: { ...position },
+  aim: aimAhead(position, velocity, stageLead(boss)),
   player: { velocity },
 });
 
@@ -59,7 +74,7 @@ const splitBoss = () => {
   boss.currentPhase = 2;
   boss.beginSplit();
   boss.splitAngle = 0;
-  run(boss, SOV.split.windup + STEP, target({ x: 400, y: 450 }));
+  run(boss, boss.cycle().splitWindup + STEP, target({ x: 400, y: 450 }));
   boss.splitAngle = 0;
   return made;
 };
@@ -190,6 +205,15 @@ describe('Sovereign', () => {
     expect(boss.split).toMatchObject({ type: 'split', phase: 'warn' });
     expect(boss.barrier).toMatchObject({ type: 'barrier', ray: true });
     expect(boss.telegraph).toBeNull();
+    // the stage rule gives its last stage the split's warnings it had by
+    // hand, and its pace that times its campaign step
+    const last = boss.cycle();
+    const step = bossRung('sovereign');
+    expect(last.splitWindup).toBeCloseTo(1.5);
+    expect(last.flipWindup).toBeCloseTo(1.4);
+    expect(last.volleyEvery).toBeCloseTo(2.3 / step);
+    expect(last.flipVolley).toBeCloseTo(0.8 / step);
+    expect(last.escortCap).toBe(3);
   });
 
   it('fires lanes in its second phase while the wall holds', () => {
@@ -205,6 +229,27 @@ describe('Sovereign', () => {
     expect(fired()).toBe(0);
     runUntil(boss, () => boss.beams === null);
     expect(fired()).toBe(SOV.lanes.count * SOV.lanes.shots);
+  });
+
+  it('fires its lanes at the ship in its first stage, ahead of it in its last', () => {
+    const { boss } = createSovereign();
+    runUntil(
+      boss,
+      () => boss.beams !== null,
+      leadTarget(boss, SHIP, { vx: 0, vy: 300 })
+    );
+    const { lines } = boss.beams;
+    // the middle lane, from (400, 300) to the ship at (650, 300)
+    expect(lines[(lines.length - 1) / 2].angle).toBeCloseTo(0);
+
+    // last stage: the ship in the PROTECT half (above it), flying right
+    const split = splitBoss().boss;
+    const ship = { x: 400, y: 150 };
+    split.handlePhaseFinale(STEP, leadTarget(split, ship, { vx: 200, vy: 0 }));
+    split.splitAngle = 0;
+    expect(split.protectLaneCentre()).toBeCloseTo(
+      Math.atan2(ship.y - 300, 200 * LAST_STAGE_LEAD)
+    );
   });
 
   it('in the last phase takes full damage from the REBUILD half only, and pulls only there', () => {
@@ -259,7 +304,7 @@ describe('Sovereign', () => {
     expect(boss.shielded(hit.hitPosition)).toBe(false);
 
     const held = boss.splitAngle;
-    run(boss, SOV.split.flipWindup, target(below));
+    run(boss, boss.cycle().flipWindup, target(below));
     expect(boss.sovState).toBe('split');
     expect(Math.cos(boss.splitAngle - held)).toBeLessThan(-0.9);
     expect(boss.barrier.phase).toBe('solid');
@@ -287,8 +332,39 @@ describe('Sovereign', () => {
     );
     expect(Math.hypot(velocity.vx, velocity.vy)).toBeGreaterThan(0);
 
+    // The wall rests after that hit: lift the rest so the gap is tested.
+    boss.wallRest = 0;
     system.applyDirectDamageToPlayer.mockClear();
     boss.updateBarrier(STEP, target(along(SOV.barrier.gapRadius)));
     expect(system.applyDirectDamageToPlayer).not.toHaveBeenCalled();
+  });
+
+  it('rests after striking the ship: no second hit within the rest, one after it', () => {
+    const { boss, system } = createSovereign();
+    runUntil(boss, () => boss.sovState === 'protect');
+    const b = boss.barrier;
+    const onWall = target({
+      x: b.x + Math.cos(b.angle) * -200,
+      y: b.y + Math.sin(b.angle) * -200,
+    });
+    boss.updateBarrier(STEP, onWall);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledTimes(1);
+
+    // The wall turns while it rests: hold it where the ship stands.
+    const hold = () => {
+      boss.barrier.angle = b.angle;
+      boss.barrier.spin = 0;
+    };
+    const still = (seconds) => {
+      for (let t = 0; t < seconds; t += STEP) {
+        hold();
+        boss.updateBarrier(STEP, onWall);
+      }
+    };
+    still(SOV.barrier.rest / 2);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledTimes(1);
+
+    still(SOV.barrier.rest / 2 + 2 * STEP);
+    expect(system.applyDirectDamageToPlayer).toHaveBeenCalledTimes(2);
   });
 });

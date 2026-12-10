@@ -24,7 +24,6 @@ import {
   HULL_SPECULAR_CAP_GLSL,
   NOZZLE_HEIGHT,
   VISUAL_SCALE,
-  buildHullEnvironment,
   buildHullModel,
   buildSensorGlass,
   buildTurret,
@@ -32,9 +31,9 @@ import {
   hullTones,
   seatTurret,
   throatGeometry,
-  useHullEnvironment,
 } from './render3d/hullModel.js';
 import * as hullLivery from './render3d/hullLivery.js';
+import { menuScale } from './ui/viewportScaling.js';
 
 // The menu shows each hull as it starts a run.
 const BASE_LEVELS = Object.freeze({ thruster: 0, rcs: 0, braking: 0 });
@@ -47,9 +46,10 @@ const SPIN_RADIANS_PER_S = 0.35;
 const REST_ANGLE = 0.7;
 // Share of the stage box the hull may fill at its widest turn (12 % margin).
 const FILL = 0.88;
+// A stage box narrower than this (CSS px) is no room beside the menu's
+// content (menuMission.css): no hull rather than a speck.
+const MIN_STAGE_WIDTH = 96;
 const PLUME_LENGTH = 3.5;
-// The hull's reflection sky's strength here, against the game's (useSky).
-const MENU_SKY = 0.35;
 // Studio light: view-space direction (upper left, toward the viewer) and
 // strength, added to the hull's own shading only.
 const STUDIO_GLSL = 'vec3(-0.45, 0.7, 0.55)';
@@ -88,6 +88,25 @@ function patchHull(shader) {
       totalEmissiveRadiance += diffuseColor.rgb * ${STUDIO_STRENGTH} * studio
         * (1.0 - 0.6 * metalnessFactor);`
     );
+}
+
+/**
+ * The box of a stage element (one of the menu screens') in window px. Under
+ * the menu's zoom (--menu-scale above 1, menu.css) current engines give
+ * getBoundingClientRect already zoomed, WebKit before the standard's zoom
+ * before it: offsetWidth, never zoomed, tells which.
+ */
+export function stageBox(element) {
+  const rect = element.getBoundingClientRect();
+  const scale = menuScale(window.innerWidth, window.innerHeight);
+  const ratio = rect.width / element.offsetWidth;
+  const k = Math.abs(ratio - 1) < Math.abs(ratio - scale) ? scale : 1;
+  return {
+    left: rect.left * k,
+    top: rect.top * k,
+    width: rect.width * k,
+    height: rect.height * k,
+  };
 }
 
 export class MenuHullPreview {
@@ -140,6 +159,10 @@ export class MenuHullPreview {
       // A locked hull: one flat dark tone, no glow or plume.
       silhouette: new THREE.MeshBasicMaterial({ color: SILHOUETTE_COLOR }),
     };
+    // What mirrors the hull's own reflection sky, as in the game (the
+    // opening dresses them: render3d/renderSetup.js wearSkies); not the
+    // turret: its dome mirrored the softboxes vivid blue (22/11).
+    this.skyMaterials = [...this.materials.hull, this.materials.canopy];
     this.hullId = null;
     this.silhouette = false;
     this.hull = null;
@@ -166,30 +189,6 @@ export class MenuHullPreview {
     }
     this.hull = this.build(getShipModelById(hullId));
     this.spin.add(this.hull);
-  }
-
-  /**
-   * The hull's own reflection sky (hullModel.js), as in the game, from the
-   * menu's `renderer` (its own generator), and again after a lost context,
-   * inside `seeded` (three names what it builds with Math.random).
-   */
-  useSky(renderer, seeded) {
-    const { hull, canopy } = this.materials;
-    // not the turret: its dome mirrored the softboxes vivid blue (22/11)
-    const materials = [...hull, canopy];
-    // the menu draws without tone mapping: the sky at the game's strength
-    // burned to white (22/11)
-    materials.forEach((material) => (material.envMapIntensity *= MENU_SKY));
-    const dress = () => {
-      hull[0].envMap?.dispose();
-      const pmrem = new this.THREE.PMREMGenerator(renderer);
-      useHullEnvironment(materials, buildHullEnvironment(this.THREE, pmrem));
-      pmrem.dispose();
-    };
-    dress();
-    renderer.domElement.addEventListener('webglcontextrestored', () =>
-      seeded(dress)
-    );
   }
 
   build(definition) {
@@ -293,13 +292,14 @@ export class MenuHullPreview {
 
   /**
    * Frames the hull into the `stageElement` box and turns it; hidden while
-   * the box has no size (menu not on screen).
+   * the box is under MIN_STAGE_WIDTH (menu not on screen, or no room beside
+   * its content).
    */
   update(dt, stageElement, reducedMotion) {
     const { THREE, camera } = this;
-    const stage = stageElement?.getBoundingClientRect();
+    const stage = stageElement && stageBox(stageElement);
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    if (!this.hull || !stage?.width) {
+    if (!this.hull || !(stage?.width >= MIN_STAGE_WIDTH)) {
       this.root.visible = false;
       return;
     }

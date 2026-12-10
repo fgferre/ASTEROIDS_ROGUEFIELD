@@ -25,13 +25,11 @@ body.is-paused #game-canvas {
   filter: saturate(0.8) brightness(0.8);
 }
 
+/* The whole window: the canvas under it is (#scene-layer). */
 .game-field {
   position: relative;
-  display: inline-block;
-  width: fit-content;
-  max-width: 100%;
-  justify-self: center;
-  align-self: center;
+  width: 100%;
+  height: 100%;
 }
 
 .game-field__overlay {
@@ -40,6 +38,22 @@ body.is-paused #game-canvas {
   padding: var(--space-4);
   pointer-events: none;
   z-index: 15;
+}
+
+/* The one 3D canvas, under every screen and the game's UI (first in
+   #game-container): the menu's opening or the game, whichever stage is on
+   screen (app.js). A change of screen fades the HTML over it while the stage
+   under it switches. Hidden when no stage draws (app.js). */
+.scene-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--bg);
+}
+
+.scene-layer--idle {
+  visibility: hidden;
 }
 
 /* The whole window (viewportScaling.js sizes it). */
@@ -70,8 +84,12 @@ body.touch-play.is-cinematic .touch-layer {
   visibility: hidden;
 }
 
-.touch-layer {
+.touch-layer,
+.touch-btn--settings {
   --tu: clamp(1px, calc(100dvh / 390), 1.25px);
+}
+
+.touch-layer {
   position: absolute;
   inset: 0;
   z-index: 20;
@@ -215,6 +233,31 @@ body.motion-reduced .touch-btn.is-refused {
   height: 40%;
   border-inline: calc(var(--tu) * 3) solid currentColor;
   box-sizing: border-box;
+}
+
+/* Settings over the cards and the ending's choice (TouchControls.syncLayer):
+   a bare gear in the top-left corner, standing on the cards' header line and
+   clear of the notch, over the screens (130) and under Settings (141). No
+   plate: one would run over the first card's outline. The tap area is the
+   whole box, wider than what is drawn. */
+.touch-btn--settings {
+  position: fixed;
+  z-index: 135;
+  left: env(safe-area-inset-left);
+  top: env(safe-area-inset-top);
+  width: calc(var(--tu) * 44);
+  height: calc(var(--tu) * 32);
+  border: 0;
+  background: none;
+}
+
+.touch-btn--settings[hidden] {
+  display: none;
+}
+
+.touch-btn--settings svg {
+  width: calc(var(--tu) * 18);
+  height: calc(var(--tu) * 18);
 }
 
 /* The HUD's mode words take a tap. Where the instruments sit on a touch

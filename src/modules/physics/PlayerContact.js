@@ -265,6 +265,16 @@ export class PlayerContact {
     if (Number.isFinite(damageOverride)) {
       damage = Math.max(0, Math.floor(damageOverride));
     }
+    // A boss's body, and a rock it threw, hit with its damage factor
+    // (src/content/bosses/prime.js `damageFactor`). The factor only softens
+    // a body: above 1 it is there for the boss's attacks, and a touch would
+    // take most of the hull (Prism's 3).
+    if (Number.isFinite(asteroid.damageFactor)) {
+      const factor = isBoss
+        ? Math.min(1, asteroid.damageFactor)
+        : asteroid.damageFactor;
+      damage = Math.max(1, Math.round(damage * factor));
+    }
     result.damage = damage;
     const healthBefore = player.health;
     const remaining = player.takeDamage(damage, asteroid);

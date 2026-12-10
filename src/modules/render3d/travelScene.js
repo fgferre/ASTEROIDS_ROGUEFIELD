@@ -13,25 +13,30 @@
 // and over the last second the field (its border, the drifting fragments)
 // fades in, so the intro goes on without a cut. The colours cross-fade
 // from the place left (deep space before the first) to the place reached.
+// The ship's engine is heard from the camera every frame ('travel-engine',
+// engineEar.js), gone through a jump's white-out and as the camera rises.
 // Everything is a function of t (0..1): `?cinematic=travel&t=` freezes a
 // frame (core/cinematics.js). Nothing is allocated per frame.
 
 import { BIOMES, biomeForLayer } from '../../data/biomes.js';
 import { SECTORS, nextInChapter, sectorById } from '../../data/sectors.js';
 import { TRAVEL, easeInOut } from '../../core/cinematics.js';
+import { field } from '../../core/field.js';
 import {
   TRANSMISSION_CHARS_PER_SECOND,
   holdMsFor,
   travelTransmissions,
 } from '../ui/transmissions.js';
 import { createSeededRandom } from './asteroidMesh.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { EngineEar, jumpShare, riseShare } from './engineEar.js';
+import { fieldX, fieldY, sceneX, sceneZ } from './batches.js';
 import { RING, RING_LOOK } from './ring/ringShape.js';
 import { ShipMotion } from './travel/motion.js';
-import { MARKS, markPoint } from './travel/marks.js';
+import { PLACE_SETS } from './places/index.js';
+import { markPoint } from './travel/marks.js';
 import { MomentClock, travelMoments } from './travel/moments.js';
 import { ShotPlan } from './travel/shots.js';
-import { PLACE_ANGLES, WORLD, WorldMap, placeFrame } from './travel/world.js';
+import { WORLD, WorldMap, placeAngle, placeFrame } from './travel/world.js';
 import { sceneClock } from '../../core/sceneClock.js';
 import { drain } from '../../core/seededMathRandom.js';
 
@@ -242,11 +247,11 @@ const SKIRT = 0.4;
 function* prepareTravelRing(ring) {
   const spans = [];
   SECTORS.forEach((sector, i) => {
-    const a = PLACE_ANGLES[sector.look?.backdrop];
+    const a = placeAngle(sector.look?.backdrop);
     if (a === undefined) return;
     spans.push([a - SKIRT, a + SKIRT]);
     const next = SECTORS[i + 1];
-    const b = PLACE_ANGLES[next?.look?.backdrop];
+    const b = placeAngle(next?.look?.backdrop);
     if (nextInChapter(sector) && b !== undefined) {
       spans.push([Math.min(a, b), Math.max(a, b)]);
     }
@@ -312,7 +317,7 @@ class TravelScene {
     this.forward = this.motion.forward;
     this.right = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
-    this.focus = { x: HALF_W, y: HALF_H };
+    this.focus = { x: field.halfWidth, y: field.halfHeight };
     this.introPos = new THREE.Vector3();
     this.introQuat = new THREE.Quaternion();
     this.introAim = new THREE.Vector3();
@@ -334,6 +339,11 @@ class TravelScene {
     };
     this.gate = new THREE.Vector3();
     this.view = new THREE.Vector3();
+    // The engine as the camera hears it, sent each frame ('travel-engine');
+    // `dropEnd`: the t of the cut out of a jump's drop-out shot.
+    this.ear = new EngineEar(THREE);
+    this.heard = { thrust: 0, level: 0, pitch: 1, pan: 0 };
+    this.dropEnd = 1;
     this.lines = [];
     this.planned = false;
     this.rise = FLIGHT.rise;
@@ -465,8 +475,8 @@ class TravelScene {
     this.startedAt = sceneClock.now();
     this.durationMs = durationMs;
     this.frozenAt = frozenAt;
-    const at = player?.position ?? { x: HALF_W, y: HALF_H };
-    this.end.set(at.x - HALF_W, 0, at.y - HALF_H);
+    const at = player?.position ?? { x: field.halfWidth, y: field.halfHeight };
+    this.end.set(sceneX(at.x), 0, sceneZ(at.y));
     // The world's heading down the arc lands up the field (−π/2), turned
     // to the spawn's heading.
     this.turn = (player?.angle ?? -Math.PI / 2) + Math.PI / 2;
@@ -479,6 +489,7 @@ class TravelScene {
       1 - (FLIGHT.riseSeconds * 1000) / durationMs
     );
     this.planned = false;
+    this.ear.reset();
     // The place left's set: where it stands in the world, as the place
     // reached's stands on the spawn (its set's own pose).
     this.map.point(this.fromFrame.position, this.leftPos);
@@ -504,7 +515,7 @@ class TravelScene {
     const sets = this.t.backdrop.places.built;
     const mark = (id, pose, out) => {
       const set = sets.get(id);
-      const spec = MARKS[id];
+      const spec = PLACE_SETS[id]?.marks;
       if (!set || !spec) return null;
       markPoint(this.t.THREE, set, spec.near, x, z, pose, out.near);
       markPoint(this.t.THREE, set, spec.sign, x, z, pose, out.sign);
@@ -517,7 +528,7 @@ class TravelScene {
       ? mark(this.leg.from, this.pose4, this.marks.leave)
       : null;
     const reach = mark(this.leg.to, this.identity, this.marks.reach);
-    const through = this.jumps && MARKS[this.leg.from]?.through;
+    const through = this.jumps && PLACE_SETS[this.leg.from]?.marks?.through;
     const gate = through
       ? markPoint(
           this.t.THREE,
@@ -549,9 +560,9 @@ class TravelScene {
       this.motion,
       this.shots,
       this.durationMs,
-      this.rise,
       JUMP.white[2]
     );
+    this.dropEnd = this.shots.cuts.find((cut) => cut > JUMP.at) ?? 1;
     // A frozen capture plays no sound. The score (audio/journeyCue.js) is
     // told the whole plan now, in seconds from now, so its swells arrive on
     // their moments; `duration` runs to the journey's end.
@@ -682,6 +693,7 @@ class TravelScene {
       camera.updateProjectionMatrix();
     }
     this.risen = k;
+    if (this.frozenAt === null) this.hearEngine(camera, t, k);
 
     // The field's border and drifting fragments fade in over the last
     // second; the place's own set already stands ahead.
@@ -725,8 +737,8 @@ class TravelScene {
     ring.material.opacity = shown;
     ring.material.transparent = shown < 0.999;
     ring.object.visible = shown > 0.001;
-    this.focus.x = ship.x + HALF_W;
-    this.focus.y = ship.z + HALF_H;
+    this.focus.x = fieldX(ship.x);
+    this.focus.y = fieldY(ship.z);
 
     const u = this.uniforms;
     u.uOrigin.value.copy(ship);
@@ -782,6 +794,26 @@ class TravelScene {
     if (!left) return;
     left.position.copy(this.leftPos);
     left.quaternion.copy(this.leftQuat);
+  }
+
+  // The engine as the camera hears it this frame (engineEar.js): silent from
+  // the jump's white-out to the cut out of its drop-out, gone as the camera
+  // rises, the Doppler with it.
+  hearEngine(camera, t, k) {
+    const { ear, heard, motion } = this;
+    ear.hear(
+      this.ship,
+      camera,
+      motion.thrust,
+      this.shots.index,
+      sceneClock.now() / 1000
+    );
+    const jump = this.jumps ? jumpShare(t, JUMP.white, this.dropEnd) : 1;
+    heard.thrust = motion.thrust;
+    heard.level = ear.level * jump * riseShare(k);
+    heard.pitch = 2 ** ((ear.semitones * (1 - k)) / 12);
+    heard.pan = ear.pan;
+    this.emit('travel-engine', heard);
   }
 
   /** The ship mirror on its flight pose, engines lit; after its update. */

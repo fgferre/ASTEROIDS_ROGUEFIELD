@@ -5,7 +5,6 @@ import {
   resolveEventBus,
   resolveService,
 } from '../core/serviceUtils.js';
-import { Asteroid } from './enemies/types/Asteroid.js';
 import { registerEnemyTypes } from './enemies/base/enemyTypeRegistry.js';
 import { EnemyFactory } from './enemies/base/EnemyFactory.js';
 import { WaveManager } from './enemies/managers/WaveManager.js';
@@ -40,7 +39,6 @@ import { createFallbackHandler } from '../utils/StateManager.js';
 import { routeCardEffects } from './cardEffectRoutes.js';
 
 // === CLASSE ENEMYSYSTEM ===
-// Asteroid class moved to: ./enemies/types/Asteroid.js
 // === SISTEMA DE INIMIGOS ===
 class EnemySystem extends BaseSystem {
   constructor(dependencies = {}) {
@@ -962,4 +960,4 @@ class EnemySystem extends BaseSystem {
   }
 }
 
-export { EnemySystem, Asteroid };
+export { EnemySystem };

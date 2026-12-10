@@ -7,7 +7,12 @@
 // each step; and the bus events that answer them.
 
 import { resolveService } from '../../core/serviceUtils.js';
-import { TIP_ACTIONS, isStrafing, onboardingPrompts } from './onboarding.js';
+import {
+  TIP_ACTIONS,
+  isFlying,
+  isStrafing,
+  onboardingPrompts,
+} from './onboarding.js';
 
 export function isOnboardingEnabled(ui) {
   return (
@@ -29,6 +34,14 @@ export function showOnboardingTip(ui, id, toggled = null) {
       device
     );
   });
+  // No pad button on either strafe side: the tip teaches the hold instead.
+  if (
+    device === 'gamepad' &&
+    !controls.strafeLeft?.gamepad?.length &&
+    !controls.strafeRight?.gamepad?.length
+  ) {
+    keys.strafeLeft = keys.strafeRight = null;
+  }
   const prompt = onboardingPrompts(
     keys,
     resolveService('player', ui.dependencies)?.controlScheme,
@@ -100,9 +113,11 @@ export function updateOnboarding(ui, deltaTime) {
   if (!ui.onboarding.active) return;
   const input = resolveService('input', ui.dependencies);
   const player = resolveService('player', ui.dependencies);
-  const moving = input.getMovementInput();
   ui.onboarding.update(deltaTime, {
-    moving: moving.up || moving.down || moving.left || moving.right,
+    moving: isFlying(
+      input.stepFrame ?? input.getMovementInput(),
+      player.controlScheme
+    ),
     strafing: isStrafing(input.stepFrame, player.controlScheme),
     shieldReady: player.getShieldState().maxHits > 0,
     bannerBusy: Boolean(ui.tacticalHud.layout?.isBannerBusy()),

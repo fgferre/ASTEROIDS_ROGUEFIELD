@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   createDirector,
   createDirectorScene,
   timeToHit,
 } from '../../src/core/cameraDirector.js';
-import { projectToScreen } from '../../src/core/cameraShot.js';
+import { projectToScreen, shotExtent } from '../../src/core/cameraShot.js';
+import { setField } from '../../src/core/field.js';
 import { CAMERA_DIRECTOR } from '../../src/data/constants/camera.js';
 import { WARDEN_KINDS } from '../../src/data/enemies/boss.js';
 import { beginArrival } from '../../src/modules/enemies/boss/arrival.js';
@@ -21,7 +22,7 @@ const SHAPES = [9 / 16, 1, 4 / 3, 16 / 9, 21 / 9, 32 / 9];
 const NEAR_DISTANCE = W / 2 / (tanV * (16 / 9));
 
 function director(aspect = 16 / 9) {
-  const d = createDirector({ fieldWidth: W, fieldHeight: H });
+  const d = createDirector();
   d.setLens({ tanV, aspect });
   return d;
 }
@@ -423,7 +424,7 @@ describe('camera director, a Warden’s entrance', () => {
 
   it('frames the entrance as its recipe did at 38°, from farther at the play lens', () => {
     const at = (lens) => {
-      const d = createDirector({ fieldWidth: W, fieldHeight: H });
+      const d = createDirector();
       d.setLens({ tanV: lens, aspect: 16 / 9 });
       run(d, scene(400, 300), 1);
       return run(d, scene(400, 300, { enemies: [arriving('right')] }), 3)
@@ -468,7 +469,7 @@ describe('camera director, a small screen', () => {
   const FULL = W / 2 / (tanV * PHONE);
 
   function phone(width) {
-    const d = createDirector({ fieldWidth: W, fieldHeight: H });
+    const d = createDirector();
     d.setLens({ tanV, aspect: PHONE, width });
     return d;
   }
@@ -501,5 +502,43 @@ describe('camera director, a small screen', () => {
     expect(d.moment).toBe('near');
     run(d, scene(400, 300, { shots: [shotAt(400, 300, 1.9, 0, 250)] }), 0.2);
     expect(d.moment).toBe('wide');
+  });
+});
+
+describe('camera director on a field larger than the view', () => {
+  afterEach(() => setField());
+
+  // Settled, without the calm drift or the look-ahead.
+  function settled(x, y, moment) {
+    const d = director();
+    d.setReducedMotion(true);
+    if (moment) d.force(moment);
+    return { ...run(d, scene(x, y), 3) };
+  }
+
+  it('opens wide no farther than on today’s field, around the ship, inside the field', () => {
+    const today = settled(400, 300, 'wide');
+    setField({ width: 1600, height: 1200 });
+    const middle = settled(800, 600, 'wide');
+    expect(middle.distance).toBeCloseTo(today.distance, 6);
+    expect(middle.x).toBeCloseTo(800, 6);
+    expect(middle.y - 600).toBeCloseTo(today.y - 300, 6);
+    const corner = settled(1500, 1100, 'wide');
+    expect(corner.distance).toBeCloseTo(today.distance, 6);
+    expect(corner.x).toBeCloseTo(1600 - W / 2, 6);
+    expect(corner.y - (1200 - H / 2)).toBeCloseTo(today.y - 300, 6);
+  });
+
+  it('near spans the view’s width, follows the ship sideways and stops at the far edge', () => {
+    setField({ width: 1600, height: 1200 });
+    const middle = settled(800, 600);
+    expect(middle.distance).toBeCloseTo(NEAR_DISTANCE, -1);
+    expect(middle.x).toBeCloseTo(800, 3);
+    const corner = settled(1450, 1050);
+    expect(shown(corner, 16 / 9, 1450, 1050)).toBe(true);
+    // The shot's widest reach ends on the field's right edge: nothing past it.
+    const e = shotExtent(corner.distance, corner, { tanV, aspect: 16 / 9 });
+    expect(corner.x + e.right).toBeCloseTo(1600, 3);
+    expect(corner.x).toBeLessThan(1450);
   });
 });

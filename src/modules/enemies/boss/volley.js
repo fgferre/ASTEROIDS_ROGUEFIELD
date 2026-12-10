@@ -6,8 +6,8 @@
 export function updateVolleyCycle(boss, deltaTime, target) {
   if (boss.volleyShotsRemaining > 0) {
     boss.volleyShotTimer -= deltaTime;
-    if (boss.volleyShotTimer <= 0 && target?.position) {
-      fireVolleyShot(boss, target.position);
+    if (boss.volleyShotTimer <= 0 && target?.aim) {
+      fireVolleyShot(boss, target.aim);
       boss.volleyShotsRemaining -= 1;
       boss.volleyShotTimer = boss.volleyShotDelay;
     }
@@ -15,9 +15,9 @@ export function updateVolleyCycle(boss, deltaTime, target) {
   }
 
   boss.volleyTimer -= deltaTime;
-  if (boss.volleyTimer <= 0 && target?.position) {
+  if (boss.volleyTimer <= 0 && target?.aim) {
     startVolley(boss);
-    fireVolleyShot(boss, target.position);
+    fireVolleyShot(boss, target.aim);
     boss.volleyShotsRemaining -= 1;
     boss.volleyShotTimer = boss.volleyShotDelay;
   }
@@ -37,5 +37,6 @@ export function fireVolleyShot(boss, targetPosition) {
     speed: boss.volleyProjectileSpeed,
     damage: boss.projectileDamage,
     pattern: 'volley',
+    cue: 'volley',
   });
 }

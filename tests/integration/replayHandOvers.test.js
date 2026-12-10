@@ -272,14 +272,18 @@ describe('a whole recording for every run', () => {
     const { recorded, replayed, recording, text } = recordAndReplay({
       steps: 2100,
       act: (step, game) => {
-        if (step === 0) game.session.retry.setRetryCount(2);
+        if (step === 0) {
+          game.session.retry.setRetryCount(2);
+          // Read under the end screen: the Retry lets its snapshot go.
+          game.eventBus.on('screen-changed', ({ screen }) => {
+            if (screen !== 'gameover' || owedAtDeath) return;
+            owedAtDeath =
+              game.session.snapshots.getDeathSnapshot().progression.owed.length;
+          });
+        }
         // A level gained the step before the death: its card is owed.
         if (step === 599) game.services.progression.collectXP(10);
         deaths(step, game);
-        if (step === 601) {
-          owedAtDeath =
-            game.session.snapshots.getDeathSnapshot().progression.owed.length;
-        }
       },
     });
     expect(owedAtDeath).toBeGreaterThan(0);
@@ -406,6 +410,36 @@ describe('a whole recording for every run', () => {
     expect(replayed).toEqual(recorded);
   });
 
+  it('a sector run carried in at part hull and no Retry left starts its replay the same', () => {
+    const starts = [];
+    const { recorded, replayed, recording } = recordAndReplay({
+      steps: 600,
+      act: deathsAt(),
+      start: (game) => {
+        game.session.startNewRun({ source: 'test', sector: 'debris-wake' });
+        game.services.player.health = 37;
+        game.session.retry.setRetryCount(0);
+        game.session.startNewRun({
+          source: 'victory-next-btn',
+          sector: 'salvage-lanes',
+          carry: true,
+        });
+      },
+      setup: (game) =>
+        starts.push({
+          health: game.services.player.health,
+          retries: game.session.retry.getRetryCount(),
+        }),
+    });
+    expect(recording.build).toMatchObject({ health: 37, retries: 0 });
+    expect(starts).toEqual([
+      { health: 37, retries: 0 },
+      { health: 37, retries: 0 },
+    ]);
+    expect(recorded.health).toBeLessThan(recorded.maxHealth);
+    expect(replayed).toEqual(recorded);
+  });
+
   it("a carried build short of the next sector's head start plays back its picks", () => {
     const { recorded, replayed, recording } = recordAndReplay({
       steps: 600,
@@ -462,6 +496,8 @@ describe('a whole recording for every run', () => {
       },
       maxHealth: live.services.player.maxHealth,
       upgrades: null,
+      health: live.services.player.maxHealth,
+      retries: 1,
     };
     expect(cards.length).toBeGreaterThan(20);
     expect(parseRecording(JSON.stringify(json)).build).toEqual(json.build);

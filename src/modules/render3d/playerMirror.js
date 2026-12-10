@@ -23,12 +23,13 @@
 // blink). Each takes the mirror as its first argument; the mirror keeps the
 // creation order, the frame's order, the ship's death and its tilt.
 
+import { poseOf } from '../../core/interpolation.js';
 import { ALL_HULLS } from '../../data/shipModels.js';
 import { DissolvePool } from './dissolve.js';
 import { POINT_DECAY } from './three.js';
 import { NOZZLE_HEIGHT, VISUAL_SCALE } from './hullModel.js';
 import * as hullLivery from './hullLivery.js';
-import { HALF_H, HALF_W, colorOf, rgbOf } from './batches.js';
+import { sceneX, sceneZ, colorOf, rgbOf } from './batches.js';
 import {
   createDash,
   hideGhosts,
@@ -102,6 +103,8 @@ export class PlayerMirror {
     this.breakHidden = [];
     this.breaking = false;
     this.wasDead = false;
+    // The ship as drawn this frame (poseOf in update), read by its parts.
+    this.at = { x: 0, y: 0, rotation: 0 };
 
     const rim = createSurface(this, THREE);
     createEngines(this, THREE);
@@ -266,6 +269,10 @@ export class PlayerMirror {
     if (this.breaking) {
       if (dead) {
         this.burn.update(worldDt);
+        // the burn's end hides the ship and its light with it: the stand-in
+        // takes the light's place in this same frame, or that one frame
+        // draws with a light less and links every lit program again
+        this.standIn.visible = !this.group.visible;
         return;
       }
       this.burn.clear();
@@ -290,8 +297,13 @@ export class PlayerMirror {
     const levels = player.getHullVisualLevels();
     const geometry = this.build(player, levels);
     const thrust = player.updateThrusterVisual();
-    const { x, y } = player.position;
-    const angle = player.angle || 0;
+    const { x, y, rotation } = poseOf(
+      player.position,
+      this.at,
+      player,
+      'angle'
+    );
+    const angle = rotation || 0;
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
 
@@ -299,7 +311,7 @@ export class PlayerMirror {
       this.fxTime === null ? 0 : Math.min(0.1, Math.max(0, time - this.fxTime));
     this.fxTime = time;
 
-    this.group.position.set(x - HALF_W, 0, y - HALF_H);
+    this.group.position.set(sceneX(x), 0, sceneZ(y));
     this.group.rotation.y = -angle;
     // The sim stays flat; the tilt and the recoil are only drawn.
     this.updateTilt(player, dt, reducedMotion);

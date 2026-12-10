@@ -246,10 +246,14 @@ describe('the journey holds the music', () => {
 
     eventBus.emit('game-started', { sector: 'dense-core' });
     eventBus.emit('travel-planned', plan);
-    expect(audio.journeyCue.play).toHaveBeenCalledWith({ ...plan, chapter: 2 });
+    expect(audio.journeyCue.play).toHaveBeenCalledWith({
+      ...plan,
+      chapter: 2,
+      onRunOut: expect.any(Function),
+    });
     expect(hold).toHaveBeenLastCalledWith(true);
 
-    eventBus.emit('travel-moment', { id: 'brake' });
+    eventBus.emit('travel-moment', { id: 'leap' });
     expect(audio.journeyCue.end).not.toHaveBeenCalled();
     eventBus.emit('travel-moment', { id: 'end' });
     expect(audio.journeyCue.end).toHaveBeenCalledTimes(1);
@@ -450,58 +454,58 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     audio.destroy();
   });
 
-  it('boss-attack-started → playBossAttack with the boss’s kind, panned to it', () => {
+  it('boss-attack-started → playBossAttack with the sample the boss’s content names, panned to it', () => {
     expectDelegates(
       'boss-attack-started',
       {
         enemy: { type: 'boss', bossKind: 'kiln-engine', x: 760, y: 300 },
         position: { x: 760, y: 300 },
+        cue: 'ignite',
       },
       'playBossAttack',
       ([options]) => {
-        expect(options.kind).toBe('kiln-engine');
+        expect(options.sample).toBe('kiln-engine-ignite');
         expect(options.pan).toBeGreaterThan(0);
       }
     );
   });
 
-  it('Prime’s charge and the Choir’s chorus play their attack from their shots; nothing else does', () => {
-    const shot = (bossKind, meta) => ({
-      enemyType: 'boss',
-      enemy: { type: 'boss', bossKind, x: 200, y: 300 },
-      position: { x: 200, y: 300 },
-      meta,
-    });
-    expectDelegates(
-      'enemy-fired',
-      shot('prime', { pattern: 'charge-burst', stage: 'start' }),
-      'playBossAttack',
-      ([options]) => {
-        expect(options.kind).toBe('prime');
-        expect(options.pan).toBeLessThan(0);
-      }
+  it('a boss’s shots and warnings play what its content names; a declared silence plays nothing', () => {
+    const samplesOf = (event, bossKind, cue, fields = {}) => {
+      const { audio, eventBus } = resolveRealAudioService();
+      const attack = vi.spyOn(audio.sfxBus, 'playBossAttack');
+      const drone = vi.spyOn(audio.sfxBus, 'playDroneFire');
+      const shared = vi.spyOn(audio.sfxBus, 'playEnemyTelegraph');
+      eventBus.emit(event, {
+        enemyType: 'boss',
+        enemy: { type: 'boss', bossKind, x: 200, y: 300 },
+        cue,
+        ...fields,
+      });
+      expect(drone).not.toHaveBeenCalled();
+      expect(shared).not.toHaveBeenCalled();
+      const samples = attack.mock.calls.map(([options]) => options.sample);
+      vi.restoreAllMocks();
+      audio.destroy();
+      return samples;
+    };
+    const at = { position: { x: 200, y: 300 } };
+    expect(samplesOf('enemy-fired', 'prime', 'fan', at)).toEqual([
+      'warden-volley',
+    ]);
+    expect(samplesOf('enemy-fired', 'null', 'charge-start', at)).toEqual([
+      'prime-charge',
+    ]);
+    expect(samplesOf('enemy-fired', 'choir', 'chorus', at)).toEqual([
+      'choir-chorus',
+    ]);
+    expect(samplesOf('boss-telegraph', 'prime', 'charge-warn')).toEqual([
+      'warden-telegraph',
+    ]);
+    expect(samplesOf('boss-telegraph', 'prime', 'fan-warn')).toEqual([]);
+    expect(samplesOf('boss-telegraph', 'quarry-maw', 'intake-warn')).toEqual(
+      []
     );
-    expectDelegates(
-      'enemy-fired',
-      shot('choir', { pattern: 'chorus' }),
-      'playBossAttack',
-      ([options]) => expect(options.kind).toBe('choir')
-    );
-
-    const { audio, eventBus } = resolveRealAudioService();
-    const attack = vi.spyOn(audio.sfxBus, 'playBossAttack');
-    eventBus.emit(
-      'enemy-fired',
-      shot('prime', { pattern: 'charge-burst', stage: 'end' })
-    );
-    eventBus.emit(
-      'enemy-fired',
-      shot('null', { pattern: 'charge-burst', stage: 'start' })
-    );
-    eventBus.emit('enemy-fired', shot('prime', { pattern: 'volley' }));
-    expect(attack).not.toHaveBeenCalled();
-    attack.mockRestore();
-    audio.destroy();
   });
 
   it('ram-charged → playRamCharge', () => {
@@ -617,6 +621,27 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     audio.destroy();
   });
 
+  it('a line coming back after a banner: its voice held at the cut, no blip or synthesized voice again', () => {
+    const { audio, eventBus } = resolveRealAudioService();
+    const blip = vi.spyOn(audio.sfxBus, 'playTransmission');
+    const synth = vi.spyOn(audio.sfxBus, 'playTransmissionVoice');
+    const hold = vi.fn();
+    audio.voiceLines = {
+      hold,
+      play: () => false,
+      clear: vi.fn(),
+      expect: vi.fn(),
+    };
+    const line = { speaker: 'THE CHOIR', key: 'warning', text: 'Unvoiced.' };
+    eventBus.emit('transmission-cut', line);
+    expect(hold).toHaveBeenCalledWith(line);
+    eventBus.emit('transmission-shown', { ...line, resumed: true });
+    expect(blip).not.toHaveBeenCalled();
+    expect(synth).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    audio.destroy();
+  });
+
   it('a recorded line ducks the music on its own stage (not with the voices off) and leaving the run stops it', async () => {
     await loadVoiceManifest(async () => ({ json: async () => voiceManifest }));
     vi.stubGlobal(
@@ -706,16 +731,18 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     expectDelegates('health-heart-collected', {}, 'playHeartPickup');
   });
 
-  it('travel-moment → its sample, the burn loop on and off, all off at the end', () => {
+  it('travel-moment → its sample, all off at the end; no burn loop', () => {
     expectDelegates(
       'travel-moment',
       { id: 'leap' },
       'playTravelMoment',
       (args) => expect(args[0]).toBe('leap')
     );
-    expectDelegates('travel-moment', { id: 'burn' }, 'playTravelBurn');
-    expectDelegates('travel-moment', { id: 'brake' }, 'stopTravelBurn');
     expectDelegates('travel-moment', { id: 'end' }, 'stopTravelSounds');
+    const { audio } = resolveRealAudioService();
+    expect(audio.sfxBus.playTravelBurn).toBeUndefined();
+    expect(audio.sfxBus.stopTravelBurn).toBeUndefined();
+    if (typeof audio.destroy === 'function') audio.destroy();
   });
 
   it('the journey ignites, but not right after the story’s launch did', () => {
@@ -779,10 +806,14 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     expectDelegates('enemy-fired', { enemyType: 'hunter' }, 'playHunterBurst');
   });
 
-  it('enemy-fired (herald) → playHeraldAttack with the Herald’s kind', () => {
+  it('enemy-fired (herald) → the cue its content names, with the Herald’s kind', () => {
     expectDelegates(
       'enemy-fired',
-      { enemyType: 'herald', enemy: { heraldKind: 'heat', x: 100, y: 50 } },
+      {
+        enemyType: 'herald',
+        enemy: { heraldKind: 'heat', x: 100, y: 50 },
+        cue: 'ignite',
+      },
       'playHeraldAttack',
       ([options]) => expect(options.kind).toBe('heat')
     );

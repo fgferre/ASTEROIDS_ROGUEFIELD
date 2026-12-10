@@ -7,38 +7,35 @@
 
 import { describe, expect, it } from 'vitest';
 import { wrapScreenEdges } from '../../../src/modules/enemies/components/MovementComponent.js';
-import {
-  ASTEROID_SIZES,
-  GAME_WIDTH,
-  GAME_HEIGHT,
-  SHIP_SIZE,
-} from '../../../src/core/GameConstants.js';
+import { ASTEROID_SIZES } from '../../../src/core/GameConstants.js';
+import { SHIP_SIZE } from '../../../src/data/constants/physics.js';
+import { field } from '../../../src/core/field.js';
 
 describe('Asteroid edge wrapping', () => {
   it('should NOT wrap asteroids spawned at edge spawn positions (±80px)', () => {
     const bounds = {
       left: 0,
       top: 0,
-      right: GAME_WIDTH,
-      bottom: GAME_HEIGHT,
+      right: field.width,
+      bottom: field.height,
     };
 
     // Test all 4 edges at spawn margin (80px outside screen)
     const testCases = [
-      { name: 'top edge', x: GAME_WIDTH / 2, y: -80, radius: 40 },
+      { name: 'top edge', x: field.width / 2, y: -80, radius: 40 },
       {
         name: 'right edge',
-        x: GAME_WIDTH + 80,
-        y: GAME_HEIGHT / 2,
+        x: field.width + 80,
+        y: field.height / 2,
         radius: 40,
       },
       {
         name: 'bottom edge',
-        x: GAME_WIDTH / 2,
-        y: GAME_HEIGHT + 80,
+        x: field.width / 2,
+        y: field.height + 80,
         radius: 40,
       },
-      { name: 'left edge', x: -80, y: GAME_HEIGHT / 2, radius: 40 },
+      { name: 'left edge', x: -80, y: field.height / 2, radius: 40 },
     ];
 
     testCases.forEach(({ x, y, radius }) => {
@@ -58,27 +55,27 @@ describe('Asteroid edge wrapping', () => {
     const bounds = {
       left: 0,
       top: 0,
-      right: GAME_WIDTH,
-      bottom: GAME_HEIGHT,
+      right: field.width,
+      bottom: field.height,
     };
 
     const radius = 40;
 
     // Test wrapping at threshold (just beyond 100px margin)
     // Asteroids should wrap to wrapDestination (radius ~40px) on opposite edge
-    const asteroid1 = { x: -101, y: GAME_HEIGHT / 2, radius };
+    const asteroid1 = { x: -101, y: field.height / 2, radius };
     wrapScreenEdges(asteroid1, bounds);
-    expect(asteroid1.x).toBe(GAME_WIDTH + radius); // Should wrap to right edge + radius
+    expect(asteroid1.x).toBe(field.width + radius); // Should wrap to right edge + radius
 
-    const asteroid2 = { x: GAME_WIDTH + 101, y: GAME_HEIGHT / 2, radius };
+    const asteroid2 = { x: field.width + 101, y: field.height / 2, radius };
     wrapScreenEdges(asteroid2, bounds);
     expect(asteroid2.x).toBe(-radius); // Should wrap to left edge - radius
 
-    const asteroid3 = { x: GAME_WIDTH / 2, y: -101, radius };
+    const asteroid3 = { x: field.width / 2, y: -101, radius };
     wrapScreenEdges(asteroid3, bounds);
-    expect(asteroid3.y).toBe(GAME_HEIGHT + radius); // Should wrap to bottom edge + radius
+    expect(asteroid3.y).toBe(field.height + radius); // Should wrap to bottom edge + radius
 
-    const asteroid4 = { x: GAME_WIDTH / 2, y: GAME_HEIGHT + 101, radius };
+    const asteroid4 = { x: field.width / 2, y: field.height + 101, radius };
     wrapScreenEdges(asteroid4, bounds);
     expect(asteroid4.y).toBe(-radius); // Should wrap to top edge - radius
   });
@@ -87,12 +84,12 @@ describe('Asteroid edge wrapping', () => {
     const bounds = {
       left: 0,
       top: 0,
-      right: GAME_WIDTH,
-      bottom: GAME_HEIGHT,
+      right: field.width,
+      bottom: field.height,
     };
 
     // Small asteroid (radius 20) should still use 100px margin
-    const smallAsteroid = { x: -80, y: GAME_HEIGHT / 2, radius: 20 };
+    const smallAsteroid = { x: -80, y: field.height / 2, radius: 20 };
     const originalX = smallAsteroid.x;
 
     wrapScreenEdges(smallAsteroid, bounds);
@@ -105,14 +102,14 @@ describe('Asteroid edge wrapping', () => {
     const bounds = {
       left: 0,
       top: 0,
-      right: GAME_WIDTH,
-      bottom: GAME_HEIGHT,
+      right: field.width,
+      bottom: field.height,
     };
 
     // Simulate asteroid spawning at right edge and drifting left (into screen)
     const asteroid = {
-      x: GAME_WIDTH + 80,
-      y: GAME_HEIGHT / 2,
+      x: field.width + 80,
+      y: field.height / 2,
       radius: 40,
       vx: -100,
       vy: 0,
@@ -136,17 +133,22 @@ describe('Asteroid edge wrapping', () => {
     // After 2 seconds at 100 px/s (200 pixels traveled), asteroid should be well inside screen
     // Started at 880, traveled 200 pixels left, should be at 680
     expect(asteroid.x).toBeGreaterThan(0);
-    expect(asteroid.x).toBeLessThan(GAME_WIDTH);
+    expect(asteroid.x).toBeLessThan(field.width);
   });
 
   it('a rock wrapping in never appears in contact with a ship at the edge', () => {
-    const bounds = { left: 0, top: 0, right: GAME_WIDTH, bottom: GAME_HEIGHT };
+    const bounds = {
+      left: 0,
+      top: 0,
+      right: field.width,
+      bottom: field.height,
+    };
     const shipReach = SHIP_SIZE + 25; // a large hull with its shield up
     const cases = [
-      { from: { x: -101, y: 300 }, ship: { x: GAME_WIDTH, y: 300 } },
-      { from: { x: GAME_WIDTH + 101, y: 300 }, ship: { x: 0, y: 300 } },
-      { from: { x: 400, y: -101 }, ship: { x: 400, y: GAME_HEIGHT } },
-      { from: { x: 400, y: GAME_HEIGHT + 101 }, ship: { x: 400, y: 0 } },
+      { from: { x: -101, y: 300 }, ship: { x: field.width, y: 300 } },
+      { from: { x: field.width + 101, y: 300 }, ship: { x: 0, y: 300 } },
+      { from: { x: 400, y: -101 }, ship: { x: 400, y: field.height } },
+      { from: { x: 400, y: field.height + 101 }, ship: { x: 400, y: 0 } },
     ];
     for (const radius of Object.values(ASTEROID_SIZES)) {
       for (const { from, ship } of cases) {
@@ -159,7 +161,12 @@ describe('Asteroid edge wrapping', () => {
   });
 
   it('a rock wrapping in still comes back into the field', () => {
-    const bounds = { left: 0, top: 0, right: GAME_WIDTH, bottom: GAME_HEIGHT };
+    const bounds = {
+      left: 0,
+      top: 0,
+      right: field.width,
+      bottom: field.height,
+    };
     // The slowest rock, barely heading in: it must cross the margin and never
     // be thrown back out by the wrap itself.
     const rock = {
@@ -173,13 +180,13 @@ describe('Asteroid edge wrapping', () => {
     wrapScreenEdges(rock, bounds);
     const dt = 1 / 60;
     let steps = 0;
-    while (rock.x > GAME_WIDTH - rock.radius && steps < 60 * 60) {
+    while (rock.x > field.width - rock.radius && steps < 60 * 60) {
       const before = rock.x;
       rock.x += rock.vx * dt;
       wrapScreenEdges(rock, bounds);
       expect(rock.x).toBeLessThan(before);
       steps += 1;
     }
-    expect(rock.x).toBeLessThanOrEqual(GAME_WIDTH - rock.radius);
+    expect(rock.x).toBeLessThanOrEqual(field.width - rock.radius);
   });
 });

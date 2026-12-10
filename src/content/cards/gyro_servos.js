@@ -31,6 +31,15 @@ export default {
       },
     ],
   },
+  // The weapons that read the base text; weaponText words the others.
+  baseTextFor: [
+    'lance',
+    'harmonic',
+    'scatter',
+    'arc-caster',
+    'furnace-corona',
+    'seeker-swarm',
+  ],
   // The Halo fires nothing: what a dash speeds is how soon a blade may cut
   // the same enemy again (see heat_sink.js).
   weaponText: {

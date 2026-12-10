@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { listContent } from '../../../src/content/registry.js';
 import { AFFIX_IDS } from '../../../src/data/enemies/affixes.js';
 import { ASTEROID_VARIANTS } from '../../../src/data/enemies/asteroid-configs.js';
+import { drain } from '../../../src/core/seededMathRandom.js';
 import { BREAK_SECONDS } from '../../../src/modules/render3d/dissolve.js';
+import { kindJob } from '../../../src/modules/render3d/enemyWarm.js';
 import {
   EnemyMirror,
   buildEnemyMirror,
@@ -536,6 +538,9 @@ describe('EnemyMirror', () => {
     expect(beam.visible).toBe(true);
     expect(beam.geometry.attributes.aLen.getX(0)).toBeCloseTo(400 - 0.47 * 72);
     expect(view.charge.visible).toBe(true);
+    // the fences' crackle hashes its time: wrapped, it keeps its precision
+    mirror.update([boss], 4321.5);
+    expect(fences.material.uniforms.uTime.value).toBeCloseTo(321.5);
   });
 
   it('draws Sovereign with its plates opening by order and half, and its split', () => {
@@ -606,6 +611,11 @@ describe('EnemyMirror', () => {
     expect(muzzle.tone.userData.gain).toBeGreaterThan(LENS.idle);
     expect(muzzle.anchor.position.z).toBeGreaterThan(0.5);
     expect(spare.tone.userData.gain).toBeCloseTo(LENS.idle);
+
+    // hidden as the warm-up and a release leave a view: shown again
+    view.telegraph.group.visible = false;
+    mirror.update([boss], 0);
+    expect(view.telegraph.group.visible).toBe(true);
   });
 
   it('draws the Prism Crown with its mirrors where the boss puts them and its beams', () => {
@@ -1126,7 +1136,7 @@ describe('EnemyMirror', () => {
       },
     };
     const mirror = new EnemyMirror(three, new three.Scene(), seeded);
-    mirror.warm('drone', () => {});
+    drain(kindJob(mirror, 'drone').build());
     vi.unstubAllGlobals();
 
     expect(Object.keys(mirror.badges).sort()).toEqual([...AFFIX_IDS].sort());

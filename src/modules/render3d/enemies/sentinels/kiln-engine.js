@@ -1,4 +1,5 @@
 import { PALETTE } from '../../../../data/constants/palette.js';
+import { poseOf } from '../../../../core/interpolation.js';
 import { SENTINEL_KINDS } from '../../../../data/enemies/boss.js';
 import { colorOf } from '../../batches.js';
 import {
@@ -193,7 +194,7 @@ export default function createKilnEngine(sk) {
   // (one face per wedge), the nearest way round. A pooled view taken by a
   // new Kiln starts square.
   function aimVents(view, boss, time) {
-    const own = boss.rotation ?? 0;
+    const own = poseOf(boss).rotation ?? 0;
     if (view.bound !== view.id) {
       view.bound = view.id;
       view.yaw = own;
@@ -247,6 +248,7 @@ export default function createKilnEngine(sk) {
     kit.updateTelegraph(sectors, { telegraph: boss.sectors }, radius);
     const state = view.poolState;
     state.pools = boss.pools ?? [];
+    // live: the pools are field points, drawn from the live origin
     state.x = boss.x;
     state.y = boss.y;
     kit.updateTelegraph(

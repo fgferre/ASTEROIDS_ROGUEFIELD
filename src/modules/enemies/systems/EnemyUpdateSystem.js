@@ -24,7 +24,7 @@
  * updateSystem.update(deltaTime);
  * ```
  */
-import { GAME_WIDTH, GAME_HEIGHT } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import {
   ASTEROID_ENTRY_ANGLE_VARIANCE,
   ASTEROID_OFFSCREEN_RECOVERY_TIME,
@@ -160,8 +160,8 @@ export class EnemyUpdateSystem {
                 ? this.ctx.getCachedPlayer()
                 : undefined,
             worldBounds: {
-              width: GAME_WIDTH,
-              height: GAME_HEIGHT,
+              width: field.width,
+              height: field.height,
             },
             random: this.ctx?.getRandomScope?.('movement'),
           }
@@ -277,8 +277,8 @@ export class EnemyUpdateSystem {
     }
 
     const margin = Math.max(0, Number(asteroid.radius) || 0);
-    const width = Number.isFinite(GAME_WIDTH) ? GAME_WIDTH : 0;
-    const height = Number.isFinite(GAME_HEIGHT) ? GAME_HEIGHT : 0;
+    const width = field.width;
+    const height = field.height;
     const isOffscreen =
       asteroid.x < -margin ||
       asteroid.x > width + margin ||

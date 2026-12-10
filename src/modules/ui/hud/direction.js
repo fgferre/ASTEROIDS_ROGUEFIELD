@@ -1,11 +1,11 @@
 // src/modules/ui/hud/direction.js
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { HUD_HEIGHT, HUD_WIDTH } from '../../../core/viewport.js';
 import { replay } from './hudCommon.js';
 
 // Screen points arrive as worldToScreen gives them: 800 × 600 whatever the
 // screen's aspect. Placement works in HUD units instead, square ones: the
-// screen is GAME_HEIGHT tall and GAME_HEIGHT × its aspect wide (800 at 4:3),
+// screen is HUD_HEIGHT tall and HUD_HEIGHT × its aspect wide (800 at 4:3),
 // so angles and margins keep real proportions. `stretch` is HUD units per
 // screen-point unit across.
 
@@ -45,8 +45,8 @@ const clampToTrack = (value, min, max) =>
  */
 export function edgeArrow(
   point,
-  width = GAME_WIDTH,
-  height = GAME_HEIGHT,
+  width = HUD_WIDTH,
+  height = HUD_HEIGHT,
   margin = EDGE_ARROW_MARGIN,
   corners = null
 ) {
@@ -88,8 +88,8 @@ export function edgeArrow(
  */
 export function spreadEdgeArrows(
   arrows,
-  width = GAME_WIDTH,
-  height = GAME_HEIGHT
+  width = HUD_WIDTH,
+  height = HUD_HEIGHT
 ) {
   const near = (arrow) =>
     Number.isFinite(arrow.distance) ? arrow.distance : Infinity;
@@ -147,9 +147,9 @@ export function showDamageArc(
   ship,
   source,
   { later, cancel },
-  width = GAME_WIDTH
+  width = HUD_WIDTH
 ) {
-  const angle = damageArcAngle(ship, source, width / GAME_WIDTH);
+  const angle = damageArcAngle(ship, source, width / HUD_WIDTH);
   if (angle === null || !arcPool.length) {
     return;
   }
@@ -174,10 +174,10 @@ export function showDamageArc(
     1 /
     Math.hypot(
       cos / (width * DAMAGE_ARC_RX),
-      sin / (GAME_HEIGHT * DAMAGE_ARC_RY)
+      sin / (HUD_HEIGHT * DAMAGE_ARC_RY)
     );
   arc.el.style.left = `${(50 + ((cos * r) / width) * 100).toFixed(2)}%`;
-  arc.el.style.top = `${(50 + ((sin * r) / GAME_HEIGHT) * 100).toFixed(2)}%`;
+  arc.el.style.top = `${(50 + ((sin * r) / HUD_HEIGHT) * 100).toFixed(2)}%`;
   arc.el.style.transform = `translate(-50%, -50%) rotate(${(angle + Math.PI / 2).toFixed(3)}rad)`;
   replay(arc.el, 'is-on');
   if (arc.timer) {
@@ -196,8 +196,8 @@ export function showDamageArc(
  * is measurePanelCorners() (null while the HUD has no layout: 4:3 then).
  */
 export function placeEdgeArrows(arrowPool, targets, corners) {
-  const width = corners?.width ?? GAME_WIDTH;
-  const stretch = width / GAME_WIDTH;
+  const width = corners?.width ?? HUD_WIDTH;
+  const stretch = width / HUD_WIDTH;
   const point = { x: 0, y: 0 };
   const shown = [];
   for (
@@ -210,7 +210,7 @@ export function placeEdgeArrows(arrowPool, targets, corners) {
     const arrow = edgeArrow(
       point,
       width,
-      GAME_HEIGHT,
+      HUD_HEIGHT,
       EDGE_ARROW_MARGIN,
       corners
     );
@@ -220,7 +220,7 @@ export function placeEdgeArrows(arrowPool, targets, corners) {
       shown.push(arrow);
     }
   }
-  spreadEdgeArrows(shown, width, GAME_HEIGHT);
+  spreadEdgeArrows(shown, width, HUD_HEIGHT);
   const used = shown.length;
   for (let i = 0; i < used; i += 1) {
     const arrow = shown[i];
@@ -235,7 +235,7 @@ export function placeEdgeArrows(arrowPool, targets, corners) {
     }
     el.dataset.edge = arrow.edge;
     el.style.left = `${((arrow.x / width) * 100).toFixed(2)}%`;
-    el.style.top = `${((arrow.y / GAME_HEIGHT) * 100).toFixed(2)}%`;
+    el.style.top = `${((arrow.y / HUD_HEIGHT) * 100).toFixed(2)}%`;
     slot.glyph.style.transform = `rotate(${arrow.angle.toFixed(3)}rad)`;
     const text = Number.isFinite(target.distance)
       ? `${Math.round(target.distance / 10) * 10}m`
@@ -260,15 +260,9 @@ export function placeEdgeArrows(arrowPool, targets, corners) {
  * line, when it would sit on them.
  */
 export function edgeMarker(target, corners) {
-  const width = corners?.width ?? GAME_WIDTH;
-  const point = { x: target.x * (width / GAME_WIDTH), y: target.y };
-  const arrow = edgeArrow(
-    point,
-    width,
-    GAME_HEIGHT,
-    EDGE_ARROW_MARGIN,
-    corners
-  );
+  const width = corners?.width ?? HUD_WIDTH;
+  const point = { x: target.x * (width / HUD_WIDTH), y: target.y };
+  const arrow = edgeArrow(point, width, HUD_HEIGHT, EDGE_ARROW_MARGIN, corners);
   if (!arrow) return null;
   const over = (bar) =>
     bar &&
@@ -280,12 +274,12 @@ export function edgeMarker(target, corners) {
   if (arrow.edge === 'bottom' && over(corners?.bottomCenter)) {
     arrow.y = Math.min(
       arrow.y,
-      GAME_HEIGHT - corners.bottomCenter.h - EDGE_ARROW_MARGIN
+      HUD_HEIGHT - corners.bottomCenter.h - EDGE_ARROW_MARGIN
     );
   }
   return {
     left: (arrow.x / width) * 100,
-    top: (arrow.y / GAME_HEIGHT) * 100,
+    top: (arrow.y / HUD_HEIGHT) * 100,
     angle: arrow.angle,
     edge: arrow.edge,
     distance: target.distance,
@@ -307,7 +301,7 @@ export function measurePanelCorners(root, layer) {
   if (!view || !(view.width > 0) || !(view.height > 0)) {
     return null;
   }
-  const scale = GAME_HEIGHT / view.height;
+  const scale = HUD_HEIGHT / view.height;
   // Every element the selector matches, joined into one box.
   const box = (selector, fromRight, fromBottom) => {
     const out = { w: 0, h: 0, x0: Infinity, x1: -Infinity };

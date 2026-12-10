@@ -156,7 +156,7 @@ export const HUSK_LOOK = Object.freeze({
 // dark beam under a steel plate, the lay light along its leading edge and a
 // big emitter pod in its tip that lights as a Tether is laid. The body
 // turns as one.
-export const WEAVER_ARMS = [0, 1, 2].map((i) => (i * TAU) / 3);
+const WEAVER_ARMS = [0, 1, 2].map((i) => (i * TAU) / 3);
 const WEAVER_ARM = [
   [0.16, 0.17],
   [0.6, 0.15],
@@ -177,7 +177,7 @@ const WEAVER_PLATE = [
   [0.36, -0.14],
   [0.26, -0.1],
 ];
-export const WEAVER_TIP = [0.76, 0.13, -0.15];
+const WEAVER_TIP = [0.76, 0.13, -0.15];
 const weaverAt = ([x, y, z], a) => {
   const [[u, v]] = turned([[x, z]], a);
   return [u, y, v];

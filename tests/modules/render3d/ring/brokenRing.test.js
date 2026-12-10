@@ -4,9 +4,11 @@ import {
   RING_LOD,
   ringChunks,
 } from '../../../../src/modules/render3d/ring/brokenRing.js';
+import { ringMaterial } from '../../../../src/modules/render3d/ring/ringMaterial.js';
 import {
   MODULE_COUNT,
   RING,
+  RING_PLATE,
   ringPoint,
 } from '../../../../src/modules/render3d/ring/ringShape.js';
 import { ShaderLib } from 'three';
@@ -205,5 +207,36 @@ describe('BrokenRing', () => {
       fragment.indexOf('#include <tonemapping_fragment>')
     );
     expect(shader.uniforms.uWake).toBe(ring.uniforms.uWake);
+  });
+
+  it('wears the plating in two sizes by distance in Ring units; a plain Ring material never does', () => {
+    const compiled = (material) => {
+      const shader = {
+        uniforms: {},
+        vertexShader: ShaderLib.standard.vertexShader,
+        fragmentShader: ShaderLib.standard.fragmentShader,
+      };
+      material.onBeforeCompile(shader);
+      return shader;
+    };
+    const plain = ringMaterial(THREE);
+    const ring = new BrokenRing(THREE);
+    // One program for both; the plain one's gates never open.
+    expect(plain.material.customProgramCacheKey()).toBe(
+      ring.material.customProgramCacheKey()
+    );
+    expect(compiled(plain.material).uniforms.uPlate.value.toArray()).toEqual([
+      -2, -1, -2, -1,
+    ]);
+    const shader = compiled(ring.material);
+    expect(shader.vertexShader).toContain(
+      'ringReach / length(modelMatrix[0].xyz)'
+    );
+    expect(shader.uniforms.uPlate.value.toArray()).toEqual([
+      ...RING_PLATE.near,
+      ...RING_PLATE.far,
+    ]);
+    // Baked as the Ring is made, before any camera comes.
+    expect(ring.uniforms.uPlateMap.value.image.width).toBeGreaterThan(1);
   });
 });

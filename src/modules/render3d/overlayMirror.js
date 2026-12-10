@@ -2,11 +2,14 @@
 // the lock marks, the magnetism field), mirrored every frame into
 // Renderer3D's WebGL kit (`t`) and its DOM boss flash.
 
-import { GAME_HEIGHT, GAME_WIDTH } from '../../core/GameConstants.js';
 import { PALETTE, withAlpha } from '../../data/constants/palette.js';
-import { HALF_H, HALF_W } from './batches.js';
+import { poseOf } from '../../core/interpolation.js';
+import { HUD_HEIGHT, HUD_WIDTH } from '../../core/viewport.js';
+import { fieldX, fieldY } from './batches.js';
 
 const OVERLAY_H = 9;
+// The ship as drawn: the pull ring is centred on it.
+const shipAt = { x: 0, y: 0, rotation: 0 };
 
 // The overlays as flat ribbons on the field plane and camera-facing
 // sprites. `flashScale`: Reduce Flashing (0.3) or 1.
@@ -24,7 +27,7 @@ export function mirrorOverlays(t, player, effects, xpOrbs, combat, flashScale) {
   }
 
   if (!alive) return;
-  const { x: px, y: py } = player.position;
+  const { x: px, y: py } = poseOf(player.position, shipAt, player, 'angle');
   mirrorLocks(t, combat);
 
   const orbs = xpOrbs?.xpOrbs || [];
@@ -41,13 +44,15 @@ const MAGNET_RING_FADE = 1.5;
 const MAGNET_RING_GAIN = 0.25;
 
 // How strongly the pull ring shows: full while an uncollected orb is inside
-// the pull radius, none once the nearest is MAGNET_RING_FADE radii away.
+// the pull radius (as drawn), none once the nearest is MAGNET_RING_FADE
+// radii away.
 export function magnetRingGain(orbs, px, py, radius) {
   let nearest = Infinity;
   for (let i = 0; i < orbs.length; i += 1) {
     const orb = orbs[i];
     if (orb && !orb.collected) {
-      nearest = Math.min(nearest, Math.hypot(orb.x - px, orb.y - py));
+      const at = poseOf(orb);
+      nearest = Math.min(nearest, Math.hypot(at.x - px, at.y - py));
     }
   }
   const away = (nearest / radius - 1) / (MAGNET_RING_FADE - 1);
@@ -128,8 +133,9 @@ function copyLink(from, i, to, j) {
 // A snap's end keeps up with its machine while that machine lives on.
 function follow(enemy, id, ends, o) {
   if (!enemy?.alive || enemy.id !== id) return;
-  ends[o] = enemy.x;
-  ends[o + 1] = enemy.y;
+  const at = poseOf(enemy);
+  ends[o] = at.x;
+  ends[o + 1] = at.y;
 }
 
 /**
@@ -154,6 +160,9 @@ export class WardLinks {
     this.sparkMax = new Float32Array(WARD_SPARK_POOL);
     this.nextSpark = 0;
     this.roll = 0;
+    // a link's two ends as drawn (poseOf)
+    this.from = { x: 0, y: 0, rotation: 0 };
+    this.to = { x: 0, y: 0, rotation: 0 };
   }
 
   rand() {
@@ -183,13 +192,15 @@ export class WardLinks {
       const links = enemy?.wardLinks;
       if (!links?.length || enemy.destroyed) continue;
       const gain = WARD_LINK_GAIN * (enemy.wardRatio || 0);
+      const a = poseOf(enemy, this.from);
       for (let j = 0; j < links.length; j += 1) {
         const other = links[j];
+        const b = poseOf(other, this.to);
         ribbons.segment(
-          enemy.x,
-          enemy.y,
-          other.x,
-          other.y,
+          a.x,
+          a.y,
+          b.x,
+          b.y,
           OVERLAY_H,
           statusRgb,
           WARD_LINK_WIDTH,
@@ -201,10 +212,10 @@ export class WardLinks {
         now.other[n] = other;
         now.ownerId[n] = enemy.id;
         now.otherId[n] = other.id;
-        now.ends[n * 4] = enemy.x;
-        now.ends[n * 4 + 1] = enemy.y;
-        now.ends[n * 4 + 2] = other.x;
-        now.ends[n * 4 + 3] = other.y;
+        now.ends[n * 4] = a.x;
+        now.ends[n * 4 + 1] = a.y;
+        now.ends[n * 4 + 2] = b.x;
+        now.ends[n * 4 + 3] = b.y;
         now.gain[n] = gain;
         now.count = n + 1;
       }
@@ -359,9 +370,10 @@ export function mirrorLocks(t, combat) {
       (lock?.duplicateIndex || 0) * 4 +
       pulse * (i === 0 ? 6 : 3.5);
     const dashes = Math.max(8, Math.round((Math.PI * 2 * radius) / 10));
+    const at = poseOf(target);
     ribbons.circle(
-      target.x,
-      target.y,
+      at.x,
+      at.y,
       radius,
       OVERLAY_H,
       accentRgb,
@@ -372,10 +384,10 @@ export function mirrorLocks(t, combat) {
     );
     const from = t.player.lockLineOrigin(i);
     ribbons.segment(
-      from.x + HALF_W,
-      from.z + HALF_H,
-      target.x,
-      target.y,
+      fieldX(from.x),
+      fieldY(from.z),
+      at.x,
+      at.y,
       OVERLAY_H,
       accentRgb,
       1,
@@ -453,8 +465,8 @@ export function mirrorBossTransitions(t, list, flashScale) {
   // canvas px are logical px × the scale of the 800×600 box that fits it
   const scale =
     Math.min(
-      t.canvas.clientWidth / GAME_WIDTH,
-      t.canvas.clientHeight / GAME_HEIGHT
+      t.canvas.clientWidth / HUD_WIDTH,
+      t.canvas.clientHeight / HUD_HEIGHT
     ) || 1;
   const px = Math.max(1, width * scale);
   style.opacity = '1';

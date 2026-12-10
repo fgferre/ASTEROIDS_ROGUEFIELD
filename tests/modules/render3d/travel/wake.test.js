@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   WAKE_LENGTH,
@@ -5,7 +6,10 @@ import {
   setWakeLight,
 } from '../../../../src/modules/render3d/travel/wake.js';
 import { lightWake } from '../../../../src/modules/render3d/travel/wakeRig.js';
-import { bakeWakeHullSteps } from '../../../../src/modules/render3d/travel/wakeSurface.js';
+import {
+  bakeWakeCargoSteps,
+  bakeWakeHullSteps,
+} from '../../../../src/modules/render3d/travel/wakeSurface.js';
 import THREE from '../../../../src/modules/render3d/three.js';
 
 describe('the Wake', () => {
@@ -65,9 +69,8 @@ describe('the Wake', () => {
     );
   });
 
-  it('bakes its plating in slices, the same maps for the same seed (the loading screen)', () => {
-    const bake = () => {
-      const steps = bakeWakeHullSteps(THREE, 7, 128);
+  it('bakes its plating and containers in slices, the same maps for the same seed (the loading screen), byte for byte as before the places shared the bake and the containers were sliced', () => {
+    const bake = (steps = bakeWakeHullSteps(THREE, 7, 128)) => {
       let slices = 0;
       let step = steps.next();
       while (!step.done) {
@@ -78,7 +81,25 @@ describe('the Wake', () => {
     };
     const first = bake();
     const again = bake();
+    // the Wake's own plating, byte for byte as before the places' sets
+    // shared its bake (their look is another argument, 30/11)
+    const hash = createHash('sha256');
+    ['map', 'normalMap', 'finishMap'].forEach((name) =>
+      hash.update(first.maps[name].image.data)
+    );
+    expect(hash.digest('hex')).toBe(
+      'f2dfdf118850536efedc286fc9512468370417a0ee61e1312ae660d18d6092fc'
+    );
+    const cargo = bake(bakeWakeCargoSteps(THREE, 7, 128));
+    const crates = createHash('sha256');
+    ['map', 'normalMap', 'finishMap'].forEach((name) =>
+      crates.update(cargo.maps[name].image.data)
+    );
+    expect(crates.digest('hex')).toBe(
+      'ede837c0b24620fe1d6ad3017167e1b6a29e152a6be20b4c8a55a86a13d117c2'
+    );
     expect(first.slices).toBeGreaterThan(10);
+    expect(cargo.slices).toBeGreaterThan(10);
     ['map', 'normalMap', 'finishMap'].forEach((name) => {
       const { data } = first.maps[name].image;
       expect(new Set(data).size, name).toBeGreaterThan(1);

@@ -4,7 +4,8 @@
 // (a dark crystal blade with one hooded eye and the blink rings).
 
 import { PALETTE } from '../../../data/constants/palette.js';
-import { HALF_H, HALF_W, colorOf } from '../batches.js';
+import { poseOf } from '../../../core/interpolation.js';
+import { sceneX, sceneZ, colorOf } from '../batches.js';
 import { rimLoop } from '../rimBatch.js';
 import { addRimLight } from '../rimLight.js';
 import { createDustView } from './heraldDust.js';
@@ -623,8 +624,10 @@ export function createHeraldViews(kit, recipeViews) {
       const to = herald.blinkTarget;
       t.group.visible = Boolean(to);
       if (to) {
-        t.group.position.set(herald.x - HALF_W, 1, herald.y - HALF_H);
-        t.target.position.set(to.x - herald.x, 0, to.y - herald.y);
+        // from where it is drawn to the field point it blinks to
+        const at = poseOf(herald);
+        t.group.position.set(sceneX(at.x), 1, sceneZ(at.y));
+        t.target.position.set(to.x - at.x, 0, to.y - at.y);
         const r = radius * (BLINK_RING_START - (BLINK_RING_START - 1) * charge);
         t.target.scale.set(r, 1, r);
         t.target.material.opacity = 0.3 + 0.6 * charge;

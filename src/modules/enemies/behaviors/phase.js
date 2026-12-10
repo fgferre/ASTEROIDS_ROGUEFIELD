@@ -1,4 +1,4 @@
-import { GAME_HEIGHT, GAME_WIDTH } from '../../../core/GameConstants.js';
+import { field } from '../../../core/field.js';
 import { resolvePlayerVelocity } from '../../../utils/combatHelpers.js';
 
 const TAU = Math.PI * 2;
@@ -53,8 +53,8 @@ function flankPoint(enemy, params, player, target) {
   const clampToField = (value, size) =>
     Math.min(size - params.margin, Math.max(params.margin, value));
   const toward = (dx, dy) => ({
-    x: clampToField(target.x + dx * params.flank, GAME_WIDTH),
-    y: clampToField(target.y + dy * params.flank, GAME_HEIGHT),
+    x: clampToField(target.x + dx * params.flank, field.width),
+    y: clampToField(target.y + dy * params.flank, field.height),
   });
   const clear = (point) =>
     Math.hypot(point.x - target.x, point.y - target.y) >= params.flankMin;
@@ -62,8 +62,8 @@ function flankPoint(enemy, params, player, target) {
   if (clear(side)) return side;
   const other = toward(-nx, -ny);
   if (clear(other)) return other;
-  const cx = GAME_WIDTH / 2 - target.x;
-  const cy = GAME_HEIGHT / 2 - target.y;
+  const cx = field.halfWidth - target.x;
+  const cy = field.halfHeight - target.y;
   const span = Math.hypot(cx, cy) || 1;
   return toward(cx / span, cy / span);
 }

@@ -167,6 +167,13 @@
       </symbol>
     </svg>
     <div id="game-container">
+      <!-- The one 3D canvas (one renderer, one WebGL context), under the
+           menu's HTML and the game's UI: it draws the menu's opening or the
+           game, whichever stage is on screen (app.js gameLoop). -->
+      <div id="scene-layer" class="scene-layer" aria-hidden="true">
+        <canvas id="game-canvas" width="800" height="600"></canvas>
+      </div>
+
       <!-- Loading Screen - Shown during asset preload -->
       <div id="loading-screen" class="loading-screen">
         <!-- The opening (the owner's option C, 19/11): the ship crosses the
@@ -356,15 +363,9 @@
         </div>
       </div>
 
-      <!-- High-Fidelity FX Pipeline handled by MenuBackgroundSystem (Three.js) -->
+      <!-- Over the 3D canvas (#scene-layer), which draws the menu's stage
+           (MenuBackgroundSystem) while it shows -->
       <div id="menu-screen" class="screen hidden">
-        <canvas
-          id="menu-background-canvas"
-          class="menu-screen__canvas"
-          width="1920"
-          height="1080"
-          aria-hidden="true"
-        ></canvas>
         <div class="menu-screen__overlay">
           <!-- Three steps (Felipe's pick C, 28/11): the main menu with Quick
                Launch, the Destination, the Flight deck (ui/MainMenu.js);
@@ -1019,7 +1020,13 @@
                 <kbd data-binding="moveLeft">A</kbd>
                 <kbd data-binding="moveRight">D</kbd></span
               >
-              <span data-device="gamepad">LB + left stick</span>
+              <span data-device="gamepad" data-pad-strafe="bumpers"
+                ><kbd data-binding="strafeLeft">LB</kbd>
+                <kbd data-binding="strafeRight">RB</kbd></span
+              >
+              <span data-device="gamepad" data-pad-strafe="hold" hidden
+                ><kbd data-binding="strafeHold">LB</kbd> + left stick</span
+              >
               <span data-device="touch">STRAFE + left thumb</span>
             </dt>
             <dd>
@@ -1152,12 +1159,15 @@
             <li data-scheme="modern"><kbd>R-Stick</kbd> aim</li>
             <li data-scheme="classic"><kbd>L-Stick</kbd> ↑ thrust ↓ brake</li>
             <li data-scheme="classic"><kbd>R-Stick</kbd> ← → turn</li>
-            <li data-scheme="classic"><kbd>L-Stick</kbd> ← → strafe</li>
-            <li data-scheme="modern">
+            <li data-pad-strafe="bumpers">
+              <kbd data-binding="strafeLeft">LB</kbd> ←
+              <kbd data-binding="strafeRight">RB</kbd> → strafe
+            </li>
+            <li data-pad-strafe="hold" hidden>
               <kbd data-binding="strafeHold">LB</kbd> +
               <kbd>L-Stick</kbd> strafe
             </li>
-            <li><kbd data-binding="dash">RB</kbd> dash</li>
+            <li><kbd data-binding="dash">RT</kbd> dash</li>
             <li><kbd data-binding="activateShield">LT</kbd> shield</li>
             <li><kbd data-binding="toggleSpreadMode">X</kbd> spread mode</li>
             <li><kbd data-binding="toggleAimMode">Y</kbd> aim mode</li>
@@ -1264,15 +1274,21 @@
               </div>
               <div class="credits-entry">
                 <dt>Voices</dt>
-                <dd>Kokoro-82M (Apache 2.0), rendered offline</dd>
+                <dd>
+                  The Wake and the Ring: Gemini speech generation (Google AI
+                  Studio), treated for the radio; every other voice: Kokoro-82M
+                  (Apache 2.0), rendered offline
+                </dd>
               </div>
               <div class="credits-entry">
                 <dt>Sound Design</dt>
                 <dd>
-                  Sound effects generated with AudioLDM (Liu et al., CC BY-NC-SA
-                  4.0; the generated files are shared under the same licence)
-                  and from Kenney's Interface, Sci-Fi and Impact Sounds (CC0);
-                  music and engines synthesized in the game
+                  Sound effects generated with Stable Audio 3 Small SFX (Powered
+                  by Stability AI; Stability AI Community License) and with
+                  AudioLDM (Liu et al., CC BY-NC-SA 4.0; its generated files are
+                  shared under the same licence), and from Kenney's Interface,
+                  Sci-Fi and Impact Sounds (CC0); music and engines synthesized
+                  in the game
                 </dd>
               </div>
             </dl>
@@ -1665,9 +1681,9 @@
               Claude (Anthropic), with help from Codex and Gemini
             </p>
             <p class="end-credits__label">Voices</p>
-            <p class="end-credits__name">Kokoro-82M</p>
+            <p class="end-credits__name">Gemini · Kokoro-82M</p>
             <p class="end-credits__label">Sound effects</p>
-            <p class="end-credits__name">AudioLDM · Kenney</p>
+            <p class="end-credits__name">Stable Audio · AudioLDM · Kenney</p>
             <p class="end-credits__label">And you</p>
             <p class="end-credits__name">for flying the whole field</p>
           </div>
@@ -1704,7 +1720,6 @@
       <!-- Game UI -->
       <div id="game-ui" class="hidden">
         <div class="game-field">
-          <canvas id="game-canvas" width="800" height="600"></canvas>
           <div class="game-field__dim" aria-hidden="true"></div>
 
           <div class="game-field__overlay"></div>

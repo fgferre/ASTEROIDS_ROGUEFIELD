@@ -1,10 +1,10 @@
-// The bot at the controls of a headless game (src/bootstrap/botPilotAdapter.js).
+// The bot at the controls of a headless game (tests/playtest/pilot/botPilotAdapter.js).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GamePools } from '../../src/core/GamePools.js';
 import {
   createBotDriver,
   readWorld,
-} from '../../src/bootstrap/botPilotAdapter.js';
+} from '../playtest/pilot/botPilotAdapter.js';
 import { createHeadlessGame } from '../__helpers__/headlessGame.js';
 import { installDomStubs } from '../__helpers__/domStubs.js';
 import { sectorById } from '../../src/data/sectors.js';
