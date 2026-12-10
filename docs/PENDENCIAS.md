@@ -4,9 +4,23 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 75.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 78.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
 
-## O BASTÃO — onde as sessões pararam (29/11) — a `main` está publicada até a versão 0.8.3 (PR do `publicar/0.8.3`, 29/11)
+## O BASTÃO — onde as sessões pararam (9/12) — a `main` está publicada até a versão 0.8.4 (PR 328, do `luz/cenarios`, 9/12)
+
+**9/12, publicação da 0.8.4 (vale sobre o que estiver mais abaixo e disser outra coisa):** depois de eu dizer que a
+cópia de teste estava completa, que a checagem passava aqui e no GitHub e que só faltava ele jogar, ele perguntou _"O
+que que falta fazer agora? Me explica."_ e _"Minha dúvida é se daquele relatório que você recebeu do Gemini, se você
+conseguiu resolver todos os problemas."_; à resposta (14 de 16 pontos resolvidos, os outros 2 de fora por decisão dele)
+disse _"ok pode juntar publica limpar."_. Eu não fiz a pergunta de publicar: o sim veio dele, sem a lista na frente.
+Entram os itens 70 a 77: o som no iPhone, o fim de setor, os sons dos chefes, a dificuldade dos chefes, a auditoria de
+8/12, as vozes novas do Wake e do Anel, a fala de morte e o controle. A versão tem uma novidade (a peça do Hangar que dá
+um Retry a mais), 31 melhorias e 24 consertos. **Nenhum desses itens fecha com a publicação:** ele não disse que jogou
+com o controle de verdade, que ouviu a fala de morte no jogo, nem que ouviu os sons dos chefes e o som proposto para a
+parede do Herald of Dust. Ninguém conferiu um controle, um celular nem o Safari de verdade; o intervalo entre chefes do
+Boss Rush, a morte entre duas camadas e a morte no mesmo instante do último inimigo têm só teste automático. Ficam de
+fora por decisão dele: o botão de copiar o diagnóstico e as arenas maiores que a tela (até o primeiro mapa grande). O
+`PLAN.md` de 30/11 sai da raiz com esta publicação; seus quatro passos sem marca ficam na história do git.
 
 **29/11, publicação da 0.8.3 (vale sobre o que estiver mais abaixo e disser outra coisa):** terminada a revisão de
 sobras, ele disse _"me avisa quando terminar, aeh podemos publicar."_; à pergunta "Publico como versão 0.8.3, com esta
