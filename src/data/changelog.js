@@ -26,7 +26,9 @@ export const NEXT = {
   new: [],
   improved: [],
   fixed: [],
-  unseen: [],
+  unseen: [
+    "A test switch for the brake in a curve (Felipe's item 78, 15/12): with the Braking System and the engine held, the flank jets work off the slide across the nose, in three strengths picked by `?freio=` and keys 7 8 9 0. It is off unless the address asks for it and it exists only in development, so no player meets it; the strength is his to pick by flying.",
+  ],
 };
 
 export const RELEASES = [

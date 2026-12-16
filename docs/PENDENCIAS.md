@@ -4,7 +4,7 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 78.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 79.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
 
 ## O BASTÃO — onde as sessões pararam (9/12) — a `main` está publicada até a versão 0.8.4 (PR 328, do `luz/cenarios`, 9/12)
 
@@ -567,6 +567,20 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   frase dele. Números de sensação novos: o baú voa a 0,6 do passo das fichas; a proteção da nave vai de 9 para 15 s.
   O item de retry da loja é o "Emergency Reserve" do Hangar: +1 retry por partida, permanente, 300 de preço
   como proposta (número dele). Fecha quando ele jogar.
+- **(78)** O freio na curva (15/12, jogando a 0.8.4 no site): _"O sistema de auto-break, ele só atua quando você
+  solta os controles, né? Se eu estou ainda acelerando, seja na direção, qualquer direção [...] A nave continua
+  deslizando. E no momento que eu tiro a mão do controle, ela para. Não deveria ser dessa forma, você não acha?"_ e,
+  depois: _"quando a gente está indo numa determinada direção, né, o freio, ele não atua só quando está sem botar a mão
+  para parar a nave. Ele tem que atuar garantindo que a gente consiga gradualmente ir na direção que a gente quer"_;
+  sobre o giro: _"a gente tem que pensar de forma inteligente como esses freios são aplicados também nesse sentido"_.
+  Isto muda a regra que ele mesmo ditou em 23/11 (_"O freio só entra quando nenhum controle está sendo acionado"_), e
+  eu disse isso a ele antes do sim. O que mudou em 22/11 não foi o freio: saiu a perda de velocidade de todo instante,
+  e com ela a ajuda na curva. Sugestão aceita para teste (_"Sim, monta"_, 15/12): no voo do começo, com a Braking
+  System e o motor apertado, o computador tira só o escorregão de lado com os jatos de lado, sem tirar velocidade; nada
+  muda sem a carta, só girando, entre toques, deslizando de lado ou com o Flight Computer; o giro continua da RCS.
+  Conta minha, não o jogo rodando: curva fechada de 2,8 s para 2,1 / 1,8 / 1,6 s por nível, Flight Computer 0,7 s.
+  Ramo `voo/freio-na-curva`: três forças para ele trocar no meio da partida; por padrão fica desligado. Os números são
+  de sensação e nenhum trava antes de ele voar. Fecha quando ele escolher a força.
 
 ## Som (palavras dele, 19/11)
 

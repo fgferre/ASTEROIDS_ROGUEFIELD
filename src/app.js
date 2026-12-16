@@ -635,6 +635,14 @@ document.addEventListener('DOMContentLoaded', () => {
       void openFinalDoor({ getServices: () => gameSystemServices });
     }
 
+    // ?freio=0..3 (dev, TEST 15/12): the flank cut's strength, keys 7 8 9 0.
+    if (IS_DEV && new URLSearchParams(window.location.search).has('freio')) {
+      const { startCurveBrakeSwitch } = await import(
+        './bootstrap/curveBrakeSwitch.js'
+      );
+      startCurveBrakeSwitch({ getServices: () => gameSystemServices });
+    }
+
     // ?replay=<url>: the recording's seed must be known before init().
     const replayUrl = getReplayUrl();
     let recording = null;

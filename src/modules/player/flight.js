@@ -70,6 +70,16 @@ export const BRAKE_FLOOR = 0.5;
 // and this long more (s), so a tap of W keeps the speed (Felipe's pick,
 // corpo-da-nave-1, 23/11: "A + espera um instante").
 export const BRAKE_WAIT_S = 0.25;
+// TEST (15/12, feel numbers awaiting Felipe's flight): with the Braking
+// System, while the main engine or the retro holds (no strafe), the flank jets
+// work off the slide across the nose, up to main × FLANK_SHARE × this share,
+// by test strength (0: none, today's flight) and Braking System level 1/2/3.
+export const FLANK_CUT_SHARES = Object.freeze([
+  null,
+  [0.25, 0.5, 0.75],
+  [0.4, 0.7, 1.0],
+  [0.6, 1.0, 1.4],
+]);
 // The Flight Computer: its cruise × the start's top speed; the turbo × that;
 // the jets' force and the auto-brake's, × the start's.
 const MODERN_TOP = 1.2;
@@ -256,6 +266,8 @@ export class PlayerFlight {
     this.brakingDamping = 0;
     // How long the start's pilot has touched no key (s), for BRAKE_WAIT_S.
     this.idle = 0;
+    // TEST: the flank cut's strength (FLANK_CUT_SHARES; 0: off).
+    this.curveBrake = 0;
   }
 
   // The combined total, for readers of the old shape (snapshot, tooltip).
@@ -392,6 +404,26 @@ export class PlayerFlight {
     v.vx += (fwd.x * given.ax + right.x * given.ay) * deltaTime;
     v.vy += (fwd.y * given.ax + right.y * given.ay) * deltaTime;
     const jets = jetShares(given.ax, given.ay, forces);
+    // TEST: the flank cut (FLANK_CUT_SHARES), across the nose only, its own
+    // push, so the pilot's along the nose stays whole.
+    const ask = Math.max(asks.up, asks.down);
+    if (
+      this.curveBrake &&
+      !modern &&
+      !easing &&
+      !strafe &&
+      ask > 0 &&
+      this.brakingDamping > 0
+    ) {
+      const level = braking < 1.45 ? 0 : braking < 1.8 ? 1 : 2;
+      const cut =
+        main * FLANK_SHARE * FLANK_CUT_SHARES[this.curveBrake][level] * ask;
+      const cross = v.vx * right.x + v.vy * right.y;
+      const ay = -Math.sign(cross) * Math.min(Math.abs(cross) / deltaTime, cut);
+      v.vx += right.x * ay * deltaTime;
+      v.vy += right.y * ay * deltaTime;
+      mergeJets(jets, jetShares(0, ay, forces));
+    }
 
     // A dash lifts the cap, which eases back to the top speed.
     const dashCapFraction = dashing
