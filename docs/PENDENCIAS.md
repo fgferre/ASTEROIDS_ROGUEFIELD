@@ -581,6 +581,13 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   Conta minha, não o jogo rodando: curva fechada de 2,8 s para 2,1 / 1,8 / 1,6 s por nível, Flight Computer 0,7 s.
   Ramo `voo/freio-na-curva`: três forças para ele trocar no meio da partida; por padrão fica desligado. Os números são
   de sensação e nenhum trava antes de ele voar. Fecha quando ele escolher a força.
+  Voou o teste (17/12, porta 5684): _"Eu acelerei a nave numa direção e eu peguei a carta de freio e fiquei segurando o
+  direcional para a esquerda, para a nave continuar girando, e a nave continuou indo indefinidamente na direção que ela
+  estava indo antes. Enquanto eu estava segurando o direcional para a nave ficar rodando, ela continuou deslizando
+  eternamente na direção que ela tinha inércia."_ Medido no teste (Braking System 3, pelo teclado, 4 de 4): só girando
+  por 5 s a velocidade fica entre 140 e 145 de 145, com o teste ligado ou desligado; soltando o giro, para em 1,4 s. É
+  a regra que ele escolheu em 23/11 (_"A + espera um instante"_: girar conta como comando), e o teste de 15/12 só
+  atua com o motor apertado. Ele não disse que força prefere. Aberto: o que o freio faz quando ele só gira.
 
 ## Som (palavras dele, 19/11)
 
