@@ -5,13 +5,21 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { PlayerFlight } from '../../../src/modules/player/flight.js';
+import {
+  BRAKE_WAIT_S,
+  PlayerFlight,
+} from '../../../src/modules/player/flight.js';
 
 const DT = 1 / 60;
 const IDLE = { up: false, down: false, left: false, right: false };
 
 // Nose along +x, sliding across it (+y) well under the top speed.
-function makeFlight({ strength = 2, braking = 3, scheme = 'classic' } = {}) {
+function makeFlight({
+  strength = 2,
+  braking = 3,
+  scheme = 'classic',
+  turn = 0,
+} = {}) {
   const ship = {
     velocity: { vx: 20, vy: 40 },
     angle: 0,
@@ -24,6 +32,7 @@ function makeFlight({ strength = 2, braking = 3, scheme = 'classic' } = {}) {
   flight.brakingDamping =
     flight.baseLinearDamping * ([0, 0.3, 0.6, 1][braking] ?? 0);
   flight.curveBrake = strength;
+  flight.turnBrake = turn;
   const step = (input) => {
     const jets = flight.updateMovement(DT, { ...IDLE, ...input }).jets;
     return { ...ship.velocity, jets };
@@ -74,5 +83,53 @@ describe('the flank cut', () => {
         expect(jets.toPort + jets.toStarboard).toBe(0);
       }
     );
+  });
+});
+
+// TEST (17/12): the brake under a turn alone, by way 0 (today), 1 and 2.
+describe('the brake under a turn alone', () => {
+  const speedAfter = (setup, inputs) => {
+    const { step } = makeFlight({ strength: 0, ...setup });
+    let last;
+    inputs.forEach(([input, steps]) => {
+      for (let i = 0; i < steps; i += 1) last = step(input);
+    });
+    return { speed: Math.hypot(last.vx, last.vy), jets: last.jets };
+  };
+  const WAIT = Math.ceil(BRAKE_WAIT_S / DT) + 1;
+  const start = Math.hypot(20, 40);
+
+  it('way 0 keeps the speed for as long as the turn holds', () => {
+    expect(speedAfter({ turn: 0 }, [[{ left: true }, 120]]).speed).toBe(start);
+  });
+
+  it('waits BRAKE_WAIT_S after the engine, then brakes: weakly at 1, whole at 2', () => {
+    [1, 2].forEach((turn) => {
+      const waiting = speedAfter({ turn }, [[{ left: true }, WAIT - 2]]);
+      expect(waiting.speed).toBe(start);
+    });
+    const weak = speedAfter({ turn: 1 }, [[{ left: true }, WAIT + 6]]);
+    const whole = speedAfter({ turn: 2 }, [[{ left: true }, WAIT + 6]]);
+    expect(weak.speed).toBeLessThan(start);
+    expect(whole.speed).toBeLessThan(weak.speed);
+    expect(
+      whole.jets.main +
+        whole.jets.aux +
+        whole.jets.toPort +
+        whole.jets.toStarboard
+    ).toBeGreaterThan(0);
+  });
+
+  it('never brakes with the engine, the retro or the strafe held, or without the card', () => {
+    [
+      [{ turn: 2 }, { up: true, left: true }],
+      [{ turn: 2 }, { down: true, left: true }],
+      [{ turn: 2 }, { left: true, strafeRight: true }],
+      [{ turn: 2, braking: 0 }, { left: true }],
+    ].forEach(([setup, input]) => {
+      const a = speedAfter(setup, [[input, 60]]);
+      const b = speedAfter({ ...setup, turn: 0 }, [[input, 60]]);
+      expect(a.speed).toBe(b.speed);
+    });
   });
 });

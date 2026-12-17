@@ -593,6 +593,12 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   sensação de frear com os motores da frente e de trás acesos e pediu análise; do giro não falou, e não se queixou de a
   nave parar ao soltar o motor para virar (isso foi conclusão da medição, não palavra dele). Ele não disse que força
   prefere. Aberto: o que o freio faz quando ele só gira; nenhuma frase antiga dele prende a resposta.
+  Pedido de teste (17/12, mensagem colada, começa com _"Sim, monta."_): os três jeitos do freio ao girar (como hoje,
+  fraco, inteiro) em teclas separadas das da curva com motor, os dois estados juntos no topo da tela, os jatos
+  conferidos e a mesma espera de 0,25 s. Construído no mesmo ramo: teclas 4, 5, 6 (as 7, 8, 9, 0 seguem). O "fraco"
+  freia a 30% do freio inteiro: palpite meu, de sensação, não trava. Medido no teste (teclado, de 145 até parar,
+  girando): hoje não para; fraco 4,6 s; inteiro 1,5 s; o freio só acende 0,25 s depois de soltar o motor; toques
+  rápidos de motor girando não freiam. Não medido: controle de verdade. Fecha quando ele voar e escolher os dois.
 
 ## Som (palavras dele, 19/11)
 

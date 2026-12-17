@@ -80,6 +80,11 @@ export const FLANK_CUT_SHARES = Object.freeze([
   [0.4, 0.7, 1.0],
   [0.6, 1.0, 1.4],
 ]);
+// TEST (17/12, feel numbers awaiting Felipe's flight): with the Braking
+// System, the auto-brake's share while a turn alone holds, the engine, the
+// retro and the strafe let go for BRAKE_WAIT_S, by test way (0: none, today's
+// flight; 1: weak; 2: whole).
+export const TURN_BRAKE_SHARES = Object.freeze([0, 0.3, 1]);
 // The Flight Computer: its cruise × the start's top speed; the turbo × that;
 // the jets' force and the auto-brake's, × the start's.
 const MODERN_TOP = 1.2;
@@ -268,6 +273,10 @@ export class PlayerFlight {
     this.idle = 0;
     // TEST: the flank cut's strength (FLANK_CUT_SHARES; 0: off).
     this.curveBrake = 0;
+    // TEST: the brake's way under a turn alone (TURN_BRAKE_SHARES; 0: off),
+    // and how long the engine, the retro and the strafe have been let go (s).
+    this.turnBrake = 0;
+    this.coast = 0;
   }
 
   // The combined total, for readers of the old shape (snapshot, tooltip).
@@ -346,11 +355,19 @@ export class PlayerFlight {
     const command = asks.up || asks.down || asks.left || asks.right || strafe;
     this.idle = command ? 0 : this.idle + deltaTime;
     const noLinearInput = modern ? !move && !strafe : this.idle >= BRAKE_WAIT_S;
+    this.coast = asks.up || asks.down || strafe ? 0 : this.coast + deltaTime;
+    // TEST: the brake's share while only the turn holds (TURN_BRAKE_SHARES).
+    const turnShare =
+      !modern && !noLinearInput && this.coast >= BRAKE_WAIT_S
+        ? TURN_BRAKE_SHARES[this.turnBrake]
+        : 0;
     // The auto-brake: the Flight Computer's always; the start's with the
     // Braking System (without it, stopping is the pilot's), once every key
     // has been let go for BRAKE_WAIT_S.
     const autoBrake =
-      noLinearInput && speed > 0 && (modern || this.brakingDamping > 0);
+      (noLinearInput || turnShare > 0) &&
+      speed > 0 &&
+      (modern || this.brakingDamping > 0);
 
     // The push wanted, world px/s².
     let wantX = 0;
@@ -367,7 +384,8 @@ export class PlayerFlight {
       wantY = -v.vy / deltaTime;
       reach =
         Math.max(BRAKE_FLOOR, Math.min(1, speed / (top * BRAKE_FULL_SHARE))) *
-        (modern ? MODERN_BRAKE : 1);
+        (modern ? MODERN_BRAKE : 1) *
+        (noLinearInput ? 1 : turnShare);
     } else if (!modern || strafe) {
       // Classic, the main engine and the retro along the nose; in both
       // flights the strafe, the flank jets across it.

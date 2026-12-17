@@ -635,7 +635,8 @@ document.addEventListener('DOMContentLoaded', () => {
       void openFinalDoor({ getServices: () => gameSystemServices });
     }
 
-    // ?freio=0..3 (dev, TEST 15/12): the flank cut's strength, keys 7 8 9 0.
+    // ?freio=0..3 (dev, TEST 15/12): the flank cut's strength, keys 7 8 9 0,
+    // and (&giro=0..2, 17/12) the brake under a turn alone, keys 4 5 6.
     if (IS_DEV && new URLSearchParams(window.location.search).has('freio')) {
       const { startCurveBrakeSwitch } = await import(
         './bootstrap/curveBrakeSwitch.js'
