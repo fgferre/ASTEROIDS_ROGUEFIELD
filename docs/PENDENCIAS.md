@@ -606,7 +606,9 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   explodindo, uma explosão de pressão, alguma coisa. Eu não sei o que é, tem que investigar."_ Investigado e filmado
   quadro a quadro no teste: é o freio de emergência da carta de freio no nível 3 (ré segurada 0,25 s contra o
   movimento: parada seca e um empurrão nos inimigos em volta); o anel dura 0,3 s e cresce até o alcance do empurrão.
-  Existe igual na 0.8.4 publicada. Nada mudou no jogo. Fecha quando ele aprovar olhando o efeito novo.
+  Existe igual na 0.8.4 publicada. Nada mudou no jogo. Perguntado se queria três versões com chamas, respondeu
+  _"Monta as três"_ (17/12): três maquetes filmadas (o sopro dos freios, a coroa de chamas, a explosão de pressão) ao
+  lado da de hoje, num cartão do quadro. Fecha quando ele escolher e aprovar olhando o efeito construído no jogo.
 
 ## Som (palavras dele, 19/11)
 
