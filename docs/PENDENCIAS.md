@@ -573,8 +573,8 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   depois: _"quando a gente está indo numa determinada direção, né, o freio, ele não atua só quando está sem botar a mão
   para parar a nave. Ele tem que atuar garantindo que a gente consiga gradualmente ir na direção que a gente quer"_;
   sobre o giro: _"a gente tem que pensar de forma inteligente como esses freios são aplicados também nesse sentido"_.
-  Isto muda a regra que ele mesmo ditou em 23/11 (_"O freio só entra quando nenhum controle está sendo acionado"_), e
-  eu disse isso a ele antes do sim. O que mudou em 22/11 não foi o freio: saiu a perda de velocidade de todo instante,
+  Eu li a frase dele de 23/11 (_"O freio só entra quando nenhum controle está sendo acionado"_) como regra ditada e
+  disse isso a ele antes do sim; em 17/12 ele corrigiu (abaixo): era o relato do problema, não uma ordem. O que mudou em 22/11 não foi o freio: saiu a perda de velocidade de todo instante,
   e com ela a ajuda na curva. Sugestão aceita para teste (_"Sim, monta"_, 15/12): no voo do começo, com a Braking
   System e o motor apertado, o computador tira só o escorregão de lado com os jatos de lado, sem tirar velocidade; nada
   muda sem a carta, só girando, entre toques, deslizando de lado ou com o Flight Computer; o giro continua da RCS.
@@ -585,9 +585,14 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   direcional para a esquerda, para a nave continuar girando, e a nave continuou indo indefinidamente na direção que ela
   estava indo antes. Enquanto eu estava segurando o direcional para a nave ficar rodando, ela continuou deslizando
   eternamente na direção que ela tinha inércia."_ Medido no teste (Braking System 3, pelo teclado, 4 de 4): só girando
-  por 5 s a velocidade fica entre 140 e 145 de 145, com o teste ligado ou desligado; soltando o giro, para em 1,4 s. É
-  a regra que ele escolheu em 23/11 (_"A + espera um instante"_: girar conta como comando), e o teste de 15/12 só
-  atua com o motor apertado. Ele não disse que força prefere. Aberto: o que o freio faz quando ele só gira.
+  por 5 s a velocidade fica entre 140 e 145 de 145, com o teste ligado ou desligado; soltando o giro, para em 1,4 s. O
+  teste de 15/12 só atua com o motor apertado. Girar conta como comando desde o cartão de 23/11, que ofereceu isso
+  como "a regra que você disse"; ele escolheu ali _"A + espera um instante"_. Correção dele (17/12): _"Eu disse isso
+  justamente te relatando o problema que existia. Quando eu falei, o freio só entra quando nenhum controle está sendo
+  acionado, não foi uma ordem, foi eu narrando o problema que eu estava tendo."_ Relido o texto de 23/11: ele falou da
+  sensação de frear com os motores da frente e de trás acesos e pediu análise; do giro não falou, e não se queixou de a
+  nave parar ao soltar o motor para virar (isso foi conclusão da medição, não palavra dele). Ele não disse que força
+  prefere. Aberto: o que o freio faz quando ele só gira; nenhuma frase antiga dele prende a resposta.
 
 ## Som (palavras dele, 19/11)
 
