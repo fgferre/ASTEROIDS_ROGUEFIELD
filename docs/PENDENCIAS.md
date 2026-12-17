@@ -599,6 +599,14 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   freia a 30% do freio inteiro: palpite meu, de sensação, não trava. Medido no teste (teclado, de 145 até parar,
   girando): hoje não para; fraco 4,6 s; inteiro 1,5 s; o freio só acende 0,25 s depois de soltar o motor; toques
   rápidos de motor girando não freiam. Não medido: controle de verdade. Fecha quando ele voar e escolher os dois.
+- **(79)** O círculo azul ao reverter (17/12, voando o teste do freio): _"quando a nave está indo numa direção para
+  frente, por exemplo, e eu reverto para ela ir para trás, né, aparece uma onda de choque azul em volta da nave. Na
+  verdade, é como se fosse um círculo expandindo em volta da nave. Eu não sei o que é isso, mas se é um efeito de
+  explosão do motor, qualquer coisa, está muito mal feito. Bastaria fazer isso com as próprias chamas, né? Chamas
+  explodindo, uma explosão de pressão, alguma coisa. Eu não sei o que é, tem que investigar."_ Investigado e filmado
+  quadro a quadro no teste: é o freio de emergência da carta de freio no nível 3 (ré segurada 0,25 s contra o
+  movimento: parada seca e um empurrão nos inimigos em volta); o anel dura 0,3 s e cresce até o alcance do empurrão.
+  Existe igual na 0.8.4 publicada. Nada mudou no jogo. Fecha quando ele aprovar olhando o efeito novo.
 
 ## Som (palavras dele, 19/11)
 
