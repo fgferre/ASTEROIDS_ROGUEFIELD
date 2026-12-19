@@ -608,7 +608,11 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   movimento: parada seca e um empurrão nos inimigos em volta); o anel dura 0,3 s e cresce até o alcance do empurrão.
   Existe igual na 0.8.4 publicada. Nada mudou no jogo. Perguntado se queria três versões com chamas, respondeu
   _"Monta as três"_ (17/12): três maquetes filmadas (o sopro dos freios, a coroa de chamas, a explosão de pressão) ao
-  lado da de hoje, num cartão do quadro. Fecha quando ele escolher e aprovar olhando o efeito construído no jogo.
+  lado da de hoje, num cartão do quadro. Antes de escolher (19/12) perguntou _"se esse efeito ele acontece em ambos os
+  sentidos"_ (indo de frente e apertando a ré; indo de costas e apertando o motor), porque _"tem um dos efeitos que
+  ele aparenta que é só para um dos lados"_. Filmado: dispara igual nos dois sentidos, e o desenho segue o sentido em
+  que a nave ia, não o bico. Escolha dele (19/12, colada da página): _"C — explosão de pressão"_. Fecha quando ele
+  aprovar olhando o efeito construído no jogo.
 
 ## Som (palavras dele, 19/11)
 
