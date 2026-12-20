@@ -599,6 +599,12 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   freia a 30% do freio inteiro: palpite meu, de sensação, não trava. Medido no teste (teclado, de 145 até parar,
   girando): hoje não para; fraco 4,6 s; inteiro 1,5 s; o freio só acende 0,25 s depois de soltar o motor; toques
   rápidos de motor girando não freiam. Não medido: controle de verdade. Fecha quando ele voar e escolher os dois.
+  Revisão de fora trazida por ele (19/12, colada): quatro pontos para _"ajustar na raiz antes de bater o martelo na
+  sensação"_. Medidos antes de mexer, os quatro descrevem o código como está. Ajustado no teste: o freio de emergência
+  dispara mesmo com um toque de giro (antes qualquer giro cancelava); o corte de lado continua por 0,25 s depois de
+  soltar o motor (curva de 90° com toques de motor: desvio de 232 para 165, contra 153 segurando); a meio analógico o
+  corte é inteiro (224 para 167). Ficou como estava: a carta RCS não entra no corte (as duas medidas discordam), o
+  palpite de nível e os dois relógios (limpeza do fechamento). Girar sozinho na tecla 4 segue igual (132 de 132).
 - **(79)** O círculo azul ao reverter (17/12, voando o teste do freio): _"quando a nave está indo numa direção para
   frente, por exemplo, e eu reverto para ela ir para trás, né, aparece uma onda de choque azul em volta da nave. Na
   verdade, é como se fosse um círculo expandindo em volta da nave. Eu não sei o que é isso, mas se é um efeito de
