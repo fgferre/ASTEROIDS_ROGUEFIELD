@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TacticalHud } from '../../../src/modules/ui/TacticalHud.js';
 import { STORY } from '../../../src/data/story.js';
+import { familyColor } from '../../../src/modules/ui/upgradeCard.js';
 
 describe('Tactical HUD', () => {
   it("pushes the ship's hull, shield and kills into the layout each frame", () => {
@@ -228,6 +229,58 @@ describe('Tactical HUD', () => {
     expect(tacticalHud.getBossHudState().active).toBe(false);
     expect(tacticalHud.cachedValues.boss.visible).toBe(false);
     expect(layout.updateBoss).toHaveBeenCalledWith(false);
+  });
+
+  it('holds a Synergy or an Apex a pick lit until play resumes, every family, by its name', () => {
+    const tacticalHud = new TacticalHud({
+      refs: {},
+      combat: () => ({ getWeaponState: () => ({ weaponId: 'lance' }) }),
+    });
+    const layout = { addMilestoneFeed: vi.fn() };
+    tacticalHud.layout = layout;
+    const lit = [
+      ['kinetic', 'Momentum', 'Coilgun'],
+      ['thermal', 'Overheat', 'Solar Flare Lance'],
+      ['arc', 'Chain Reaction', 'Storm Lance'],
+      ['field', 'Bulwark', 'Singularity Lance'],
+      ['salvage', 'Scavenger', 'Motherlode'],
+      ['maneuver', 'Afterburn', 'Blink'],
+    ];
+
+    lit.forEach(([family, name]) => {
+      tacticalHud.onFamilyMilestone({ family, name, picked: true });
+      tacticalHud.onFamilyMilestone({ family, picked: true }, true);
+    });
+    // A rebuild (a Retry, a granted card) is no notice.
+    tacticalHud.onFamilyMilestone({ family: 'arc', name: 'Chain Reaction' });
+    expect(layout.addMilestoneFeed).not.toHaveBeenCalled();
+
+    tacticalHud.showHeldMilestones();
+    expect(layout.addMilestoneFeed.mock.calls).toEqual(
+      lit.flatMap(([family, synergy, apex]) => [
+        ['SYNERGY', synergy, familyColor(family)],
+        ['APEX', apex, familyColor(family)],
+      ])
+    );
+    tacticalHud.showHeldMilestones();
+    expect(layout.addMilestoneFeed).toHaveBeenCalledTimes(lit.length * 2);
+  });
+
+  it('a new run drops the notices still held', () => {
+    const tacticalHud = new TacticalHud({
+      refs: {},
+      combat: () => ({ getWeaponState: () => ({ weaponId: 'lance' }) }),
+    });
+    tacticalHud.onFamilyMilestone({
+      family: 'arc',
+      name: 'Chain Reaction',
+      picked: true,
+    });
+    tacticalHud.onGameStarted();
+    const layout = { addMilestoneFeed: vi.fn() };
+    tacticalHud.layout = layout;
+    tacticalHud.showHeldMilestones();
+    expect(layout.addMilestoneFeed).not.toHaveBeenCalled();
   });
 
   it('names a Sentinel with its tier word, on the intro card and the bar', () => {

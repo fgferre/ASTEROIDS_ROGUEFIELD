@@ -137,6 +137,7 @@ export class RunEndScreens {
       name: 'gameover',
       element: refs.gameOver.screen,
       passes: ['pause'],
+      settingsButton: true,
       onKey: (event) => {
         if (event.key === 'Escape') cancelQuit();
         return false;
@@ -146,8 +147,9 @@ export class RunEndScreens {
       name: 'victory',
       element: refs.victory.screen,
       passes: ['pause'],
+      settingsButton: true,
     };
-    // By touch, the Settings button shows over the choice.
+    // By touch, the Settings button shows over each end screen.
     this.choiceLayer = {
       name: 'ending',
       element: refs.victory.choiceScreen,

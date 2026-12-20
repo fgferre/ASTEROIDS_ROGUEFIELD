@@ -485,7 +485,11 @@ export class LevelUpScreen {
     }
 
     this.disableLevelUpOptions();
-    const success = progression.applyUpgrade(upgradeId);
+    // A head start's picks equip the ship before its first layer: no
+    // Synergy or Apex celebration for them.
+    const success = progression.applyUpgrade(upgradeId, {
+      picked: !this.headStart().progress(),
+    });
     if (success) {
       this.leaveLevelUp(upgradeId);
     } else {

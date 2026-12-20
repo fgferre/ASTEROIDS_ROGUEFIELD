@@ -509,6 +509,18 @@ describe('AAAHudLayout kill feed', () => {
 
     expect(keys).toEqual(['kill:Warden Choir', 'kill:Elite Warden Prime']);
   });
+
+  it("a Synergy's or an Apex's row names it, in the family's colour", () => {
+    const hud = new AAAHudLayout();
+    const row = { el: { style: {} }, label: {} };
+    hud._pushFeed = (key, tone, render) => render(row);
+
+    hud.addMilestoneFeed('SYNERGY', 'Chain Reaction', 'var(--family-arc)');
+
+    expect(row.label.textContent).toBe('SYNERGY — Chain Reaction');
+    expect(row.el.style.color).toBe('var(--family-arc)');
+    expect(row.el.style.borderRightColor).toBe('var(--family-arc)');
+  });
 });
 
 describe('AAAHudLayout timed notice', () => {

@@ -145,4 +145,5 @@ export function showGameUI(ui, options = {}) {
   }
   ui.showScreen('playing', options);
   ui.tacticalHud.refreshHudFromServices(true);
+  ui.tacticalHud.showHeldMilestones();
 }

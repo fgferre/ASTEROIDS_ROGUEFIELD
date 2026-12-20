@@ -426,9 +426,9 @@ describe('R5.4 cards in a running game', () => {
     progression.applyUpgrade('wide_net');
     // XP orbs tick on world time, which can lag the steps (slow-mo).
     stepFor(game, 9.5);
-    expect(xpOrbs.globalPull).toBeNull();
+    expect(xpOrbs.globalPulls).toHaveLength(0);
     stepFor(game, 1);
-    expect(xpOrbs.globalPull).not.toBeNull();
+    expect(xpOrbs.globalPulls).toHaveLength(1);
   });
 
   it('Magnetic Field: each rank widens the reach the ship actually collects from', () => {

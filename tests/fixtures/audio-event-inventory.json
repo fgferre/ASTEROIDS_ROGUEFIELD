@@ -1,4 +1,5 @@
 [
+  "apex-unlocked",
   "asteroid-volatile-exploded",
   "boss-attack-started",
   "boss-defeated",
@@ -64,6 +65,7 @@
   "story-engines",
   "story-moment",
   "surge-started",
+  "synergy-unlocked",
   "thruster-effect",
   "transmission-cut",
   "transmission-dropped",
@@ -81,7 +83,6 @@
   "voice-lines-coming",
   "wave-started",
   "weapon-beam-fired",
-  "weapon-evolved",
   "weapon-fired",
   "weaver-tether-laid",
   "xp-collected",

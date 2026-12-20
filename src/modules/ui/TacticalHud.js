@@ -11,6 +11,8 @@ import { bossTier } from '../../data/enemies/boss.js';
 import { FIRST_RUN_MODE } from '../../core/runMode.js';
 import { STORY } from '../../data/story.js';
 import { PICKUP_KINDS } from '../../data/pickups.js';
+import { familyForm } from '../../data/weapons.js';
+import { familyColor } from './upgradeCard.js';
 import { AAAHudLayout } from './AAAHudLayout.js';
 import { buildRadarState, createRadarMemory } from './hud/radar.js';
 import { hitsWithin } from '../../core/cameraDirector.js';
@@ -88,6 +90,8 @@ export class TacticalHud {
     // arrows' targets, and hits not yet shown as damage arcs.
     this.edgeTargets = [];
     this.pendingHits = [];
+    // [milestone, name, colour] rows for the feed once play resumes.
+    this.heldMilestones = [];
     this.cachedValues = { boss: { visible: false } };
     this.bossHudState = this.createInitialBossHudState();
   }
@@ -631,6 +635,7 @@ export class TacticalHud {
     this.layout?.setAimStick(false);
     this.layout?.clearBuffs();
     this.layout?.updateBoss(false);
+    this.dropHeldMilestones();
   }
 
   onAimStickChanged({ active } = {}) {
@@ -671,6 +676,32 @@ export class TacticalHud {
   // first, then a feed line each.
   onAchievementUnlocked({ title } = {}) {
     this.layout?.addAchievementFeed(title);
+  }
+
+  // A Synergy or an Apex a pick just lit (UpgradeSystem.syncSynergies): its
+  // feed row waits for play, as rows age on the clock and the pick's screen
+  // (the cards, a chest's ceremony) is still up. The Apex by the name the
+  // cards give it for the held weapon (familyForm).
+  onFamilyMilestone({ family, name, picked } = {}, apex = false) {
+    if (!picked) return;
+    const weaponId = this.combat()?.getWeaponState().weaponId;
+    this.heldMilestones.push(
+      apex
+        ? ['APEX', familyForm(family, weaponId, true).name, familyColor(family)]
+        : ['SYNERGY', name, familyColor(family)]
+    );
+  }
+
+  /** Back in play: the notices held over the card screens. */
+  showHeldMilestones() {
+    this.heldMilestones
+      .splice(0)
+      .forEach((row) => this.layout?.addMilestoneFeed(...row));
+  }
+
+  /** A run starts or ends: no notice waits. */
+  dropHeldMilestones() {
+    this.heldMilestones = [];
   }
 
   onWeaponBeamFired() {

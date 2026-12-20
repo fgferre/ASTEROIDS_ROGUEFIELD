@@ -14,6 +14,7 @@ import {
   SYNERGY_OVERHEAT_DAMAGE_MULTIPLIER,
   SYNERGY_SCAVENGER_XP_MULTIPLIER,
 } from '../../src/data/upgrades/families.js';
+import { DeathSnapshot } from '../../src/services/session/deathSnapshot.js';
 import { createEventBusMock } from '../__helpers__/mocks.js';
 import { setupGlobalMocks, cleanupGlobalState } from '../__helpers__/setup.js';
 
@@ -197,6 +198,54 @@ describe('3-of-a-kind synergy', () => {
       synergies: [{ family: 'maneuver', name: 'Afterburn' }],
     });
     expect(unlocked).toHaveBeenCalledWith({ family: 'maneuver' });
+  });
+
+  it('a milestone a pick lights is marked for its celebration, the chime on the first one only', () => {
+    const lit = [];
+    eventBus.on('synergy-unlocked', ({ family, picked, chime }) =>
+      lit.push(['synergy', family, picked, chime])
+    );
+    eventBus.on('apex-unlocked', ({ family, picked, chime }) =>
+      lit.push(['apex', family, picked, chime])
+    );
+    ['plasma', 'heat_sink'].forEach((id) => progression.applyUpgrade(id));
+    progression.applyUpgrade('afterburn_lance', { picked: true });
+    expect(lit).toEqual([['synergy', 'thermal', true, true]]);
+
+    // Two lit in one pass (five cards met at once): one chime.
+    lit.length = 0;
+    ['afterburner', 'gyro_servos', 'inertial_dampers', 'ram_plating'].forEach(
+      (id) => progression.appliedUpgrades.set(id, 1)
+    );
+    progression.applyUpgrade('phase_dash', { picked: true });
+    expect(lit).toEqual([
+      ['synergy', 'maneuver', true, true],
+      ['apex', 'maneuver', true, false],
+    ]);
+  });
+
+  it('a rebuild (a Retry, a carried build, a granted card) lights its milestones unmarked', () => {
+    const payloads = [];
+    eventBus.on('synergy-unlocked', (payload) => payloads.push(payload));
+    eventBus.on('apex-unlocked', (payload) => payloads.push(payload));
+    const maneuver = [
+      'afterburner',
+      'gyro_servos',
+      'inertial_dampers',
+      'ram_plating',
+      'phase_dash',
+    ];
+    // A granted card (?cards=, a head start's Equip, the starting card).
+    maneuver.forEach((id) => progression.applyUpgrade(id));
+    // A Retry: the snapshot restored, every rank re-applied.
+    const snapshot = progression.serialize();
+    progression.restoreState(snapshot);
+    new DeathSnapshot({}).reapplyProgressionUpgrades({ progression, snapshot });
+    expect(payloads).toHaveLength(4);
+    payloads.forEach((payload) => {
+      expect(payload.picked).toBeUndefined();
+      expect(payload.chime).toBeUndefined();
+    });
   });
 
   it('never offers a card beside one it rules out, whichever card lists it', () => {

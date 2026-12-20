@@ -147,13 +147,13 @@ const createDefaultStrategies = () => ({
     movement.vx +=
       dirToCenter.x *
       options.acceleration *
-      -radialAdjustment *
+      radialAdjustment *
       0.65 *
       deltaTime;
     movement.vy +=
       dirToCenter.y *
       options.acceleration *
-      -radialAdjustment *
+      radialAdjustment *
       0.65 *
       deltaTime;
 

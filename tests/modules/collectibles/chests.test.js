@@ -144,6 +144,23 @@ describe('chests', () => {
     expect(pickups.chests.list).toHaveLength(0);
   });
 
+  it("a chest's card flown in for is a pick (its Synergy celebrated), the win's spoils are not", () => {
+    const game = startGame();
+    const { pickups, progression } = game.services;
+    progression.level = 10;
+    const apply = vi.spyOn(progression, 'applyUpgrade');
+
+    chestAtShip(game, 'elite');
+    tick(game, 1.5);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(apply.mock.calls[0][1]).toEqual({ picked: true });
+
+    pickups.chests.spawn('elite', 50, 50);
+    pickups.chests.settle();
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(apply.mock.calls[1][1]).toEqual({ picked: false });
+  });
+
   it("waits out a Warden's arrival slow motion, then opens in its own", () => {
     const game = startGame();
     const { effects } = game.services;

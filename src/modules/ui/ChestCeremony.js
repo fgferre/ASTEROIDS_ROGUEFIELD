@@ -59,6 +59,7 @@ export class ChestCeremony {
       name: 'chest',
       element: null,
       passes: ['pause'],
+      settingsButton: true,
       onConfirm: () => this.continue(),
     };
   }

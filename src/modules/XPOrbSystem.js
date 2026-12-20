@@ -41,7 +41,7 @@ class XPOrbSystem extends BaseSystem {
     this._randomForkSource = null;
     this._randomForkSignature = null;
 
-    this.globalPull = null;
+    this.globalPulls = [];
     this.drift = null;
     // Wide Net: { interval, timer }, or null without the card.
     this.towPulse = null;
@@ -398,7 +398,7 @@ class XPOrbSystem extends BaseSystem {
     if (this.towPulse) {
       this.updateTowPulse(deltaTime);
     }
-    if (this.globalPull) {
+    if (this.globalPulls.length) {
       this.updateGlobalPull(deltaTime);
     }
 
@@ -520,43 +520,61 @@ class XPOrbSystem extends BaseSystem {
   // ship magnetism below collects them on arrival. `direction` -1 inverts it
   // (Warden Null): every orb flies away from the ship. A `target` {x, y}
   // (Gravity Well) pulls toward that world point instead of the ship.
+  // Pulls run side by side, each on its own clock (see updateGlobalPull).
   startGlobalPull(duration, speed, acceleration, direction = 1, target = null) {
-    this.globalPull = {
+    this.globalPulls.push({
       remaining: duration,
       elapsed: 0,
       speed,
       acceleration,
       direction,
       target,
-    };
+    });
   }
 
-  // Wide Net: every `interval` s a Magnet pickup's pull, once no other pull
-  // (a Magnet, Warden Null, a Gravity Well) is on.
+  // Wide Net: every `interval` s a Magnet pickup's pull, once no pull as
+  // strong (a Magnet, the spoils, Warden Null) is on; a Gravity Well's
+  // weaker one does not hold it back.
   updateTowPulse(deltaTime) {
     const tow = this.towPulse;
     tow.timer += deltaTime;
-    if (tow.timer < tow.interval - 1e-9 || this.globalPull) return;
-    tow.timer = 0;
     const { duration, pullSpeed, pullAcceleration } = PICKUP_KINDS.magnet;
+    if (
+      tow.timer < tow.interval - 1e-9 ||
+      this.globalPulls.some((pull) => pull.speed >= pullSpeed)
+    ) {
+      return;
+    }
+    tow.timer = 0;
     this.startGlobalPull(duration, pullSpeed, pullAcceleration);
   }
 
+  // Every running pull counts its own time down; one moves the orbs: the
+  // fastest (`speed`), the one started last on a tie. A pull toward the ship
+  // with no ship ends.
   updateGlobalPull(deltaTime) {
     if (!(deltaTime > 0)) return;
-    const pull = this.globalPull;
-    pull.remaining -= deltaTime;
-    pull.elapsed += deltaTime;
-    const target = pull.target || this.cachedPlayer?.getPosition();
-    if (pull.remaining <= 0 || !target) {
-      this.globalPull = null;
-      // Towed orbs stop where the pull lets go, not flung on.
+    const shipPosition = this.cachedPlayer?.getPosition();
+    let pull = null;
+    for (const running of this.globalPulls) {
+      running.remaining -= deltaTime;
+      running.elapsed += deltaTime;
+    }
+    this.globalPulls = this.globalPulls.filter(
+      (running) => running.remaining > 0 && (running.target || shipPosition)
+    );
+    for (const running of this.globalPulls) {
+      if (!pull || running.speed >= pull.speed) pull = running;
+    }
+    if (!pull) {
+      // Towed orbs stop where the last pull lets go, not flung on.
       for (const orb of this.xpOrbs) {
         orb.vx = 0;
         orb.vy = 0;
       }
       return;
     }
+    const target = pull.target || shipPosition;
     const step = (pull.speed + pull.acceleration * pull.elapsed) * deltaTime;
     for (const orb of this.xpOrbs) {
       if (!this.isOrbActive(orb) || orb.isFusing) continue;
@@ -689,7 +707,7 @@ class XPOrbSystem extends BaseSystem {
         })),
       })),
       fusionCheckTimer: this.fusion.fusionCheckTimer,
-      globalPull: this.globalPull && { ...this.globalPull },
+      globalPulls: this.globalPulls.map((pull) => ({ ...pull })),
       towPulse: this.towPulse && { ...this.towPulse },
       drift: this.drift && {
         ...this.drift,
@@ -720,7 +738,7 @@ class XPOrbSystem extends BaseSystem {
     }));
     this.fusion.fusionCheckTimer = snapshot.fusionCheckTimer;
     this.homing = new Set(orbs.filter((orb) => orb.home));
-    this.globalPull = snapshot.globalPull && { ...snapshot.globalPull };
+    this.globalPulls = snapshot.globalPulls.map((pull) => ({ ...pull }));
     this.towPulse = snapshot.towPulse && { ...snapshot.towPulse };
     this.drift = null;
     if (snapshot.drift) {
@@ -738,7 +756,7 @@ class XPOrbSystem extends BaseSystem {
     super.reset();
     this.field.reset();
     this.fusion.reset();
-    this.globalPull = null;
+    this.globalPulls = [];
     this.drift = null;
     this.towPulse = null;
     this.homing.clear();
