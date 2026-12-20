@@ -1,12 +1,18 @@
 /**
- * TEST (15/12 and 17/12, development only: app.js opens it behind IS_DEV when
- * the address carries `?freio=`): two switches picked live, shown together
- * top centre. The flank cut's strength (flight.js FLANK_CUT_SHARES), `?freio=`
- * and keys 7 8 9 0; the brake's way under a turn alone (TURN_BRAKE_SHARES),
- * `&giro=` and keys 4 5 6. Deleted once Felipe picks.
+ * TEST (15/12, 17/12 and 19/12, development only: app.js opens it behind
+ * IS_DEV when the address carries `?freio=`): three switches picked live,
+ * shown together top centre. The flank cut's strength (flight.js
+ * FLANK_CUT_SHARES), `?freio=` and keys 7 8 9 0; the brake's way under a turn
+ * alone (TURN_BRAKE_SHARES), `&giro=` and keys 4 5 6; the RCS System at level
+ * 3 or none, and whether the flank cut follows it (flight.js cutFollowsRcs),
+ * `&rcs=` and keys 1 2 3. Deleted once Felipe picks.
  */
 
+import rcsSystem from '../content/cards/rcs_system.js';
 import { inputLayers } from '../modules/input/inputLayers.js';
+
+// The agility the RCS System's level 3 gives (the scene grants no level-ups).
+const RCS_3 = rcsSystem.levels[2].effects[0].payload.multiplier;
 
 const SWITCHES = [
   {
@@ -22,6 +28,16 @@ const SWITCHES = [
     field: 'turnBrake',
     keys: ['Digit4', 'Digit5', 'Digit6'],
     names: ['hoje', 'freio fraco', 'freio inteiro'],
+  },
+  {
+    title: 'CARTA RCS',
+    param: 'rcs',
+    keys: ['Digit1', 'Digit2', 'Digit3'],
+    names: ['sem', 'nível 3, corte não acompanha', 'nível 3, corte acompanha'],
+    set(flight, pick) {
+      flight.agility = pick ? RCS_3 : 1;
+      flight.cutFollowsRcs = pick === 2;
+    },
   },
 ];
 const TICK_MS = 250;
@@ -48,8 +64,9 @@ export function startCurveBrakeSwitch({ getServices }) {
     ).join('  |  ');
     const flight = getServices()?.player?.flight;
     if (flight) {
-      SWITCHES.forEach(({ field }, i) => {
-        flight[field] = picks[i];
+      SWITCHES.forEach(({ field, set }, i) => {
+        if (set) set(flight, picks[i]);
+        else flight[field] = picks[i];
       });
     }
     return Boolean(flight);

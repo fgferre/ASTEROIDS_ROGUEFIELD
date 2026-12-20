@@ -636,7 +636,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // ?freio=0..3 (dev, TEST 15/12): the flank cut's strength, keys 7 8 9 0,
-    // and (&giro=0..2, 17/12) the brake under a turn alone, keys 4 5 6.
+    // (&giro=0..2, 17/12) the brake under a turn alone, keys 4 5 6, and
+    // (&rcs=0..2, 19/12) the RCS System and the cut following it, keys 1 2 3.
     if (IS_DEV && new URLSearchParams(window.location.search).has('freio')) {
       const { startCurveBrakeSwitch } = await import(
         './bootstrap/curveBrakeSwitch.js'

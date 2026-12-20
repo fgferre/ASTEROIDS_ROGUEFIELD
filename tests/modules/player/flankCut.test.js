@@ -103,6 +103,20 @@ describe('the flank cut', () => {
     expect(cutOf({}, { pad: true, moveY: -0.63 })).toBeCloseTo(keys, 9);
   });
 
+  it('follows the RCS System when told, never past what the flank jets give', () => {
+    // the slide one step of W works off, RCS System 3 (agility 1.9)
+    const worked = (strength, follows) => {
+      const { flight, step } = makeFlight({ strength });
+      flight.agility = 1.9;
+      flight.cutFollowsRcs = follows;
+      return 40 - step({ up: true }).vy;
+    };
+    expect(worked(2, true)).toBeCloseTo(worked(2, false) * 1.9, 6);
+    // strength 3 at Braking System 3 asks 1.4 × the flank jets: held to them
+    expect(worked(3, true)).toBeCloseTo(worked(2, true), 6);
+    expect(worked(3, false)).toBeCloseTo(worked(2, false) * 1.4, 6);
+  });
+
   it('at strength 0 flies as today: the engine held, the slide across the nose stays', () => {
     const { step } = makeFlight({ strength: 0 });
     [{ up: true }, { down: true }, { up: true, left: true }].forEach(

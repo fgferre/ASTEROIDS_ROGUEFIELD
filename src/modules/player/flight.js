@@ -278,6 +278,9 @@ export class PlayerFlight {
     // and how long the engine, the retro and the strafe have been let go (s).
     this.turnBrake = 0;
     this.coast = 0;
+    // TEST (19/12): the flank cut follows the RCS System's agility, as the
+    // flank jets do, and never asks for more than they give.
+    this.cutFollowsRcs = false;
     // TEST: how long the engine and the retro have been let go (s), the flank
     // cut's window; a new ship has none open.
     this.engineOff = BRAKE_WAIT_S;
@@ -440,7 +443,10 @@ export class PlayerFlight {
       this.brakingDamping > 0
     ) {
       const level = braking < 1.45 ? 0 : braking < 1.8 ? 1 : 2;
-      const cut = main * FLANK_SHARE * FLANK_CUT_SHARES[this.curveBrake][level];
+      const share = FLANK_CUT_SHARES[this.curveBrake][level];
+      const cut = this.cutFollowsRcs
+        ? Math.min(main * FLANK_SHARE * share * this.agility, forces.flank)
+        : main * FLANK_SHARE * share;
       const cross = v.vx * right.x + v.vy * right.y;
       const ay = -Math.sign(cross) * Math.min(Math.abs(cross) / deltaTime, cut);
       v.vx += right.x * ay * deltaTime;
