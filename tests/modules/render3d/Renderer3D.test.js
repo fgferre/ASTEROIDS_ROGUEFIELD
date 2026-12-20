@@ -82,19 +82,21 @@ describe('Renderer3D camera director', () => {
   });
 });
 
-describe('Renderer3D brake ring', () => {
-  it('draws the emergency brake ring as a 3D shockwave at the ship', () => {
+describe('Renderer3D shockwave ring', () => {
+  it('draws a shockwave as a 3D ring at its centre, growing toward its radius', () => {
     const eventBus = new EventBus();
     const effects = new EffectsSystem({
       eventBus,
-      random: new RandomService('brake-ring'),
+      random: new RandomService('shockwave-ring'),
       audio: {},
       settings: { getCategoryValues: () => null },
     });
-    eventBus.emit('player-braked', {
+    effects.particleEffects.createShockwaveEffect({
       position: { x: 300, y: 200 },
       radius: 110,
-      knockback: 160,
+      duration: 0.3,
+      baseWidth: 6,
+      color: 'rgba(0, 191, 255, 0.6)',
     });
     effects.update(0.1);
 

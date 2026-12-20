@@ -72,8 +72,9 @@ export function registerCameraEvents(r) {
       );
     }
   });
-  // Its ring is an EffectsSystem shockwave: mirrorEffects draws it.
-  r.registerEventListener('player-braked', () => {
+  // The ship mirror's blast (player/brake.js), dimmed by Reduce Flashing.
+  r.registerEventListener('player-braked', (data) => {
+    r.three?.player.startBrake(data, r.flashScale);
     if (!r.reducedMotion) {
       r.camera.pulseZoom(
         CAMERA_ZOOM * BRAKE_ZOOM_PULSE,
