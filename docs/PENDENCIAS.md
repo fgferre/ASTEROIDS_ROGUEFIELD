@@ -638,6 +638,22 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   Blink pousa com a explosão"_. Aprovação dele (20/12, colada): _"Explosão de pressão (`C`, item 79) + Blink
   pousando com ela + Freio de Emergência aceitando giro na ré: aprovados, pode juntar tudo."_ Juntado ao ramo do
   freio na curva em 20/12. Ele não falou em publicar. Fecha quando entrar no jogo publicado, com o sim dele.
+- **(80)** A rodada de quatro melhorias da 0.8.5 (20/12, colado): _"Não publique ainda — vamos aproveitar e continuar
+  tudo dentro desta mesma rodada da 0.8.5, partindo do fechamento atual (`voo/freio-na-curva`). Quero entrar nestas 4
+  melhorias de jogabilidade e acabamento (confira cada uma no código antes de mexer e mantenha tudo sem publicar até eu
+  voar e aprovar o pacote completo)"_: (1) o sinal invertido da órbita do Hunter, do Weaver e do Null fase 2, _"mostre
+  medidas de como `Hunter`, `Weaver` e `Null` passam a se comportar antes de travarmos os números"_; (2) som e aviso de
+  Sinergia (3 cartas) e Apex (5 cartas), e para o teto de combo da Arc _"Traga uma proposta simples (...) com números
+  medidos para eu decidir"_; (3) escala em 1440p e 4K dentro da partida, _"Aplique uma escala consistente com capturas
+  antes/depois em 1440x900 e 3840x2160 (sem quebrar 844x390)"_; (4) os puxões de orbes que se bloqueiam e a engrenagem
+  de Configurações no toque em mais telas. O texto inteiro está em `respostas/rodada-085-quatro-melhorias-20-12.txt`.
+  Construído em 20/12 no ramo `rodada-085/tela` (não enviado, nada publicado): o sinal da órbita (só o sinal, nenhum
+  número); o som e o aviso no HUD para as seis famílias nos dois marcos; os puxões convivendo (vale o mais forte); a
+  engrenagem nas cinco telas; o pause, as legendas e os avisos crescendo com a janela. Três pontos do texto não bateram
+  com o jogo: a carta se chama Wide Net (não existe "Tow Rope"); o Gravity Well dura 8 s e não desenha anel, só a faixa
+  de aviso; as cartas e as telas de fim já acompanhavam a janela. Esperam a escolha dele, na página `rodada-085-1`: o
+  tamanho do HUD em tela grande (três jeitos por foto), o teto de combo da Arc (2,25, 2,5 ou 3,0, com 420 partidas do
+  robô) e a órbita depois de voar. Fecha quando entrar no jogo publicado, com o sim dele.
 
 ## Som (palavras dele, 19/11)
 
