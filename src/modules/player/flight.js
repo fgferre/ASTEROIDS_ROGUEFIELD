@@ -70,22 +70,16 @@ export const BRAKE_FLOOR = 0.5;
 // and this long more (s), so a tap of W keeps the speed (Felipe's pick,
 // corpo-da-nave-1, 23/11: "A + espera um instante").
 export const BRAKE_WAIT_S = 0.25;
-// TEST (15/12, feel numbers awaiting Felipe's flight): with the Braking
-// System, while the main engine or the retro holds and BRAKE_WAIT_S after
-// (no strafe), the flank jets work off the slide across the nose, up to
-// main × FLANK_SHARE × this share, by test strength (0: none, today's flight)
-// and Braking System level 1/2/3.
-export const FLANK_CUT_SHARES = Object.freeze([
-  null,
-  [0.25, 0.5, 0.75],
-  [0.4, 0.7, 1.0],
-  [0.6, 1.0, 1.4],
-]);
-// TEST (17/12, feel numbers awaiting Felipe's flight): with the Braking
-// System, the auto-brake's share while a turn alone holds, the engine, the
-// retro and the strafe let go for BRAKE_WAIT_S, by test way (0: none, today's
-// flight; 1: weak; 2: whole).
-export const TURN_BRAKE_SHARES = Object.freeze([0, 0.3, 1]);
+// The brake in a curve: with the Braking System, while the main engine or the
+// retro holds and BRAKE_WAIT_S after (no strafe), the flank jets work off the
+// slide across the nose with this share of their push, by the card's level
+// 1/2/3; the RCS System strengthens it as it does those jets (Felipe's picks
+// of three flown side by side, 20/12: "Média", "Corte acompanha a RCS").
+export const FLANK_CUT_SHARE = Object.freeze([0.4, 0.7, 1.0]);
+// With the Braking System, the auto-brake's share while a turn alone holds,
+// the engine, the retro and the strafe let go for BRAKE_WAIT_S (his pick,
+// 20/12: "Freio fraco").
+export const TURN_BRAKE_SHARE = 0.3;
 // The Flight Computer: its cruise × the start's top speed; the turbo × that;
 // the jets' force and the auto-brake's, × the start's.
 const MODERN_TOP = 1.2;
@@ -272,17 +266,11 @@ export class PlayerFlight {
     this.brakingDamping = 0;
     // How long the start's pilot has touched no key (s), for BRAKE_WAIT_S.
     this.idle = 0;
-    // TEST: the flank cut's strength (FLANK_CUT_SHARES; 0: off).
-    this.curveBrake = 0;
-    // TEST: the brake's way under a turn alone (TURN_BRAKE_SHARES; 0: off),
-    // and how long the engine, the retro and the strafe have been let go (s).
-    this.turnBrake = 0;
+    // How long the engine, the retro and the strafe have been let go (s), for
+    // the brake under a turn alone.
     this.coast = 0;
-    // TEST (19/12): the flank cut follows the RCS System's agility, as the
-    // flank jets do, and never asks for more than they give.
-    this.cutFollowsRcs = false;
-    // TEST: how long the engine and the retro have been let go (s), the flank
-    // cut's window; a new ship has none open.
+    // How long the engine and the retro have been let go (s), the flank cut's
+    // window; a new ship has none open.
     this.engineOff = BRAKE_WAIT_S;
   }
 
@@ -364,10 +352,10 @@ export class PlayerFlight {
     const noLinearInput = modern ? !move && !strafe : this.idle >= BRAKE_WAIT_S;
     this.coast = asks.up || asks.down || strafe ? 0 : this.coast + deltaTime;
     this.engineOff = asks.up || asks.down ? 0 : this.engineOff + deltaTime;
-    // TEST: the brake's share while only the turn holds (TURN_BRAKE_SHARES).
+    // The brake's share while only the turn holds.
     const turnShare =
       !modern && !noLinearInput && this.coast >= BRAKE_WAIT_S
-        ? TURN_BRAKE_SHARES[this.turnBrake]
+        ? TURN_BRAKE_SHARE
         : 0;
     // The auto-brake: the Flight Computer's always; the start's with the
     // Braking System (without it, stopping is the pilot's), once every key
@@ -430,12 +418,11 @@ export class PlayerFlight {
     v.vx += (fwd.x * given.ax + right.x * given.ay) * deltaTime;
     v.vy += (fwd.y * given.ax + right.y * given.ay) * deltaTime;
     const jets = jetShares(given.ax, given.ay, forces);
-    // TEST: the flank cut (FLANK_CUT_SHARES), across the nose only, its own
-    // push, so the pilot's along the nose stays whole; whole at any lean of
-    // the stick, and on BRAKE_WAIT_S after the engine lets go, so a tapped W
+    // The flank cut (FLANK_CUT_SHARE), across the nose only, its own push,
+    // so the pilot's along the nose stays whole; whole at any lean of the
+    // stick, and on BRAKE_WAIT_S after the engine lets go, so a tapped W
     // keeps it (the auto-brake waits as long, so the two never add up).
     if (
-      this.curveBrake &&
       !modern &&
       !easing &&
       !strafe &&
@@ -443,10 +430,7 @@ export class PlayerFlight {
       this.brakingDamping > 0
     ) {
       const level = braking < 1.45 ? 0 : braking < 1.8 ? 1 : 2;
-      const share = FLANK_CUT_SHARES[this.curveBrake][level];
-      const cut = this.cutFollowsRcs
-        ? Math.min(main * FLANK_SHARE * share * this.agility, forces.flank)
-        : main * FLANK_SHARE * share;
+      const cut = forces.flank * FLANK_CUT_SHARE[level];
       const cross = v.vx * right.x + v.vy * right.y;
       const ay = -Math.sign(cross) * Math.min(Math.abs(cross) / deltaTime, cut);
       v.vx += right.x * ay * deltaTime;

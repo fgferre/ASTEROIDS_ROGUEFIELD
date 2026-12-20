@@ -24,18 +24,17 @@
 
 export const NEXT = {
   new: [],
-  improved: [],
+  improved: [
+    'The Braking System now works in a curve too: in the classic flight, while the engine or the reverse holds, and for a quarter second after you let go, the side jets work off the slide across the nose, so the ship goes where it points sooner. Firmer at each level of the card, and firmer still with the RCS System, as those jets are.',
+    'With the Braking System, turning with the engine let go no longer lets the ship slide on for as long as you hold the turn: after a quarter second the brake comes in at a third of its strength, and whole once the turn lets go too.',
+    "The Emergency Brake (Braking System, level 3) goes off as a blast of pressure in your engine's colour: a white-hot flash at the hull, flames dumped all round it and a burst thrown the way you were flying, then a shell of hot exhaust that rides out to the edge of the shove and fades, where it drew a thin cyan ring and a small fan of flame at the nose. Blink lands with the same blast, even all round, where it drew the same thin ring. Reactive Brake's two levels are now Charged Blast and Detonating Blast.",
+  ],
   fixed: [
-    'In the classic flight, the emergency brake (Braking System 3) now fires with the reverse held while you turn a little too: a touch of the turn, or the right stick on a controller, called it off.', // not confirmed
+    'In the classic flight, the emergency brake (Braking System 3) now fires with the reverse held while you turn a little too: a touch of the turn, or the right stick on a controller, called it off.',
   ],
   unseen: [
-    "A test switch for the brake in a curve (Felipe's item 78, 15/12): with the Braking System, while the engine holds and a quarter second after it lets go, the flank jets work off the slide across the nose, as hard at half stick as with the key, in three strengths picked by `?freio=` and keys 7 8 9 0. After his flight of 17/12 (the ship slid on for as long as he held only the turn), a second switch, `&giro=` and keys 4 5 6: under a turn alone the brake stays out as today, comes in weak, or comes in whole, always after the same wait. After an outside review (19/12), a third, `&rcs=` and keys 1 2 3: no RCS System, its level 3, or its level 3 with the cut following it as the flank jets do and never past them. All are off unless the address asks for it and it exists only in development, so no player meets it; the strength is his to pick by flying.",
+    'Recordings of a run made before this version are refused (replay version 17): the Braking System flies differently in a curve, so they would no longer play back the same; players cannot make replay links yet, so nobody notices.',
   ],
-  improved: [
-    "The Emergency Brake (Braking System, level 3) goes off as a blast of pressure in your engine's colour: a white-hot flash at the hull, flames dumped all round it and a burst thrown the way you were flying, then a shell of hot exhaust that rides out to the edge of the shove and fades, where it drew a thin cyan ring and a small fan of flame at the nose. Blink lands with the same blast, even all round, where it drew the same thin ring.", // not confirmed
-  ],
-  fixed: [],
-  unseen: [],
 };
 
 export const RELEASES = [

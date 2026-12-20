@@ -79,8 +79,8 @@ describe('PlayerSystem flight by the jets', () => {
     const { player, fly } = makePlayer();
     player.flight.brakingDamping = player.flight.baseLinearDamping;
     fly({ up: true }, 90);
-    fly({ right: true }, 60);
-    expect(speedOf(player)).toBeCloseTo(START_TOP, 3);
+    fly({ right: true }, 12);
+    expect(speedOf(player)).toBeCloseTo(START_TOP, 0);
     for (let i = 0; i < 8; i += 1) {
       fly({ up: true }, 6);
       fly({}, 9);
