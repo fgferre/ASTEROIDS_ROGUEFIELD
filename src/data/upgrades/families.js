@@ -15,6 +15,7 @@ const SYNERGY_MOMENTUM_SPEED_MULTIPLIER = 1.12;
 const SYNERGY_MOMENTUM_ACCELERATION_MULTIPLIER = 1.12;
 const SYNERGY_CHAIN_COMBO_WINDOW_BONUS = 1; // seconds
 const SYNERGY_CHAIN_COMBO_STEP_BONUS = 0.05;
+const SYNERGY_CHAIN_COMBO_CAP_BONUS = 0.5;
 const SYNERGY_BULWARK_HULL_BONUS = 60;
 export const SYNERGY_SCAVENGER_XP_MULTIPLIER = 1.15;
 // Maneuver — proposta 18/10.
@@ -83,7 +84,7 @@ export const UPGRADE_FAMILIES = deepFreeze({
     fantasy: 'Current that jumps: fast rounds and kills that chain.',
     bonus: {
       name: 'Chain Reaction',
-      description: `Combo window +${SYNERGY_CHAIN_COMBO_WINDOW_BONUS}s and +${SYNERGY_CHAIN_COMBO_STEP_BONUS} multiplier per kill.`,
+      description: `Combo window +${SYNERGY_CHAIN_COMBO_WINDOW_BONUS}s, +${SYNERGY_CHAIN_COMBO_STEP_BONUS} multiplier per kill and +${SYNERGY_CHAIN_COMBO_CAP_BONUS} combo cap.`,
       effects: [
         {
           type: 'progression',
@@ -96,6 +97,12 @@ export const UPGRADE_FAMILIES = deepFreeze({
           property: 'comboMultiplierStep',
           operation: 'add',
           value: SYNERGY_CHAIN_COMBO_STEP_BONUS,
+        },
+        {
+          type: 'progression',
+          property: 'comboMultiplierCap',
+          operation: 'add',
+          value: SYNERGY_CHAIN_COMBO_CAP_BONUS,
         },
       ],
     },
