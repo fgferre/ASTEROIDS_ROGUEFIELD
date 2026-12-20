@@ -619,8 +619,9 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   ele aparenta que é só para um dos lados"_. Filmado: dispara igual nos dois sentidos, e o desenho segue o sentido em
   que a nave ia, não o bico. Escolha dele (19/12, colada da página): _"C — explosão de pressão"_. Construída em 19/12
   num ramo próprio (`vfx/freio-de-emergencia`), sem publicar, e mostrada num segundo cartão com uma pergunta nova: o
-  pouso do Blink, que usava o mesmo anel, passa a usar a explosão? Fecha quando ele voar o efeito construído e
-  responder sobre o Blink.
+  pouso do Blink, que usava o mesmo anel, passa a usar a explosão? Resposta dele (19/12, colada da página): _"Sim — o
+  Blink pousa com a explosão"_. Ele não disse se voou o efeito construído. Fecha quando o ramo entrar no jogo, com o
+  sim dele.
 
 ## Som (palavras dele, 19/11)
 
