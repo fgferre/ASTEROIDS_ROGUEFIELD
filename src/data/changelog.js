@@ -35,11 +35,11 @@ export const NEXT = {
   ],
   fixed: [
     'In the classic flight, the emergency brake (Braking System 3) now fires with the reverse held while you turn a little too: a touch of the turn, or the right stick on a controller, called it off.',
-    'Hunters, Weavers and Warden Null in its second stage keep the distance they circle at: their orbit pushed them farther away once past it and pulled them in once inside it, so they drifted far off and crossed the edge of the screen. They now hold a circle near the ship.', // not confirmed
+    'Hunters, Weavers and Warden Null in its second stage steer back toward the distance they circle at: their orbit was turned inside out, pushing them farther away once past that distance and pulling them onto the ship once inside it. They wander off less, no longer close in on the ship, and cross the edge of the screen about half as often.', // not confirmed
     "Orb pulls no longer cancel each other: a Gravity Well that began while a Magnet was pulling did nothing for its whole 8 seconds, and Warden Null's push or a Magnet wiped any pull already running. Now the strongest one moves the orbs and the others take over when it ends; Wide Net's pulse no longer waits for a Gravity Well.", // not confirmed
   ],
   unseen: [
-    'Recordings of a run made before this version are refused (replay version 17): the Braking System flies differently in a curve and three enemies orbit differently, so would no longer play back the same; players cannot make replay links yet, so nobody notices.',
+    'Recordings of a run made before this version are refused (replay version 17): the Braking System flies differently in a curve and three enemies orbit differently, so they would no longer play back the same; players cannot make replay links yet, so nobody notices.',
   ],
 };
 
