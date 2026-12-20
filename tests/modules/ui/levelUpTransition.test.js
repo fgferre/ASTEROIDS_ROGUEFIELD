@@ -285,6 +285,7 @@ describe('Level-up card transition', () => {
         refs: {},
         progression: () => progression,
         combat: () => ({ getWeaponState: () => ({}) }),
+        headStart: () => ({ progress: () => null }),
       });
       const cards = [0, 1].map((i) =>
         levelUp.createUpgradeOptionButton({ id: 'a' }, i)
@@ -305,7 +306,9 @@ describe('Level-up card transition', () => {
       expect(cards[1].classes.has('is-open')).toBe(false);
       expect(progression.applyUpgrade).not.toHaveBeenCalled();
       tap(cards[0], false);
-      expect(progression.applyUpgrade).toHaveBeenCalledWith('a');
+      expect(progression.applyUpgrade).toHaveBeenCalledWith('a', {
+        picked: true,
+      });
     });
 
     it('a card key badge picks that card as a click would: locked, then taken, then banished', () => {
@@ -316,6 +319,7 @@ describe('Level-up card transition', () => {
       const levelUp = new LevelUpScreen({
         refs: {},
         progression: () => progression,
+        headStart: () => ({ progress: () => null }),
       });
       levelUp.bindLevelUpControls();
       Object.assign(levelUp.levelUpState, {
@@ -330,7 +334,9 @@ describe('Level-up card transition', () => {
       expect(progression.applyUpgrade).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       press('2');
-      expect(progression.applyUpgrade).toHaveBeenCalledWith('b');
+      expect(progression.applyUpgrade).toHaveBeenCalledWith('b', {
+        picked: true,
+      });
       levelUp.setBanishMode(true);
       press('3');
       press('4');
@@ -386,6 +392,7 @@ describe('Level-up card transition', () => {
           refs: { holdBtn },
           progression: () => progression,
           combat: () => ({ getWeaponState: () => ({}) }),
+          headStart: () => ({ progress: () => null }),
         });
         levelUp.bindLevelUpControls();
         Object.assign(levelUp.levelUpState, {
@@ -432,7 +439,9 @@ describe('Level-up card transition', () => {
         expect(levelUp.levelUpState.holdMode).toBe(false);
 
         press('1', 'Digit1');
-        expect(progression.applyUpgrade).toHaveBeenCalledWith('a');
+        expect(progression.applyUpgrade).toHaveBeenCalledWith('a', {
+          picked: true,
+        });
       });
     });
 
@@ -472,7 +481,15 @@ describe('Level-up card transition', () => {
         const press = (key, code, repeat = false) =>
           levelUp.inputLayer.onKey({ key, code, repeat, preventDefault() {} });
         const armed = () => equipBtn.classes.has('is-armed');
-        return { levelUp, equipBtn, label, headStart, press, armed };
+        return {
+          levelUp,
+          equipBtn,
+          label,
+          headStart,
+          progression,
+          press,
+          armed,
+        };
       }
 
       it('the first press only arms it and says how many picks; the second equips', () => {
@@ -522,6 +539,15 @@ describe('Level-up card transition', () => {
         expect(armed()).toBe(false);
         press('q', 'KeyQ');
         expect(headStart.equipRest).not.toHaveBeenCalled();
+      });
+
+      it("a head start's hand pick is no Synergy or Apex celebration", () => {
+        const { progression, press } = equipTable();
+
+        press('1', 'Digit1');
+        expect(progression.applyUpgrade).toHaveBeenCalledWith('a', {
+          picked: false,
+        });
       });
 
       it('a held key neither arms nor confirms, and the lockout holds both presses', () => {
@@ -580,7 +606,11 @@ describe('Level-up card choices', () => {
         chestCeremony: { openNext: () => false, clear: () => {} },
         flightBriefing: { openNext: () => false },
         onboarding: { cardPicked: () => {} },
-        tacticalHud: { refreshHudFromServices: () => {} },
+        tacticalHud: {
+          refreshHudFromServices: () => {},
+          showHeldMilestones: () => {},
+          dropHeldMilestones: () => {},
+        },
         queueTransmission: () => {},
         getRandomFork: () => new RandomService(1),
         // The run is running: its cards are dealt (screenSwitch.js).
@@ -702,7 +732,10 @@ describe('UISystem overlay handoffs', () => {
           }),
         },
         showScreen: (...args) => calls.push(args),
-        tacticalHud: { refreshHudFromServices: vi.fn() },
+        tacticalHud: {
+          refreshHudFromServices: vi.fn(),
+          showHeldMilestones: () => {},
+        },
         runWon: false,
         pilotDown: false,
       },

@@ -101,7 +101,7 @@ export class Chests {
         ship &&
         !this.cardChoiceUp()
       ) {
-        this.grantCard(chest);
+        this.grantCard(chest, { picked: true });
       }
     }
     this.list = this.list.filter(
@@ -173,10 +173,12 @@ export class Chests {
     }
   }
 
-  grantCard(chest) {
+  // `picked`: a card the ship flew in for, its Synergy or Apex celebrated;
+  // the win's spoils (settle) are not.
+  grantCard(chest, { picked = false } = {}) {
     chest.timer = 0;
     const card = pickChestCard(this.progression, this.random());
-    if (card && this.progression.applyUpgrade(card.id)) {
+    if (card && this.progression.applyUpgrade(card.id, { picked })) {
       chest.granted += 1;
       this.emit('chest-card', {
         id: card.id,

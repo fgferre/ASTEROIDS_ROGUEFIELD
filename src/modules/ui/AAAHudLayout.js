@@ -540,6 +540,18 @@ export class AAAHudLayout {
     });
   }
 
+  /**
+   * Feed row announcing a family's Synergy or Apex (`milestone`: 'SYNERGY'
+   * or 'APEX') by its name, in the family's colour.
+   */
+  addMilestoneFeed(milestone, name, color) {
+    this._pushFeed(`milestone:${milestone}:${name}`, 'milestone', (row) => {
+      row.el.style.color = color;
+      row.el.style.borderRightColor = color;
+      row.label.textContent = `${milestone} — ${name}`;
+    });
+  }
+
   // The feed slot's model keeps the rows (instruments/registry.js, feed).
   _pushFeed(key, tone, render) {
     this._instruments.get('feed')?.push(key, tone, render);

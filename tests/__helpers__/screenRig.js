@@ -388,6 +388,8 @@ export function mountScreens() {
     },
     setLayout: () => {},
     refreshHudFromServices: () => {},
+    showHeldMilestones: () => {},
+    dropHeldMilestones: () => {},
   };
   ui.hudEditor = new HudEditor({
     hud: () => ui.tacticalHud.layout,

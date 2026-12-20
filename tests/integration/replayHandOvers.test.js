@@ -64,7 +64,7 @@ function withPageScreens(game) {
     levelUpScreen: { resetLevelUpState() {} },
     chestCeremony: { ...ui.chestCeremony, queue: [], openNext: () => false },
     flightBriefing: { ...ui.flightBriefing, openNext: () => false },
-    tacticalHud: { refreshHudFromServices() {} },
+    tacticalHud: { refreshHudFromServices() {}, showHeldMilestones() {} },
     showScreen(name, { show = true, emitEvent = true } = {}) {
       if (show && emitEvent) eventBus.emit('screen-changed', { screen: name });
     },

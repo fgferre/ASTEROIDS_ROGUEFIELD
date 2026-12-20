@@ -752,7 +752,9 @@ class UpgradeSystem extends BaseSystem {
     };
   }
 
-  applyUpgrade(upgradeId) {
+  // `picked`: the player chose the card in play (the level-up screen, a
+  // chest), so a Synergy or an Apex it lights is celebrated (syncSynergies).
+  applyUpgrade(upgradeId, { picked = false } = {}) {
     const definition = this.upgradeLookup?.get(upgradeId);
     const systemLabel = this.getSystemLabel();
 
@@ -798,7 +800,9 @@ class UpgradeSystem extends BaseSystem {
     const newLevel = currentLevel + 1;
     this.appliedUpgrades.set(upgradeId, newLevel);
 
-    this.applyUpgradeEffects(definition, levelDefinition, newLevel);
+    this.applyUpgradeEffects(definition, levelDefinition, newLevel, {
+      picked,
+    });
 
     const summary = this.buildAppliedUpgradeSummary(definition, currentLevel);
     const effects = cloneEffects(levelDefinition.effects);
@@ -841,13 +845,13 @@ class UpgradeSystem extends BaseSystem {
     return true;
   }
 
-  applyUpgradeEffects(definition, levelDefinition, newLevel) {
+  applyUpgradeEffects(definition, levelDefinition, newLevel, options) {
     this.applyEffectList(levelDefinition?.effects, {
       upgradeId: definition.id,
       level: newLevel,
       category: definition.category,
     });
-    this.syncSynergies();
+    this.syncSynergies(options);
   }
 
   applyEffectList(effects, context) {
@@ -897,8 +901,18 @@ class UpgradeSystem extends BaseSystem {
 
   // Switches on every family bonus whose threshold is met and is not on
   // yet; an Apex (five cards) follows the same way, always after its bonus.
-  syncSynergies() {
+  // Lit by a pick (`picked`), each event carries `picked: true` (the HUD
+  // feed's notice) and the first one `chime: true` (its sound, once a pick);
+  // a rebuild (a Retry, a carried build, a granted card) carries neither.
+  syncSynergies({ picked = false } = {}) {
     const counts = this.getFamilyCounts();
+    let chime = picked;
+    const celebration = () => {
+      if (!picked) return {};
+      const fields = { picked, chime };
+      chime = false;
+      return fields;
+    };
     Object.values(UPGRADE_FAMILIES).forEach((family) => {
       const count = counts[family.id];
       if (
@@ -916,11 +930,15 @@ class UpgradeSystem extends BaseSystem {
           name: family.bonus.name,
           description: family.bonus.description,
           color: family.color,
+          ...celebration(),
         });
       }
       if (count >= FAMILY_APEX_THRESHOLD && !this.activeApexes.has(family.id)) {
         this.activeApexes.add(family.id);
-        this.eventBus?.emit?.('apex-unlocked', { family: family.id });
+        this.eventBus?.emit?.('apex-unlocked', {
+          family: family.id,
+          ...celebration(),
+        });
       }
     });
   }
