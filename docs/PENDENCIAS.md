@@ -605,6 +605,11 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   soltar o motor (curva de 90° com toques de motor: desvio de 232 para 165, contra 153 segurando); a meio analógico o
   corte é inteiro (224 para 167). Ficou como estava: a carta RCS não entra no corte (as duas medidas discordam), o
   palpite de nível e os dois relógios (limpeza do fechamento). Girar sozinho na tecla 4 segue igual (132 de 132).
+  Sobre a RCS ele respondeu (19/12, colado): _"Sim, liga o corte de lado acompanhando a carta RCS no teste para eu
+  voar"_, com uma tecla extra para alternar ao vivo entre sem RCS, RCS 3 sem acompanhar e RCS 3 acompanhando, sem o
+  corte pedir mais do que os jatos de flanco têm. Feito: teclas 1, 2, 3. Para o fechamento, pedido dele no mesmo
+  texto: _"zerar `engineOff` no reset da nave, unificar os relógios e trocar o palpite de nível de `braking` pelo
+  nível real"_. Fecha quando ele voar e escolher os três (curva, giro, RCS).
 - **(79)** O círculo azul ao reverter (17/12, voando o teste do freio): _"quando a nave está indo numa direção para
   frente, por exemplo, e eu reverto para ela ir para trás, né, aparece uma onda de choque azul em volta da nave. Na
   verdade, é como se fosse um círculo expandindo em volta da nave. Eu não sei o que é isso, mas se é um efeito de
