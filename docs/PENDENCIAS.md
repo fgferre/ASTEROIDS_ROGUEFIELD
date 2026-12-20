@@ -654,6 +654,21 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   de aviso; as cartas e as telas de fim já acompanhavam a janela. Esperam a escolha dele, na página `rodada-085-1`: o
   tamanho do HUD em tela grande (três jeitos por foto), o teto de combo da Arc (2,25, 2,5 ou 3,0, com 420 partidas do
   robô) e a órbita depois de voar. Fecha quando entrar no jogo publicado, com o sim dele.
+- **(81)** As três escolhas da rodada 0.8.5 (20/12, colado): _"Fechado — vamos com **HUD A, Arc B e Órbita B** para
+  fechar o pacote da 0.8.5 (ainda sem publicar na main até a checagem final)"_. HUD: _"Construa a opção A e acerte o
+  espaçamento entre "LV" e o número do nível em 4K"_, conferir o limite de largura da dica de primeira partida e o
+  `zoom` no Safari em tela grande. Arc: _"Aplique o teto 2,5x no bônus de 3 cartas da família `Arc`"_. Órbita:
+  _"Aplique a B na estratégia `orbit` para que `Hunter` (175), `Weaver` (260) e `Null` fase 2 (240) realmente orbitem
+  na distância que a ficha declara"_ e _"me avise se a ficha do `Hunter` pede ~200–210 px ou se 175 ficou justo"_. No
+  fim: _"me mande o resumo final antes de publicarmos a 0.8.5"_. O texto inteiro está em
+  `respostas/rodada-085-escolhas-20-12.txt`. Construído em 20/12 no ramo `rodada-085/tela` (nada publicado): o HUD na
+  régua do menu, com o espaço do "LV" e o limite da dica acertados; o teto de combo 2,5 no bônus Chain Reaction (e o
+  texto da Bounty Ledger, que dizia um teto fixo); a órbita com a força que fecha o círculo na distância da ficha. O
+  que as medidas mostram da órbita: em campo aberto os três assentam na ficha (172, 256, 237) e não saem mais pela
+  borda; com a nave perto da borda o Hunter assenta, mas o Weaver e o Null ainda atravessam, porque o círculo deles não
+  cabe ali e o inimigo mede a distância sem enxergar através da borda. Sobre o Hunter a 175: o robô não mostrou 200 ou
+  210 mais brandos (poucos acertos por caso, confiança baixa); o voo dele decide. Espera ele voar e dizer se a órbita
+  perto da borda pede mais alguma coisa. Fecha quando entrar no jogo publicado, com o sim dele.
 
 ## Som (palavras dele, 19/11)
 
