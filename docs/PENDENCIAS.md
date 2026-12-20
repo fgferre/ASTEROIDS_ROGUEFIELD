@@ -611,8 +611,10 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   lado da de hoje, num cartão do quadro. Antes de escolher (19/12) perguntou _"se esse efeito ele acontece em ambos os
   sentidos"_ (indo de frente e apertando a ré; indo de costas e apertando o motor), porque _"tem um dos efeitos que
   ele aparenta que é só para um dos lados"_. Filmado: dispara igual nos dois sentidos, e o desenho segue o sentido em
-  que a nave ia, não o bico. Escolha dele (19/12, colada da página): _"C — explosão de pressão"_. Fecha quando ele
-  aprovar olhando o efeito construído no jogo.
+  que a nave ia, não o bico. Escolha dele (19/12, colada da página): _"C — explosão de pressão"_. Construída em 19/12
+  num ramo próprio (`vfx/freio-de-emergencia`), sem publicar, e mostrada num segundo cartão com uma pergunta nova: o
+  pouso do Blink, que usava o mesmo anel, passa a usar a explosão? Fecha quando ele voar o efeito construído e
+  responder sobre o Blink.
 
 ## Som (palavras dele, 19/11)
 
