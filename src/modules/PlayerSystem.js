@@ -878,10 +878,7 @@ class PlayerSystem extends BaseSystem {
     this.invulnerableTimer = 0;
     this.steadyGuard = false;
     this.controlHoldTimer = 0;
-    this.flight.turbo = 0;
-    this.flight.turboDir = null;
-    this.flight.idle = 0;
-    this.flight.coast = 0;
+    this.flight.settle();
 
     // Reset visual upgrade levels
     this.thrusters.thrusterVisualLevel = 0;
@@ -968,10 +965,7 @@ class PlayerSystem extends BaseSystem {
     this.velocity.vx = 0;
     this.velocity.vy = 0;
     this.angularVelocity = 0;
-    this.flight.turbo = 0;
-    this.flight.turboDir = null;
-    this.flight.idle = 0;
-    this.flight.coast = 0;
+    this.flight.settle();
     this.turretAngle = this.angle;
     this.turretLayers.fill(this.angle);
     this.lockAims = null;

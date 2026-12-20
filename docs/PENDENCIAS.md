@@ -613,7 +613,12 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   tecla `9`; Só girando (sem motor): `Freio fraco` [...] tecla `5`; Carta RCS: `Corte acompanha a RCS` (limitado a
   `forces.flank`, tecla `3`)"_, e _"Freio de Emergência aceitando giro na ré"_ entre os aprovados; pediu _"o
   fechamento completo"_ (tirar as chaves de teste, limpar os relógios, nível real, textos da carta, lista de
-  mudanças, versão do replay, partidas de referência). Ele não falou em publicar. FECHAMENTO_78
+  mudanças, versão do replay, partidas de referência). Ele não falou em publicar. Fechado no ramo em 20/12: as
+  três escolhas viraram o voo, as chaves de teste saíram. Curva de 90° no nível 3, motor segurado, desvio de 237 para
+  156 (com RCS 3: 105); girar sozinho para em 4,6 s (antes não parava). A força do corte vem do nível real da carta;
+  os relógios do freio viraram um, zerado junto com a nave. Única diferença do que ele voou: ao soltar o giro, o freio
+  inteiro volta na hora (antes 0,25 s depois; parada 0,15 s mais cedo). Fecha quando entrar no jogo publicado, com o
+  sim dele.
 - **(79)** O círculo azul ao reverter (17/12, voando o teste do freio): _"quando a nave está indo numa direção para
   frente, por exemplo, e eu reverto para ela ir para trás, né, aparece uma onda de choque azul em volta da nave. Na
   verdade, é como se fosse um círculo expandindo em volta da nave. Eu não sei o que é isso, mas se é um efeito de

@@ -17,10 +17,11 @@ export default {
       text: 'Requires Main Thrusters installed (Lv. 1).',
     },
   ],
-  // The computer's brake on the jets once every key is let go (player/
-  // flight.js; measured 22/11 from top speed, 132 px/s, to under 10 px/s:
-  // never bare, 1.23 / 1.02 / 0.80 s per level; since 23/11 it waits
-  // BRAKE_WAIT_S, 0.25 s, first: 1.48 / 1.27 / 1.05 s). `flankCut`: the brake
+  // The computer's brake on the jets once the engine, the retro and the
+  // strafe are let go (player/flight.js; measured 22/11 from top speed, 132
+  // px/s, to under 10 px/s: never bare, 1.23 / 1.02 / 0.80 s per level; since
+  // 23/11 it waits BRAKE_WAIT_S, 0.25 s, first: 1.48 / 1.27 / 1.05 s; since
+  // 20/12 at a third of its strength while a turn holds). `flankCut`: the brake
   // in a curve, the share of the flank jets' push that works off the slide
   // across the nose while the engine or the retro holds (Felipe's pick of
   // three flown side by side, 20/12: "Média"; the RCS System strengthens it
@@ -28,23 +29,28 @@ export default {
   text: {
     name: 'Braking System',
     summary:
-      'The computer brakes for you: let go of every key and the retro and side jets stop the ship.',
+      'The computer brakes for you: let go of the engine and the retro and side jets stop the ship, and in a curve the side jets work off the slide.',
     lore: 'Mining technology adapted for combat. Allows impossible stops and sharp direction changes.',
     levels: [
       {
         title: 'Inertial Brakes',
         description:
           'Let go of every key and the ship stops in 1.5 s, where it used to glide on forever. S pulls harder too.',
-        highlights: ['A turn or a quick tap of thrust keeps your speed.'],
+        highlights: [
+          'A quick tap of thrust keeps your speed; while you hold a turn the brake comes in gently.',
+          'In a curve, with the engine held, the side jets work off the slide across the nose.',
+        ],
       },
       {
         title: 'Retro Thrusters',
-        description: 'Stronger brakes: a stop in 1.3 s.',
+        description:
+          'Stronger brakes: a stop in 1.3 s, and a firmer grip in a curve.',
         highlights: ['Thrust carries you; letting go settles you.'],
       },
       {
         title: 'Emergency Brake',
-        description: 'A stop in 1.1 s. Unlocks the emergency brake.',
+        description:
+          'A stop in 1.1 s and the firmest grip in a curve. Unlocks the emergency brake.',
         highlights: [
           'Hold reverse (S) against your drift for 0.25 s: a dead stop and a shockwave that shoves enemies back.',
           'With RCS System 3 too, the Flight Computer can show up.',

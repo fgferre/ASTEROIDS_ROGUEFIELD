@@ -28,6 +28,7 @@ import {
   turnRate,
   spinStopTime,
   stopTime,
+  curveSlide,
   retroPull,
   dashOnce,
   dashInterval,
@@ -628,6 +629,12 @@ export const PROBES = {
       expect: abs([10, 1.5, 1.3, 1.1]),
       tol: 0.15,
       note: '10 s = did not stop within 10 s (glides on)',
+    },
+    {
+      metric:
+        'classic: slide across the nose after 1 s of turning with W held, from top speed (px/s)',
+      measure: (s) => ({ value: curveSlide(s), trigger: 1 }),
+      expect: () => 'less',
     },
     {
       metric: 'classic: S pull from top speed (px/s², first 0.2 s)',
