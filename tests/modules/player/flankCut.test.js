@@ -74,6 +74,35 @@ describe('the flank cut', () => {
     });
   });
 
+  it('keeps working BRAKE_WAIT_S after the engine lets go, then stops; never after a strafe', () => {
+    const wait = Math.round(BRAKE_WAIT_S / DT);
+    const { step } = makeFlight();
+    step({ up: true });
+    let slide = step({ left: true }).vy;
+    for (let i = 1; i < wait; i += 1) {
+      const { vy } = step({ left: true });
+      expect(vy).toBeLessThan(slide);
+      slide = vy;
+    }
+    expect(step({ left: true }).vy).toBe(slide);
+
+    const strafed = makeFlight();
+    const today = makeFlight({ strength: 0 });
+    [{ strafeRight: true }, { left: true }, { left: true }].forEach((input) => {
+      expect(strafed.step(input)).toEqual(today.step(input));
+    });
+  });
+
+  it('is whole at half stick', () => {
+    const cutOf = (setup, input) => {
+      const { ship, step } = makeFlight(setup);
+      return ship.velocity.vy - step(input).vy;
+    };
+    const keys = cutOf({}, { up: true });
+    expect(keys).toBeGreaterThan(0);
+    expect(cutOf({}, { pad: true, moveY: -0.63 })).toBeCloseTo(keys, 9);
+  });
+
   it('at strength 0 flies as today: the engine held, the slide across the nose stays', () => {
     const { step } = makeFlight({ strength: 0 });
     [{ up: true }, { down: true }, { up: true, left: true }].forEach(

@@ -236,6 +236,21 @@ describe('Braking System 3: emergency brake', () => {
     expect(brakes()).toBe(1);
   });
 
+  it('Classic: a turn with the reverse held, on the keys or the right stick, still brakes', () => {
+    [
+      { down: true, left: true },
+      { pad: true, moveY: 0.8, aimX: 0.3 },
+    ].forEach((held) => {
+      const { player, brakes } = makePlayer(-150);
+      player.controlScheme = 'classic';
+      player.angle = -Math.PI / 2; // nose up, along the motion
+      for (let i = 0; i < holdSteps; i += 1) {
+        player.maneuvers.updateEmergencyBrake(DELTA_TIME, held);
+      }
+      expect(brakes()).toBe(1);
+    });
+  });
+
   it('fires once per press, waits out its cooldown, and never fires along the motion', () => {
     const { player, movement, brakes } = makePlayer(-150);
     movement.down = true;

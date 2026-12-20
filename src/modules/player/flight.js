@@ -71,9 +71,10 @@ export const BRAKE_FLOOR = 0.5;
 // corpo-da-nave-1, 23/11: "A + espera um instante").
 export const BRAKE_WAIT_S = 0.25;
 // TEST (15/12, feel numbers awaiting Felipe's flight): with the Braking
-// System, while the main engine or the retro holds (no strafe), the flank jets
-// work off the slide across the nose, up to main × FLANK_SHARE × this share,
-// by test strength (0: none, today's flight) and Braking System level 1/2/3.
+// System, while the main engine or the retro holds and BRAKE_WAIT_S after
+// (no strafe), the flank jets work off the slide across the nose, up to
+// main × FLANK_SHARE × this share, by test strength (0: none, today's flight)
+// and Braking System level 1/2/3.
 export const FLANK_CUT_SHARES = Object.freeze([
   null,
   [0.25, 0.5, 0.75],
@@ -277,6 +278,9 @@ export class PlayerFlight {
     // and how long the engine, the retro and the strafe have been let go (s).
     this.turnBrake = 0;
     this.coast = 0;
+    // TEST: how long the engine and the retro have been let go (s), the flank
+    // cut's window; a new ship has none open.
+    this.engineOff = BRAKE_WAIT_S;
   }
 
   // The combined total, for readers of the old shape (snapshot, tooltip).
@@ -356,6 +360,7 @@ export class PlayerFlight {
     this.idle = command ? 0 : this.idle + deltaTime;
     const noLinearInput = modern ? !move && !strafe : this.idle >= BRAKE_WAIT_S;
     this.coast = asks.up || asks.down || strafe ? 0 : this.coast + deltaTime;
+    this.engineOff = asks.up || asks.down ? 0 : this.engineOff + deltaTime;
     // TEST: the brake's share while only the turn holds (TURN_BRAKE_SHARES).
     const turnShare =
       !modern && !noLinearInput && this.coast >= BRAKE_WAIT_S
@@ -423,19 +428,19 @@ export class PlayerFlight {
     v.vy += (fwd.y * given.ax + right.y * given.ay) * deltaTime;
     const jets = jetShares(given.ax, given.ay, forces);
     // TEST: the flank cut (FLANK_CUT_SHARES), across the nose only, its own
-    // push, so the pilot's along the nose stays whole.
-    const ask = Math.max(asks.up, asks.down);
+    // push, so the pilot's along the nose stays whole; whole at any lean of
+    // the stick, and on BRAKE_WAIT_S after the engine lets go, so a tapped W
+    // keeps it (the auto-brake waits as long, so the two never add up).
     if (
       this.curveBrake &&
       !modern &&
       !easing &&
       !strafe &&
-      ask > 0 &&
+      this.engineOff < BRAKE_WAIT_S &&
       this.brakingDamping > 0
     ) {
       const level = braking < 1.45 ? 0 : braking < 1.8 ? 1 : 2;
-      const cut =
-        main * FLANK_SHARE * FLANK_CUT_SHARES[this.curveBrake][level] * ask;
+      const cut = main * FLANK_SHARE * FLANK_CUT_SHARES[this.curveBrake][level];
       const cross = v.vx * right.x + v.vy * right.y;
       const ay = -Math.sign(cross) * Math.min(Math.abs(cross) / deltaTime, cut);
       v.vx += right.x * ay * deltaTime;

@@ -182,13 +182,14 @@ export class PlayerManeuvers {
   /**
    * The direction the held keys thrust along, or null. Modern: the WASD (or
    * stick) direction. Classic: along the nose with W alone, against it with S
-   * alone, not while turning (classicAsks: the sticks count too).
+   * alone, a turn or not (classicAsks: the sticks count too); a nose swung
+   * past BRAKE_SAME_PRESS is a new press.
    */
   getThrustDirection(input) {
     if (this.ship.controlScheme === 'modern') return getModernMove(input);
-    const { up, down, left, right } = classicAsks(input);
-    if (Boolean(up) === Boolean(down) || left || right) return null;
-    const sign = up ? 1 : -1;
+    const { up, down } = classicAsks(input);
+    if (up > 0 === down > 0) return null;
+    const sign = up > 0 ? 1 : -1;
     return {
       x: Math.cos(this.ship.angle) * sign,
       y: Math.sin(this.ship.angle) * sign,
