@@ -84,7 +84,8 @@ export const UPGRADE_FAMILIES = deepFreeze({
     fantasy: 'Current that jumps: fast rounds and kills that chain.',
     bonus: {
       name: 'Chain Reaction',
-      description: `Combo window +${SYNERGY_CHAIN_COMBO_WINDOW_BONUS}s, +${SYNERGY_CHAIN_COMBO_STEP_BONUS} multiplier per kill and +${SYNERGY_CHAIN_COMBO_CAP_BONUS} combo cap.`,
+      // One clause, no comma: the card shows a bonus up to its first break (upgradeCard.js clause).
+      description: `Combo cap +${SYNERGY_CHAIN_COMBO_CAP_BONUS} with a +${SYNERGY_CHAIN_COMBO_WINDOW_BONUS}s window and +${SYNERGY_CHAIN_COMBO_STEP_BONUS} multiplier per kill.`,
       effects: [
         {
           type: 'progression',
