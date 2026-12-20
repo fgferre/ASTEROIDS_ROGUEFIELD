@@ -20,7 +20,11 @@ export default {
   // The computer's brake on the jets once every key is let go (player/
   // flight.js; measured 22/11 from top speed, 132 px/s, to under 10 px/s:
   // never bare, 1.23 / 1.02 / 0.80 s per level; since 23/11 it waits
-  // BRAKE_WAIT_S, 0.25 s, first: 1.48 / 1.27 / 1.05 s).
+  // BRAKE_WAIT_S, 0.25 s, first: 1.48 / 1.27 / 1.05 s). `flankCut`: the brake
+  // in a curve, the share of the flank jets' push that works off the slide
+  // across the nose while the engine or the retro holds (Felipe's pick of
+  // three flown side by side, 20/12: "Média"; the RCS System strengthens it
+  // with those jets: "Corte acompanha a RCS").
   text: {
     name: 'Braking System',
     summary:
@@ -56,7 +60,7 @@ export default {
           type: 'event',
           event: 'upgrade-linear-damping',
           to: 'player',
-          payload: { multiplier: 1.3 },
+          payload: { multiplier: 1.3, flankCut: 0.4 },
         },
         {
           type: 'event',
@@ -73,7 +77,7 @@ export default {
           type: 'event',
           event: 'upgrade-linear-damping',
           to: 'player',
-          payload: { multiplier: 1.231 }, // Total: 1.60
+          payload: { multiplier: 1.231, flankCut: 0.7 }, // Total: 1.60
         },
         {
           type: 'event',
@@ -90,7 +94,7 @@ export default {
           type: 'event',
           event: 'upgrade-linear-damping',
           to: 'player',
-          payload: { multiplier: 1.25 }, // Total: 2.00
+          payload: { multiplier: 1.25, flankCut: 1 }, // Total: 2.00
         },
         {
           type: 'event',

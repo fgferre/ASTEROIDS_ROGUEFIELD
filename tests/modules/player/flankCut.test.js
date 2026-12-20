@@ -1,20 +1,22 @@
 /**
  * The Braking System in a curve. While the main engine holds, the flank jets
  * work off the slide across the nose and nothing else, by the card's level
- * (FLANK_CUT_SHARE) and the RCS System's agility; under a turn alone, the
+ * (its `flankCut`) and the RCS System's agility; under a turn alone, the
  * auto-brake works at TURN_BRAKE_SHARE of the whole brake.
  */
 
 import { describe, expect, it } from 'vitest';
+import brakingSystem from '../../../src/content/cards/braking_system.js';
 import {
   BRAKE_WAIT_S,
-  FLANK_CUT_SHARE,
   PlayerFlight,
   TURN_BRAKE_SHARE,
 } from '../../../src/modules/player/flight.js';
 
 const DT = 1 / 60;
 const IDLE = { up: false, down: false, left: false, right: false };
+// What each level of the card lands (its first effect's payload).
+const LEVELS = brakingSystem.levels.map((level) => level.effects[0].payload);
 
 // Nose along +x, sliding across it (+y) well under the top speed.
 function makeFlight({ braking = 3, scheme = 'classic' } = {}) {
@@ -29,6 +31,7 @@ function makeFlight({ braking = 3, scheme = 'classic' } = {}) {
   // Braking System 3 lands a total × 2.0, level 1 × 1.3.
   flight.brakingDamping =
     flight.baseLinearDamping * ([0, 0.3, 0.6, 1][braking] ?? 0);
+  flight.flankCut = LEVELS[braking - 1]?.flankCut ?? 0;
   const step = (input) => {
     const jets = flight.updateMovement(DT, { ...IDLE, ...input }).jets;
     return { ...ship.velocity, jets };
@@ -53,7 +56,7 @@ describe('the flank cut', () => {
     }
   });
 
-  it('works off more at each level of the card, by FLANK_CUT_SHARE', () => {
+  it('works off more at each level of the card, by its flankCut', () => {
     const worked = (braking) => {
       const { ship, step } = makeFlight({ braking });
       return ship.velocity.vy - step({ up: true }).vy;
@@ -62,8 +65,8 @@ describe('the flank cut', () => {
     expect(one).toBeGreaterThan(0);
     expect(two).toBeGreaterThan(one);
     expect(three).toBeGreaterThan(two);
-    expect(two / three).toBeCloseTo(FLANK_CUT_SHARE[1] / FLANK_CUT_SHARE[2], 6);
-    expect(one / three).toBeCloseTo(FLANK_CUT_SHARE[0] / FLANK_CUT_SHARE[2], 6);
+    expect(two / three).toBeCloseTo(LEVELS[1].flankCut / LEVELS[2].flankCut, 6);
+    expect(one / three).toBeCloseTo(LEVELS[0].flankCut / LEVELS[2].flankCut, 6);
   });
 
   it('does nothing on a turn alone, no key, the strafe, the modern flight or without the card', () => {
@@ -133,7 +136,7 @@ describe('the flank cut', () => {
     // the card's level 3 asks the flank jets' whole push, no more
     const { flight, step } = makeFlight();
     flight.agility = 1.9;
-    expect(step({ up: true }).jets.toPort).toBeCloseTo(FLANK_CUT_SHARE[2], 9);
+    expect(step({ up: true }).jets.toPort).toBeCloseTo(LEVELS[2].flankCut, 9);
   });
 
   it('never works together with the auto-brake', () => {

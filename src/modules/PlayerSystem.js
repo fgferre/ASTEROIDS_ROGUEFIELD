@@ -232,6 +232,7 @@ class PlayerSystem extends BaseSystem {
             0,
             newTotal - this.flight.baseLinearDamping
           );
+          this.flight.flankCut = data.flankCut;
           console.log(
             '[PlayerSystem] Braking damping adjusted to',
             this.flight.brakingDamping
@@ -873,6 +874,7 @@ class PlayerSystem extends BaseSystem {
     // upgrade contribution.
     this.flight.baseLinearDamping = SHIP_LINEAR_DAMPING;
     this.flight.brakingDamping = 0;
+    this.flight.flankCut = 0;
     this.invulnerableTimer = 0;
     this.steadyGuard = false;
     this.controlHoldTimer = 0;
