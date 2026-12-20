@@ -92,6 +92,10 @@ describe('endless run past the final Warden', () => {
     expect(game.session.getSessionState()).toBe('running');
     expect(game.session.getScreen()).toBe('playing');
     expect(continued).toEqual([{ fromLayer: 15 }]);
+    // Going on ends the win's protection (pinned below); this test is about
+    // the endless layers, not about a ship that never moves outliving layer
+    // 20's Hunters, so it is made safe again.
+    player.setInvulnerableTimer(1e9);
 
     // The rest of layer 15 (rocks, the Seeker escort) still has to be cleared.
     for (

@@ -285,4 +285,33 @@ describe('3-of-a-kind synergy', () => {
     expect(progression.xpGainMultiplier).toBe(1);
     expect(progression.getSynergySnapshot().synergies).toEqual([]);
   });
+  it('Chain Reaction raises the combo cap to 2.5, stacks with Bounty Ledger, and a new run clears it', () => {
+    const kill = () =>
+      progression.handleEnemyDestroyed({ enemy: {}, cause: 'player' });
+    ['arc_lattice', 'capacitor_bank', 'chain_capacitor'].forEach((id) =>
+      progression.applyUpgrade(id)
+    );
+    expect(progression.comboMultiplierCap).toBeCloseTo(2.5, 6);
+    for (let i = 0; i < 11; i += 1) kill();
+    expect(progression.comboMultiplier).toBeGreaterThan(2);
+    expect(progression.comboMultiplier).toBeCloseTo(2.5, 6);
+
+    ['bounty_ledger', 'bounty_ledger', 'bounty_ledger'].forEach((id) =>
+      progression.applyUpgrade(id)
+    );
+    expect(progression.comboMultiplierCap).toBeCloseTo(3.25, 6);
+
+    progression.reset();
+    expect(progression.comboMultiplierCap).toBe(2);
+  });
+
+  it('a Retry rebuild restores the Chain Reaction cap once, not twice', () => {
+    ['arc_lattice', 'capacitor_bank', 'chain_capacitor'].forEach((id) =>
+      progression.applyUpgrade(id)
+    );
+    const snapshot = progression.serialize();
+    progression.restoreState(snapshot);
+    new DeathSnapshot({}).reapplyProgressionUpgrades({ progression, snapshot });
+    expect(progression.comboMultiplierCap).toBeCloseTo(2.5, 6);
+  });
 });
