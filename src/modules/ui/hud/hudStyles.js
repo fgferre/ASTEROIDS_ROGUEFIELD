@@ -19,7 +19,7 @@ export function getHudCss() {
                 font-family: var(--font-ui, 'Rajdhani', sans-serif);
                 font-size: calc(1rem * var(--hud-scale-effective, 1));
                 color: var(--text, #e8f4ff);
-                /* The HUD's unit: 1 at a 1080p window with HUD Scale 100 % (viewportScaling.js) */
+                /* The HUD's unit: 1 at a 1440×900 window with HUD Scale 100 %, 1.2 at 1080p (viewportScaling.js) */
                 --hud-u: calc(var(--hud-scale-effective, 1.2) / 1.2);
                 --boss-light: color-mix(in srgb, var(--boss) 55%, white);
             }
@@ -56,7 +56,7 @@ export function getHudCss() {
 
             /* The centre moments (radio, banners, tip, next wave) are drawn for the 1440×900 window: above
                it they grow with the menu (--menu-scale, viewportScaling.js), the instruments with --hud-u.
-               The zoom multiplies vw too: a vw cap on them is divided back by the scale. */
+               The zoom multiplies vw and cqw too: a cap in those on them is divided back by the scale. */
             .transmission, .layer-banner, .boss-intro, .onboarding-tip, .next-wave-box { zoom: var(--menu-scale, 1); }
 
             /* NEXT WAVE */
@@ -152,7 +152,7 @@ export function getHudCss() {
 
             /* ONBOARDING TIP (first run, top centre under the boss bar slot); one line until it would
                reach a top corner column (the Classic radar, 170 px + margins, the widest), then it wraps */
-            .onboarding-tip { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-left: 3px solid var(--accent); pointer-events: none; z-index: 80; width: max-content; max-width: calc(min(100cqw, 100cqh * 16 / 9) - 404px * var(--hud-u)); box-sizing: border-box; opacity: 0; visibility: hidden; }
+            .onboarding-tip { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-left: 3px solid var(--accent); pointer-events: none; z-index: 80; width: max-content; max-width: calc((min(100cqw, 100cqh * 16 / 9) - 404px * var(--hud-u)) / var(--menu-scale, 1)); box-sizing: border-box; opacity: 0; visibility: hidden; }
             .onboarding-tip.is-showing { opacity: 1; visibility: visible; }
             .onboarding-tip.is-leaving { opacity: 0; }
             .onboarding-tip__keys { display: flex; flex: none; gap: var(--space-1); }

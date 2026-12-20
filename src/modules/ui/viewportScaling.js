@@ -11,8 +11,10 @@ import {
   resolveDevicePixelRatio,
 } from '../../core/viewport.js';
 
-// The window's share of the HUD scale stops here: a 1080p window is 1.2, the
-// size the instruments are drawn at (--hud-u = 1 there, hudStyles.js).
+// The window's fit stops here: 1.2 is the size the instruments are drawn at
+// (--hud-u = 1, hudStyles.js), reached at a 960×720 window. Above the menu's
+// 1440×900 the HUD grows on with the menu's scale (Felipe's pick A, 20/12):
+// 1.44 at 1080p, 2.88 at 4K, the same share of the window as at 1440×900.
 const HUD_FIT_MAX = 1.2;
 
 // The menu screens were laid out and approved in a 1440×900 window (Felipe's
@@ -131,9 +133,12 @@ export class ViewportScaling {
       menuScale(width, height).toFixed(3)
     );
 
-    // The HUD text scales as it did with the 800×600 box fitted to the window.
+    // The HUD scales as it did with the 800×600 box fitted to the window,
+    // capped, then with the menu above 1440×900.
     const fit = Math.min(width / HUD_WIDTH, height / HUD_HEIGHT);
-    this.updateHudScale(Math.min(HUD_FIT_MAX, Math.max(0.82, fit)));
+    this.updateHudScale(
+      Math.min(HUD_FIT_MAX, Math.max(0.82, fit)) * menuScale(width, height)
+    );
   }
 
   updateHudScale(autoScale = null) {
@@ -147,7 +152,7 @@ export class ViewportScaling {
     const auto = Number.isFinite(this.currentHudAutoScale)
       ? this.currentHudAutoScale
       : 1;
-    // The window's fit is capped, not the product: HUD Scale 130 % really
+    // The window's share is capped, not the product: HUD Scale 130 % really
     // is 1.3× the HUD at any window size.
     const effective = Math.max(0.6, baseScale * auto);
     const root = document.documentElement;
