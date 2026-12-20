@@ -664,9 +664,10 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   `respostas/rodada-085-escolhas-20-12.txt`. Construído em 20/12 no ramo `rodada-085/tela` (nada publicado): o HUD na
   régua do menu, com o espaço do "LV" e o limite da dica acertados; o teto de combo 2,5 no bônus Chain Reaction (e o
   texto da Bounty Ledger, que dizia um teto fixo); a órbita com a força que fecha o círculo na distância da ficha. O
-  que as medidas mostram da órbita: em campo aberto os três assentam na ficha (172, 256, 237) e não saem mais pela
-  borda; com a nave perto da borda o Hunter assenta, mas o Weaver e o Null ainda atravessam, porque o círculo deles não
-  cabe ali e o inimigo mede a distância sem enxergar através da borda. Sobre o Hunter a 175: o robô não mostrou 200 ou
+  que as medidas mostram da órbita: com a nave parada em campo aberto os três assentam na ficha (172, 256, 237) e não
+  saem mais pela borda; com a nave voando eles balançam em volta dela e não assentam (o Hunter chega a 42 de distância
+  numa curva); com a nave perto da borda o Hunter assenta, mas o Weaver ainda atravessa, porque o círculo dele não cabe
+  ali e o inimigo mede a distância sem enxergar através da borda. Sobre o Hunter a 175: o robô não mostrou 200 ou
   210 mais brandos (poucos acertos por caso, confiança baixa); o voo dele decide. Espera ele voar e dizer se a órbita
   perto da borda pede mais alguma coisa. Fecha quando entrar no jogo publicado, com o sim dele.
 
