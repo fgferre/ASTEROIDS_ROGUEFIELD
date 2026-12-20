@@ -614,8 +614,9 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   `forces.flank`, tecla `3`)"_, e _"Freio de Emergência aceitando giro na ré"_ entre os aprovados; pediu _"o
   fechamento completo"_ (tirar as chaves de teste, limpar os relógios, nível real, textos da carta, lista de
   mudanças, versão do replay, partidas de referência). Ele não falou em publicar. Fechado no ramo em 20/12: as
-  três escolhas viraram o voo, as chaves de teste saíram. Curva de 90° no nível 3, motor segurado, desvio de 237 para
-  156 (com RCS 3: 105); girar sozinho para em 4,6 s (antes não parava). A força do corte vem do nível real da carta;
+  três escolhas viraram o voo, as chaves de teste saíram. Medido na mesma bancada, a 0.8.4 contra o ramo, nível 3:
+  curva de 90° com o motor segurado, desvio de 241 para 156 (com RCS 3: 205 para 105); com toques de motor, 383 para
+  168; girar sozinho 5 s, de 132 (não freava) para parado. A força do corte vem do nível real da carta;
   os relógios do freio viraram um, zerado junto com a nave. Única diferença do que ele voou: ao soltar o giro, o freio
   inteiro volta na hora (antes 0,25 s depois; parada 0,15 s mais cedo). Fecha quando entrar no jogo publicado, com o
   sim dele.

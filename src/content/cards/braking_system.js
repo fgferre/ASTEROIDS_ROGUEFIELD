@@ -29,7 +29,7 @@ export default {
   text: {
     name: 'Braking System',
     summary:
-      'The computer brakes for you: let go of the engine and the retro and side jets stop the ship, and in a curve the side jets work off the slide.',
+      'The computer brakes for you: let go of the engine and the ship stops on its retro and side jets; in a curve the side jets work off the slide.',
     lore: 'Mining technology adapted for combat. Allows impossible stops and sharp direction changes.',
     levels: [
       {
