@@ -30,6 +30,7 @@ export class FlightBriefing {
       name: 'flight',
       element: null,
       passes: ['pause'],
+      settingsButton: true,
       onConfirm: () => this.continue(),
     };
     // The card is taken: the briefing waits for showGameUI.

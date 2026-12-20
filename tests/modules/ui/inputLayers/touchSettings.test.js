@@ -2,14 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeEvent } from '../../../__helpers__/domEvents.js';
 import { mountScreens } from '../../../__helpers__/screenRig.js';
 import { TouchControls } from '../../../../src/modules/input/touchControls.js';
+import { listenForHold } from '../../../../src/modules/ui/skipHold.js';
 import { runHolds } from '../../../../src/services/session/runHolds.js';
 
 // The stick library reads the window on import; the buttons need none of it.
 vi.mock('nipplejs', () => ({ default: { create: () => ({ on() {} }) } }));
 
-// By touch, Settings opens over the cards and the ending's choice from a
-// button in the pause button's corner (their layers' `settingsButton`), as
-// F10 or the pad's View there; with keys or a pad, no such button.
+// By touch, Settings opens over the cards, the chest, the briefing, the
+// story's skip hold and the end screens from a button in the pause button's
+// corner (their layers' `settingsButton`), as F10 or the pad's View there; with keys or a pad, no such button.
 
 function touchControls(rig, declared) {
   const touch = new TouchControls({
@@ -92,6 +93,63 @@ describe('the touch Settings button over the cards and the ending', () => {
     rig.ui.runEndScreens.chooseEnding('severance');
     expect(rig.snapshot().choice).toBe(false);
     expect(shown(touch)).toBe(false);
+  });
+
+  it('shows over the chest and the flight briefing, and a tap opens Settings over each; closed, each still answers', () => {
+    const touch = touchControls(rig, true);
+    rig.open.chest();
+    expect(shown(touch)).toBe(true);
+    tap(touch.settingsButton);
+    expect(rig.snapshot().settings).toBe(true);
+    rig.tap('Escape');
+    expect(rig.snapshot().chest).toBe(true);
+    rig.ui.chestCeremony.continue();
+    expect(rig.snapshot().chest).toBe(false);
+    rig.open.briefing();
+    expect(shown(touch)).toBe(true);
+    tap(touch.settingsButton);
+    expect(rig.snapshot().settings).toBe(true);
+    rig.tap('Escape');
+    expect(rig.snapshot().briefing).toBe(true);
+    rig.ui.flightBriefing.continue();
+    expect(rig.snapshot().briefing).toBe(false);
+  });
+
+  it('shows over the skip hold, not where it keeps Settings out; a tap opens Settings and the hold still skips after', () => {
+    const touch = touchControls(rig, true);
+    rig.fly();
+    const onSkip = vi.fn();
+    const unbind = listenForHold(onSkip, vi.fn());
+    rig.cleanups.push(unbind);
+    expect(shown(touch)).toBe(true);
+    tap(touch.settingsButton);
+    expect(rig.snapshot().settings).toBe(true);
+    rig.tap('Escape');
+    expect(rig.snapshot().settings).toBe(false);
+    unbind();
+    expect(shown(touch)).toBe(false);
+    rig.cleanups.push(listenForHold(vi.fn(), vi.fn(), { noSettings: true }));
+    expect(shown(touch)).toBe(false);
+  });
+
+  it('shows over the game-over and the victory screens, and a tap opens Settings over each', () => {
+    const touch = touchControls(rig, true);
+    rig.fly();
+    rig.state.screen = 'gameover';
+    rig.ui.runEndScreens.showGameOverScreen({ data: { wave: 3 } });
+    rig.wait();
+    expect(shown(touch)).toBe(true);
+    tap(touch.settingsButton);
+    expect(rig.snapshot().settings).toBe(true);
+    rig.tap('Escape');
+    expect(shown(touch)).toBe(true);
+    rig.ui.runEndScreens.markClosed();
+    rig.state.screen = 'victory';
+    rig.ui.runEndScreens.showVictoryScreen({ data: {} }, 'severance');
+    rig.wait();
+    expect(shown(touch)).toBe(true);
+    tap(touch.settingsButton);
+    expect(rig.snapshot().settings).toBe(true);
   });
 
   it('is out of the keys’ focus order', () => {

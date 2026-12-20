@@ -163,8 +163,8 @@ function settle() {
  * Listens while a cinematic plays: `onSkip()` when the hold fills, `onNext()`
  * on a tap. On the input layer stack meanwhile: it takes every key but
  * Settings' (no screen under it and none of the game's actions hear one),
- * and swallows every click and touch (capture on window: before any other
- * handler); with a screen over it (Settings, by its key or the pad's View)
+ * and swallows every click and touch but the touch Settings button's
+ * (capture on window: before any other handler); with a screen over it (Settings, by its key or the pad's View)
  * it hears nothing, SKIP and the pad's Start included. `noSettings`:
  * Settings does not open over it (input/inputLayers.js), and its key is
  * taken like any other. Returns the unbind.
@@ -199,6 +199,7 @@ export function listenForHold(onSkip, onNext, { noSettings = false } = {}) {
     name: 'skip-hold',
     passes: ['pause'],
     noSettings,
+    settingsButton: !noSettings,
     onKey: (event) => {
       // Not taken: it reaches the game (InputSystem), which opens Settings.
       // Space stays the skip key, whatever else it is bound to.
@@ -216,6 +217,8 @@ export function listenForHold(onSkip, onNext, { noSettings = false } = {}) {
   };
   const onPointerDown = (event) => {
     if (inputLayers.covered(layer)) return;
+    // The touch Settings button is the one thing it lets through.
+    if (event.target?.closest?.('.touch-btn--settings')) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     reveal();
