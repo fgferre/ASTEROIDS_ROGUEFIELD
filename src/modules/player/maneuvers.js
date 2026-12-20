@@ -168,7 +168,8 @@ export class PlayerManeuvers {
     if (this.blinkTimer > 0) {
       this.blinkTimer = Math.max(0, this.blinkTimer - deltaTime);
       if (this.blinkTimer === 0) {
-        // Lands with the emergency brake's shockwave: ring, shove and thump.
+        // Lands with the emergency brake's shockwave: blast, shove and thump
+        // (no direction: the blast all round).
         this.ship._quitExplosionHidden = false;
         this.getEventBus()?.emit?.('player-braked', {
           position: { ...this.ship.position },
@@ -235,10 +236,16 @@ export class PlayerManeuvers {
           brake.cooldown * (reactive?.cooldownMultiplier ?? 1);
         this.brakeTimer = brake.stopTime;
         this.brakeFrom = { ...this.ship.velocity };
+        const speed = Math.hypot(this.brakeFrom.vx, this.brakeFrom.vy) || 1;
         this.getEventBus()?.emit?.('player-braked', {
           position: { ...this.ship.position },
           radius: brake.radius,
           knockback: brake.knockback * (reactive?.knockbackMultiplier ?? 1),
+          // the travel stopped, for the blast's aim
+          direction: {
+            x: this.brakeFrom.vx / speed,
+            y: this.brakeFrom.vy / speed,
+          },
         });
         // Reactive Brake: EnemySystem's area damage, full at the ship and
         // fading to the ring's edge.

@@ -1,10 +1,9 @@
 // The player ship's small jets (playerMirror.js): the turn-jet needles at the
 // RCS ports, snapping on and off with the turn and shaped by the RCS System
-// level, and the retro flames blowing forward from the nose with the
-// emergency brake's flare fan, shaped by the Braking System level.
+// level, and the retro flames blowing forward from the nose, shaped by the
+// Braking System level.
 
 import { getHullThrusterPort } from '../../player/hullShape.js';
-import { sceneX, sceneZ } from '../batches.js';
 import { NOZZLE_HEIGHT, VISUAL_SCALE } from '../hullModel.js';
 import { glow } from './engines.js';
 
@@ -24,11 +23,7 @@ const RCS_MIN_LENGTH = 11.25;
 const RCS_GLOW = 1.3;
 // A brake at the front: a pair of retro flames blowing forward from the
 // nose, lit by the retro (reversal, coast brake), stronger and wider per
-// Braking System level; at 3 the emergency brake flares a hard forward fan.
-const RETRO_FLARE_S = 0.4;
-// The fan and the flames stop growing at 2 (the owner's pick 16/11: the
-// level-3 brake drew too big; the fan is 0.55 of its first size).
-const FLARE_RAYS = [33, 23, 14.3]; // the fan's reach, middle ray out (field units)
+// Braking System level, growing no more past 2 (the owner's pick 16/11).
 export const TURN_KEYS = ['turnL', 'turnR'];
 
 // The turn jets and retro flames: a cone along -x from its base at the
@@ -64,8 +59,8 @@ function paintNeedle(needle, accent) {
   color.needsUpdate = true;
 }
 
-// The needle geometry, the jets' and retros' materials and the flare fan.
-export function createJets(mirror, THREE, scene) {
+// The needle geometry and the jets' and retros' materials.
+export function createJets(mirror, THREE) {
   // The turn jets and retro flames: one needle geometry, white materials
   // tinted by its vertex colours; one per turn side so a fading needle and
   // a fresh one on the other flank keep their own strength.
@@ -84,25 +79,7 @@ export function createJets(mirror, THREE, scene) {
   );
   mirror.snapMaterial = tinted();
   mirror.retroMaterial = tinted();
-  mirror.flareMaterial = tinted();
   mirror.retros = [];
-  // the emergency brake's fan, in field space along the motion it stops
-  // (the nose may have swung away by then); rays from the middle out
-  mirror.flareFan = new THREE.Group();
-  [0, -1, 1, -2, 2].forEach((ray) => {
-    const mesh = new THREE.Mesh(mirror.needle, mirror.flareMaterial);
-    mesh.rotation.y = Math.PI + ray * 0.42;
-    mesh.userData.ray = Math.abs(ray);
-    mirror.flareFan.add(mesh);
-  });
-  mirror.flareFan.visible = false;
-  scene.add(mirror.flareFan);
-  mirror.flareReady = false;
-  mirror.flareDirX = 1;
-  mirror.flareDirY = 0;
-  mirror.flare = 0;
-  mirror.braking = false;
-  mirror.flareMaterial.color.setScalar(1.5);
 }
 
 // The needles painted in the hull's accent, set on its RCS ports, and the
@@ -220,7 +197,7 @@ export function lightNeedles(mirror, state, dt) {
 
 // The retro pair at the nose ports, splayed outboard and blowing
 // forward, longer, wider and splayed more per Braking System level (a
-// second, outer pair from 2); at 3 the emergency brake's fan is armed.
+// second, outer pair from 2).
 function addRetros(mirror, hull, level) {
   const { THREE } = mirror;
   const add = (x, z, angle, length, radius) => {
@@ -244,23 +221,11 @@ function addRetros(mirror, hull, level) {
       add(px - 2, pz * 1.6, side * (splay + 0.4), length * 0.6, radius * 0.8);
     }
   });
-  mirror.flareReady = level >= 3;
 }
 
 // The retros at the eased retro `aux`, so the coast brake fades with
-// speed. The emergency brake's start (Braking System 3) fires the fan for
-// RETRO_FLARE_S: rays thrown ahead of the motion it stops, the middle one
-// longest, snapping out and fading.
-export function lightRetros(mirror, player, geometry, aux, dt) {
-  const { brakeTimer, brakeFrom } = player.maneuvers;
-  const braking = brakeTimer > 0;
-  if (braking && !mirror.braking && mirror.flareReady) {
-    mirror.flare = RETRO_FLARE_S;
-    mirror.flareFan.rotation.y = -Math.atan2(brakeFrom.vy, brakeFrom.vx);
-    mirror.flareDirX = Math.cos(-mirror.flareFan.rotation.y);
-    mirror.flareDirY = Math.sin(-mirror.flareFan.rotation.y);
-  }
-  mirror.braking = braking;
+// speed.
+export function lightRetros(mirror, aux) {
   for (let i = 0; i < mirror.retros.length; i += 1) {
     const { mesh, length, radius } = mirror.retros[i];
     mesh.visible = aux > 0.02;
@@ -268,23 +233,4 @@ export function lightRetros(mirror, player, geometry, aux, dt) {
   }
   // Full from the Modern retro's whole share (0.7): a full key burns full.
   mirror.retroMaterial.opacity = Math.min(1, aux / 0.7);
-  const f = mirror.flare / RETRO_FLARE_S;
-  mirror.flare = Math.max(0, mirror.flare - dt);
-  mirror.flareFan.visible = f > 0;
-  if (f <= 0) return;
-  const { x, y } = mirror.at;
-  const ahead = geometry.extent * 0.4;
-  mirror.flareFan.position.set(
-    sceneX(x + mirror.flareDirX * ahead),
-    NOZZLE_HEIGHT * VISUAL_SCALE,
-    sceneZ(y + mirror.flareDirY * ahead)
-  );
-  const out = 1 - (1 - Math.min(1, (1 - f) * 4)) ** 2;
-  const rays = mirror.flareFan.children;
-  for (let i = 0; i < rays.length; i += 1) {
-    const reach = FLARE_RAYS[rays[i].userData.ray];
-    const width = 1.65 - 0.33 * rays[i].userData.ray;
-    rays[i].scale.set(reach * (0.35 + 0.65 * out), width, width);
-  }
-  mirror.flareMaterial.opacity = f ** 0.8;
 }

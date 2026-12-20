@@ -24,7 +24,9 @@
 
 export const NEXT = {
   new: [],
-  improved: [],
+  improved: [
+    "The Emergency Brake (Braking System, level 3) goes off as a blast of pressure in your engine's colour: a white-hot flash at the hull, flames dumped all round it and a burst thrown the way you were flying, then a shell of hot exhaust that rides out to the edge of the shove and fades, where it drew a thin cyan ring and a small fan of flame at the nose. Blink lands with the same blast, even all round, where it drew the same thin ring.", // not confirmed
+  ],
   fixed: [],
   unseen: [],
 };

@@ -18,10 +18,11 @@
 //
 // The parts live by subject under ./player/: hull.js (finishes, maps, the
 // cached model, edges, canopy), engines.js (flames, embers, the ship light,
-// the trail), jets.js (turn jets, retro flames and the flare fan), guns.js
-// (turret, nose cannon, layers, recoil) and dash.js (dash ring, afterimages,
-// blink). Each takes the mirror as its first argument; the mirror keeps the
-// creation order, the frame's order, the ship's death and its tilt.
+// the trail), jets.js (turn jets and retro flames), brake.js (the emergency
+// brake's blast), guns.js (turret, nose cannon, layers, recoil) and dash.js
+// (dash ring, afterimages, blink). Each takes the mirror as its first
+// argument; the mirror keeps the creation order, the frame's order, the
+// ship's death and its tilt.
 
 import { poseOf } from '../../core/interpolation.js';
 import { ALL_HULLS } from '../../data/shipModels.js';
@@ -30,6 +31,13 @@ import { POINT_DECAY } from './three.js';
 import { NOZZLE_HEIGHT, VISUAL_SCALE } from './hullModel.js';
 import * as hullLivery from './hullLivery.js';
 import { sceneX, sceneZ, colorOf, rgbOf } from './batches.js';
+import {
+  createBrake,
+  endBrake,
+  lightBrake,
+  paintBrake,
+  startBrake,
+} from './player/brake.js';
 import {
   createDash,
   hideGhosts,
@@ -123,7 +131,8 @@ export class PlayerMirror {
     this.hullKey = null;
     this.flames = [];
     this.puffs = [];
-    createJets(this, THREE, scene);
+    createJets(this, THREE);
+    createBrake(this, THREE, scene);
     this.fxTime = null;
     createTrail(this, THREE);
     createGuns(this, THREE);
@@ -171,7 +180,6 @@ export class PlayerMirror {
     this.puffs = [];
     this.embers = [];
     this.retros = [];
-    this.flareReady = false;
 
     // Thrusters take the hull's accent (amber Solar Slicer); the rim and
     // edges stay player cyan.
@@ -187,6 +195,7 @@ export class PlayerMirror {
       .multiplyScalar(1.6);
     this.flameShape = hull.visual.flame;
     this.bladeEdgeMaterial.color.copy(this.accent).multiplyScalar(1.3);
+    paintBrake(this);
 
     const built = buildHull(this, player, hull, levels, geometry);
     addFlames(this, geometry, levels);
@@ -227,7 +236,7 @@ export class PlayerMirror {
     this.breaking = true;
     this.light.intensity = 0;
     this.blink.value = 0;
-    this.flareFan.visible = false;
+    endBrake(this);
     hideGhosts(this);
     this.group.traverse((node) => {
       if (!node.isMesh) return;
@@ -291,7 +300,10 @@ export class PlayerMirror {
         this.hiddenGhosts.add(ghost)
       );
       hideGhosts(this);
-      this.flareFan.visible = false;
+      endBrake(this);
+      // the clock runs on while hidden: Blink's landing blast starts one
+      // frame in, not the whole hide (capped) at once
+      this.fxTime = time;
       return;
     }
     const levels = player.getHullVisualLevels();
@@ -325,7 +337,8 @@ export class PlayerMirror {
       cruise: CRUISE_SCALE,
     });
     lightNeedles(this, player.thrusters.lastThrusterState, dt);
-    lightRetros(this, player, geometry, thrust.aux || 0, dt);
+    lightRetros(this, thrust.aux || 0);
+    lightBrake(this, dt);
     if (this.muzzleFrames > 0) this.muzzleFrames -= 1;
 
     updateGuard(this, player, time);
@@ -382,7 +395,7 @@ export class PlayerMirror {
 
   /**
    * A ship posed by a cinematic (the ending), after update(): level, its
-   * engines idle (no flame), no side jet, retro or brake flare, no muzzle
+   * engines idle (no flame), no side jet, retro or brake blast, no muzzle
    * flash, whatever the pilot holds; the simulation is untouched.
    */
   still(time) {
@@ -399,9 +412,16 @@ export class PlayerMirror {
     for (let i = 0; i < this.retros.length; i += 1) {
       this.retros[i].mesh.visible = false;
     }
-    this.flare = 0;
-    this.flareFan.visible = false;
+    endBrake(this);
     lightEngines(this, 0, 0, time);
+  }
+
+  /**
+   * The emergency brake's blast, or Blink's landing (`player-braked`);
+   * `flashScale`: Reduce Flashing (0.3) or 1.
+   */
+  startBrake(payload, flashScale) {
+    startBrake(this, payload, flashScale);
   }
 
   /** A shot left the nose: bump the ship light for a few frames. */
@@ -420,9 +440,7 @@ export class PlayerMirror {
     Object.assign(this.tilt, { roll: 0, rollRate: 0, pitch: 0, pitchRate: 0 });
     this.dashGuard = false;
     hideGhosts(this);
-    this.flare = 0;
-    this.flareFan.visible = false;
-    this.braking = false;
+    endBrake(this);
     this.fxTime = null;
     for (let i = 0; i < TURN_KEYS.length; i += 1) {
       Object.assign(this.rcsJets[TURN_KEYS[i]], {

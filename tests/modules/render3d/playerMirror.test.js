@@ -382,6 +382,54 @@ describe('PlayerMirror', () => {
     expect(upgraded[0].mesh.scale.x).toBeGreaterThan(stockLength);
   });
 
+  it('blasts along the travel the emergency brake stops, or all round for Blink, inside its reach, gone by 0.6 s', () => {
+    const { player, mirror } = mirrorFor(defaultHull);
+    const { group, shell, flash, tongues } = mirror.brake;
+    player.position.x = 400;
+    player.position.y = 300;
+    player.angle = 0; // the nose east
+    let time = 0;
+    const play = (seconds, radius) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        time += 1 / 60;
+        mirror.update(player, ribbons, time);
+        group.children.forEach((mesh) => {
+          if (!mesh.visible || mesh === shell || mesh === flash) return;
+          const dx = fieldX(mesh.position.x) - 400;
+          const dy = fieldY(mesh.position.z) - 300;
+          expect(Math.hypot(dx, dy) + mesh.scale.x).toBeLessThan(radius);
+        });
+      }
+    };
+    const at = { x: 400, y: 300 };
+    // the emergency brake, stopping a flight south
+    mirror.startBrake(
+      { position: at, radius: 110, direction: { x: 0, y: 1 } },
+      1
+    );
+    play(1 / 60, 110);
+    expect(group.visible).toBe(true);
+    expect(shell.material.uniforms.uR.value).toBe(110);
+    const full = flash.material.uniforms.uK.value;
+    expect(full).toBeGreaterThan(0);
+    // the burst's longest tongue blows south, along the travel
+    const burst = tongues[0].mesh.position;
+    expect(fieldY(burst.z) - 300).toBeGreaterThan(10);
+    expect(Math.abs(fieldX(burst.x) - 400)).toBeLessThan(2);
+    play(0.6, 110);
+    expect(group.visible).toBe(false);
+    // Blink's landing: no direction, its own reach, no burst; Reduce
+    // Flashing dims the flash
+    mirror.startBrake({ position: at, radius: 90 }, 0.3);
+    play(1 / 60, 90);
+    expect(shell.material.uniforms.uR.value).toBe(90);
+    expect(tongues[0].mesh.visible).toBe(false);
+    expect(tongues.filter(({ mesh }) => mesh.visible)).toHaveLength(6);
+    expect(flash.material.uniforms.uK.value).toBeCloseTo(full * 0.3, 5);
+    play(0.6, 90);
+    expect(group.visible).toBe(false);
+  });
+
   it('draws nothing at the engines of an idle ship on a full hull', () => {
     const { player, mirror } = mirrorFor(defaultHull);
     const engines = [
@@ -429,7 +477,7 @@ describe('PlayerMirror', () => {
       ...mirror.flames.flatMap(({ flame, core }) => [flame, core]),
       ...mirror.puffs.map(({ puff }) => puff),
       ...mirror.retros.map(({ mesh }) => mesh),
-      mirror.flareFan,
+      mirror.brake.group,
     ];
     player.enginesIdle = false;
     Object.assign(player.thrusters.lastThrusterState, {
