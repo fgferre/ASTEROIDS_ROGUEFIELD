@@ -411,6 +411,7 @@ describe('PlayerMirror', () => {
     expect(group.visible).toBe(true);
     expect(shell.material.uniforms.uR.value).toBe(110);
     const full = flash.material.uniforms.uK.value;
+    const flames = mirror.brake.tongueMaterial.opacity;
     expect(full).toBeGreaterThan(0);
     // the burst's longest tongue blows south, along the travel
     const burst = tongues[0].mesh.position;
@@ -419,13 +420,14 @@ describe('PlayerMirror', () => {
     play(0.6, 110);
     expect(group.visible).toBe(false);
     // Blink's landing: no direction, its own reach, no burst; Reduce
-    // Flashing dims the flash
+    // Flashing dims the flash and the flames
     mirror.startBrake({ position: at, radius: 90 }, 0.3);
     play(1 / 60, 90);
     expect(shell.material.uniforms.uR.value).toBe(90);
     expect(tongues[0].mesh.visible).toBe(false);
     expect(tongues.filter(({ mesh }) => mesh.visible)).toHaveLength(6);
     expect(flash.material.uniforms.uK.value).toBeCloseTo(full * 0.3, 5);
+    expect(mirror.brake.tongueMaterial.opacity).toBeCloseTo(flames * 0.3, 5);
     play(0.6, 90);
     expect(group.visible).toBe(false);
   });

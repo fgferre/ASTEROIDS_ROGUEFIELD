@@ -221,8 +221,8 @@ export function paintBrake(mirror) {
 
 // Fires the blast (`player-braked`): at `position`, out to `radius`, along
 // `direction` (the travel stopped) or, without one, even all round;
-// `flashScale`: Reduce Flashing (0.3) dims the flash and the shell's white
-// heat.
+// `flashScale`: Reduce Flashing (0.3) dims the flash, the flames and the
+// shell's white heat.
 export function startBrake(
   mirror,
   { position, radius, direction },
@@ -276,9 +276,10 @@ export function lightBrake(mirror, dt) {
     tg.core.position.y += 0.2;
     tg.core.scale.set(len * 0.5, w * 0.45, w * 0.45);
   }
-  b.tongueMaterial.opacity = Math.max(0, 1 - t / 0.2) ** 0.9;
+  b.tongueMaterial.opacity = Math.max(0, 1 - t / 0.2) ** 0.9 * flashScale;
   b.burstMaterial.opacity = b.tongueMaterial.opacity * burst;
-  b.coreMaterial.opacity = Math.max(0, 1 - t / 0.16) ** 1.2 * burst;
+  b.coreMaterial.opacity =
+    Math.max(0, 1 - t / 0.16) ** 1.2 * burst * flashScale;
 
   const p = Math.min(1, t / SHELL_S);
   const front = 8 + (b.radius - 8) * (1 - (1 - p) ** 2.2);
