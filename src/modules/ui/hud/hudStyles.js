@@ -54,6 +54,11 @@ export function getHudCss() {
 
 
 
+            /* The centre moments (radio, banners, tip, next wave) are drawn for the 1440×900 window: above
+               it they grow with the menu (--menu-scale, viewportScaling.js), the instruments with --hud-u.
+               The zoom multiplies vw too: a vw cap on them is divided back by the scale. */
+            .transmission, .layer-banner, .boss-intro, .onboarding-tip, .next-wave-box { zoom: var(--menu-scale, 1); }
+
             /* NEXT WAVE */
             .next-wave-box { position: absolute; top: 50%; left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateY(-50%); font-family: var(--font-display, 'Orbitron', sans-serif); opacity: 0; transition: opacity var(--motion-base, 0.3s); pointer-events: none; z-index: 100; }
             .next-wave-box.visible { opacity: 1; }
@@ -120,7 +125,7 @@ export function getHudCss() {
             #hud-layer.is-journey .onboarding-tip { visibility: hidden; }
 
             /* BOSS INTRO */
-            .boss-intro { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); pointer-events: none; z-index: 95; opacity: 0; visibility: hidden; }
+            .boss-intro { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(92vw / var(--menu-scale, 1)); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); pointer-events: none; z-index: 95; opacity: 0; visibility: hidden; }
             .boss-intro.is-showing { opacity: 1; visibility: visible; }
             .layer-banner.is-leaving, .boss-intro.is-leaving { opacity: 0; }
             .boss-intro__name { font-family: var(--font-display); font-size: var(--text-hero); font-weight: 900; letter-spacing: 0.3em; margin-right: -0.3em; text-transform: uppercase; color: var(--text); text-shadow: 0 0 24px var(--boss), 0 0 4px var(--boss), 0 3px 0 rgba(0, 0, 0, 0.85); line-height: 1; text-align: center; text-wrap: balance; }
