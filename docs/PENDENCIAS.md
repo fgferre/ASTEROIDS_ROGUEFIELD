@@ -727,11 +727,21 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   tempo real e a espera em tempo de jogo, que a câmera lenta estica, então a espera ficou em 0,9 s de jogo, que dá
   1,15 s reais (1,35 s com dois níveis); com 40 o corte mata de uma vez um Shade inteiro; o som A é escolha do texto
   colado, o ouvido dele ainda não julgou. No robô o +0,5 s deixou o Interceptor perto de sem traço e o corte 40 não
-  mostrou diferença. Fecha quando ele voar e isso entrar no jogo publicado, com o sim dele.
+  mostrou diferença. Resposta dele (21/12, 11h25, só texto colado): _"Os quatro ajustes de hoje ficaram ótimos e estão
+  aprovados (vórtice B com a borda nova, espera de ~1,15 s após a morte do Herald, som A do Apex, Interceptor em +0,5 s
+  e Solar Slicer com corte 40)."_ O texto não diz se ele voou. Fecha quando isso entrar no jogo publicado, com o sim
+  dele.
 - **(85)** O anel do Dash (21/12, escrito, ao ver o filme do Afterburn): _"o que é esse circulo azul em volta da
   nave?"_, _"mas esse anel é um escudo de invencibildiade?"_, _"porque nao usamos o mesmo efeito do escudo que já
-  existe?"_, _"ou podemos até melhorá-lo..."_. Ele passou adiante com _"Enfim"_ sem decidir. Nada construído. Proposta
-  de pé: três jeitos lado a lado (o anel de hoje, o anel melhorado, a casca do Escudo piscando no Dash).
+  existe?"_, _"ou podemos até melhorá-lo..."_. Ele passou adiante com _"Enfim"_ sem decidir. Depois (21/12, 11h25, só
+  texto colado): _"Antes de publicarmos a 0.8.5, quero sim resolver aquele anel azul chapado do Dash"_, _"como é só
+  visual não mexe nas 25 partidas de referência"_; pediu _"o cartão comparando os três jeitos no jogo rodando (em foto e
+  filme curto, nas três naves)"_: 1. _"Como hoje (referência)"_; 2. _"Um efeito 3D próprio de envelope/onda
+  aerodinâmica de invulnerabilidade no Dash (que acompanhe o impulso da nave sem parecer um círculo 2D chapado)"_; 3. _"Usando a linguagem da casca 3D do Escudo, mas claramente distinta do Escudo ativo"_, _"mais justa ao casco /
+  pulsante / na dinâmica curta do Dash, para o jogador ler 'i-frames do Dash' e nunca achar que ligou o Escudo `E` sem
+  querer"_. O texto inteiro está em `respostas/rodada-085-anel-do-dash-21-12.txt`. O texto chama o anel de _"o último
+  círculo 2D antigo que sobrou"_; o círculo tracejado do alcance do ímã também é chapado. Fecha quando ele escolher um
+  dos três e isso entrar no jogo publicado, com o sim dele.
 
 ## Som (palavras dele, 19/11)
 
