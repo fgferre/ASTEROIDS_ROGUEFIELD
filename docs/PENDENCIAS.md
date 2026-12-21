@@ -715,6 +715,23 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   segura (as cartas de voo e a direção dos inimigos anulam), então o poço desloca a posição; o ponto do poço não era
   guardado em lugar nenhum. As 25 partidas de referência foram regravadas (Mac e GitHub). Fecha quando ele jogar,
   escolher o som do Apex e o desenho do vórtice de ouvido e de olho, e isso entrar no jogo publicado, com o sim dele.
+- **(84)** As quatro escolhas do cartão de 20/12 (21/12, colado, com as palavras dele antes: _"Enfim, segue retonro do
+  antigravity:"_): _"Fechado nas quatro escolhas"_: 1. vórtice _"fica o B (médio)"_, com _"um pequeno ajuste nos arcos
+  dourados da borda do olho"_ para _"não parecer um círculo tracejado certinho demais de perto"_; 2. _"quando um nível
+  vier logo após a derrota de um Herald, segure a abertura da tela de cartas por ~1,0–1,1 s"_; 3. som do Apex _"fica o
+  A"_; 4. corte da Solar Slicer _"no toque, como está"_, com o combo do Interceptor de _"+0.75 s"_ para _"+0.5 s"_ e o
+  corte de _"30"_ para _"40"_. No fim: _"atualize o 5685 para eu dar um voo rápido e autorizar a publicação da
+  0.8.5"_. O texto inteiro está em `respostas/rodada-085-fechamento-21-12.txt`. Aplicado em 21/12 no ramo
+  `rodada-085/tela` (nada publicado). O que a conferência mostrou de diferente do texto: comprimento, raio e brilho
+  dos arcos já variavam, o que era certinho eram os ângulos iguais e a velocidade única; a morte do Herald corre em
+  tempo real e a espera em tempo de jogo, que a câmera lenta estica, então a espera ficou em 0,9 s de jogo, que dá
+  1,15 s reais (1,35 s com dois níveis); com 40 o corte mata de uma vez um Shade inteiro; o som A é escolha do texto
+  colado, o ouvido dele ainda não julgou. No robô o +0,5 s deixou o Interceptor perto de sem traço e o corte 40 não
+  mostrou diferença. Fecha quando ele voar e isso entrar no jogo publicado, com o sim dele.
+- **(85)** O anel do Dash (21/12, escrito, ao ver o filme do Afterburn): _"o que é esse circulo azul em volta da
+  nave?"_, _"mas esse anel é um escudo de invencibildiade?"_, _"porque nao usamos o mesmo efeito do escudo que já
+  existe?"_, _"ou podemos até melhorá-lo..."_. Ele passou adiante com _"Enfim"_ sem decidir. Nada construído. Proposta
+  de pé: três jeitos lado a lado (o anel de hoje, o anel melhorado, a casca do Escudo piscando no Dash).
 
 ## Som (palavras dele, 19/11)
 
