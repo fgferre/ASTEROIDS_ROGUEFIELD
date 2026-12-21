@@ -102,9 +102,11 @@ export function getEditorCss() {
     .hed-preview.is-on { display: block; }
     .hed-preview__label { position: absolute; left: 0; bottom: calc(100% + 6px); font-family: var(--font-display); font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
 
-    /* The toolbar grows with the menus above the 1440×900 window (--menu-scale, ui/viewportScaling.js); the
-       zoom multiplies vw too, so its width cap is divided back. What clears it below moves with it. */
-    .hed-bar { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); zoom: var(--menu-scale, 1); width: min(1060px, calc(100vw / var(--menu-scale, 1) - 48px)); box-sizing: border-box; padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 10px; }
+    /* The panels (toolbar, inspector, toast, dialogs) grow with the menus above the 1440×900 window
+       (--menu-scale, ui/viewportScaling.js), their px offsets with them. The zoom multiplies vw and vh
+       too: a cap in those is divided back. */
+    .hed-bar, .hed-insp, .hed-toast, .hed-dialog { zoom: var(--menu-scale, 1); }
+    .hed-bar { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: min(1060px, calc(100vw / var(--menu-scale, 1) - 48px)); box-sizing: border-box; padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 10px; }
     .hed-bar__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .hed-title { margin: 0 10px 0 0; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
     .hed-field { display: flex; align-items: center; gap: 8px; }
@@ -142,7 +144,7 @@ export function getEditorCss() {
     .hed-menu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
 
     /* Mid-height on the side, never under the toolbar; it scrolls in a short window. */
-    .hed-insp { position: absolute; top: clamp(calc(244px * var(--menu-scale, 1)), calc(50% - 190px), 400px); width: 320px; max-height: calc(100vh - 268px * var(--menu-scale, 1)); box-sizing: border-box; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; transition: opacity var(--motion-base) var(--ease-out); }
+    .hed-insp { position: absolute; top: clamp(244px, calc(50% - 190px), 400px); width: 320px; max-height: calc(100vh / var(--menu-scale, 1) - 268px); box-sizing: border-box; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; transition: opacity var(--motion-base) var(--ease-out); }
     .hed-insp[data-side='left'] { left: 32px; }
     .hed-insp[data-side='right'] { right: 32px; }
     .hed-insp__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -172,11 +174,11 @@ export function getEditorCss() {
     .hed-row:hover { border-color: rgba(230, 238, 248, 0.45); background: var(--panel-inset); }
     .hed-row.is-hidden b { color: var(--text-dim); }
 
-    .hed-toast { position: absolute; top: calc(248px * var(--menu-scale, 1)); left: 50%; transform: translate(-50%, -6px); padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-strong); font-size: 15px; font-weight: 600; letter-spacing: 0.03em; color: var(--text); opacity: 0; transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out); pointer-events: none; white-space: nowrap; }
+    .hed-toast { position: absolute; top: 248px; left: 50%; transform: translate(-50%, -6px); padding: 8px 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-strong); font-size: 15px; font-weight: 600; letter-spacing: 0.03em; color: var(--text); opacity: 0; transition: opacity var(--motion-base) var(--ease-out), transform var(--motion-base) var(--ease-out); pointer-events: none; white-space: nowrap; }
     .hed-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
     .hed-scrim { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(2, 4, 8, 0.6); pointer-events: auto; }
-    .hed-dialog { width: min(480px, calc(100vw - 48px)); box-sizing: border-box; padding: 26px; display: flex; flex-direction: column; gap: 14px; }
+    .hed-dialog { width: min(480px, calc(100vw / var(--menu-scale, 1) - 48px)); box-sizing: border-box; padding: 26px; display: flex; flex-direction: column; gap: 14px; }
     .hed-dialog__title { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text); }
     .hed-dialog__text { margin: 0; font-size: 17px; line-height: 1.4; color: var(--text-dim); }
     .hed-dialog__text b { color: var(--text); }
