@@ -70,8 +70,9 @@ export function getHudCss() {
             @keyframes alert-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
 
             /* DIRECTION: damage arcs + off-screen arrows, over the field */
-            .hud-direction { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-            .damage-arc { position: absolute; width: 150px; height: 34px; opacity: 0; box-sizing: border-box; border-top: 4px solid var(--danger); border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 0%, var(--danger-soft), transparent 70%); filter: drop-shadow(0 0 6px var(--danger)); }
+            /* They grow with the HUD's unit but never shrink under their 1440×900 size (a phone, HUD Scale 80 %). */
+            .hud-direction { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; --dir-u: max(1, var(--hud-u)); }
+            .damage-arc { position: absolute; width: calc(150px * var(--dir-u)); height: calc(34px * var(--dir-u)); opacity: 0; box-sizing: border-box; border-top: calc(4px * var(--dir-u)) solid var(--danger); border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 0%, var(--danger-soft), transparent 70%); filter: drop-shadow(0 0 calc(6px * var(--dir-u)) var(--danger)); }
             .damage-arc.is-on { opacity: 0.95; }
             .edge-arrow { position: absolute; width: 0; height: 0; --arrow-tone: var(--arrow-color, var(--status)); }
             /* Set, not the global 'inherit': moving an arrow then does not restyle
@@ -80,13 +81,13 @@ export function getHudCss() {
             .edge-arrow[data-kind='warden'] { --arrow-tone: var(--danger); }
             .edge-arrow[data-kind='herald'] { --arrow-tone: var(--boss); }
             .edge-arrow[data-kind='enemy'] { --arrow-tone: var(--danger); }
-            .edge-arrow__glyph { position: absolute; left: -9px; top: -8px; width: 18px; height: 16px; background: var(--arrow-tone); clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); filter: drop-shadow(0 0 4px var(--arrow-tone)); }
+            .edge-arrow__glyph { position: absolute; left: calc(-9px * var(--dir-u)); top: calc(-8px * var(--dir-u)); width: calc(18px * var(--dir-u)); height: calc(16px * var(--dir-u)); background: var(--arrow-tone); clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); filter: drop-shadow(0 0 calc(4px * var(--dir-u)) var(--arrow-tone)); }
             .edge-arrow[data-kind='pickup'] .edge-arrow__glyph { transform-origin: 50% 50%; scale: 0.7; }
-            .edge-arrow__label { position: absolute; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.1em; color: var(--arrow-tone); text-shadow: var(--text-ink); white-space: nowrap; }
-            .edge-arrow[data-edge='left'] .edge-arrow__label { left: 34px; top: 0; }
-            .edge-arrow[data-edge='right'] .edge-arrow__label { left: -34px; top: 0; }
-            .edge-arrow[data-edge='top'] .edge-arrow__label { left: 0; top: 22px; }
-            .edge-arrow[data-edge='bottom'] .edge-arrow__label { left: 0; top: -22px; }
+            .edge-arrow__label { position: absolute; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: calc(var(--text-xs) * var(--dir-u)); font-weight: 700; letter-spacing: 0.1em; color: var(--arrow-tone); text-shadow: var(--text-ink); white-space: nowrap; }
+            .edge-arrow[data-edge='left'] .edge-arrow__label { left: calc(34px * var(--dir-u)); top: 0; }
+            .edge-arrow[data-edge='right'] .edge-arrow__label { left: calc(-34px * var(--dir-u)); top: 0; }
+            .edge-arrow[data-edge='top'] .edge-arrow__label { left: 0; top: calc(22px * var(--dir-u)); }
+            .edge-arrow[data-edge='bottom'] .edge-arrow__label { left: 0; top: calc(-22px * var(--dir-u)); }
 
             /* LAYER BANNER */
             .layer-banner { position: absolute; top: 28%; left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); pointer-events: none; z-index: 90; opacity: 0; visibility: hidden; }

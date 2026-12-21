@@ -614,3 +614,30 @@ describe('AAAHudLayout timed notice', () => {
     expect(rule).toMatch(/visibility:\s*hidden/);
   });
 });
+
+describe('AAAHudLayout damage arcs and edge arrows on the HUD unit', () => {
+  const css = getHudCss();
+  const rule = (selector) =>
+    css
+      .split('}')
+      .find((part) =>
+        part.split('\n').some((line) => line.trim().startsWith(`${selector} {`))
+      );
+
+  it('grow with --hud-u above 1 and keep their 1440×900 size below it', () => {
+    expect(rule('.hud-direction')).toContain('--dir-u: max(1, var(--hud-u))');
+    for (const selector of [
+      '.damage-arc',
+      '.edge-arrow__glyph',
+      '.edge-arrow__label',
+      ".edge-arrow[data-edge='left'] .edge-arrow__label",
+      ".edge-arrow[data-edge='bottom'] .edge-arrow__label",
+    ]) {
+      const lengths = rule(selector).match(/-?\d+px|var\(--text-xs\)/g);
+      expect(lengths.length).toBeGreaterThan(0);
+      for (const length of lengths) {
+        expect(rule(selector)).toContain(`${length} * var(--dir-u)`);
+      }
+    }
+  });
+});
