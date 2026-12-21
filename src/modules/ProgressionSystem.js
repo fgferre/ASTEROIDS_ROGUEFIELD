@@ -8,6 +8,7 @@ import {
   PROGRESSION_LEVEL_COST_POWER,
   PROGRESSION_UPGRADE_ROLL_COUNT,
   LEVEL_UP_SCREEN_DELAY_SECONDS,
+  LEVEL_UP_HOLD_AFTER_HERALD_SECONDS,
 } from '../core/GameConstants.js';
 import UpgradeSystem from './UpgradeSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
@@ -53,6 +54,7 @@ class ProgressionSystem extends UpgradeSystem {
     this.totalExperience = 0;
     this.pendingLevelUpScreens = [];
     this.levelUpScreenTimer = 0;
+    this.heraldDeathTimer = 0;
     this.offersHeld = false;
 
     const comboTimeout = Number.isFinite(PROGRESSION_COMBO_TIMEOUT)
@@ -135,6 +137,14 @@ class ProgressionSystem extends UpgradeSystem {
     });
     this.registerEventListener('game-started', () => {
       this.offersHeld = false;
+    });
+
+    // No pick screen opens over a Herald's death while it still plays.
+    this.registerEventListener('herald-defeated', () => {
+      this.heraldDeathTimer = Math.max(
+        this.heraldDeathTimer,
+        LEVEL_UP_HOLD_AFTER_HERALD_SECONDS
+      );
     });
 
     this.registerEventListener('player-died', () => {
@@ -378,12 +388,13 @@ class ProgressionSystem extends UpgradeSystem {
   }
 
   updatePendingLevelUpScreens(dt) {
+    this.heraldDeathTimer = Math.max(0, this.heraldDeathTimer - dt);
     if (this.offersHeld || this.pendingLevelUpScreens.length === 0) {
       return;
     }
 
     this.levelUpScreenTimer -= dt;
-    if (this.levelUpScreenTimer > 0) {
+    if (this.levelUpScreenTimer > 0 || this.heraldDeathTimer > 0) {
       return;
     }
 
@@ -529,6 +540,7 @@ class ProgressionSystem extends UpgradeSystem {
     this.pendingUpgradeOptions = [];
     this.pendingLevelUpScreens = [];
     this.levelUpScreenTimer = 0;
+    this.heraldDeathTimer = 0;
     this.offersHeld = false;
     this._snapshotFallbackWarningIssued = false;
 
@@ -621,6 +633,7 @@ class ProgressionSystem extends UpgradeSystem {
       ? [...snapshot.owed]
       : [];
     this.levelUpScreenTimer = LEVEL_UP_SCREEN_DELAY_SECONDS;
+    this.heraldDeathTimer = 0;
     this.offersHeld = false;
 
     if (Number.isFinite(this.defaultComboTimeout)) {

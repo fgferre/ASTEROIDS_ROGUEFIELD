@@ -138,9 +138,9 @@ export default {
   // enemy it touches but a boss or a Herald for `damage`, and a kill by the
   // cut gives back `refund` of the full Dash cooldown (maneuvers.dashHit).
   trait: {
-    text: 'Dashing cuts enemies for 30; a kill by the cut gives back 40% of the Dash cooldown.',
+    text: 'Dashing cuts enemies for 40; a kill by the cut gives back 40% of the Dash cooldown.',
     dashCut: {
-      damage: 30, // proposta 20/12
+      damage: 40, // proposta 21/12
       refund: 0.4, // proposta 20/12
     },
   },

@@ -60,6 +60,21 @@ describe('Gravity Well vortex', () => {
     expect(over.drawn.streaks).toHaveLength(0);
   });
 
+  it('rings its eye with unevenly spaced arcs, not an even dashed circle', () => {
+    const { drawn, batches } = record();
+    mirrorGravityWells(THREE, wellAt(4), batches);
+
+    const rim = drawn.streaks.slice(-18); // pushed after the arms
+    for (const arc of rim) expect(reach(arc)).toBeLessThan(30);
+    const starts = rim
+      .map(({ tx, ty }) => Math.atan2(ty - 300, tx - 400))
+      .sort((a, b) => a - b);
+    const gaps = starts.map(
+      (a, i) => (starts[i + 1] ?? starts[0] + 2 * Math.PI) - a
+    );
+    expect(Math.max(...gaps) / Math.min(...gaps)).toBeGreaterThan(2);
+  });
+
   it('draws the same frame from the same state (a pause holds it)', () => {
     const [a, b] = [record(), record()];
     mirrorGravityWells(THREE, wellAt(5.5), a.batches);

@@ -16,9 +16,11 @@ export const VORTEX_DARK = [0.012, 0.006, 0.02];
 // rad on the way; a bit is TAIL of the fall long and WIDTH px across at the
 // reach, + TAIL_IN and × (1 + WIDTH_IN) at the eye, brighter on the way in
 // (GAIN). The eye: a HOLE px dark disc (its smoke CORE px) no bit enters,
-// ringed by RIM_BITS arcs RIM px out (± RIM_JITTER), each 0.5–1.5 × RIM_ARC
-// rad long, turning SPIN rad/s, at RIM_GAIN; a GLINT px glint in it. It opens
-// from OPEN_SCALE of its reach.
+// ringed by RIM_BITS arcs RIM px out (± RIM_JITTER), each off its even slot
+// by ± RIM_SHIFT of a slot, 0.6–1.8 × RIM_ARC rad long, 0.85–1.25 ×
+// RIM_WIDTH across, at 0.7–1 × RIM_GAIN, turning SPIN rad/s — every other
+// one RIM_DRIFT slower, so they pair up and part; a GLINT px glint in it.
+// It opens from OPEN_SCALE of its reach.
 const WELL = {
   h: 0.6,
   arms: 6,
@@ -35,11 +37,13 @@ const WELL = {
   hole: 24,
   core: 56,
   coreAlpha: 0.95,
-  rimBits: 15,
+  rimBits: 18,
   rim: 25,
-  rimJitter: 3,
+  rimJitter: 4,
+  rimShift: 0.4,
   rimArc: 0.3,
   spin: 4,
+  rimDrift: 0.25,
   rimWidth: 1.6,
   rimGain: 0.9,
   glint: 10,
@@ -140,8 +144,10 @@ function pushRim(ribbons, { x, y }, elapsed, power, rgb) {
   for (let i = 0; i < WELL.rimBits; i += 1) {
     const seed = x * 0.11 + y * 0.05 + i * 1.7;
     const r = (WELL.rim + WELL.rimJitter * (2 * glint(seed, 3) - 1)) * power;
-    const a = (i / WELL.rimBits) * Math.PI * 2 + elapsed * WELL.spin;
-    const b = a + WELL.rimArc * (0.5 + glint(seed, 6));
+    const slot = i + WELL.rimShift * (2 * glint(seed, 5) - 1);
+    const spin = WELL.spin * (1 - WELL.rimDrift * (i % 2));
+    const a = (slot / WELL.rimBits) * Math.PI * 2 + elapsed * spin;
+    const b = a + WELL.rimArc * (0.6 + 1.2 * glint(seed, 6));
     ribbons.streak(
       x + Math.cos(a) * r,
       y + Math.sin(a) * r,
@@ -149,7 +155,7 @@ function pushRim(ribbons, { x, y }, elapsed, power, rgb) {
       y + Math.sin(b) * r,
       WELL.h,
       rgb,
-      WELL.rimWidth,
+      WELL.rimWidth * (0.85 + 0.4 * glint(seed, 9)),
       WELL.rimGain * power * (0.7 + 0.3 * glint(seed, 4))
     );
   }
