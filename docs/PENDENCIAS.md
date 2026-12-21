@@ -4,9 +4,27 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 79.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 86.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
 
-## O BASTÃO — onde as sessões pararam (9/12) — a `main` está publicada até a versão 0.8.4 (PR 328, do `luz/cenarios`, 9/12)
+## O BASTÃO — onde as sessões pararam (21/12) — a `main` está publicada até a versão 0.8.5 (PR 329, do `rodada-085/tela`, 21/12)
+
+**21/12, publicação da 0.8.5 e faxina (vale sobre o que estiver mais abaixo e disser outra coisa):** depois do aviso de
+que a onda do Dash estava no jogo de teste, ele mandou (só texto colado, pouco antes das 17h48): _"Ficou excelente — os dois detalhes da
+onda do Dash (o porte no Dash de lado e a volta para o piscar depois da janela do Dash) estão aprovados exatamente como
+ficaram"_ e _"Pode fechar e publicar a versão **0.8.5** agora, e logo em seguida fazer uma **faxina geral completa** no
+Mac e no GitHub (autorizo explicitamente apagar tudo abaixo, sem precisar perguntar de novo)"_. Eu não fiz a pergunta de
+publicar: o sim veio dele. Entram e fecham com a publicação os itens 78 a 85: o freio na curva, a explosão do freio de
+emergência e do Blink, as quatro melhorias, as três escolhas (HUD, Arc, órbita), os quatro arremates, os cinco
+refinamentos, as quatro escolhas de 21/12 e a onda do Dash. A versão tem 3 novidades, 9 melhorias e 8 consertos.
+**Nenhum texto dele diz que voou o pacote final:** as escolhas vieram por cartão, foto e filme, e os itens 83 e 85
+pediam que ele jogasse. Não conferido por ninguém em aparelho de verdade: controle, celular, Safari. Não conferido em
+quadros: a onda do Dash depois de um Retry ou de uma entrada de chefe de verdade, dois Dashes seguidos e o Dash com o
+Escudo ligado. O círculo tracejado do alcance do ímã fica como está, por palavra dele. **A faxina que ele mandou apaga
+para sempre a pasta `src/exported-assets/` inteira** (o quadro e seu histórico, os cartões, as respostas coladas, os
+recados, os originais sem compressão dos sons, o roteiro da fila da máquina), as notas das conversas e as capturas
+temporárias: os caminhos `respostas/...` e `cartoes/...` citados nesta lista deixam de existir a partir de hoje, e o
+que vale das palavras dele é o que está escrito aqui. Também saem as pastas de trabalho `-luz`, `-r085` e `-teste-084`
+e os ramos da rodada, aqui e no GitHub.
 
 **9/12, publicação da 0.8.4 (vale sobre o que estiver mais abaixo e disser outra coisa):** depois de eu dizer que a
 cópia de teste estava completa, que a checagem passava aqui e no GitHub e que só faltava ele jogar, ele perguntou _"O

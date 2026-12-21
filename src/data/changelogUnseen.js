@@ -8,6 +8,11 @@
 // At publication NEXT.unseen comes here, under the new number, newest first.
 
 export const UNSEEN = {
+  '0.8.5': [
+    'A card choice still on screen when the ship gained another level was owed at the pilot’s level, not its own: after a Retry or a sector win the higher level would be dealt twice and the lower never (the weapon card guaranteed at level 2, or a piloting card). The card screen stops play, so it takes a death or a win in the very step the screen opens, after two levels gained at once; nobody is likely to have met it.',
+    'A Retry also puts back the clock of a Solar Flare running at the death; its stun already came back with the enemies, so nothing on screen changes.',
+    'Recordings of a run made before this version are refused (replay version 17): the Braking System flies differently in a curve, three enemies orbit differently, the Gravity Well moves the field, each hull has a trait and a Caster’s first shell varies, so they would no longer play back the same; players cannot make replay links yet, so nobody notices.',
+  ],
   '0.8.4': [
     "The opening story's freighter kept its 4096-pixel shadow, about 128 MB of graphics memory, for the whole session after the story was over. It is let go when the story ends and drawn again at a later launch that tells the story, in the moment the launch already holds the screen, so no frame of the story or the menu pays for it. Measured in the running game; nothing on screen changes.",
     'Constants and helpers that only their own file uses (115 names in some 60 files) no longer carry an export they did not need, so the list of what each file offers shows what other files really use. Nothing the game does changed.',
