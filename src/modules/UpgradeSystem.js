@@ -902,15 +902,22 @@ class UpgradeSystem extends BaseSystem {
   // Switches on every family bonus whose threshold is met and is not on
   // yet; an Apex (five cards) follows the same way, always after its bonus.
   // Lit by a pick (`picked`), each event carries `picked: true` (the HUD
-  // feed's notice) and the first one `chime: true` (its sound, once a pick);
-  // a rebuild (a Retry, a carried build, a granted card) carries neither.
+  // feed's notice) and one of them `chime: true` (its sound, once a pick):
+  // the first Apex when the pick lights one, the bigger moment with its own
+  // cue, else the first event. A rebuild (a Retry, a carried build, a granted
+  // card) carries neither.
   syncSynergies({ picked = false } = {}) {
     const counts = this.getFamilyCounts();
+    const lightsApex = Object.values(UPGRADE_FAMILIES).some(
+      (family) =>
+        counts[family.id] >= FAMILY_APEX_THRESHOLD &&
+        !this.activeApexes.has(family.id)
+    );
     let chime = picked;
-    const celebration = () => {
+    const celebration = (isApex = false) => {
       if (!picked) return {};
-      const fields = { picked, chime };
-      chime = false;
+      const fields = { picked, chime: chime && (isApex || !lightsApex) };
+      if (fields.chime) chime = false;
       return fields;
     };
     Object.values(UPGRADE_FAMILIES).forEach((family) => {
@@ -937,7 +944,7 @@ class UpgradeSystem extends BaseSystem {
         this.activeApexes.add(family.id);
         this.eventBus?.emit?.('apex-unlocked', {
           family: family.id,
-          ...celebration(),
+          ...celebration(true),
         });
       }
     });
