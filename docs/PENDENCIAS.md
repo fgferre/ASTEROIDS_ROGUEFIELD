@@ -740,8 +740,16 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   aerodinâmica de invulnerabilidade no Dash (que acompanhe o impulso da nave sem parecer um círculo 2D chapado)"_; 3. _"Usando a linguagem da casca 3D do Escudo, mas claramente distinta do Escudo ativo"_, _"mais justa ao casco /
   pulsante / na dinâmica curta do Dash, para o jogador ler 'i-frames do Dash' e nunca achar que ligou o Escudo `E` sem
   querer"_. O texto inteiro está em `respostas/rodada-085-anel-do-dash-21-12.txt`. O texto chama o anel de _"o último
-  círculo 2D antigo que sobrou"_; o círculo tracejado do alcance do ímã também é chapado. Fecha quando ele escolher um
-  dos três e isso entrar no jogo publicado, com o sim dele.
+  círculo 2D antigo que sobrou"_; o círculo tracejado do alcance do ímã também é chapado. Resposta dele (21/12, 14h27, só texto colado): _"Fechado na
+  opção B (onda na proa)! Ficou excelente nas três naves, mostra a direção do impulso (inclusive de ré), não confunde
+  nada com o Escudo e mantém 1 draw call só."_ Sobre o círculo do ímã: _"concordo em não mexer no círculo tracejado do
+  alcance do ímã — aquele é régua tática e deve continuar discreto como está"_. Pediu a B construída no jogo de teste
+  com três cuidados: a onda apontar para _"a direção real do vetor do Dash também no voo moderno (Dash lateral e
+  diagonal)"_; _"limite a onda à janela própria de proteção do Dash (incluindo o tempo maior da Phase Skin),
+  devolvendo para o piscar normal se ainda sobrar proteção de Retry"_; e _"faça o clarão inicial da onda respeitar a
+  opção Reduce Flashing"_. No fim: _"me avise para eu fazer o voo final e te dar o 'publica' da 0.8.5"_. O texto
+  inteiro está em `respostas/rodada-085-anel-escolha-B-21-12.txt`. Fecha quando isso entrar no jogo publicado, com o
+  sim dele.
 
 ## Som (palavras dele, 19/11)
 
