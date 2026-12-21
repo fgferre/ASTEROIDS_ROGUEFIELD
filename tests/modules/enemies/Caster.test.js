@@ -92,7 +92,8 @@ describe('Caster', () => {
 
     expect(lob(CASTER_SHELL_RADIUS - 20)).toHaveBeenCalledWith(
       CASTER_SHELL_DAMAGE,
-      expect.any(Caster)
+      expect.any(Caster),
+      { x: 430 + 100 * CASTER_LEAD_SECONDS, y: 300 }
     );
     expect(lob(CASTER_SHELL_RADIUS + 20)).not.toHaveBeenCalled();
   });

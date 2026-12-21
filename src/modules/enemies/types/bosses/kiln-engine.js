@@ -305,6 +305,8 @@ export class SentinelKilnEngine extends BossEnemy {
       pool ? KILN.slag.damageFactor : 0
     );
     const reach = target?.player?.getHullBoundingRadius?.() ?? SHIP_REACH;
+    // No `from`: heat has no direction, so the hull's bow armour never
+    // softens it.
     this.system?.applyDirectDamageToPlayer?.(
       Math.round(this.contactDamage * factor),
       {

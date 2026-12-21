@@ -125,6 +125,27 @@ describe('Sentinel Prism Crown', () => {
     expect(miss(last, SHIP)).toBeGreaterThan(CROWN.beam.width);
   });
 
+  it('names the point its beam leaves from, the core or the mirror, for the hull', () => {
+    const { boss, system } = createCrown();
+    runUntil(boss, () => boss.beams?.phase === 'burn');
+    // The core's beam, then the mirror's: the arrangement turns as it burns,
+    // so the point is read after the step.
+    const froms = [0, 1].map((i) => {
+      system.applyDirectDamageToPlayer.mockClear();
+      boss.burnTimer = 0;
+      boss.handlePhaseIntro(STEP, target(midpoint(boss.beams.segments[i])));
+      const [, hit] = system.applyDirectDamageToPlayer.mock.calls[0];
+      const { x1, y1 } = boss.beams.segments[i];
+      return [hit.from, { x: x1, y: y1 }];
+    });
+    for (const [from, start] of froms) {
+      expect(from.x).toBeCloseTo(start.x, 0);
+      expect(from.y).toBeCloseTo(start.y, 0);
+    }
+    expect(froms[0][0]).toEqual({ x: boss.x, y: boss.y });
+    expect(froms[1][0]).not.toEqual(froms[0][0]);
+  });
+
   it('fires along the shown paths, hurting a ship on a beam and not one between', () => {
     const { boss, system } = createCrown();
     runUntil(boss, () => boss.beams);
