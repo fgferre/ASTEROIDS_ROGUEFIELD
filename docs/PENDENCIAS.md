@@ -692,6 +692,29 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   lateral, o aviso e as caixas do Editor de HUD entraram na mesma régua da barra, para o editor não ficar com barra
   grande e painel miúdo em 4K. As partidas de referência não mudaram. Fecha quando entrar no jogo publicado, com o sim
   dele.
+- **(83)** Mais cinco refinamentos na 0.8.5 (20/12, 22h23, colado, com um complemento às 22h30): _"Não tenho pressa
+  nenhuma de publicar a 0.8.5 — vamos continuar neste mesmo ramo e incorporar mais um bloco de 5 refinamentos contidos
+  de sensação de jogo, leitura visual e identidade das naves antes do fechamento (sem reforma estrutural e ainda sem
+  publicar na main)"_: 1. _"Corpo 3D para o Gravity Well"_, e no complemento _"Fazer o `Gravity Well` virar um Poço de
+  Gravidade de verdade"_, que além dos orbes _"também aplica puxão físico real na nave do jogador e nas pedras e
+  máquinas não-chefes"_, _"sem virar armadilha impossível de sair"_; 2. _"Impacto e morte de subchefe nos 3 Heralds"_,
+  com _"reação física amortecida (condizente com o porte deles) ao levar tiro"_; 3. o som próprio do Apex, _"mais grave,
+  amplo e triunfal"_, e a esteira do Afterburn com _"brasas/faíscas crepitando e presença clara no chão enquanto ela dá
+  dano, esfriando até apagar"_; 4. um traço passivo por nave, dito numa frase no Hangar (_"Proponha números
+  equilibrados, construa já no servidor de teste 5685 e me mostre a medição do robô antes/depois para validarmos"_), e
+  no Hangar _"o bico encostando no topo da moldura e a quebra de linha da legenda sob a moldura da Bastion"_; 5. o
+  Caster variando só o primeiro tiro e o Shade em fase sem espalhar a queimadura nem ser arrastado. No fim: _"me traga
+  o cartão com fotos e medidas"_. O texto inteiro está em `respostas/rodada-085-cinco-refinamentos-20-12.txt`.
+  Construído em 20–21/12 no ramo `rodada-085/tela` (nada publicado); todos os números são proposta, ele joga antes de
+  travar. O que a conferência no código e no jogo mostrou de diferente do pedido: a nave em Dash não atravessa
+  inimigo, é empurrada para fora e só passa pelo que mata, então o corte da Solar Slicer foi feito no toque (atravessar
+  seria mexer na colisão: pergunta para ele); os Heralds já quebravam em peças por 1,1 s, igual a uma máquina comum —
+  faltavam a explosão, o violeta e o peso; quando a morte do Herald dá um nível, a tela de cartas abre 0,4 s depois e
+  cobre o resto da morte (não mexido: o pedido era só visual); o bico encostando na moldura não foi encontrado em
+  nenhum tamanho de tela (desde 18/10 a nave ocupa só metade da altura da moldura); um puxão na velocidade não
+  segura (as cartas de voo e a direção dos inimigos anulam), então o poço desloca a posição; o ponto do poço não era
+  guardado em lugar nenhum. As 25 partidas de referência foram regravadas (Mac e GitHub). Fecha quando ele jogar,
+  escolher o som do Apex e o desenho do vórtice de ouvido e de olho, e isso entrar no jogo publicado, com o sim dele.
 
 ## Som (palavras dele, 19/11)
 

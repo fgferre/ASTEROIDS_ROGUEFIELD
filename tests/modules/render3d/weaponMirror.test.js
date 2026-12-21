@@ -128,6 +128,28 @@ describe('weapon mirror', () => {
     mirrorWeaponEffects(THREE, combat, makeBatches(drawn), { observe() {} });
     expect(drawn.streak).toBeGreaterThan(40);
   });
+
+  it("draws the Afterburn's strip only while the build holds the card", () => {
+    const combat = makeCombat();
+    combat.cards.afterburnTrail.push(
+      { x: 200, y: 300, life: 0.4, maxLife: 0.6, joined: false },
+      { x: 208, y: 300, life: 0.4, maxLife: 0.6, joined: true }
+    );
+    const without = {};
+    const batches = (drawn) => {
+      const made = makeBatches(drawn);
+      made.ribbons.tubeQuad = () => (drawn.quad = (drawn.quad || 0) + 1);
+      return made;
+    };
+    mirrorWeaponEffects(THREE, combat, batches(without), { observe() {} });
+    expect(without.glow).toBeUndefined();
+
+    combat.cards.cardEffects.afterburn = { radius: 26 };
+    const drawn = {};
+    mirrorWeaponEffects(THREE, combat, batches(drawn), { observe() {} });
+    expect(drawn.glow).toBeGreaterThan(0);
+    expect(drawn.quad).toBeGreaterThan(0);
+  });
 });
 
 describe('shotColor', () => {

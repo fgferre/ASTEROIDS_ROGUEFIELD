@@ -45,6 +45,7 @@ export const NEXT = {
     'A Retry brings back the Sensor Jam that was running when the ship was lost, with the time it had left: its clock ran on in the seconds before the game-over screen, so after the Retry the radar cleared too early, or was already clear.', // not confirmed
     'On a phone held sideways, the card screen’s line of cards and piloting trail no longer sits under the Reroll, Banish and Hold buttons, where on a narrow phone it also took their taps.', // not confirmed
     'Casters that arrive together no longer fire in step: each one’s first shell comes a little earlier or later than the others’ (75% to 125% of its interval).', // not confirmed
+    'In the Hangar, the line under the hull is three rows on purpose — name and role, the stats, the hull’s trait — and no longer breaks where it pleases (the Bastion’s stats wrapped under the frame); on a phone the frame keeps its size from one hull to the next.', // not confirmed
     'A Shade in phase no longer spreads the Solar Flare’s burn to its neighbours, and a card’s pull or slow no longer drags or slows it while nothing can touch it.', // not confirmed
   ],
   unseen: [
