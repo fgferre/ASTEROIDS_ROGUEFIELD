@@ -748,8 +748,11 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   diagonal)"_; _"limite a onda à janela própria de proteção do Dash (incluindo o tempo maior da Phase Skin),
   devolvendo para o piscar normal se ainda sobrar proteção de Retry"_; e _"faça o clarão inicial da onda respeitar a
   opção Reduce Flashing"_. No fim: _"me avise para eu fazer o voo final e te dar o 'publica' da 0.8.5"_. O texto
-  inteiro está em `respostas/rodada-085-anel-escolha-B-21-12.txt`. Fecha quando isso entrar no jogo publicado, com o
-  sim dele.
+  inteiro está em `respostas/rodada-085-anel-escolha-B-21-12.txt`. Construído em 21/12 no ramo `rodada-085/tela` (nada
+  publicado), com os três cuidados; as partidas de referência não mudaram. Isso muda também o jogo comum: um Dash logo
+  depois de levar um tiro mostra a onda pelo tempo do Dash e a nave volta a piscar (antes o anel ficava a proteção
+  toda). No Dash de lado as asas do Interceptor saem para fora da onda. Fecha quando ele voar e isso entrar no jogo
+  publicado, com o sim dele.
 
 ## Som (palavras dele, 19/11)
 

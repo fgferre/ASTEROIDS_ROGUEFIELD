@@ -41,6 +41,7 @@ import {
 import {
   createDash,
   hideGhosts,
+  resetDash,
   updateGhosts,
   updateGuard,
 } from './player/dash.js';
@@ -215,7 +216,7 @@ export class PlayerMirror {
       0
     );
     this.shieldRadius = geometry.extent * 1.7;
-    this.dashRing.scale.setScalar(geometry.extent * 1.3);
+    this.dashWave.root.scale.setScalar(geometry.extent * 1.3);
     return geometry;
   }
 
@@ -267,9 +268,17 @@ export class PlayerMirror {
 
   /**
    * `worldDt`: the world's step in s (slow motion included), for the death's
-   * break; `reducedMotion`: the hull neither gives to a shot nor tilts.
+   * break; `reducedMotion`: the hull neither gives to a shot nor tilts;
+   * `flashScale`: Reduce Flashing (0.3) or 1, for the dash's first flash.
    */
-  update(player, ribbons, time, worldDt = 0, reducedMotion = false) {
+  update(
+    player,
+    ribbons,
+    time,
+    worldDt = 0,
+    reducedMotion = false,
+    flashScale = 1
+  ) {
     const dead = Boolean(player?.isDead);
     if (dead && !this.wasDead && this.group.visible && !this.breaking) {
       this.startBreak(player);
@@ -341,7 +350,7 @@ export class PlayerMirror {
     lightBrake(this, dt);
     if (this.muzzleFrames > 0) this.muzzleFrames -= 1;
 
-    updateGuard(this, player, time);
+    updateGuard(this, player, time, flashScale);
 
     updateGhosts(this, player.maneuvers.dashGhosts);
 
@@ -438,8 +447,7 @@ export class PlayerMirror {
     this.muzzleFrames = 0;
     resetRecoil(this);
     Object.assign(this.tilt, { roll: 0, rollRate: 0, pitch: 0, pitchRate: 0 });
-    this.dashGuard = false;
-    hideGhosts(this);
+    resetDash(this);
     endBrake(this);
     this.fxTime = null;
     for (let i = 0; i < TURN_KEYS.length; i += 1) {

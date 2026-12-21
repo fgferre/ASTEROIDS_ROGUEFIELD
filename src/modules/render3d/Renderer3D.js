@@ -133,9 +133,8 @@ class Renderer3D extends BaseSystem {
     // (warmUp.js queueWarmUp).
     this.preparer = null;
     this.warmQueue = null;
-    // The sector the menu's launch flies and its menu mode (offerSector),
-    // and the run's (its journey, its layers): the places they may show are
-    // kept (wantPlaces).
+    // The menu launch's sector and mode (offerSector) and the run's (its
+    // journey, its layers): the places they may show are kept (wantPlaces).
     this.offered = null;
     this.offeredMode = 'campaign';
     this.runSector = null;
@@ -887,7 +886,8 @@ class Renderer3D extends BaseSystem {
       t.ribbons,
       time,
       dt * (effects?.gameTime?.scale ?? 1),
-      this.reducedMotion
+      this.reducedMotion,
+      this.flashScale
     );
     if (story) {
       story.poseShip(
