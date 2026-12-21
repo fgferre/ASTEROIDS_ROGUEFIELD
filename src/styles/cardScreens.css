@@ -949,7 +949,7 @@ body.touch-play
 
   body.touch-play #levelup-screen .levelup-content {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr auto;
     grid-template-rows: auto minmax(0, 1fr) auto;
     gap: 6px 12px;
     align-items: stretch;
@@ -1225,12 +1225,16 @@ body.touch-play
     letter-spacing: 0.1em;
   }
 
-  /* The bottom row: the run on the left, the actions on the right. */
+  /* The bottom row: the run on the left, the actions on the right. Short of
+     room, the run's two parts stack in the buttons' height first; only then
+     do the actions take a second line. Neither runs under the other. */
   body.touch-play #levelup-screen .levelup-actions {
     grid-column: 2;
     grid-row: 3;
     justify-self: end;
-    flex-wrap: nowrap;
+    align-self: center;
+    justify-content: flex-end;
+    gap: 8px;
     margin: 0;
   }
 
@@ -1239,8 +1243,9 @@ body.touch-play
     grid-row: 3;
     justify-self: start;
     align-self: center;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 18px;
+    gap: 4px 18px;
     margin: 0;
     padding: 0;
     background: none;
@@ -1290,15 +1295,11 @@ body.touch-play
     display: none;
   }
 
-  /* Banish's and hold's line takes the run's place while it waits; the
-     run gives way, and never runs under the actions (Cancel widens them). */
-  body.touch-play #levelup-screen .run-tray {
-    min-width: 0;
-    overflow: hidden;
-  }
-
+  /* Banish's and hold's line takes the run's place while it waits; the run
+     leaves the row, so Cancel's extra width does not push the actions to a
+     second line. */
   body.touch-play #levelup-screen:is(.is-banishing, .is-holding) .run-tray {
-    visibility: hidden;
+    display: none;
   }
 
   body.touch-play
@@ -1308,6 +1309,7 @@ body.touch-play
     grid-row: 3;
     align-self: center;
     z-index: 2;
+    min-width: 88px;
     margin: 0;
   }
 
