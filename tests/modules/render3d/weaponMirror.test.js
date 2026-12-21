@@ -118,6 +118,16 @@ describe('weapon mirror', () => {
     expect(nose.x).toBeGreaterThan(100);
     expect(nose.x - nose.size).toBeGreaterThan(100); // clear of the ship
   });
+
+  it("draws a running Gravity Well from the layer's own events", () => {
+    const combat = makeCombat();
+    const well = { kind: 'gravity-well', duration: 8, x: 400, y: 300 };
+    const layerEvents = { activeFieldEvents: [{ ...well, remaining: 4 }] };
+    combat.cachedEnemies = { waveManager: { layerEvents } };
+    const drawn = {};
+    mirrorWeaponEffects(THREE, combat, makeBatches(drawn), { observe() {} });
+    expect(drawn.streak).toBeGreaterThan(40);
+  });
 });
 
 describe('shotColor', () => {

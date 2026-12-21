@@ -608,6 +608,41 @@ describe('SFXBus support machines (world cues → ambient bus, panned)', () => {
   });
 });
 
+describe('SFXBus Synergy and Apex cues', () => {
+  function recordChime(cue) {
+    const { bus, context } = makeInitializedBus();
+    const oscillators = [];
+    context.createOscillator = vi.fn(() => {
+      const frequencyLog = [];
+      const osc = createOscillatorStub({ frequencyLog });
+      osc.frequencyLog = frequencyLog;
+      osc.stop = vi.fn();
+      oscillators.push(osc);
+      return osc;
+    });
+    bus[cue]();
+    return {
+      lowest: Math.min(...oscillators.map((osc) => osc.frequencyLog[0])),
+      end: Math.max(...oscillators.map((osc) => osc.stop.mock.calls[0][0])),
+      pans: context.createStereoPanner.mock.results.map(
+        ({ value }) => value.pan.value
+      ),
+    };
+  }
+
+  it('the Apex is the Synergy chime bigger: two octaves lower at its root, longer, spread left and right', () => {
+    const synergy = recordChime('playWeaponEvolved');
+    const apex = recordChime('playApexUnlocked');
+    expect(apex.lowest).toBeLessThanOrEqual(synergy.lowest / 4);
+    expect(apex.lowest).toBeGreaterThan(45);
+    expect(apex.end).toBeGreaterThan(synergy.end + 0.5);
+    expect(apex.end).toBeLessThanOrEqual(2.2);
+    expect(synergy.pans).toEqual([]);
+    expect(Math.min(...apex.pans)).toBeLessThan(0);
+    expect(Math.max(...apex.pans)).toBeGreaterThan(0);
+  });
+});
+
 describe('SFXBus thruster loops (the engine fallback)', () => {
   function thrusterRig() {
     const { bus, context } = makeInitializedBus();

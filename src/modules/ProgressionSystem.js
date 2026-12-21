@@ -217,10 +217,23 @@ class ProgressionSystem extends UpgradeSystem {
     return false;
   }
 
+  /**
+   * The combo's window, s: the cards' `comboTimeout` (the Arc Synergy adds to
+   * it) plus the flown hull's `trait.comboWindow` (the Interceptor's), read
+   * from the hull each time so no run start, Retry or hull change adds it
+   * twice or drops it.
+   */
+  comboWindow() {
+    return (
+      this.comboTimeout +
+      (this.playerService.currentHull?.trait.comboWindow ?? 0)
+    );
+  }
+
   incrementCombo(context = {}) {
     this.currentCombo = Math.max(0, Math.floor(this.currentCombo)) + 1;
     this.maxCombo = Math.max(this.maxCombo, this.currentCombo);
-    this.comboTimer = this.comboTimeout;
+    this.comboTimer = this.comboWindow();
     this.updateComboMultiplier();
 
     this.emitComboUpdated({
@@ -249,7 +262,7 @@ class ProgressionSystem extends UpgradeSystem {
       comboCount: this.currentCombo,
       multiplier: this.comboMultiplier,
       remainingTime: this.comboTimer,
-      timeout: this.comboTimeout,
+      timeout: this.comboWindow(),
       ...extra,
     });
   }
@@ -287,7 +300,7 @@ class ProgressionSystem extends UpgradeSystem {
       comboCount: this.currentCombo,
       multiplier: this.comboMultiplier,
       remainingTime: this.comboTimer,
-      timeout: this.comboTimeout,
+      timeout: this.comboWindow(),
       previousCombo,
       previousMultiplier,
       reason,
@@ -486,7 +499,7 @@ class ProgressionSystem extends UpgradeSystem {
       comboCount: this.currentCombo,
       multiplier: this.comboMultiplier,
       remainingTime: this.comboTimer,
-      timeout: this.comboTimeout,
+      timeout: this.comboWindow(),
     };
   }
 
@@ -639,7 +652,7 @@ class ProgressionSystem extends UpgradeSystem {
       : 0;
 
     this.currentCombo = restoredCombo;
-    this.comboTimer = Math.min(this.comboTimeout, restoredTimer);
+    this.comboTimer = Math.min(this.comboWindow(), restoredTimer);
 
     if (this.currentCombo > 0 && this.comboTimer > 0) {
       const restoredMultiplier = Number(comboData?.comboMultiplier);

@@ -351,6 +351,16 @@ describe('Sentinel Interdictor', () => {
     );
   });
 
+  it('names the point its burning line leaves from for the hull', () => {
+    const { boss, system } = createInterdictor();
+    runUntil(boss, () => boss.lock?.phase === 'burn');
+    boss.handlePhaseIntro(STEP, target());
+    const [, hit] = system.applyDirectDamageToPlayer.mock.calls.find(
+      ([, h]) => h.cause === 'boss-beam'
+    );
+    expect(hit.from).toEqual({ x: boss.lock.x, y: boss.lock.y });
+  });
+
   it('burns a ship on the frozen line, not one that stepped off it', () => {
     const { boss, system } = createInterdictor();
     runUntil(boss, () => boss.lock?.phase === 'freeze');
