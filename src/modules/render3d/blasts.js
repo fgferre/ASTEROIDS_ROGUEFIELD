@@ -27,6 +27,9 @@ export const BLAST_LOOK = Object.freeze({
   // proposta vfx-6: a Caster's shell landing, a fireball well inside its
   // warning circle, rolling into smoke
   shell: { size: 0.55, fire: 0.3, life: 0.95, smoke: 0.85 },
+  // proposta 20/12: a Herald's death, a fireball about its own size burning
+  // while its pieces fly, its soot gone with the last of them (~1.1 s)
+  herald: { size: 1.1, fire: 0.45, life: 1.1, smoke: 0.9 },
 });
 
 const BLAST_VERTEX = `

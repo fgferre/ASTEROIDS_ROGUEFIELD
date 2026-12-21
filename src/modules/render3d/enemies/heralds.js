@@ -15,6 +15,13 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
 // Heralds: the Silence blink ring starts this many radii wide and closes
 // to one.
 const BLINK_RING_START = 2.2;
+// proposta 20/12: a Herald is heavy, on a damped spring (kick, sway): a shot
+// kicks it to `share` of a machine's reach (EnemyMirror.jolt) at the top of
+// its swing, it tips over its lean by `tilt` rad per world unit, and it
+// swings back at `hz` with `damping` (of critical). Hits faster than it
+// settles (a stream of shots) add up to a held lean that shudders a little.
+export const HERALD_SHAKE = { share: 0.4, tilt: 0.1, hz: 1.1, damping: 0.6 };
+const SPRING_STEP = 1 / 120; // s
 
 // A smooth curve through `keys` spread evenly over u = 0..1 (Catmull-Rom).
 function spline(keys) {
@@ -599,6 +606,8 @@ export function createHeraldViews(kit, recipeViews) {
     const radius = herald.radius || 30;
     const charge = clamp01(herald.telegraphRatio || 0);
     object.scale.setScalar(radius);
+    // its look sets its turn; sway() tips it from there
+    object.rotation.set(0, 0, 0);
     if (view.kind === 'herald-dust') {
       dustView.updateDust(view, herald, time, flash);
     } else if (view.kind === 'herald-heat') {
@@ -636,6 +645,51 @@ export function createHeraldViews(kit, recipeViews) {
         t.self.material.opacity = 0.3 * charge;
       }
     }
+    sway(view, time);
+  }
+
+  /** A shot of `reach` (a machine's knock) along (ux, uy) hit `view`. */
+  function kick(view, ux, uy, reach) {
+    const { share, hz, damping: z } = HERALD_SHAKE;
+    // the first swing of a unit impulse on the spring, × its ω
+    const wd = Math.sqrt(1 - z * z);
+    const turn = Math.atan2(wd, z);
+    const peak = (Math.exp((-z * turn) / wd) * Math.sin(turn)) / wd;
+    const v = (reach * share * TAU * hz) / peak;
+    view.springVX = (view.springVX || 0) + ux * v;
+    view.springVY = (view.springVY || 0) + uy * v;
+  }
+
+  // The spring (kick): it leans away from the hits and swings back, its top
+  // tipping with the lean. One idle a while (a pooled view) starts at rest.
+  const axis = new THREE.Vector3();
+  const tip = new THREE.Quaternion();
+  function sway(view, time) {
+    let dt = time - (view.springAt ?? -Infinity);
+    view.springAt = time;
+    if (!(dt >= 0 && dt < 0.2)) {
+      view.springX = view.springY = view.springVX = view.springVY = 0;
+      dt = 0;
+    }
+    const w = TAU * HERALD_SHAKE.hz;
+    const drag = 2 * HERALD_SHAKE.damping * w;
+    let { springX: x, springY: y, springVX: vx, springVY: vy } = view;
+    for (let left = dt; left > 1e-6; left -= SPRING_STEP) {
+      const h = Math.min(SPRING_STEP, left);
+      vx -= (w * w * x + drag * vx) * h;
+      vy -= (w * w * y + drag * vy) * h;
+      x += vx * h;
+      y += vy * h;
+    }
+    Object.assign(view, { springX: x, springY: y, springVX: vx, springVY: vy });
+    const len = Math.hypot(x, y);
+    if (len < 1e-4) return;
+    view.object.position.x += x;
+    view.object.position.z += y;
+    axis.set(y / len, 0, -x / len);
+    view.object.quaternion.premultiply(
+      tip.setFromAxisAngle(axis, HERALD_SHAKE.tilt * len)
+    );
   }
 
   return {
@@ -643,5 +697,6 @@ export function createHeraldViews(kit, recipeViews) {
     createHeat,
     createSilence,
     updateHerald,
+    kick,
   };
 }

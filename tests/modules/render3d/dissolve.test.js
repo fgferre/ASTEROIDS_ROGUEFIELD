@@ -5,6 +5,7 @@ import {
   DeathBursts,
 } from '../../../src/modules/render3d/dissolve.js';
 import { EnemyMirror } from '../../../src/modules/render3d/enemyMirror.js';
+import { HERALD_SHAKE } from '../../../src/modules/render3d/enemies/heralds.js';
 import THREE from '../../../src/modules/render3d/three.js';
 
 const mote = (id, x = 400) => ({
@@ -173,6 +174,98 @@ describe('DissolvePool', () => {
     expect(plan.count).toBeGreaterThan(16); // a machine's cap
     expect(plan.heat).toBe(0);
     expect(mirror.breakOf({ kind: 'asteroid', radius: 30 })).toBeNull();
+  });
+
+  it('breaks a killed Herald hot and violet, its warning out, over BREAK_SECONDS', () => {
+    const { mirror, bursts } = setup();
+    const heat = {
+      ...mote('h'),
+      type: 'herald',
+      heraldKind: 'heat',
+      radius: 30,
+      telegraphRatio: 0.5,
+    };
+    mirror.update([heat], 0, 0);
+    const view = mirror.views.get('h');
+    expect(view.warn.visible).toBe(true);
+    const plan = mirror.breakOf(view);
+    expect(plan.count).toBeGreaterThanOrEqual(16); // a boss's least
+    expect(plan.heat).toBe(1);
+    expect(plan.edge).toBe(mirror.kit.bossColor);
+
+    mirror.markDead(heat);
+    mirror.update([], 0, 0);
+    expect(view.warn.visible).toBe(false);
+    const { uBreakHeat, uDissolveEdge, uExplode } = view.dissolve.uniforms;
+    expect(uBreakHeat.value).toBeGreaterThan(0.5);
+    expect(uDissolveEdge.value.equals(mirror.kit.bossColor)).toBe(true);
+    bursts.update(0.016);
+    mirror.update([], 0, BREAK_SECONDS * 0.9);
+    expect(mirror.dissolve.count).toBe(1);
+    expect(uExplode.value).toBeGreaterThan(0);
+    mirror.update([], 0, BREAK_SECONDS * 0.2);
+    expect(mirror.dissolve.count).toBe(0);
+    expect(view.object.visible).toBe(false);
+  });
+
+  it('swings a Herald to a share of a machine’s jolt, tipped, and settles it', () => {
+    const { mirror } = setup();
+    const herald = {
+      ...mote('h', 400),
+      type: 'herald',
+      heraldKind: 'dust',
+      radius: 34,
+      telegraphRatio: 0,
+    };
+    const drone = mote('d', 200);
+    mirror.update([herald, drone], 0, 0);
+    const heavy = mirror.views.get('h');
+    const light = mirror.views.get('d');
+    const at = heavy.object.position.x;
+    mirror.jolt(heavy, 500, 0, 25);
+    mirror.jolt(light, 500, 0, 25);
+    let peak = 0;
+    let tipped = 0;
+    for (let f = 1; f <= 60; f += 1) {
+      mirror.update([herald, drone], f / 60, 0);
+      peak = Math.max(peak, heavy.object.position.x - at);
+      const tip = new THREE.Euler().setFromQuaternion(heavy.object.quaternion);
+      tipped = Math.max(tipped, Math.abs(tip.z));
+    }
+    // the share of a machine's knock, within the frames' sampling
+    const share = peak / light.joltX;
+    expect(share).toBeGreaterThan(HERALD_SHAKE.share * 0.9);
+    expect(share).toBeLessThan(HERALD_SHAKE.share * 1.05);
+    expect(tipped).toBeCloseTo(peak * HERALD_SHAKE.tilt, 2);
+    mirror.update([herald, drone], 4, 0);
+    expect(heavy.object.position.x).toBeCloseTo(at);
+    expect(
+      heavy.object.quaternion.angleTo(new THREE.Quaternion())
+    ).toBeLessThan(1e-3);
+  });
+
+  it('holds a Herald leaning under a stream of hits, not buzzing', () => {
+    const { mirror } = setup();
+    const herald = {
+      ...mote('h', 400),
+      type: 'herald',
+      heraldKind: 'heat',
+      radius: 30,
+      telegraphRatio: 0,
+    };
+    mirror.update([herald], 0, 0);
+    const view = mirror.views.get('h');
+    const at = view.object.position.x;
+    const lean = [];
+    for (let f = 1; f <= 240; f += 1) {
+      if (f % 15 === 0) mirror.jolt(view, 500, 0, 25); // 4 shots a second
+      mirror.update([herald], f / 60, 0);
+      if (f > 120) lean.push(view.object.position.x - at);
+    }
+    // always leaning away from the shots, the shudder a fraction of it
+    expect(Math.min(...lean)).toBeGreaterThan(0);
+    const mean = lean.reduce((a, b) => a + b, 0) / lean.length;
+    expect(Math.max(...lean) - Math.min(...lean)).toBeLessThan(mean * 0.8);
   });
 
   it('caps concurrent burns, ending the oldest first', () => {

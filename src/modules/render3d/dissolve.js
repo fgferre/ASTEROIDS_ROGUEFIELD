@@ -180,7 +180,8 @@ export class DissolvePool {
 
   /**
    * Starts burning `view` (already out of the mirror's id map); with
-   * `breakUp` ({ count, pushX, pushZ }: pieces, momentum in px/s) it breaks
+   * `breakUp` ({ count, pushX, pushZ }: pieces, momentum in px/s; `heat`,
+   * `edge`: a THREE.Color for the hot band and heat, else ember) it breaks
    * into its own pieces as it burns.
    */
   start(view, accent, radius, breakUp = null) {
@@ -208,7 +209,8 @@ export class DissolvePool {
     if (breakUp) {
       u.uDissolve.value = BREAK_FROM;
       u.uDissolveBand.value = BREAK_BAND;
-      u.uDissolveEdge.value.setRGB(...BREAK_EMBER);
+      if (breakUp.edge) u.uDissolveEdge.value.copy(breakUp.edge);
+      else u.uDissolveEdge.value.setRGB(...BREAK_EMBER);
       this.breakUp(view, radius, breakUp);
     }
     slot.view = view;

@@ -38,4 +38,29 @@ describe('BurnMarks', () => {
     burns.update(1 / 60, combat, player, three, hitSparks);
     expect(marks).toHaveLength(2);
   });
+
+  it('aims a Herald’s bite at where it burns, its own hull too big for one from above', () => {
+    const marks = [];
+    const three = {
+      smoke: { push() {} },
+      decals: {
+        hit: (view, nx, ny, kind, at) => marks.push({ kind, at }),
+      },
+      enemies: { views: new Map([['h', { kind: 'herald-silence' }]]) },
+    };
+    const herald = { id: 'h', type: 'herald', x: 300, y: 300, radius: 32 };
+    const combat = {
+      cards: { burns: new Map([[herald, { ticksLeft: 3 }]]) },
+      weapons: { hasApex: () => false },
+    };
+    const player = { position: { x: 100, y: 300 } };
+    new BurnMarks().update(1 / 60, combat, player, three, { emit() {} });
+    expect(marks).toHaveLength(1);
+    expect(marks[0].kind).toBe(DECAL_KIND.burn);
+    // on its side facing the ship, inside its circle
+    expect(marks[0].at.x).toBeLessThan(300);
+    expect(Math.hypot(marks[0].at.x - 300, marks[0].at.y - 300)).toBeLessThan(
+      32
+    );
+  });
 });
