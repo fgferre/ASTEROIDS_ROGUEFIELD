@@ -12,11 +12,37 @@ import { resolveService } from '../../../core/serviceUtils.js';
 import { clamp } from '../../../utils/mathHelpers.js';
 import { FIELD_EVENTS, LAYER_MODIFIERS } from '../../../data/layers.js';
 import { PALETTE, withAlpha } from '../../../data/constants/palette.js';
+import { isBossEnemy } from '../../physics/bossTuning.js';
 
 // Field events: a Gravity Well point stays this far inside the field; the
 // Solar Flare screen flash (color alpha, seconds, intensity). Proposta 18/10.
 const GRAVITY_WELL_INSET = 40;
 const SOLAR_FLARE_FLASH = { alpha: 0.5, duration: 0.6, intensity: 0.45 };
+
+/**
+ * How far into its life a Gravity Well is, 0..1: rising over its `open`
+ * seconds, whole, falling over its last `close` (its pull and its drawing).
+ */
+export function gravityWellPower({ duration, remaining }) {
+  const { open, close } = FIELD_EVENTS['gravity-well'];
+  return Math.max(
+    0,
+    Math.min(1, (duration - remaining) / open, remaining / close)
+  );
+}
+
+/**
+ * A Gravity Well's pull `distance` px from its point, px/s at full power:
+ * nothing at its rim, the most at its core's edge, falling to nothing at the
+ * point (nothing is flung through it).
+ */
+export function wellPull(distance) {
+  const { radius, drift, core } = FIELD_EVENTS['gravity-well'];
+  if (distance >= radius) return 0;
+  if (distance <= core) return (drift * distance) / core;
+  const s = (radius - distance) / (radius - core);
+  return drift * s * s * (3 - 2 * s);
+}
 
 export class LayerEvents {
   /**
@@ -73,7 +99,13 @@ export class LayerEvents {
         );
     }
 
-    this.activeFieldEvents.push({ kind, remaining: duration });
+    // A Gravity Well keeps its point and length: its pull, its drawing and
+    // a Retry read them here.
+    this.activeFieldEvents.push(
+      kind === 'gravity-well'
+        ? { kind, remaining: duration, duration, x: point.x, y: point.y }
+        : { kind, remaining: duration }
+    );
     this.eventBus.emit('field-event-started', {
       layer: this.getLayer(),
       kind,
@@ -180,19 +212,55 @@ export class LayerEvents {
     };
   }
 
-  /** Counts active field events down on the layer's own time. */
+  /**
+   * Counts active field events down on the layer's own time; a Gravity Well
+   * still on pulls.
+   */
   updateFieldEvents(deltaTime) {
     for (const event of this.activeFieldEvents) {
       event.remaining -= deltaTime;
     }
     const ended = this.activeFieldEvents.filter((e) => e.remaining <= 0);
-    if (ended.length === 0) return;
-    this.activeFieldEvents = this.activeFieldEvents.filter(
-      (e) => e.remaining > 0
-    );
-    for (const { kind } of ended) {
-      this.eventBus.emit('field-event-ended', { kind });
+    if (ended.length > 0) {
+      this.activeFieldEvents = this.activeFieldEvents.filter(
+        (e) => e.remaining > 0
+      );
+      for (const { kind } of ended) {
+        this.eventBus.emit('field-event-ended', { kind });
+      }
     }
+    for (const event of this.activeFieldEvents) {
+      if (event.kind === 'gravity-well') this.pullToWell(event, deltaTime);
+    }
+  }
+
+  /**
+   * A Gravity Well draws the ship, the rocks and the machines in its reach
+   * toward its point (wellPull), every one alike; not a boss, a Herald, nor
+   * a phased Shade (`intangible`). It moves them, it does not speed them:
+   * the machines steer anew each frame and the ship's own flight works off
+   * any drift, so a velocity would be lost; and nothing keeps a speed out.
+   */
+  pullToWell(well, deltaTime) {
+    const power = gravityWellPower(well);
+    if (!(power > 0)) return;
+    const move = (body) => {
+      const dx = well.x - body.x;
+      const dy = well.y - body.y;
+      const distance = Math.hypot(dx, dy);
+      if (!(distance > 0)) return;
+      const step = Math.min(distance, wellPull(distance) * power * deltaTime);
+      body.x += (dx / distance) * step;
+      body.y += (dy / distance) * step;
+    };
+    const ship = this.enemySystem.getCachedPlayer();
+    if (ship?.position && !ship.isDead) move(ship.position);
+    this.enemySystem.forEachActiveEnemy((enemy) => {
+      if (enemy.intangible || enemy.type === 'herald' || isBossEnemy(enemy)) {
+        return;
+      }
+      move(enemy);
+    });
   }
 
   /**

@@ -141,4 +141,30 @@ describe("a Retry goes on with the layer's draws", () => {
       },
     ]);
   });
+
+  // A Gravity Well keeps its point, length and time left in its entry; the
+  // orbs' own snapshot brings their pull back, so the Retry starts nothing.
+  it('puts a Gravity Well back where and as it was, pulling once', () => {
+    let events;
+    const game = playToDeath((game) => {
+      events = game.services.enemies.waveManager.layerEvents;
+      events.pickGravityWellPoint = () => ({ x: 500, y: 250 });
+      events.startFieldEvent({ kind: 'gravity-well', label: 'Gravity Well' });
+      for (let i = 0; i < 60; i += 1) game.step();
+    });
+    const [atDeath] = events.captureState().fieldEvents;
+    const heard = [];
+    game.eventBus.on('field-event-started', (payload) => heard.push(payload));
+
+    retry(game);
+
+    expect(events.activeFieldEvents).toEqual([atDeath]);
+    expect(atDeath).toMatchObject({ kind: 'gravity-well', x: 500, y: 250 });
+    expect(heard).toEqual([]);
+    const pulls = game.services['xp-orbs'].globalPulls.filter(
+      ({ target }) => target
+    );
+    expect(pulls).toHaveLength(1);
+    expect(pulls[0].target).toEqual({ x: 500, y: 250 });
+  });
 });
