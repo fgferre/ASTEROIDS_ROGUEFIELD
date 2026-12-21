@@ -20,6 +20,7 @@ import {
   pushBurningPiece,
 } from './fanMirror.js';
 import { mirrorLodged, mirrorThermite } from './missileMirror.js';
+import { mirrorAfterburn } from './afterburnMirror.js';
 import { hashId } from './enemyMirror.js';
 import { VORTEX_DARK, mirrorGravityWells, pushVortex } from './vortex.js';
 import { getContent } from '../../content/registry.js';
@@ -40,11 +41,6 @@ function shipLag(player) {
   lag.x = ship ? ship.x - player.position.x : 0;
   lag.y = ship ? ship.y - player.position.y : 0;
 }
-// proposta 18/10: Afterburn (the dash trail) band and core widths, point
-// glow size, all when fresh.
-const AFTERBURN_BAND = 7;
-const AFTERBURN_CORE = 2;
-const AFTERBURN_GLOW = 14;
 // proposta 18/10: the flak look. The bolt: tracer and core ribbon
 // widths, the head capsule's length/width, the head glow's size. The burst
 // itself is Renderer3D's blast (blasts.js), on 'flak-burst'.
@@ -916,36 +912,14 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
     ribbons.path(3, ARC_H, white, 1, 1.6 * k);
     glow.push(b.x, ARC_H, b.y, ionRgb, 8 * k + 2, 0.5 * k, 1.4);
   }
-  // Afterburn: the dash's line, an amber band under a hot core that cools
-  // first, so old segments read as embers.
-  const amberRgb = rgbOf(THREE, PALETTE.shot);
-  const burnLine = combat.cards.afterburnTrail;
-  for (let i = 0; i < burnLine.length; i += 1) {
-    const b = burnLine[i];
-    const k = b.life / b.maxLife;
-    const fresh = 0.5 + 0.5 * k;
-    glow.push(b.x, TRAIL_H, b.y, amberRgb, AFTERBURN_GLOW * fresh, 0.45 * k);
-    if (i === 0 || !b.joined) continue;
-    const a = burnLine[i - 1];
-    ribbons.tube(
-      a.x,
-      a.y,
-      b.x,
-      b.y,
-      TRAIL_H,
-      amberRgb,
-      AFTERBURN_BAND * fresh,
-      0.7 * k
-    );
-    ribbons.tube(
-      a.x,
-      a.y,
-      b.x,
-      b.y,
-      TRAIL_H,
-      cinderRgb,
-      AFTERBURN_CORE,
-      1.4 * k * k
+  // Afterburn: the dash's burning strip on the floor (afterburnMirror.js).
+  const { afterburnTrail, cardEffects } = combat.cards;
+  if (afterburnTrail.length && cardEffects.afterburn) {
+    mirrorAfterburn(
+      THREE,
+      afterburnTrail,
+      cardEffects.afterburn.radius,
+      batches
     );
   }
 

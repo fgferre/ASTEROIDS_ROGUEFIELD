@@ -951,9 +951,22 @@ export class EnemyMirror {
       JOLT_MAX,
       Math.max(JOLT_MIN, (JOLT_MAX * (damage || 0)) / JOLT_REFERENCE)
     );
+    if (view.kind.startsWith('herald')) {
+      this.heraldViews.kick(view, vx / len, vy / len, reach);
+      return;
+    }
     view.joltX = (vx / len) * reach;
     view.joltY = (vy / len) * reach;
     view.joltAt = performance.now() / 1000;
+  }
+
+  // A hit knocks the hull back along the shot, and it settles (jolt()).
+  shake(view, time) {
+    const age = (time - (view.joltAt ?? -Infinity)) / JOLT_TIME;
+    if (!(age >= 0 && age < 1)) return;
+    const k = (1 - age) ** 2;
+    view.object.position.x += view.joltX * k;
+    view.object.position.z += view.joltY * k;
   }
 
   /** The shot flying (vx, vy) that killed the machine `view` pushes its pieces. */
@@ -997,6 +1010,8 @@ export class EnemyMirror {
     if (view.phased) this.machineViews.phaseShade(view, 0);
     if (view.telegraph) view.telegraph.group.visible = false;
     if (view.affix) view.affix.group.visible = false;
+    // the Herald of Heat's warning ring goes out, not into the pieces
+    if (view.warn) view.warn.visible = false;
     // an Elite's blades fly off with its pieces (Renderer3D's gold sparks)
     if (view.eliteRing) view.eliteRing.visible = false;
     const accent = this.kit.accentOf(view);
@@ -1024,7 +1039,8 @@ export class EnemyMirror {
   }
 
   // How a machine breaks (DissolvePool.start): a boss, a Sentinel or a
-  // herald too, into more pieces; a big machine's pieces start incandescent.
+  // herald too, into more pieces; a big machine's pieces start incandescent,
+  // and a Herald's, in the bosses' violet that its burn keeps (`edge`).
   // A rock burns whole.
   breakOf(view) {
     const { kind } = view;
@@ -1035,7 +1051,12 @@ export class EnemyMirror {
       count: Math.max(min, Math.min(max, Math.round(4 + view.radius / 2.5))),
       pushX: (view.vx || 0) + (view.shotX || 0),
       pushZ: (view.vy || 0) + (view.shotY || 0),
-      heat: !boss && view.radius >= BIG_MACHINE_RADIUS ? 1 : 0,
+      heat:
+        kind.startsWith('herald') ||
+        (!boss && view.radius >= BIG_MACHINE_RADIUS)
+          ? 1
+          : 0,
+      edge: kind.startsWith('herald') ? this.kit.bossColor : null,
     };
   }
 
@@ -1052,13 +1073,7 @@ export class EnemyMirror {
     view.vx = enemy.vx || 0;
     view.vy = enemy.vy || 0;
     object.scale.setScalar(enemy.radius || 12);
-    // a hit knocks the hull back along the shot, and it settles (jolt())
-    const jolt = time - (view.joltAt ?? -Infinity);
-    if (jolt >= 0 && jolt < JOLT_TIME) {
-      const k = (1 - jolt / JOLT_TIME) ** 2;
-      object.position.x += view.joltX * k;
-      object.position.z += view.joltY * k;
-    }
+    this.shake(view, time);
     this.applyElite(view, enemy.elite === true);
     if (view.eliteRing) {
       view.eliteRing.visible = view.elite;
