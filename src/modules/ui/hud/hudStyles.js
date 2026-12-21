@@ -133,8 +133,9 @@ export function getHudCss() {
             .boss-intro__sub { font-family: var(--font-ui); font-size: var(--text-lg); font-weight: 600; letter-spacing: 0.4em; margin-right: -0.4em; text-transform: uppercase; color: var(--boss); text-shadow: var(--text-ink); }
             .boss-intro__line { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, var(--boss) 25%, var(--boss) 75%, transparent); box-shadow: 0 0 10px var(--boss); }
 
-            /* TRANSMISSION (Warden radio, bottom centre above the layer dial) */
-            .transmission { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); width: min(640px, 80%); display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-4); pointer-events: none; z-index: 85; opacity: 0; visibility: hidden; }
+            /* TRANSMISSION (Warden radio, bottom centre above the layer dial). The zoom grows its lift with
+               the menu; a HUD Scale over 100 % grows the dial past that, and the lift follows it. */
+            .transmission { position: absolute; bottom: calc(150px * max(1, var(--hud-u) / var(--menu-scale, 1))); left: 50%; transform: translateX(-50%); width: min(640px, 80%); display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-4); pointer-events: none; z-index: 85; opacity: 0; visibility: hidden; }
             .transmission.is-showing { opacity: 1; visibility: visible; }
             .transmission.is-leaving { opacity: 0; }
             .transmission__speaker { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.25em; color: var(--accent); text-shadow: 0 0 8px var(--accent-line); }
@@ -175,6 +176,8 @@ export function getHudCss() {
                 .transmission, body.subtitles-large .transmission { bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); width: min(440px, 52%); }
                 .transmission__line { font-size: var(--text-sm); line-height: 1.35; }
                 body.subtitles-large .transmission__line { font-size: var(--text-md); }
+                /* The Classic panels (no phone layout of their own) keep their 1440×900 size there. */
+                :is(.stats-area, .boss-area, .radar-structure, .hud-feed, .status-area, .bottom-center, .systems-area, .lowhp-vignette) { --hud-u: 1; }
             }
             /* Under 330 px all three do not fit: the banner (a few seconds) takes the tip's band and the
                tip waits under it, the banners keep only their titles, the radio drops its rule. */

@@ -22,20 +22,21 @@ const MARKUP = `
             </div>`;
 
 const CSS = `
-            .boss-area { display: flex; flex-direction: column; align-items: center; padding-top: var(--space-4, 16px); opacity: 0; transition: opacity 0.5s; }
+            .boss-area { display: flex; flex-direction: column; align-items: center; padding-top: calc(var(--space-4, 16px) * var(--hud-u)); opacity: 0; transition: opacity 0.5s; }
             .boss-area.active { opacity: 1; }
-            .boss-bar-container { position: relative; width: 70%; height: 32px; background: var(--surface, rgba(20, 0, 0, 0.6)); border: 1px solid var(--boss, #ff003c); display: flex; align-items: center; margin-top: var(--space-4, 16px); }
-            .boss-skull { width: 45px; height: 45px; background: var(--bg, #0a0a0f); border: 2px solid var(--boss, #ff003c); position: absolute; left: -22px; display: flex; justify-content: center; align-items: center; clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%); color: var(--boss, #ff003c); z-index: 5; }
-            .boss-fill { height: 100%; width: 100%; background: var(--boss, #ff003c); box-shadow: 0 0 20px var(--boss, #ff003c); transition: width 0.3s ease-out; position: relative; }
-            .boss-name { position: absolute; top: -24px; width: 100%; text-align: center; font-size: var(--text-md, 16px); letter-spacing: 4px; color: var(--text, #fff); font-weight: 700; }
+            .boss-bar-container { position: relative; width: 70%; height: calc(32px * var(--hud-u)); background: var(--surface, rgba(20, 0, 0, 0.6)); border: 1px solid var(--boss, #ff003c); display: flex; align-items: center; margin-top: calc(var(--space-4, 16px) * var(--hud-u)); }
+            .boss-skull svg { width: calc(24px * var(--hud-u)); height: calc(24px * var(--hud-u)); }
+            .boss-skull { width: calc(45px * var(--hud-u)); height: calc(45px * var(--hud-u)); background: var(--bg, #0a0a0f); border: calc(2px * var(--hud-u)) solid var(--boss, #ff003c); position: absolute; left: calc(-22px * var(--hud-u)); display: flex; justify-content: center; align-items: center; clip-path: polygon(25% 0%, 75% 0%, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0% 75%, 0% 25%); color: var(--boss, #ff003c); z-index: 5; }
+            .boss-fill { height: 100%; width: 100%; background: var(--boss, #ff003c); box-shadow: 0 0 calc(20px * var(--hud-u)) var(--boss, #ff003c); transition: width 0.3s ease-out; position: relative; }
+            .boss-name { position: absolute; top: calc(-24px * var(--hud-u)); width: 100%; text-align: center; font-size: calc(var(--text-md, 16px) * var(--hud-u)); letter-spacing: calc(4px * var(--hud-u)); color: var(--text, #fff); font-weight: 700; }
             .boss-segments { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
             .boss-seg { position: absolute; top: 0; bottom: 0; box-sizing: border-box; }
-            .boss-seg + .boss-seg { border-left: 3px solid var(--bg); }
-            .boss-seg.is-spent { background: repeating-linear-gradient(-45deg, transparent 0 6px, var(--line) 6px 7px); }
-            .boss-seg.is-current { box-shadow: inset 0 0 0 1px var(--text), inset 0 0 12px var(--text-dim); }
-            .boss-area.is-herald .boss-bar-container { width: 42%; height: 20px; border-color: var(--boss); }
-            .boss-area.is-herald .boss-fill { background: var(--boss); box-shadow: 0 0 16px var(--boss); }
-            .boss-area.is-herald .boss-skull { width: 32px; height: 32px; left: -16px; border-color: var(--boss); color: var(--boss); }
+            .boss-seg + .boss-seg { border-left: calc(3px * var(--hud-u)) solid var(--bg); }
+            .boss-seg.is-spent { background: repeating-linear-gradient(-45deg, transparent 0 calc(6px * var(--hud-u)), var(--line) calc(6px * var(--hud-u)) calc(7px * var(--hud-u))); }
+            .boss-seg.is-current { box-shadow: inset 0 0 0 1px var(--text), inset 0 0 calc(12px * var(--hud-u)) var(--text-dim); }
+            .boss-area.is-herald .boss-bar-container { width: 42%; height: calc(20px * var(--hud-u)); border-color: var(--boss); }
+            .boss-area.is-herald .boss-fill { background: var(--boss); box-shadow: 0 0 calc(16px * var(--hud-u)) var(--boss); }
+            .boss-area.is-herald .boss-skull { width: calc(32px * var(--hud-u)); height: calc(32px * var(--hud-u)); left: calc(-16px * var(--hud-u)); border-color: var(--boss); color: var(--boss); }
             .boss-area.is-hit .boss-fill { animation: boss-hit 0.25s ease-out; }
             .boss-area.is-critical .boss-fill { animation: boss-critical 0.3s ease-out; }
             .boss-area.is-invulnerable .boss-fill { filter: grayscale(0.35) brightness(0.75); opacity: 0.65; }
@@ -43,7 +44,7 @@ const CSS = `
             .boss-area.is-invulnerable .boss-skull { border-color: var(--text-dim, rgba(255, 255, 255, 0.7)); color: var(--text-dim, rgba(255, 255, 255, 0.9)); }
             @media (prefers-reduced-motion: no-preference) {
                 .boss-seg.is-current { animation: boss-seg-pulse 0.9s ease-in-out infinite alternate; }
-                .boss-area { transform: translateY(-24px); transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out); }
+                .boss-area { transform: translateY(calc(-24px * var(--hud-u))); transition: opacity 0.5s var(--ease-out), transform 0.5s var(--ease-out); }
                 .boss-area.active { transform: translateY(0); }
             }
             @keyframes boss-hit { 0% { filter: brightness(1.6); } 100% { filter: brightness(1); } }
@@ -114,8 +115,8 @@ export default {
         phaseColors[Math.min(phase, phaseColors.length - 1)] ||
         BOSS_FALLBACK_COLOR;
       const darkColor = darkenColor(color, 0.4);
-      fill.style.background = `repeating-linear-gradient(45deg, ${color}, ${color} 10px, ${darkColor} 10px, ${darkColor} 20px)`;
-      fill.style.boxShadow = `0 0 20px ${color}`;
+      fill.style.background = `repeating-linear-gradient(45deg, ${color}, ${color} calc(10px * var(--hud-u)), ${darkColor} calc(10px * var(--hud-u)), ${darkColor} calc(20px * var(--hud-u)))`;
+      fill.style.boxShadow = `0 0 calc(20px * var(--hud-u)) ${color}`;
     }
 
     fill.style.width = percent + '%';

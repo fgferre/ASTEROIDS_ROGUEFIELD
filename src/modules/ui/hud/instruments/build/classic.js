@@ -35,30 +35,30 @@ const MARKUP = `
 
 // 220 px: the side column it filled in the old grid (its chips wrap in it).
 const CSS = `
-            .systems-area { width: 220px; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: var(--space-2, 8px); }
-            .systems-row { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-end; gap: var(--space-2, 8px); }
-            .mode-chip { font-family: var(--font-mono, 'Consolas', monospace); font-size: var(--text-xs, 12px); color: var(--text-dim, #ccc); background: var(--surface, rgba(12, 20, 31, 0.65)); border: 1px solid var(--line, rgba(255,255,255,0.2)); border-radius: var(--radius-sm, 4px); padding: var(--space-1, 4px) var(--space-2, 8px); letter-spacing: 1px; }
+            .systems-area { width: calc(220px * var(--hud-u)); display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-end; gap: calc(var(--space-2, 8px) * var(--hud-u)); }
+            .systems-row { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-end; gap: calc(var(--space-2, 8px) * var(--hud-u)); }
+            .mode-chip { font-family: var(--font-mono, 'Consolas', monospace); font-size: calc(var(--text-xs, 12px) * var(--hud-u)); color: var(--text-dim, #ccc); background: var(--surface, rgba(12, 20, 31, 0.65)); border: 1px solid var(--line, rgba(255,255,255,0.2)); border-radius: calc(var(--radius-sm, 4px) * var(--hud-u)); padding: calc(var(--space-1, 4px) * var(--hud-u)) calc(var(--space-2, 8px) * var(--hud-u)); letter-spacing: calc(1px * var(--hud-u)); }
             .data-val { color: var(--accent, #00f2ff); font-weight: bold; }
-            .dash-chip { display: flex; align-items: center; gap: var(--space-1, 4px); color: var(--accent); border-color: var(--accent-line); }
+            .dash-chip { display: flex; align-items: center; gap: calc(var(--space-1, 4px) * var(--hud-u)); color: var(--accent); border-color: var(--accent-line); }
             .dash-chip.is-charging { color: var(--text-dim); border-color: var(--line); }
-            .dash-meter { width: 28px; height: 4px; background: var(--accent); border-radius: var(--radius-sm); overflow: hidden; box-shadow: var(--glow-accent); }
+            .dash-meter { width: calc(28px * var(--hud-u)); height: calc(4px * var(--hud-u)); background: var(--accent); border-radius: calc(var(--radius-sm) * var(--hud-u)); overflow: hidden; box-shadow: var(--glow-accent); }
             .dash-chip.is-charging .dash-meter { background: var(--surface-strong); box-shadow: none; }
             .dash-meter__fill { display: block; width: 100%; height: 100%; background: var(--accent-line); transform: scaleX(0); transform-origin: left; }
-            .weapon-group { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1, 4px); }
-            .weapon-chip { display: flex; align-items: center; gap: var(--space-1, 4px); }
-            .beam-pips { display: flex; gap: 3px; margin-left: 2px; }
+            .weapon-group { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--space-1, 4px) * var(--hud-u)); }
+            .weapon-chip { display: flex; align-items: center; gap: calc(var(--space-1, 4px) * var(--hud-u)); }
+            .beam-pips { display: flex; gap: calc(3px * var(--hud-u)); margin-left: calc(2px * var(--hud-u)); }
             .beam-pips.is-hidden { display: none; }
-            .beam-pip { width: 5px; height: 5px; border: 1px solid var(--accent-line); border-radius: 1px; }
+            .beam-pip { width: calc(5px * var(--hud-u)); height: calc(5px * var(--hud-u)); border: 1px solid var(--accent-line); border-radius: calc(1px * var(--hud-u)); }
             .beam-pip.is-filled { background: var(--accent); box-shadow: var(--glow-accent); }
             .beam-pip.is-hidden { display: none; }
-            .evo-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; max-width: 220px; }
-            .evo-chip { font-family: var(--font-mono); font-size: 9px; letter-spacing: 1px; padding: 1px var(--space-1, 4px); color: var(--family-color); background: var(--surface); border: 1px solid color-mix(in srgb, var(--family-color) 55%, transparent); border-radius: var(--radius-sm); }
-            .buff-row { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1, 4px); }
+            .evo-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(3px * var(--hud-u)); max-width: calc(220px * var(--hud-u)); }
+            .evo-chip { font-family: var(--font-mono); font-size: calc(9px * var(--hud-u)); letter-spacing: calc(1px * var(--hud-u)); padding: calc(1px * var(--hud-u)) calc(var(--space-1, 4px) * var(--hud-u)); color: var(--family-color); background: var(--surface); border: 1px solid color-mix(in srgb, var(--family-color) 55%, transparent); border-radius: calc(var(--radius-sm) * var(--hud-u)); }
+            .buff-row { display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--space-1, 4px) * var(--hud-u)); }
             .buff-row:empty { display: none; }
-            .evo-chip.is-apex { color: color-mix(in srgb, var(--family-color) 55%, white); border-color: var(--family-color); box-shadow: 0 0 6px color-mix(in srgb, var(--family-color) 45%, transparent); font-weight: 700; }
+            .evo-chip.is-apex { color: color-mix(in srgb, var(--family-color) 55%, white); border-color: var(--family-color); box-shadow: 0 0 calc(6px * var(--hud-u)) color-mix(in srgb, var(--family-color) 45%, transparent); font-weight: 700; }
             .evo-row:empty { display: none; }
-            .buff-chip { display: flex; align-items: center; gap: var(--space-2, 8px); color: var(--buff-color); border-color: color-mix(in srgb, var(--buff-color) 55%, transparent); }
-            .buff-meter { width: 36px; height: 4px; background: var(--surface-strong); border-radius: var(--radius-sm); overflow: hidden; }
+            .buff-chip { display: flex; align-items: center; gap: calc(var(--space-2, 8px) * var(--hud-u)); color: var(--buff-color); border-color: color-mix(in srgb, var(--buff-color) 55%, transparent); }
+            .buff-meter { width: calc(36px * var(--hud-u)); height: calc(4px * var(--hud-u)); background: var(--surface-strong); border-radius: calc(var(--radius-sm) * var(--hud-u)); overflow: hidden; }
             .buff-meter__fill { display: block; width: 100%; height: 100%; background: var(--buff-color); transform-origin: left; }
             @media (prefers-reduced-motion: no-preference) {
                 .dash-chip.is-ready { animation: dash-ready var(--motion-base) var(--ease-out) 1; }

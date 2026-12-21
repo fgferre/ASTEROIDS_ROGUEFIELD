@@ -641,3 +641,57 @@ describe('AAAHudLayout damage arcs and edge arrows on the HUD unit', () => {
     }
   });
 });
+
+describe('AAAHudLayout Classic models on the HUD unit', () => {
+  // Each top-level calc() that ends on the unit counts as scaled.
+  const unscaled = (css) => {
+    let out = '';
+    for (let i = 0; i < css.length; ) {
+      if (!css.startsWith('calc(', i)) {
+        out += css[i];
+        i += 1;
+        continue;
+      }
+      let depth = 0;
+      let j = i + 4;
+      do {
+        if (css[j] === '(') depth += 1;
+        if (css[j] === ')') depth -= 1;
+        j += 1;
+      } while (depth > 0);
+      const expr = css.slice(i, j);
+      out += expr.endsWith('* var(--hud-u))') ? 'U' : expr;
+      i = j;
+    }
+    return out;
+  };
+
+  it('write every length but the 1 px hairlines in --hud-u', () => {
+    for (const slot of [
+      'run-info',
+      'warden',
+      'radar',
+      'feed',
+      'vitals',
+      'xp',
+      'build',
+      'hull-ring',
+    ]) {
+      // mount writes its <style> first; the rest needs a DOM this suite has not.
+      const container = { querySelector: () => null };
+      try {
+        getInstrument(slot, 'classic').mount.call({}, container);
+      } catch {
+        /* the stylesheet is in already */
+      }
+      const css = container.innerHTML.match(/<style>([^]*?)<\/style>/)[1];
+      const left = unscaled(css);
+      expect(left.match(/\d+(\.\d+)?px/g) ?? [], slot).toEqual(
+        (left.match(/\d+(\.\d+)?px/g) ?? []).filter((px) => px === '1px')
+      );
+      expect(left, slot).not.toMatch(
+        /var\(--(space|text-(xs|sm|md|lg|xl)|radius)/
+      );
+    }
+  });
+});

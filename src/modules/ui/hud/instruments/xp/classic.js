@@ -23,16 +23,17 @@ const MARKUP = `
 
 const CSS = `
             .bottom-center { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-            .wave-indicator { width: 70px; height: 70px; border-radius: 50%; border: 2px solid var(--line, rgba(255,255,255,0.1)); border-top: 2px solid var(--accent, #00f2ff); border-bottom: 2px solid var(--accent, #00f2ff); display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--surface-strong, rgba(0,0,0,0.8)); margin-bottom: var(--space-3, 12px); animation: rotate-border 4s infinite linear reverse; }
+            .wave-indicator { width: calc(70px * var(--hud-u)); height: calc(70px * var(--hud-u)); border-radius: 50%; border: calc(2px * var(--hud-u)) solid var(--line, rgba(255,255,255,0.1)); border-top: calc(2px * var(--hud-u)) solid var(--accent, #00f2ff); border-bottom: calc(2px * var(--hud-u)) solid var(--accent, #00f2ff); display: flex; flex-direction: column; justify-content: center; align-items: center; background: var(--surface-strong, rgba(0,0,0,0.8)); margin-bottom: calc(var(--space-3, 12px) * var(--hud-u)); animation: rotate-border 4s infinite linear reverse; }
             .wave-content { animation: rotate-border 4s infinite linear; text-align: center; }
-            .wave-num { font-size: var(--text-xl, 28px); color: var(--text, #fff); font-family: var(--font-display, 'Orbitron', sans-serif); line-height: 1; }
-            .wave-label { font-size: var(--text-xs, 12px); color: var(--neutral, #00aaff); letter-spacing: 1px; }
-            .xp-bar-container { width: 100%; max-width: 300px; height: 6px; background: var(--surface-strong, #0a0a0a); border: 1px solid var(--line, #333); border-radius: var(--radius-sm, 4px); position: relative; display: flex; align-items: center; margin-bottom: 2px; }
-            .xp-fill { height: 100%; width: 0%; background: var(--xp, #aa00ff); border-radius: 2px; transition: width 0.5s var(--ease-out, ease-out); }
-            .xp-label { position: absolute; left: 0; top: -20px; font-size: var(--text-xs, 12px); color: var(--xp, #aa00ff); font-weight: bold; z-index: 2; display: flex; align-items: center; gap: 5px; }
-            .xp-details { display: flex; justify-content: space-between; width: 100%; max-width: 300px; margin-top: 2px; }
-            .xp-values { font-family: var(--font-mono, 'Consolas', monospace); font-size: var(--text-xs, 12px); color: var(--text-dim, #ccc); letter-spacing: 1px; }
-            .lvl-indicator { font-family: var(--font-display, 'Orbitron', sans-serif); font-size: var(--text-sm, 14px); font-weight: 700; color: var(--text, #fff); letter-spacing: 1px; }
+            .wave-num { font-size: calc(var(--text-xl, 28px) * var(--hud-u)); color: var(--text, #fff); font-family: var(--font-display, 'Orbitron', sans-serif); line-height: 1; }
+            .wave-label { font-size: calc(var(--text-xs, 12px) * var(--hud-u)); color: var(--neutral, #00aaff); letter-spacing: calc(1px * var(--hud-u)); }
+            .xp-bar-container { width: 100%; max-width: calc(300px * var(--hud-u)); height: calc(6px * var(--hud-u)); background: var(--surface-strong, #0a0a0a); border: 1px solid var(--line, #333); border-radius: calc(var(--radius-sm, 4px) * var(--hud-u)); position: relative; display: flex; align-items: center; margin-bottom: calc(2px * var(--hud-u)); }
+            .xp-fill { height: 100%; width: 0%; background: var(--xp, #aa00ff); border-radius: calc(2px * var(--hud-u)); transition: width 0.5s var(--ease-out, ease-out); }
+            .xp-label { position: absolute; left: 0; top: calc(-20px * var(--hud-u)); font-size: calc(var(--text-xs, 12px) * var(--hud-u)); color: var(--xp, #aa00ff); font-weight: bold; z-index: 2; display: flex; align-items: center; gap: calc(5px * var(--hud-u)); }
+            .xp-label svg { width: calc(24px * var(--hud-u)); height: calc(24px * var(--hud-u)); }
+            .xp-details { display: flex; justify-content: space-between; width: 100%; max-width: calc(300px * var(--hud-u)); margin-top: calc(2px * var(--hud-u)); }
+            .xp-values { font-family: var(--font-mono, 'Consolas', monospace); font-size: calc(var(--text-xs, 12px) * var(--hud-u)); color: var(--text-dim, #ccc); letter-spacing: calc(1px * var(--hud-u)); }
+            .lvl-indicator { font-family: var(--font-display, 'Orbitron', sans-serif); font-size: calc(var(--text-sm, 14px) * var(--hud-u)); font-weight: 700; color: var(--text, #fff); letter-spacing: calc(1px * var(--hud-u)); }
             @keyframes rotate-border { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }`;
 
 export default {
