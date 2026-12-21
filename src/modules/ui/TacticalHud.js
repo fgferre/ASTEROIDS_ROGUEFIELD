@@ -600,8 +600,9 @@ export class TacticalHud {
     this.layout?.showSurgeBanner(payload.label);
   }
 
+  // `restored`: a Retry brought it back, already announced.
   onFieldEventStarted(payload = {}) {
-    this.layout?.showFieldEventBanner(payload.label);
+    if (!payload.restored) this.layout?.showFieldEventBanner(payload.label);
     if (payload.kind === 'sensor-jam') {
       this.layout?.setRadarJammed(true);
     }
@@ -616,7 +617,9 @@ export class TacticalHud {
   // A layer modifier's banner follows the LAYER one; Dense Fog shortens
   // the radar until the layer ends.
   onLayerModifierStarted(payload = {}) {
-    this.layout?.showModifierBanner(payload.label, payload.color);
+    if (!payload.restored) {
+      this.layout?.showModifierBanner(payload.label, payload.color);
+    }
     if (payload.id === 'dense-fog') {
       this.layout?.setRadarRange(LAYER_MODIFIERS['dense-fog'].radarRange);
     }

@@ -128,6 +128,12 @@
   color: var(--text-dim);
 }
 
+/* The door shows on phones and tablets, before touch play is on: its
+   buttons are finger-sized by themselves. */
+.door-notice .btn {
+  min-height: 44px;
+}
+
 .door-notice [hidden] {
   display: none;
 }

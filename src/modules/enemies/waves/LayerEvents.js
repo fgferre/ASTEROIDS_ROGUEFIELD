@@ -195,6 +195,60 @@ export class LayerEvents {
     }
   }
 
+  /**
+   * The modifier and the running field events, copied (a snapshot): each
+   * entry counts down in place, so the snapshot holds its own.
+   */
+  captureState() {
+    return {
+      modifier: this.layerModifier,
+      fieldEvents: this.activeFieldEvents.map((event) => ({ ...event })),
+    };
+  }
+
+  /**
+   * Puts captureState's copy back (a Retry): the field plays on after the
+   * death, so an event may have ended since. Their effects come back with
+   * their own holders (the orbs' pull and drift, an enemy's stun), so
+   * nothing is started again; only what changed is announced, marked
+   * `restored` so the HUD sets its radar and fog without a banner.
+   */
+  restoreState({ modifier, fieldEvents }) {
+    const layer = this.getLayer();
+    const liveKinds = this.activeFieldEvents.map(({ kind }) => kind);
+    const kinds = fieldEvents.map(({ kind }) => kind);
+    this.activeFieldEvents = fieldEvents.map((event) => ({ ...event }));
+    for (const kind of liveKinds) {
+      if (!kinds.includes(kind)) {
+        this.eventBus.emit('field-event-ended', { kind });
+      }
+    }
+    for (const kind of kinds) {
+      if (!liveKinds.includes(kind)) {
+        this.eventBus.emit('field-event-started', {
+          layer,
+          kind,
+          restored: true,
+        });
+      }
+    }
+
+    const live = this.layerModifier;
+    if (live === modifier) return;
+    this.layerModifier = modifier;
+    if (live) this.eventBus.emit('layer-modifier-ended', { id: live });
+    if (modifier) {
+      const { label, color } = LAYER_MODIFIERS[modifier];
+      this.eventBus.emit('layer-modifier-started', {
+        layer,
+        id: modifier,
+        label,
+        color,
+        restored: true,
+      });
+    }
+  }
+
   /** Ends every active field event at once (layer over, run reset). */
   endFieldEvents() {
     const ended = this.activeFieldEvents;
