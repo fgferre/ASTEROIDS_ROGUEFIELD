@@ -22,11 +22,13 @@ export class EndCredits {
     this.onDone = null;
     this.unhearScene = null;
     // Rolling, on the input layer stack: Enter or Escape ends them. The pause
-    // key still goes to the game, which ignores it after a win.
+    // key still goes to the game, which ignores it after a win. By touch, the
+    // Settings button shows over them.
     this.inputLayer = {
       name: 'end-credits',
       element: refs.overlay,
       passes: ['pause'],
+      settingsButton: true,
       onKey: (event) => {
         if (event.repeat || !['Escape', 'Enter'].includes(event.key)) {
           return false;

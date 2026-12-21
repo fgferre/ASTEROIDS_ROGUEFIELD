@@ -152,6 +152,20 @@ describe('the touch Settings button over the cards and the ending', () => {
     expect(rig.snapshot().settings).toBe(true);
   });
 
+  it('shows over the end credits, and a tap opens Settings over them; closed, they roll on to their end', () => {
+    const touch = touchControls(rig, true);
+    const done = rig.open.endCredits();
+    expect(shown(touch)).toBe(true);
+    tap(touch.settingsButton);
+    expect(rig.snapshot()).toMatchObject({ endCredits: true, settings: true });
+    rig.tap('Escape');
+    expect(rig.snapshot()).toMatchObject({ endCredits: true, settings: false });
+    expect(shown(touch)).toBe(true);
+    rig.ui.runEndScreens.endCredits.finish();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(shown(touch)).toBe(false);
+  });
+
   it('is out of the keys’ focus order', () => {
     const touch = touchControls(rig, true);
     rig.open.levelUp();
