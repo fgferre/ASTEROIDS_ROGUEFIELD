@@ -642,6 +642,46 @@ describe('WaveManager while the ship is lost', () => {
     });
   });
 
+  it("brings the layer's modifier and field events back from a snapshot", () => {
+    const field = fieldWithWorld();
+    const { manager } = field;
+    startLayer(field, 2);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    field.manager.update(26); // the Sensor Jam starts, 10 s long
+    manager.startLayerModifier('glass-field');
+    const progress = manager.captureLayerProgress();
+    const rocks = {
+      layer: 2,
+      active: true,
+      total: 0,
+      spawned: 0,
+      completedWaves: 1,
+      spawnTimer: 0,
+      progress,
+    };
+
+    manager.layerEvents.updateFieldEvents(4);
+    expect(progress.events.fieldEvents).toEqual([
+      { kind: 'sensor-jam', remaining: 10 },
+    ]);
+    manager.layerEvents.endFieldEvents();
+    manager.layerEvents.endLayerModifier();
+    field.emits.length = 0;
+    manager.restoreRocks(rocks);
+
+    expect(manager.layerModifier).toBe('glass-field');
+    expect(manager.layerEvents.activeFieldEvents).toEqual([
+      { kind: 'sensor-jam', remaining: 10 },
+    ]);
+    expect(field.emits.map(({ payload }) => payload.restored)).toEqual([
+      true,
+      true,
+    ]);
+    // A snapshot from before the events were kept restores the rest.
+    delete progress.events;
+    expect(() => manager.restoreRocks(rocks)).not.toThrow();
+  });
+
   it('trickles no rock while the ship is down', () => {
     const field = fieldWithWorld();
     startLayer(field, 1);
