@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { getContent } from '../../../src/content/registry.js';
 import { CASTER_SHELL_RADIUS } from '../../../src/content/enemies/caster.js';
+import RandomService from '../../../src/core/RandomService.js';
 import { recipeEnemyClass } from '../../../src/modules/enemies/types/RecipeEnemy.js';
 import { EnemyDamageSystem } from '../../../src/modules/enemies/systems/EnemyDamageSystem.js';
 
@@ -39,6 +40,7 @@ const setup = (playerAt) => {
     },
     { id: 'caster-1', x: 100, y: 300 }
   );
+  caster.fireTimer = CASTER_FIRE_INTERVAL; // the first shot is spread; pin it
   return { player, eventBus, caster };
 };
 
@@ -90,7 +92,8 @@ describe('Caster', () => {
 
     expect(lob(CASTER_SHELL_RADIUS - 20)).toHaveBeenCalledWith(
       CASTER_SHELL_DAMAGE,
-      expect.any(Caster)
+      expect.any(Caster),
+      { x: 430 + 100 * CASTER_LEAD_SECONDS, y: 300 }
     );
     expect(lob(CASTER_SHELL_RADIUS + 20)).not.toHaveBeenCalled();
   });
@@ -136,5 +139,34 @@ describe('Caster', () => {
     expect(
       (CASTER_TELEGRAPH_SECONDS + CASTER_SHELL_FLIGHT) * SHIP_THRUST_SPEED
     ).toBeGreaterThan(CASTER_SHELL_RADIUS);
+  });
+
+  it('spreads only its first shot: Casters born together do not share a fire timer', () => {
+    const firstTimers = (seed) =>
+      ['a', 'b', 'c', 'd'].map((id) => {
+        const system = {
+          eventBus: { emit: vi.fn() },
+          getRandomScope: (scope, { label }) =>
+            new RandomService(`${seed}:${label}`),
+        };
+        return new Caster(system, { id, x: 100, y: 300 }).fireTimer;
+      });
+    const timers = firstTimers(7);
+    expect(new Set(timers).size).toBe(timers.length);
+    timers.forEach((timer) => {
+      expect(timer).toBeGreaterThanOrEqual(CASTER_FIRE_INTERVAL * 0.75);
+      expect(timer).toBeLessThanOrEqual(CASTER_FIRE_INTERVAL * 1.25);
+    });
+    expect(firstTimers(7)).toEqual(timers);
+  });
+
+  it('fires its second shot exactly one interval after its first', () => {
+    const { eventBus, caster } = setup({ x: 430, y: 300 });
+    const fired = () =>
+      eventBus.emit.mock.calls.filter(([e]) => e === 'caster-shell-fired');
+    caster.fireTimer = 3.3; // a spread first timer
+    caster.onUpdate(3.3 + 0.001);
+    expect(fired()).toHaveLength(1);
+    expect(caster.fireTimer).toBeCloseTo(CASTER_FIRE_INTERVAL - 0.001, 6);
   });
 });

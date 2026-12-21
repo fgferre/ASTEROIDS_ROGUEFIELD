@@ -1,5 +1,6 @@
 // Progression cues: run-progression and reward sounds on the ambient bus
-// (world/enemy, ducks): salvage, Hangar purchase, tip chime, weapon evolution,
+// (world/enemy, ducks): salvage, Hangar purchase, tip chime, weapon evolution
+// (a Synergy) and its bigger relative (an Apex),
 // card reroll/banish, Codex discovery, pickups (collected and spawned), level-up,
 // orb fusion, gold spawn/jackpot and the upgrade pick. The bodies came from
 // SFXBus.js unchanged.
@@ -152,6 +153,132 @@ export function createProgressionCues(sfx) {
         sfx.sendToReverb(gain, AUDIO_REVERB_SEND_DB.levelUp);
         osc.start(now + 0.2);
         osc.stop(now + 1.12);
+      });
+    });
+  }
+
+  /**
+   * One enveloped oscillator of the Apex cue: an optional pitch glide
+   * (`from` → frequency over `glide` s), detune, a lowpass that opens
+   * ([closed, open, openAt, settle]) and a pan, into `out`.
+   */
+  function apexVoice(out, spec) {
+    const { context } = sfx;
+    const { type, frequency, start, end, peak, attack = 0.03 } = spec;
+    const osc = context.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(spec.from ?? frequency, start);
+    if (spec.from) {
+      osc.frequency.exponentialRampToValueAtTime(frequency, start + spec.glide);
+    }
+    if (spec.detune) osc.detune.setValueAtTime(spec.detune, start);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + attack);
+    gain.gain.exponentialRampToValueAtTime(0.001, end);
+    const panner = context.createStereoPanner();
+    panner.pan.value = spec.pan ?? 0;
+    let head = osc;
+    if (spec.lowpass) {
+      const [closed, open, openAt, settle] = spec.lowpass;
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(closed, start);
+      filter.frequency.exponentialRampToValueAtTime(open, start + openAt);
+      filter.frequency.exponentialRampToValueAtTime(settle, end);
+      osc.connect(filter);
+      head = filter;
+    }
+    head.connect(gain);
+    gain.connect(panner);
+    panner.connect(out);
+    osc.start(start);
+    osc.stop(end + 0.02);
+  }
+
+  // proposta 20/12: the owner chooses by ear
+  /**
+   * Apex unlocked (five cards): the Synergy's chime, bigger. A wide brass-like
+   * octave (G2 + G3, detuned saws spread left and right) lands at once and
+   * opens its filter while the Synergy's own rising G-B-D runs an octave
+   * lower, resolving on the Synergy's G4 + D5 with its shimmer spread wide.
+   * About 2 s, reverb.
+   */
+  function playApexUnlocked() {
+    sfx.trackPerformance('playApexUnlocked');
+
+    sfx.safePlay(() => {
+      const destination = sfx.ambientDestination();
+      if (!destination) return;
+
+      const out = sfx.context.createGain();
+      out.gain.value = 1.35;
+      out.connect(destination);
+      sfx.sendToReverb(out, AUDIO_REVERB_SEND_DB.levelUp);
+      const now = sfx.context.currentTime;
+      // Foundation: octave G2 + G3, a saw pair each, detuned and spread.
+      [
+        [98, -7, -0.5],
+        [98, 7, 0.5],
+        [196, 7, -0.4],
+        [196, -7, 0.4],
+      ].forEach(([frequency, detune, pan]) => {
+        apexVoice(out, {
+          type: 'sawtooth',
+          frequency,
+          detune,
+          pan,
+          start: now,
+          end: now + 1.9,
+          peak: 0.05,
+          attack: 0.04,
+          lowpass: [260, 2200, 0.35, 700],
+        });
+      });
+      // The Synergy's motif an octave lower, a touch slower.
+      [
+        [196, 0, -0.25],
+        [247, 0.11, 0],
+        [294, 0.22, 0.25],
+      ].forEach(([frequency, offset, pan]) => {
+        apexVoice(out, {
+          type: 'triangle',
+          frequency,
+          pan,
+          start: now + offset,
+          end: now + 1.5,
+          peak: 0.1,
+        });
+      });
+      // Resolution on the Synergy's own root and fifth, held.
+      [
+        [392, -0.35],
+        [587, 0.35],
+      ].forEach(([frequency, pan]) => {
+        apexVoice(out, {
+          type: 'triangle',
+          frequency,
+          pan,
+          start: now + 0.36,
+          end: now + 1.9,
+          peak: 0.08,
+          attack: 0.05,
+        });
+      });
+      // Shimmer, wide.
+      [
+        [1568, -0.6],
+        [1580, 0.6],
+      ].forEach(([frequency, pan]) => {
+        apexVoice(out, {
+          type: 'sine',
+          frequency,
+          pan,
+          start: now + 0.4,
+          end: now + 2.0,
+          peak: 0.03,
+          attack: 0.15,
+        });
       });
     });
   }
@@ -553,6 +680,7 @@ export function createProgressionCues(sfx) {
     playHangarPurchase,
     playTipChime,
     playWeaponEvolved,
+    playApexUnlocked,
     playCardReroll,
     playCardBanish,
     playCodexDiscovered,

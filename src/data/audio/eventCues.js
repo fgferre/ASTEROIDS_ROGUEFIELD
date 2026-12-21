@@ -89,15 +89,16 @@ export const AUDIO_EVENT_CUES = Object.freeze([
   { on: 'enemy-telegraph', cue: 'playEnemyTelegraph', at: 'source' },
   { on: 'elite-spawned', run: 'eliteSting' },
   { on: 'weapon-beam-fired', cue: 'playHarmonicBeam', panX: 'position.x' },
-  // A Synergy or an Apex a pick just lit, every family: the evolution's
-  // sound, once a pick (`chime`, UpgradeSystem.syncSynergies).
+  // A Synergy or an Apex a pick just lit, every family: its own sound (the
+  // Apex's is the Synergy's, bigger), once a pick: only the event carrying
+  // `chime` plays (UpgradeSystem.syncSynergies).
   {
     on: 'synergy-unlocked',
     cue: 'playWeaponEvolved',
     when: 'chime',
     duck: true,
   },
-  { on: 'apex-unlocked', cue: 'playWeaponEvolved', when: 'chime', duck: true },
+  { on: 'apex-unlocked', cue: 'playApexUnlocked', when: 'chime', duck: true },
   { on: 'upgrade-rerolled', cue: 'playCardReroll' },
   { on: 'upgrade-banished', cue: 'playCardBanish' },
   { on: 'codex-discovered', cue: 'playCodexDiscovered' },

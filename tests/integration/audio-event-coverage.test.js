@@ -417,37 +417,38 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
   });
 
   it.each([
-    ['synergy-unlocked', 'arc'],
-    ['synergy-unlocked', 'maneuver'],
-    ['apex-unlocked', 'arc'],
-    ['apex-unlocked', 'maneuver'],
-  ])('%s of %s, lit by a pick → playWeaponEvolved', (event, family) => {
-    expectDelegates(
-      event,
-      { family, picked: true, chime: true },
-      'playWeaponEvolved'
-    );
+    ['synergy-unlocked', 'arc', 'playWeaponEvolved'],
+    ['synergy-unlocked', 'maneuver', 'playWeaponEvolved'],
+    ['apex-unlocked', 'arc', 'playApexUnlocked'],
+    ['apex-unlocked', 'maneuver', 'playApexUnlocked'],
+  ])('%s of %s, lit by a pick → %s', (event, family, cue) => {
+    expectDelegates(event, { family, picked: true, chime: true }, cue);
   });
 
-  it('a Synergy and an Apex one pick lights play the sound once; a rebuild none', () => {
-    const { audio, eventBus } = resolveRealAudioService();
-    const spy = vi.spyOn(audio.sfxBus, 'playWeaponEvolved');
-    eventBus.emit('synergy-unlocked', { family: 'arc' });
-    eventBus.emit('apex-unlocked', { family: 'arc' });
-    expect(spy).not.toHaveBeenCalled();
-    eventBus.emit('synergy-unlocked', {
-      family: 'arc',
-      picked: true,
-      chime: true,
-    });
-    eventBus.emit('apex-unlocked', {
-      family: 'arc',
-      picked: true,
-      chime: false,
-    });
-    expect(spy).toHaveBeenCalledTimes(1);
-    audio.destroy();
-  });
+  it.each([
+    ['synergy first', ['synergy-unlocked', 'apex-unlocked']],
+    ['apex first', ['apex-unlocked', 'synergy-unlocked']],
+  ])(
+    'a Synergy and an Apex one pick lights (%s) play only the Apex sound, once; a rebuild none',
+    (_order, events) => {
+      const { audio, eventBus } = resolveRealAudioService();
+      const synergy = vi.spyOn(audio.sfxBus, 'playWeaponEvolved');
+      const apex = vi.spyOn(audio.sfxBus, 'playApexUnlocked');
+      events.forEach((event) => eventBus.emit(event, { family: 'arc' }));
+      expect(synergy).not.toHaveBeenCalled();
+      expect(apex).not.toHaveBeenCalled();
+      events.forEach((event) =>
+        eventBus.emit(event, {
+          family: 'arc',
+          picked: true,
+          chime: event === 'apex-unlocked',
+        })
+      );
+      expect(synergy).not.toHaveBeenCalled();
+      expect(apex).toHaveBeenCalledTimes(1);
+      audio.destroy();
+    }
+  );
 
   it('player-dashed → playDash, sweeping toward the dash', () => {
     expectDelegates(

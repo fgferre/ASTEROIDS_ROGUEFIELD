@@ -288,6 +288,32 @@ describe('Sentinel Foundry Mother', () => {
     );
   });
 
+  it("names the arm's spine at the ship's distance as the point it hits from", () => {
+    const { boss, system } = createMother();
+    runUntil(boss, () => boss.arms?.phase === 'sweep');
+    system.applyDirectDamageToPlayer.mockClear();
+    boss.burnTimer = 0;
+    // inside the arm, a little off its spine
+    const { angle } = boss.arms.segments[0];
+    const off = angle + 0.1;
+    const ship = {
+      x: boss.arms.x + Math.cos(off) * 150,
+      y: boss.arms.y + Math.sin(off) * 150,
+    };
+    boss.handlePhaseIntro(STEP, target(ship));
+    const [, hit] = system.applyDirectDamageToPlayer.mock.calls[0];
+    const { angle: now } = boss.arms.segments.find(
+      (s) =>
+        Math.abs(Math.atan2(Math.sin(off - s.angle), Math.cos(off - s.angle))) <
+        1
+    );
+    expect(hit.from.x).toBeCloseTo(boss.arms.x + Math.cos(now) * 150, 6);
+    expect(hit.from.y).toBeCloseTo(boss.arms.y + Math.sin(now) * 150, 6);
+    expect(
+      Math.hypot(hit.from.x - ship.x, hit.from.y - ship.y)
+    ).toBeGreaterThan(1);
+  });
+
   it('an arm passing over a still ship lands two small hits, past the hull’s 0.5 s protection', () => {
     for (let stage = 0; stage < MOTHER.phaseCount; stage += 1) {
       const { boss, system } = createMother();

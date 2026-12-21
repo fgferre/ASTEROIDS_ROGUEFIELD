@@ -16,75 +16,19 @@ import { WEAPONS, WEAPON_APEX, firePattern } from '../../src/data/weapons.js';
 import { fireBeam, fireFan } from '../../src/modules/combat/beamAndFan.js';
 import { tickWeaponField } from '../../src/modules/combat/firePatterns.js';
 import { ORB_VALUE } from '../../src/data/enemies/asteroid-configs.js';
-import { TURRET_BARREL_LENGTH } from '../../src/data/constants/physics.js';
+import {
+  DAMAGE,
+  PIVOT,
+  lance,
+  makeCombat,
+  makeEnemies,
+  makeEnemy,
+  muzzleToward,
+} from '../__helpers__/combatRig.js';
 import { createEventBusMock } from '../__helpers__/mocks.js';
 import { setupGlobalMocks, cleanupGlobalState } from '../__helpers__/setup.js';
 
-const DAMAGE = 10;
-const NOSE = 16;
 const BEAM = firePattern(WEAPONS.harmonic, 'beam');
-// The mock turret turns on PIVOT, at heading 0; with `toward` (multi-lock),
-// the barrel tip of the turret layer aimed there.
-const PIVOT = { x: 100 + NOSE - TURRET_BARREL_LENGTH, y: 300 };
-function muzzleToward(toward) {
-  const angle = toward ? Math.atan2(toward.y - PIVOT.y, toward.x - PIVOT.x) : 0;
-  return {
-    x: PIVOT.x + Math.cos(angle) * TURRET_BARREL_LENGTH,
-    y: PIVOT.y + Math.sin(angle) * TURRET_BARREL_LENGTH,
-  };
-}
-
-function makeEnemy(id, x, y, extra = {}) {
-  return {
-    id,
-    x,
-    y,
-    vx: 0,
-    vy: 0,
-    radius: 10,
-    health: 100,
-    type: 'drone',
-    ...extra,
-  };
-}
-
-function makeEnemies(list, orbsPerKill = 0) {
-  return {
-    list,
-    forEachActiveEnemy(callback) {
-      list.forEach(callback);
-    },
-    applyDamage(enemy, damage) {
-      enemy.health = Math.max(0, enemy.health - damage);
-      const killed = enemy.health <= 0;
-      if (killed) {
-        enemy.destroyed = true;
-        if (this.rewardManager) {
-          this.rewardManager.stats.totalOrbsDropped += orbsPerKill;
-        }
-      }
-      return { killed, remainingHealth: enemy.health };
-    },
-  };
-}
-
-function makeCombat(enemyList = [], options = {}) {
-  const eventBus = createEventBusMock();
-  const player = {
-    isDead: false,
-    getPosition: () => ({ x: 100, y: 300 }),
-    getVelocity: () => ({ x: 0, y: 0 }),
-    getShieldRadius: () => 16,
-    getTurretAngle: () => 0,
-    getMuzzlePoint: muzzleToward,
-    getStats: () => ({ multishot: 1, damage: DAMAGE }),
-  };
-  const enemies = options.enemies || makeEnemies(enemyList);
-  const physics = { forEachBulletCollision: () => {} };
-  const combat = new CombatSystem({ eventBus, player, enemies, physics });
-  return { combat, eventBus, enemies };
-}
-
 // Targeting Matrix at rank 3 with `multishot` locks on the listed enemies.
 function lockOnMany(combat, eventBus, multishot) {
   eventBus.emit('upgrade-aiming-suite', { resetWeights: true, level: 1 });
@@ -117,18 +61,6 @@ function landingCapacitor(combat) {
 }
 
 // A lance round, as Projectiles fires it.
-const lance = (overrides = {}) => ({
-  kind: 'lance',
-  projectile: WEAPONS.lance.projectile,
-  x: 0,
-  y: 0,
-  vx: 1,
-  vy: 0,
-  damage: DAMAGE,
-  hit: false,
-  ...overrides,
-});
-
 describe('Harmonic Plasma Lance', () => {
   beforeAll(() => {
     if (!GamePools.initialized) GamePools.initialize();

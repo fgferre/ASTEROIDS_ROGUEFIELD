@@ -354,6 +354,11 @@
   white-space: nowrap;
 }
 
+/* The hull's passive: a sentence on its own line, free to wrap. */
+.hangar-hull-info > .hull-traits__trait {
+  white-space: normal;
+}
+
 /* The menu's 3D hull, copied in from the menu canvas (MenuBackgroundSystem) */
 .hangar-hull-stage-frame {
   position: relative;

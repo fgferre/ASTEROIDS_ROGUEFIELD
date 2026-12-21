@@ -2,7 +2,8 @@
 //
 // The ship against enemies' bodies: who touches the ship this frame, how the
 // two push apart and bounce, what the touch costs the hull or the shield,
-// the shield's reflect, and the Ram Plating hit of a dashing ship.
+// the shield's reflect, and the Ram Plating hit (and the hull's cut) of a
+// dashing ship.
 // PhysicsSystem owns it; WorldSystem runs it each frame, and the Warden's
 // charge reuses its single-contact resolution.
 
@@ -228,21 +229,9 @@ export class PlayerContact {
     };
 
     if (player.invulnerableTimer > 0) {
-      // Ram Plating: a dashing ship hits each enemy it touches once per dash.
-      if (
-        player.maneuvers.dashTimer > 0 &&
-        player.maneuvers.dashContactDamage > 0 &&
-        !player.maneuvers.dashRammed.has(asteroid)
-      ) {
-        player.maneuvers.dashRammed.add(asteroid);
-        enemiesSystem.applyDamage(
-          asteroid,
-          player.maneuvers.dashContactDamage,
-          {
-            source: { hitPosition: result.impactPosition },
-          }
-        );
-      }
+      // Ram Plating and the hull's cut: a dashing ship hits each enemy it
+      // touches once per dash.
+      player.maneuvers.dashHit(asteroid, enemiesSystem, result.impactPosition);
       finalizeBossFeedback(0);
       return result;
     }
@@ -277,7 +266,10 @@ export class PlayerContact {
     }
     result.damage = damage;
     const healthBefore = player.health;
-    const remaining = player.takeDamage(damage, asteroid);
+    const remaining = player.takeDamage(damage, asteroid, {
+      x: asteroid.x,
+      y: asteroid.y,
+    });
     result.remainingHealth = typeof remaining === 'number' ? remaining : null;
 
     const newShieldState = player.getShieldState();

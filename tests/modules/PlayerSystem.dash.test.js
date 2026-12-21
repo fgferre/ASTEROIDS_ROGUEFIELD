@@ -15,6 +15,7 @@ import {
   DASH_INVULNERABILITY,
 } from '../../src/data/constants/gameplay.js';
 import { SHIP_MAX_SPEED } from '../../src/data/constants/physics.js';
+import shipModels from '../../src/data/shipModels.js';
 
 const DELTA_TIME = 1 / 60;
 
@@ -310,5 +311,108 @@ describe('Maneuver cards on the dash', () => {
         },
       ],
     ]);
+  });
+});
+
+describe("the Solar Slicer's dash cut", () => {
+  beforeEach(() => setupGlobalMocks());
+  afterEach(() => cleanupGlobalState());
+
+  const { damage, refund } = shipModels.solarSlicer.trait.dashCut;
+
+  function makeSlicer(hull = shipModels.solarSlicer) {
+    const eventBus = createEventBusMock();
+    const player = new PlayerSystem({
+      eventBus,
+      input: { takeStepFrame: vi.fn(() => ({})) },
+    });
+    player.setHull(hull);
+    player.position = { x: 400, y: 300 };
+    player.velocity = { vx: 0, vy: 0 };
+    player.angle = 0;
+    const physics = new PhysicsSystem({ eventBus: createEventBusMock() });
+    const enemies = { applyDamage: vi.fn(() => ({ killed: false })) };
+    const touch = (enemy) => {
+      enemy.x = player.position.x + 5;
+      enemy.y = player.position.y;
+      physics.handlePlayerAsteroidCollision(player, enemy, enemies);
+    };
+    const dash = () => {
+      eventBus.emit('dash-pressed');
+      player.update(DELTA_TIME);
+    };
+    return { player, eventBus, enemies, touch, dash };
+  }
+  const drone = (extra = {}) => ({
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    radius: 10,
+    ...extra,
+  });
+
+  it('cuts each enemy the dashing hull touches once per dash, and only while dashing', () => {
+    const { enemies, touch, dash, player } = makeSlicer();
+    const a = drone();
+    touch(a);
+    expect(enemies.applyDamage).not.toHaveBeenCalled();
+    dash();
+    touch(a);
+    touch(a);
+    expect(enemies.applyDamage).toHaveBeenCalledTimes(1);
+    expect(enemies.applyDamage).toHaveBeenCalledWith(a, damage, {
+      source: { hitPosition: expect.any(Object) },
+    });
+    player.maneuvers.dashCooldownTimer = 0;
+    dash();
+    touch(a);
+    expect(enemies.applyDamage).toHaveBeenCalledTimes(2);
+  });
+
+  it('adds to Ram Plating, and no other hull cuts', () => {
+    const { enemies, touch, dash, player } = makeSlicer();
+    player.maneuvers.dashContactDamage = 50;
+    dash();
+    touch(drone());
+    expect(enemies.applyDamage.mock.calls[0][1]).toBe(50 + damage);
+
+    const other = makeSlicer(shipModels.defaultHull);
+    other.dash();
+    other.touch(drone());
+    expect(other.enemies.applyDamage).not.toHaveBeenCalled();
+  });
+
+  it('spares a boss, a Herald and a phased Shade, which still take Ram Plating', () => {
+    const { enemies, touch, dash, player } = makeSlicer();
+    dash();
+    touch(drone({ type: 'boss' }));
+    touch(drone({ type: 'herald' }));
+    touch(drone({ type: 'drone', intangible: true }));
+    expect(enemies.applyDamage).not.toHaveBeenCalled();
+    player.maneuvers.dashContactDamage = 20;
+    player.maneuvers.dashCooldownTimer = 0;
+    dash();
+    touch(drone({ type: 'herald' }));
+    expect(enemies.applyDamage.mock.calls[0][1]).toBe(20);
+  });
+
+  it('a kill by the cut gives back part of the cooldown, once per dash', () => {
+    const { enemies, touch, dash, player } = makeSlicer();
+    const full = player.maneuvers.dashCooldown;
+    enemies.applyDamage.mockReturnValue({ killed: true });
+    dash();
+    const running = player.maneuvers.dashCooldownTimer;
+    touch(drone());
+    expect(player.maneuvers.dashCooldownTimer).toBeCloseTo(
+      running - refund * full,
+      6
+    );
+    touch(drone());
+    expect(enemies.applyDamage).toHaveBeenCalledTimes(2);
+    expect(player.maneuvers.dashCooldownTimer).toBeCloseTo(
+      running - refund * full,
+      6
+    );
   });
 });

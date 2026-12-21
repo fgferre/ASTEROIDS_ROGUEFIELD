@@ -236,7 +236,11 @@ export function hullTraits(hull) {
   };
 }
 
-/** The hull's name and traits as one line of markup; `lock` (optional) ends it. */
+/**
+ * The hull's name and traits as one line of markup; `lock` (optional) ends
+ * it, and the hull's passive (its sheet's `trait.text`) follows on a line of
+ * its own.
+ */
 export function hullTraitsMarkup(hull, lock = '') {
   const { role, stats, plain } = hullTraits(hull);
   const parts = [
@@ -249,7 +253,7 @@ export function hullTraitsMarkup(hull, lock = '') {
     ),
     ...(lock ? [`<span class="hull-traits__lock">${lock}</span>`] : []),
   ];
-  return parts.join(' · ');
+  return `${parts.join(' · ')}<span class="hull-traits__trait">${hull.trait.text}</span>`;
 }
 
 /**

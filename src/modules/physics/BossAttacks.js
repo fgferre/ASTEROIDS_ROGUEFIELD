@@ -247,7 +247,10 @@ export class BossAttacks {
             (!player.invulnerableTimer || player.invulnerableTimer <= 0)
           ) {
             const healthBefore = player.health;
-            const remaining = player.takeDamage(scaledDamage, boss);
+            const remaining = player.takeDamage(scaledDamage, boss, {
+              x: originX,
+              y: originY,
+            });
             playerResult.remainingHealth =
               typeof remaining === 'number' ? remaining : null;
 

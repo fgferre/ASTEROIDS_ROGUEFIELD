@@ -684,7 +684,8 @@ export class CardEffects {
           distance,
           speed * Math.min(deltaTime, entry.timer)
         );
-        if (distance > 1e-9) {
+        // A Shade in phase is not dragged; the timer runs down all the same.
+        if (distance > 1e-9 && !enemy.intangible) {
           enemy.x += (dx / distance) * step;
           enemy.y += (dy / distance) * step;
         }
@@ -701,9 +702,12 @@ export class CardEffects {
           this.slows.delete(enemy);
           return;
         }
-        const slowed = Math.min(deltaTime, entry.timer) * drag;
-        enemy.x -= (enemy.vx || 0) * slowed;
-        enemy.y -= (enemy.vy || 0) * slowed;
+        // A Shade in phase is not slowed; the timer runs down all the same.
+        if (!enemy.intangible) {
+          const slowed = Math.min(deltaTime, entry.timer) * drag;
+          enemy.x -= (enemy.vx || 0) * slowed;
+          enemy.y -= (enemy.vy || 0) * slowed;
+        }
         entry.timer -= deltaTime;
         if (entry.timer <= 1e-9) this.slows.delete(enemy);
       });
@@ -716,6 +720,7 @@ export class CardEffects {
   spreadBurn(source, entry, spreads) {
     const { radius, durationFraction, ticks } = WEAPON_APEX.thermal.spread;
     const { duration } = WEAPON_EVOLUTIONS.thermal.burn;
+    if (source.intangible) return; // a Shade in phase spreads nothing
     this.weapons().forEachSolidEnemy((enemy) => {
       if (
         enemy === source ||

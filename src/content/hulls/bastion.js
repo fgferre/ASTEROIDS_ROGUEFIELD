@@ -138,5 +138,15 @@ export default {
     maxHealth: 1.35,
     dashCooldown: 1.2,
   },
+  // Its passive, the Hangar's last line (ui/hangar.js): a hit from within
+  // `arc` degrees round the nose (half each side) loses `reduction` of what
+  // passes the shield (PlayerSystem.bowArmorFactor).
+  trait: {
+    text: 'Hits on the bow do 30% less damage.',
+    bowArmor: {
+      arc: 120, // proposta 20/12
+      reduction: 0.3, // proposta 20/12
+    },
+  },
   visual,
 };

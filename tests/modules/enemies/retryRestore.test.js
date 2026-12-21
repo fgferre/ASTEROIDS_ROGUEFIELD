@@ -112,4 +112,13 @@ describe('retry restore', () => {
     retry(game);
     expect(alive(game, 'hunter')[0].shieldHealth).toBe(25);
   });
+
+  it("a Caster's fire timer comes back as it stood, not drawn again", () => {
+    const game = newGame();
+    onlyEnemy(game, 'caster', {});
+    const [caster] = alive(game, 'caster');
+    caster.fireTimer = 1.234;
+    retry(game);
+    expect(alive(game, 'caster')[0].fireTimer).toBe(1.234);
+  });
 });

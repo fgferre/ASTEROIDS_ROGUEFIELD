@@ -200,7 +200,7 @@ describe('3-of-a-kind synergy', () => {
     expect(unlocked).toHaveBeenCalledWith({ family: 'maneuver' });
   });
 
-  it('a milestone a pick lights is marked for its celebration, the chime on the first one only', () => {
+  it("a milestone a pick lights is marked for its celebration, with one chime: the Apex's when the pick lights one", () => {
     const lit = [];
     eventBus.on('synergy-unlocked', ({ family, picked, chime }) =>
       lit.push(['synergy', family, picked, chime])
@@ -212,15 +212,15 @@ describe('3-of-a-kind synergy', () => {
     progression.applyUpgrade('afterburn_lance', { picked: true });
     expect(lit).toEqual([['synergy', 'thermal', true, true]]);
 
-    // Two lit in one pass (five cards met at once): one chime.
+    // Two lit in one pass (five cards met at once): one chime, the Apex's.
     lit.length = 0;
     ['afterburner', 'gyro_servos', 'inertial_dampers', 'ram_plating'].forEach(
       (id) => progression.appliedUpgrades.set(id, 1)
     );
     progression.applyUpgrade('phase_dash', { picked: true });
     expect(lit).toEqual([
-      ['synergy', 'maneuver', true, true],
-      ['apex', 'maneuver', true, false],
+      ['synergy', 'maneuver', true, false],
+      ['apex', 'maneuver', true, true],
     ]);
   });
 
