@@ -682,9 +682,12 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   e _"altura mínima de toque de `44 px`"_ no botão do aviso. No fim: _"atualize o endereço de teste 5685 e me mande o
   resumo final para darmos o sim de publicação da 0.8.5"_. O texto inteiro está em
   `respostas/rodada-085-arremates-20-12.txt`. Construído em 20/12 no ramo `rodada-085/tela` (nada publicado). O que a
-  conferência no código mostrou de diferente do pedido: no ponto 3, o Retry normal não apaga os eventos do setor; a
-  foto tirada na morte é que não os guardava, e como o campo roda uns segundos depois da morte, um evento que acabava
-  nesse intervalo sumia no Retry; no ponto 4, o rodapé da trilha encavalava sempre que havia botões demais na fileira
+  conferência no código mostrou de diferente do pedido: no ponto 2, a tela de cartas para o jogo, então o erro só
+  aparece se a morte ou a vitória cair no mesmo instante em que a carta abre, depois de dois níveis de uma vez; no
+  ponto 3, o Retry normal não apaga os eventos do setor; a foto tirada na morte é que não guardava o relógio deles, e
+  como o campo roda uns segundos depois da morte, o que o jogador perdia era o radar embaralhado do Sensor Jam, que
+  voltava limpo ou limpava cedo demais (a puxada do Gravity Well e a paralisia do Solar Flare já voltavam por outro
+  caminho); no ponto 4, o rodapé da trilha encavalava sempre que havia botões demais na fileira
   (o head start acrescenta "Equip for me"; o Hold também), não só em setor com head start. Além do pedido: o painel
   lateral, o aviso e as caixas do Editor de HUD entraram na mesma régua da barra, para o editor não ficar com barra
   grande e painel miúdo em 4K. As partidas de referência não mudaram. Fecha quando entrar no jogo publicado, com o sim
