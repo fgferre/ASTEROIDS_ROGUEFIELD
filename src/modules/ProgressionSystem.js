@@ -410,12 +410,13 @@ class ProgressionSystem extends UpgradeSystem {
 
   /**
    * The levels whose card choice has not been made: the one on screen (its
-   * cards are dealt, none picked) and those waiting. `serialize` keeps them
+   * cards are dealt, none picked; its own level, which a burst of levels
+   * leaves behind the pilot's) and those waiting. `serialize` keeps them
    * and `deserialize` puts them back in line (a Retry, a carried build).
    */
   owedLevelUpOffers() {
     return [
-      ...(this.pendingUpgradeOptions.length > 0 ? [this.level] : []),
+      ...(this.pendingUpgradeOptions.length > 0 ? [this.offerLevel] : []),
       ...this.pendingLevelUpScreens,
     ];
   }

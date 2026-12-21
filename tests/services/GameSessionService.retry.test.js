@@ -354,6 +354,25 @@ describe('the card choices owed at the death', () => {
     expect(dealt).toEqual([2, 3]);
   });
 
+  // The first card is on screen, unpicked, with the second level already
+  // gained: the screen's level is owed, not the pilot's (it would deal level
+  // 3 twice and never level 2, the level that guarantees a weapon card).
+  it('owes the level of the card on screen, not the level reached since', () => {
+    const { game, dealt } = quietRun();
+    const { progression } = game.services;
+    gainLevels(game, 2);
+    for (let step = 0; step < 600 && dealt.length === 0; step += 1) game.step();
+    expect(dealt).toEqual([2]);
+    expect(progression.getLevel()).toBe(3);
+    expect(progression.owedLevelUpOffers()).toEqual([2, 3]);
+
+    // The death closes that screen; its cards are dealt again after the Retry.
+    game.takeOfferedUpgrade();
+    dieAndRetry(game);
+    expect(pickAll(game)).toBe(2);
+    expect(dealt).toEqual([2, 2, 3]);
+  });
+
   it('carries a card owed since the death into the next sector once', () => {
     const { game, dealt } = quietRun({ sector: 'debris-wake' });
     const { enemies } = game.services;
