@@ -39,6 +39,8 @@ describe('Gravity Well vortex', () => {
       expect(reach(streak)).toBeLessThanOrEqual(RADIUS);
       expect(streak.h).toBeLessThan(2); // under the ships and shots
     }
+    // nothing falls into its dark eye; a rim turns round it
+    expect(Math.min(...drawn.streaks.map(reach))).toBeGreaterThan(18);
     // faint at its rim, brighter falling in
     const sorted = [...drawn.streaks].sort((a, b) => reach(a) - reach(b));
     expect(sorted[0].gain).toBeGreaterThan(sorted.at(-1).gain);

@@ -12,25 +12,38 @@ import { glint, rgbOf } from './batches.js';
 export const VORTEX_DARK = [0.012, 0.006, 0.02];
 // proposta 20/12: a Gravity Well under the action — ARMS spiral arms of
 // BITS bits each (± SPREAD rad, starting at 1 − RIM_SPREAD..1 of its reach),
-// every bit falling from the rim to the point every PERIOD s, turning TURN
-// rad on the way, a TAIL of the fall long, WIDTH px across at GAIN; a GLINT
-// px gold glint (alpha GLINT_ALPHA) at its eye, in its dark core (CORE px).
-// It opens from OPEN_SCALE of its reach.
+// every bit falling from its reach to the eye every PERIOD s, turning TURN
+// rad on the way; a bit is TAIL of the fall long and WIDTH px across at the
+// reach, + TAIL_IN and × (1 + WIDTH_IN) at the eye, brighter on the way in
+// (GAIN). The eye: a HOLE px dark disc (its smoke CORE px) no bit enters,
+// ringed by RIM_BITS arcs RIM px out (± RIM_JITTER), each 0.5–1.5 × RIM_ARC
+// rad long, turning SPIN rad/s, at RIM_GAIN; a GLINT px glint in it. It opens
+// from OPEN_SCALE of its reach.
 const WELL = {
   h: 0.6,
-  arms: 4,
-  bits: 22,
+  arms: 6,
+  bits: 24,
   spread: 0.12,
   rimSpread: 0.08,
   period: 3.2,
   turn: 2.6,
-  tail: 0.06,
-  width: 1.5,
-  gain: 0.32,
-  core: 64,
+  tail: 0.05,
+  tailIn: 0.1,
+  width: 1.3,
+  widthIn: 1,
+  gain: 0.4,
+  hole: 24,
+  core: 56,
   coreAlpha: 0.95,
-  glint: 16,
-  glintAlpha: 0.45,
+  rimBits: 15,
+  rim: 25,
+  rimJitter: 3,
+  rimArc: 0.3,
+  spin: 4,
+  rimWidth: 1.6,
+  rimGain: 0.9,
+  glint: 10,
+  glintAlpha: 0.3,
   openScale: 0.35,
 };
 const bit = { k: 0, reach: 0, angle: 0 };
@@ -38,15 +51,17 @@ const bit = { k: 0, reach: 0, angle: 0 };
 /**
  * Pushes one vortex at (x, y): `streaks` bits, `place(i, seed, bit)`
  * setting the i-th's `k` (how far it has fallen: 1 at its start, 0 at the
- * point), `reach` (its start, × `radius`) and `angle`; it closes in (×
- * k^0.8) and turns `turn` rad as it falls, a tail `tail` of the fall long,
- * brighter as it nears the point (`gain`). Then the dark core (`core` px,
- * `coreAlpha`) and the glow round it (`eye`: rgb, size, alpha).
+ * eye), `reach` (its start, × `radius`) and `angle`; it closes in (× k^0.8)
+ * on the eye's edge (`hole` px out) and turns `turn` rad as it falls, a tail
+ * `tail` (+ `tailIn` at the eye) of the fall long, `width` (× 1 + `widthIn`
+ * at the eye) across, brighter as it nears the eye (`gain`). Then the dark
+ * core (`core` px, `coreAlpha`) and the glow in it (`eye`: rgb, size, alpha).
  */
 export function pushVortex({ ribbons, smoke, glow }, vortex) {
   const { x, y, h, radius, streaks, turn, tail, place, rgb } = vortex;
+  const { hole = 0, tailIn = 0, widthIn = 0 } = vortex;
   const at = (k) => {
-    const reach = radius * bit.reach * k ** 0.8;
+    const reach = hole + (radius * bit.reach - hole) * k ** 0.8;
     const angle = bit.angle + (1 - k) * turn;
     return [x + Math.cos(angle) * reach, y + Math.sin(angle) * reach];
   };
@@ -54,7 +69,7 @@ export function pushVortex({ ribbons, smoke, glow }, vortex) {
     place(i, x * 0.13 + y * 0.07 + i * 3.1, bit);
     const { k } = bit;
     const [hx, hy] = at(k);
-    const [tx, ty] = at(Math.min(1, k + tail));
+    const [tx, ty] = at(Math.min(1, k + tail + tailIn * (1 - k)));
     ribbons.streak(
       tx,
       ty,
@@ -62,7 +77,7 @@ export function pushVortex({ ribbons, smoke, glow }, vortex) {
       hy,
       h,
       rgb,
-      vortex.width,
+      vortex.width * (1 + widthIn * (1 - k)),
       vortex.gain * (1.1 - k)
     );
   }
@@ -73,7 +88,8 @@ export function pushVortex({ ribbons, smoke, glow }, vortex) {
 
 /**
  * The Gravity Wells running (LayerEvents' entries), each opening and closing
- * with its pull (gravityWellPower); its arms turn in on its own clock.
+ * with its pull (gravityWellPower); its arms fall in and its rim turns on
+ * its own clock.
  */
 export function mirrorGravityWells(THREE, layerEvents, batches) {
   const wells = layerEvents?.activeFieldEvents;
@@ -83,7 +99,8 @@ export function mirrorGravityWells(THREE, layerEvents, batches) {
     if (well.kind !== 'gravity-well') continue;
     const power = gravityWellPower(well);
     if (!(power > 0)) continue;
-    const time = (well.duration - well.remaining) / WELL.period;
+    const elapsed = well.duration - well.remaining;
+    const time = elapsed / WELL.period;
     const place = (i, seed, out) => {
       const arm = i % WELL.arms;
       const fall = time + Math.floor(i / WELL.arms) / WELL.bits;
@@ -103,13 +120,37 @@ export function mirrorGravityWells(THREE, layerEvents, batches) {
       streaks: WELL.arms * WELL.bits,
       turn: WELL.turn,
       tail: WELL.tail,
+      tailIn: WELL.tailIn,
       place,
       rgb,
       width: WELL.width,
+      widthIn: WELL.widthIn,
+      hole: WELL.hole * power,
       gain: WELL.gain * power,
       core: WELL.core * power,
       coreAlpha: WELL.coreAlpha,
       eye: [rgb, WELL.glint * power, WELL.glintAlpha * power],
     });
+    pushRim(batches.ribbons, well, elapsed, power, rgb);
+  }
+}
+
+// The eye's rim: short arcs turning fast round the dark disc.
+function pushRim(ribbons, { x, y }, elapsed, power, rgb) {
+  for (let i = 0; i < WELL.rimBits; i += 1) {
+    const seed = x * 0.11 + y * 0.05 + i * 1.7;
+    const r = (WELL.rim + WELL.rimJitter * (2 * glint(seed, 3) - 1)) * power;
+    const a = (i / WELL.rimBits) * Math.PI * 2 + elapsed * WELL.spin;
+    const b = a + WELL.rimArc * (0.5 + glint(seed, 6));
+    ribbons.streak(
+      x + Math.cos(a) * r,
+      y + Math.sin(a) * r,
+      x + Math.cos(b) * r,
+      y + Math.sin(b) * r,
+      WELL.h,
+      rgb,
+      WELL.rimWidth,
+      WELL.rimGain * power * (0.7 + 0.3 * glint(seed, 4))
+    );
   }
 }
