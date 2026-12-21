@@ -24,7 +24,9 @@
 
 export const NEXT = {
   new: [
-    "When a card you take lights a family's Synergy (3 cards) or its Apex (5 cards), its sound plays and the HUD's feed names it in the family's colour as play resumes, for all six families. An Apex was silent, and so was the Maneuver family at both; nothing on screen said either had lit.", // not confirmed
+    "When a card you take lights a family's Synergy (3 cards) or its Apex (5 cards), its sound plays and the HUD's feed names it in the family's colour as play resumes, for all six families. The Apex has a sound of its own, lower, wider and longer than the Synergy's, and when one card lights both, the Apex's is the one you hear. An Apex was silent, and so was the Maneuver family at both; nothing on screen said either had lit.", // not confirmed
+    'The Gravity Well is a real well: a gold vortex opens at a point of the field, with a dark eye and arms spiralling in. It takes a second to open and then, for as long as it lasts, pulls the ship, the rocks and the machines within 240 px toward its eye as well as the orbs — gently, far below your engine and your Dash, enough to bend a course and to heap rocks and enemies over the treasure. Bosses, Heralds and a Shade in phase are not moved. A Retry brings it back where it was, with the time it had left.', // not confirmed
+    'Each hull has a trait of its own, said in one sentence in the Hangar. Interceptor: the combo window lasts 0.75 s longer. Solar Slicer: the Dash cuts the enemies it touches for 30, and a kill by the cut gives back 40% of the Dash cooldown (bosses, Heralds and a Shade in phase are not cut). Bastion: hits on the bow do 30% less damage.', // not confirmed
   ],
   improved: [
     'The Braking System now works in a curve too: in the classic flight, while the engine or the reverse holds, and for a quarter second after you let go, the side jets work off the slide across the nose, so the ship goes where it points sooner. Firmer at each level of the card, and firmer still with the RCS System, as those jets are.',
@@ -33,6 +35,8 @@ export const NEXT = {
     'On a window larger than 1440x900 (a 1080p, 1440p or 4K screen) the HUD, the pause screen, the story captions, the layer banner, the boss introduction, the next-wave counter, the first-run tip, the hold-to-skip hint, the remote link, the damage arcs, the arrows to targets off screen and the HUD editor keep the share of the window they have at 1440x900: they stayed at a fixed size and came out tiny on a 4K screen. On a 1080p screen all of them are 20% larger than before. The Classic HUD layout, which kept one size whatever the window and ignored the HUD Scale setting, now follows both.', // not confirmed
     'By touch, the Settings gear also shows on the chest, the flight briefing, the story and travel scenes, the game-over and victory screens and the end credits. The button of the notice a phone shows in the browser is a full finger tall.', // not confirmed
     'Chain Reaction, the Arc family’s 3-card bonus, also raises the combo’s ceiling by 0.5: from x2.0 to x2.5, or x3.25 with Bounty Ledger at its third rank. Bounty Ledger’s ranks now say what they add to the ceiling.', // not confirmed
+    'The three Heralds answer your fire: a shot pushes and tips them on a soft spring, steady fire holds them leaning, the hit shows where it landed and the Solar Flare’s burn shows on them. Their death has a sub-boss’s weight: the pieces break violet-hot, with a fireball their size and a violet flash.', // not confirmed
+    'The Afterburn’s burning strip reads as fire on the floor: a glow over its whole reach, a ragged hot band, embers hopping and sparks snapping, cooling to a dull red and out when its damage ends. It was a thin amber bar that nearly merged with the engine’s flame.', // not confirmed
   ],
   fixed: [
     'In the classic flight, the emergency brake (Braking System 3) now fires with the reverse held while you turn a little too: a touch of the turn, or the right stick on a controller, called it off.',
@@ -40,11 +44,13 @@ export const NEXT = {
     "Orb pulls no longer cancel each other: a Gravity Well that began while a Magnet was pulling did nothing for its whole 8 seconds, and Warden Null's push or a Magnet wiped any pull already running. Now the strongest one moves the orbs and the others take over when it ends; Wide Net's pulse no longer waits for a Gravity Well.", // not confirmed
     'A Retry brings back the Sensor Jam that was running when the ship was lost, with the time it had left: its clock ran on in the seconds before the game-over screen, so after the Retry the radar cleared too early, or was already clear.', // not confirmed
     'On a phone held sideways, the card screen’s line of cards and piloting trail no longer sits under the Reroll, Banish and Hold buttons, where on a narrow phone it also took their taps.', // not confirmed
+    'Casters that arrive together no longer fire in step: each one’s first shell comes a little earlier or later than the others’ (75% to 125% of its interval).', // not confirmed
+    'A Shade in phase no longer spreads the Solar Flare’s burn to its neighbours, and a card’s pull or slow no longer drags or slows it while nothing can touch it.', // not confirmed
   ],
   unseen: [
     'A card choice still on screen when the ship gained another level was owed at the pilot’s level, not its own: after a Retry or a sector win the higher level would be dealt twice and the lower never (the weapon card guaranteed at level 2, or a piloting card). The card screen stops play, so it takes a death or a win in the very step the screen opens, after two levels gained at once; nobody is likely to have met it.',
-    'A Retry also puts back the clocks of a Gravity Well or a Solar Flare running at the death; their pull and their stun already came back with the orbs and the enemies, so nothing on screen changes.',
-    'Recordings of a run made before this version are refused (replay version 17): the Braking System flies differently in a curve and three enemies orbit differently, so they would no longer play back the same; players cannot make replay links yet, so nobody notices.',
+    'A Retry also puts back the clock of a Solar Flare running at the death; its stun already came back with the enemies, so nothing on screen changes.',
+    'Recordings of a run made before this version are refused (replay version 17): the Braking System flies differently in a curve, three enemies orbit differently, the Gravity Well moves the field, each hull has a trait and a Caster’s first shell varies, so they would no longer play back the same; players cannot make replay links yet, so nobody notices.',
   ],
 };
 
