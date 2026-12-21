@@ -136,11 +136,6 @@
   color: var(--danger);
 }
 
-/* The hull's passive, on its own line under the stats */
-.hull-traits__trait {
-  display: block;
-}
-
 /* Menu and pause actions: two columns, the first action spans both */
 .menu-grid {
   display: grid;

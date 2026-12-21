@@ -340,23 +340,49 @@
   gap: var(--space-2);
 }
 
+/* Three rows, the same for every hull: name and role, the stats, then the
+   hull's passive, set apart in the accent. Each row is one line, so the
+   stage keeps its size whichever hull is shown. */
 .hangar-hull-info {
-  min-height: 1.4em;
   margin: 0;
   font-size: var(--text-sm);
   line-height: 1.4;
   text-align: center;
-  text-wrap: balance;
 }
 
-/* Too long for one line, it breaks between the parts, never inside one. */
 .hangar-hull-info > span {
+  display: block;
   white-space: nowrap;
 }
 
-/* The hull's passive: a sentence on its own line, free to wrap. */
+.hangar-hull-info > .hull-traits__gap {
+  display: none;
+}
+
 .hangar-hull-info > .hull-traits__trait {
+  margin-top: var(--space-1);
+  color: var(--accent);
   white-space: normal;
+  text-wrap: balance;
+}
+
+/* A short window (a phone held sideways): the menu's small type, two lines
+   kept for the passive, which may need them there, and the view a little
+   taller so the stage keeps its height. */
+@media (max-height: 500px) {
+  .hangar-hull-view {
+    height: 170px;
+    gap: var(--space-1);
+  }
+
+  .hangar-hull-info {
+    font-size: var(--text-xs);
+    line-height: 1.25;
+  }
+
+  .hangar-hull-info > .hull-traits__trait {
+    min-height: 2.5em;
+  }
 }
 
 /* The menu's 3D hull, copied in from the menu canvas (MenuBackgroundSystem) */

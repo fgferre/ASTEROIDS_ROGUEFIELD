@@ -95,7 +95,7 @@ describe('Hangar screen', () => {
       'Dash cooldown +20% false',
     ]);
     expect(hullTraitsMarkup(getShipModelById('bastion'), 'lock')).toMatch(
-      /^<span class="hull-traits__name">Bastion<\/span> · <span class="hull-traits__role">Tough, slow<\/span> · <span class="hull-traits__stat is-better">Hull \+35%<\/span>.* · <span class="hull-traits__lock">lock<\/span><span class="hull-traits__trait">Hits on the bow do 30% less damage\.<\/span>$/
+      /^<span class="hull-traits__head"><span class="hull-traits__name">Bastion<\/span> · <span class="hull-traits__role">Tough, slow<\/span><\/span><span class="hull-traits__gap"> · <\/span><span class="hull-traits__stats"><span class="hull-traits__stat is-better">Hull \+35%<\/span>.* · <span class="hull-traits__lock">lock<\/span><\/span><span class="hull-traits__trait">Hits on the bow do 30% less damage\.<\/span>$/
     );
   });
 
