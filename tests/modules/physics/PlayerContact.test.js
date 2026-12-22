@@ -54,4 +54,22 @@ describe('PlayerContact damage factor', () => {
     );
     expect(touchCost({ ...boss, damageFactor: 3 })).toBe(plain);
   });
+
+  it("hands the hull the body's centre as the point the hit came from", () => {
+    const player = new PlayerSystem({
+      eventBus: createEventBusMock(),
+      input: { takeStepFrame: vi.fn(() => ({})) },
+    });
+    player.position = { x: 400, y: 300 };
+    player.velocity = { vx: 0, vy: 0 };
+    vi.spyOn(player, 'takeDamage');
+    const body = { id: 'b', x: 410, y: 300, vx: 0, vy: 0, radius: 20 };
+    new PhysicsSystem({
+      eventBus: createEventBusMock(),
+    }).handlePlayerAsteroidCollision(player, body, { applyDamage: vi.fn() });
+    expect(player.takeDamage).toHaveBeenCalledWith(expect.any(Number), body, {
+      x: body.x,
+      y: body.y,
+    });
+  });
 });

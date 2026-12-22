@@ -917,6 +917,10 @@ class SFXBus {
     return this._progression.playWeaponEvolved();
   }
 
+  playApexUnlocked() {
+    return this._progression.playApexUnlocked();
+  }
+
   playCardReroll() {
     return this._progression.playCardReroll();
   }

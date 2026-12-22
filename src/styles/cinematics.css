@@ -9,8 +9,10 @@
 /* The skip hint (ui/skipHold.js, Felipe's card cutscenes-pular-1, 23/11):
    in the corner, over every cinematic and the remote link; the outline round
    what is pressed (the key, the pad's Menu or Options button, the touch
-   button) fills while it is held. */
+   button) fills while it is held. Above the 1440×900 window it grows with
+   the menu (--menu-scale, ui/viewportScaling.js), its corner gap with it. */
 .skip-hold {
+  zoom: var(--menu-scale, 1);
   position: fixed;
   right: max(28px, env(safe-area-inset-right));
   bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
@@ -150,7 +152,9 @@ body.motion-reduced .skip-hold {
   animation: remoteLinkNoise 0.24s steps(3) infinite;
 }
 
+/* The lines grow with the menu above 1440×900 (--menu-scale). */
 .remote-link__lines {
+  zoom: var(--menu-scale, 1);
   position: relative;
   display: flex;
   flex-direction: column;

@@ -46,6 +46,11 @@ export const PROGRESSION_LEVEL_COST_POWER = 1.7; // proposta 20/10
 // Simulation seconds between the level-up event and the pick screen opening,
 // so the slow-mo + zoom pulse play first (proposta 17/10).
 export const LEVEL_UP_SCREEN_DELAY_SECONDS = 0.12; // proposta 17/10: tempo de simulação; durante o slow-mo de 0.35x vale ~0.34 s reais, a tela abre a um terço do pulso
+// Simulation seconds after a Herald's defeat before any pick screen opens,
+// so its 3D death plays whole. The death runs 1.1 s of real time
+// (render3d/dissolve.js BREAK_SECONDS); the kill's hit-stop and the level-up
+// slow motion stretch this to a little more than that (measured 21/12).
+export const LEVEL_UP_HOLD_AFTER_HERALD_SECONDS = 0.9; // proposta 21/12
 export const PROGRESSION_UPGRADE_ROLL_COUNT = 3;
 export const PROGRESSION_UPGRADE_FALLBACK_COUNT = 3;
 // Level-up card rarity: each eligible card's draw weight is its rarity's

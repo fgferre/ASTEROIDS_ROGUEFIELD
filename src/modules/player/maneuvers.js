@@ -1,7 +1,8 @@
 // src/modules/player/maneuvers.js
 //
 // The ship's maneuvers: the dash (its burst, cooldown, afterimages and
-// invulnerability, Ghost Drive's spare charge and Blink, the Maneuver Apex),
+// invulnerability, Ghost Drive's spare charge and Blink, the Maneuver Apex,
+// Ram Plating's hit and the hull's cut on what it touches),
 // the emergency brake, and what the Maneuver cards change about them. PlayerSystem owns
 // one and calls it in its update order; PhysicsSystem, the HUD and the 3D
 // mirror read the dash's fields through the player.
@@ -15,6 +16,7 @@ import {
   DASH_IMPULSE,
   DASH_INVULNERABILITY,
 } from '../../data/constants/gameplay.js';
+import { isBossEnemy } from '../physics/bossTuning.js';
 import { classicAsks, getModernMove } from './movementInput.js';
 
 // Emergency brake: how far off straight back a held direction may point and
@@ -65,6 +67,7 @@ export class PlayerManeuvers {
     this.dashGhosts = [];
     this.dashGhostsDropped = 0;
     this.dashRammed = new Set();
+    this.dashCutRefunded = false;
     if (this.blinkTimer > 0) this.ship._quitExplosionHidden = false;
     this.blinkTimer = 0;
     this.brakeHold = 0;
@@ -112,6 +115,7 @@ export class PlayerManeuvers {
       DASH_INVULNERABILITY
     );
     this.dashRammed.clear();
+    this.dashCutRefunded = false;
     // Blink: the renderers' hide flag, so the ship is gone from both views.
     if (this.blink) {
       this.blinkTimer = this.blink.hide;
@@ -123,6 +127,44 @@ export class PlayerManeuvers {
       position: { ...this.ship.position },
       direction,
     });
+  }
+
+  /**
+   * The dashing ship touched `enemy` (PlayerContact): once per enemy per
+   * dash, Ram Plating's hit plus the hull's cut (its sheet's `trait.dashCut`),
+   * the cut on anything but a boss, a Herald or a phased Shade. The first
+   * kill by a cut in a dash gives back `refund` of the full cooldown: off the
+   * running cooldown, else off the spare charge's refill. Returns
+   * { cutKill, refunded } (seconds given back).
+   */
+  dashHit(enemy, enemies, hitPosition) {
+    const cut = this.ship.currentHull?.trait.dashCut;
+    const cuts =
+      Boolean(cut) &&
+      !isBossEnemy(enemy) &&
+      enemy.type !== 'herald' &&
+      !enemy.intangible;
+    const damage = this.dashContactDamage + (cuts ? cut.damage : 0);
+    if (this.dashTimer <= 0 || damage <= 0 || this.dashRammed.has(enemy)) {
+      return { cutKill: false, refunded: 0 };
+    }
+    this.dashRammed.add(enemy);
+    const { killed } = enemies.applyDamage(enemy, damage, {
+      source: { hitPosition },
+    });
+    const cutKill = cuts && killed;
+    if (!cutKill || this.dashCutRefunded) return { cutKill, refunded: 0 };
+    this.dashCutRefunded = true;
+    const back = cut.refund * this.dashCooldown;
+    let refunded = 0;
+    if (this.dashCooldownTimer > 0) {
+      refunded = Math.min(back, this.dashCooldownTimer);
+      this.dashCooldownTimer -= refunded;
+    } else if (this.dashSpare < this.dashSpareMax) {
+      refunded = Math.min(back, this.dashCooldown - this.dashSpareTimer);
+      this.dashSpareTimer += refunded;
+    }
+    return { cutKill, refunded };
   }
 
   // Afterimages spread evenly over the dash, the first at its start.
@@ -168,7 +210,8 @@ export class PlayerManeuvers {
     if (this.blinkTimer > 0) {
       this.blinkTimer = Math.max(0, this.blinkTimer - deltaTime);
       if (this.blinkTimer === 0) {
-        // Lands with the emergency brake's shockwave: ring, shove and thump.
+        // Lands with the emergency brake's shockwave: blast, shove and thump
+        // (no direction: the blast all round).
         this.ship._quitExplosionHidden = false;
         this.getEventBus()?.emit?.('player-braked', {
           position: { ...this.ship.position },
@@ -182,13 +225,14 @@ export class PlayerManeuvers {
   /**
    * The direction the held keys thrust along, or null. Modern: the WASD (or
    * stick) direction. Classic: along the nose with W alone, against it with S
-   * alone, not while turning (classicAsks: the sticks count too).
+   * alone, a turn or not (classicAsks: the sticks count too); a nose swung
+   * past BRAKE_SAME_PRESS is a new press.
    */
   getThrustDirection(input) {
     if (this.ship.controlScheme === 'modern') return getModernMove(input);
-    const { up, down, left, right } = classicAsks(input);
-    if (Boolean(up) === Boolean(down) || left || right) return null;
-    const sign = up ? 1 : -1;
+    const { up, down } = classicAsks(input);
+    if (up > 0 === down > 0) return null;
+    const sign = up > 0 ? 1 : -1;
     return {
       x: Math.cos(this.ship.angle) * sign,
       y: Math.sin(this.ship.angle) * sign,
@@ -235,10 +279,16 @@ export class PlayerManeuvers {
           brake.cooldown * (reactive?.cooldownMultiplier ?? 1);
         this.brakeTimer = brake.stopTime;
         this.brakeFrom = { ...this.ship.velocity };
+        const speed = Math.hypot(this.brakeFrom.vx, this.brakeFrom.vy) || 1;
         this.getEventBus()?.emit?.('player-braked', {
           position: { ...this.ship.position },
           radius: brake.radius,
           knockback: brake.knockback * (reactive?.knockbackMultiplier ?? 1),
+          // the travel stopped, for the blast's aim
+          direction: {
+            x: this.brakeFrom.vx / speed,
+            y: this.brakeFrom.vy / speed,
+          },
         });
         // Reactive Brake: EnemySystem's area damage, full at the ship and
         // fading to the ring's edge.

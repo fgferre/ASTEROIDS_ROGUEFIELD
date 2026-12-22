@@ -19,7 +19,7 @@ export function getHudCss() {
                 font-family: var(--font-ui, 'Rajdhani', sans-serif);
                 font-size: calc(1rem * var(--hud-scale-effective, 1));
                 color: var(--text, #e8f4ff);
-                /* The HUD's unit: 1 at a 1080p window with HUD Scale 100 % (viewportScaling.js) */
+                /* The HUD's unit: 1 at a 1440×900 window with HUD Scale 100 %, 1.2 at 1080p (viewportScaling.js) */
                 --hud-u: calc(var(--hud-scale-effective, 1.2) / 1.2);
                 --boss-light: color-mix(in srgb, var(--boss) 55%, white);
             }
@@ -54,6 +54,11 @@ export function getHudCss() {
 
 
 
+            /* The centre moments (radio, banners, tip, next wave) are drawn for the 1440×900 window: above
+               it they grow with the menu (--menu-scale, viewportScaling.js), the instruments with --hud-u.
+               The zoom multiplies vw and cqw too: a cap in those on them is divided back by the scale. */
+            .transmission, .layer-banner, .boss-intro, .onboarding-tip, .next-wave-box { zoom: var(--menu-scale, 1); }
+
             /* NEXT WAVE */
             .next-wave-box { position: absolute; top: 50%; left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateY(-50%); font-family: var(--font-display, 'Orbitron', sans-serif); opacity: 0; transition: opacity var(--motion-base, 0.3s); pointer-events: none; z-index: 100; }
             .next-wave-box.visible { opacity: 1; }
@@ -65,8 +70,9 @@ export function getHudCss() {
             @keyframes alert-pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
 
             /* DIRECTION: damage arcs + off-screen arrows, over the field */
-            .hud-direction { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
-            .damage-arc { position: absolute; width: 150px; height: 34px; opacity: 0; box-sizing: border-box; border-top: 4px solid var(--danger); border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 0%, var(--danger-soft), transparent 70%); filter: drop-shadow(0 0 6px var(--danger)); }
+            /* They grow with the HUD's unit but never shrink under their 1440×900 size (a phone, HUD Scale 80 %). */
+            .hud-direction { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; --dir-u: max(1, var(--hud-u)); }
+            .damage-arc { position: absolute; width: calc(150px * var(--dir-u)); height: calc(34px * var(--dir-u)); opacity: 0; box-sizing: border-box; border-top: calc(4px * var(--dir-u)) solid var(--danger); border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: radial-gradient(ellipse at 50% 0%, var(--danger-soft), transparent 70%); filter: drop-shadow(0 0 calc(6px * var(--dir-u)) var(--danger)); }
             .damage-arc.is-on { opacity: 0.95; }
             .edge-arrow { position: absolute; width: 0; height: 0; --arrow-tone: var(--arrow-color, var(--status)); }
             /* Set, not the global 'inherit': moving an arrow then does not restyle
@@ -75,13 +81,13 @@ export function getHudCss() {
             .edge-arrow[data-kind='warden'] { --arrow-tone: var(--danger); }
             .edge-arrow[data-kind='herald'] { --arrow-tone: var(--boss); }
             .edge-arrow[data-kind='enemy'] { --arrow-tone: var(--danger); }
-            .edge-arrow__glyph { position: absolute; left: -9px; top: -8px; width: 18px; height: 16px; background: var(--arrow-tone); clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); filter: drop-shadow(0 0 4px var(--arrow-tone)); }
+            .edge-arrow__glyph { position: absolute; left: calc(-9px * var(--dir-u)); top: calc(-8px * var(--dir-u)); width: calc(18px * var(--dir-u)); height: calc(16px * var(--dir-u)); background: var(--arrow-tone); clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%); filter: drop-shadow(0 0 calc(4px * var(--dir-u)) var(--arrow-tone)); }
             .edge-arrow[data-kind='pickup'] .edge-arrow__glyph { transform-origin: 50% 50%; scale: 0.7; }
-            .edge-arrow__label { position: absolute; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: var(--text-xs); font-weight: 700; letter-spacing: 0.1em; color: var(--arrow-tone); text-shadow: var(--text-ink); white-space: nowrap; }
-            .edge-arrow[data-edge='left'] .edge-arrow__label { left: 34px; top: 0; }
-            .edge-arrow[data-edge='right'] .edge-arrow__label { left: -34px; top: 0; }
-            .edge-arrow[data-edge='top'] .edge-arrow__label { left: 0; top: 22px; }
-            .edge-arrow[data-edge='bottom'] .edge-arrow__label { left: 0; top: -22px; }
+            .edge-arrow__label { position: absolute; transform: translate(-50%, -50%); font-family: var(--font-display); font-size: calc(var(--text-xs) * var(--dir-u)); font-weight: 700; letter-spacing: 0.1em; color: var(--arrow-tone); text-shadow: var(--text-ink); white-space: nowrap; }
+            .edge-arrow[data-edge='left'] .edge-arrow__label { left: calc(34px * var(--dir-u)); top: 0; }
+            .edge-arrow[data-edge='right'] .edge-arrow__label { left: calc(-34px * var(--dir-u)); top: 0; }
+            .edge-arrow[data-edge='top'] .edge-arrow__label { left: 0; top: calc(22px * var(--dir-u)); }
+            .edge-arrow[data-edge='bottom'] .edge-arrow__label { left: 0; top: calc(-22px * var(--dir-u)); }
 
             /* LAYER BANNER */
             .layer-banner { position: absolute; top: 28%; left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); pointer-events: none; z-index: 90; opacity: 0; visibility: hidden; }
@@ -120,15 +126,16 @@ export function getHudCss() {
             #hud-layer.is-journey .onboarding-tip { visibility: hidden; }
 
             /* BOSS INTRO */
-            .boss-intro { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); pointer-events: none; z-index: 95; opacity: 0; visibility: hidden; }
+            .boss-intro { position: absolute; top: 26%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(92vw / var(--menu-scale, 1)); box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-6); pointer-events: none; z-index: 95; opacity: 0; visibility: hidden; }
             .boss-intro.is-showing { opacity: 1; visibility: visible; }
             .layer-banner.is-leaving, .boss-intro.is-leaving { opacity: 0; }
             .boss-intro__name { font-family: var(--font-display); font-size: var(--text-hero); font-weight: 900; letter-spacing: 0.3em; margin-right: -0.3em; text-transform: uppercase; color: var(--text); text-shadow: 0 0 24px var(--boss), 0 0 4px var(--boss), 0 3px 0 rgba(0, 0, 0, 0.85); line-height: 1; text-align: center; text-wrap: balance; }
             .boss-intro__sub { font-family: var(--font-ui); font-size: var(--text-lg); font-weight: 600; letter-spacing: 0.4em; margin-right: -0.4em; text-transform: uppercase; color: var(--boss); text-shadow: var(--text-ink); }
             .boss-intro__line { width: 100%; height: 1px; background: linear-gradient(90deg, transparent, var(--boss) 25%, var(--boss) 75%, transparent); box-shadow: 0 0 10px var(--boss); }
 
-            /* TRANSMISSION (Warden radio, bottom centre above the layer dial) */
-            .transmission { position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%); width: min(640px, 80%); display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-4); pointer-events: none; z-index: 85; opacity: 0; visibility: hidden; }
+            /* TRANSMISSION (Warden radio, bottom centre above the layer dial). The zoom grows its lift with
+               the menu; a HUD Scale over 100 % grows the dial past that, and the lift follows it. */
+            .transmission { position: absolute; bottom: calc(150px * max(1, var(--hud-u) / var(--menu-scale, 1))); left: 50%; transform: translateX(-50%); width: min(640px, 80%); display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) var(--space-4); pointer-events: none; z-index: 85; opacity: 0; visibility: hidden; }
             .transmission.is-showing { opacity: 1; visibility: visible; }
             .transmission.is-leaving { opacity: 0; }
             .transmission__speaker { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.25em; color: var(--accent); text-shadow: 0 0 8px var(--accent-line); }
@@ -147,7 +154,7 @@ export function getHudCss() {
 
             /* ONBOARDING TIP (first run, top centre under the boss bar slot); one line until it would
                reach a top corner column (the Classic radar, 170 px + margins, the widest), then it wraps */
-            .onboarding-tip { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-left: 3px solid var(--accent); pointer-events: none; z-index: 80; width: max-content; max-width: calc(min(100cqw, 100cqh * 16 / 9) - 404px * var(--hud-u)); box-sizing: border-box; opacity: 0; visibility: hidden; }
+            .onboarding-tip { position: absolute; top: 15%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-left: 3px solid var(--accent); pointer-events: none; z-index: 80; width: max-content; max-width: calc((min(100cqw, 100cqh * 16 / 9) - 404px * var(--hud-u)) / var(--menu-scale, 1)); box-sizing: border-box; opacity: 0; visibility: hidden; }
             .onboarding-tip.is-showing { opacity: 1; visibility: visible; }
             .onboarding-tip.is-leaving { opacity: 0; }
             .onboarding-tip__keys { display: flex; flex: none; gap: var(--space-1); }
@@ -169,6 +176,8 @@ export function getHudCss() {
                 .transmission, body.subtitles-large .transmission { bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); width: min(440px, 52%); }
                 .transmission__line { font-size: var(--text-sm); line-height: 1.35; }
                 body.subtitles-large .transmission__line { font-size: var(--text-md); }
+                /* The Classic panels (no phone layout of their own) keep their 1440×900 size there. */
+                :is(.stats-area, .boss-area, .radar-structure, .hud-feed, .status-area, .bottom-center, .systems-area, .lowhp-vignette) { --hud-u: 1; }
             }
             /* Under 330 px all three do not fit: the banner (a few seconds) takes the tip's band and the
                tip waits under it, the banners keep only their titles, the radio drops its rule. */

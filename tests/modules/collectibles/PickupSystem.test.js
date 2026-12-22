@@ -343,9 +343,9 @@ describe('PickupSystem', () => {
       const { game, pickups } = spoilsGame();
       pickups.gatherSpoils(6);
       dropOnPlayer(game, 'magnet');
-      expect(game.services['xp-orbs'].globalPull.remaining).toBeGreaterThan(
-        PICKUP_KINDS.magnet.duration
-      );
+      const [pull, ...others] = game.services['xp-orbs'].globalPulls;
+      expect(others).toHaveLength(0);
+      expect(pull.remaining).toBeGreaterThan(PICKUP_KINDS.magnet.duration);
     });
   });
 

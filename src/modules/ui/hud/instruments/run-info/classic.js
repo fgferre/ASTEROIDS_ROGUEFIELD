@@ -27,19 +27,20 @@ const MARKUP = `
             </div>`;
 
 const CSS = `
-            .stats-area { display: flex; flex-direction: column; gap: var(--space-3, 12px); }
-            .stats-grid { display: flex; flex-direction: column; gap: var(--space-3, 12px); }
-            .stat-block { display: flex; flex-direction: column; text-shadow: var(--text-ink); padding: var(--space-1, 4px) var(--space-2, 8px) var(--space-1, 4px) var(--space-3, 12px); border-left: 3px solid var(--neutral, #00aaff); width: fit-content; min-width: 160px; }
-            .stat-label { font-size: var(--text-xs, 12px); color: var(--neutral, #00aaff); letter-spacing: 1px; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; font-weight: 700; }
-            .stat-value { font-family: var(--font-display, 'Orbitron', sans-serif); font-size: var(--text-xl, 28px); color: var(--text, #fff); line-height: 1.1; }
-            .combo-box { margin-top: var(--space-2, 8px); }
+            .stats-area { display: flex; flex-direction: column; gap: calc(var(--space-3, 12px) * var(--hud-u)); }
+            .stats-grid { display: flex; flex-direction: column; gap: calc(var(--space-3, 12px) * var(--hud-u)); }
+            .stat-block { display: flex; flex-direction: column; text-shadow: var(--text-ink); padding: calc(var(--space-1, 4px) * var(--hud-u)) calc(var(--space-2, 8px) * var(--hud-u)) calc(var(--space-1, 4px) * var(--hud-u)) calc(var(--space-3, 12px) * var(--hud-u)); border-left: calc(3px * var(--hud-u)) solid var(--neutral, #00aaff); width: fit-content; min-width: calc(160px * var(--hud-u)); }
+            .stat-label { font-size: calc(var(--text-xs, 12px) * var(--hud-u)); color: var(--neutral, #00aaff); letter-spacing: calc(1px * var(--hud-u)); margin-bottom: calc(2px * var(--hud-u)); display: flex; align-items: center; gap: calc(6px * var(--hud-u)); font-weight: 700; }
+            .stat-label svg { width: calc(24px * var(--hud-u)); height: calc(24px * var(--hud-u)); }
+            .stat-value { font-family: var(--font-display, 'Orbitron', sans-serif); font-size: calc(var(--text-xl, 28px) * var(--hud-u)); color: var(--text, #fff); line-height: 1.1; }
+            .combo-box { margin-top: calc(var(--space-2, 8px) * var(--hud-u)); }
             .combo-box.is-hidden { visibility: hidden; }
             .combo-box { transform-origin: left center; }
-            .combo-label { font-size: var(--text-sm, 14px); color: var(--accent, #00f2ff); letter-spacing: 2px; font-weight: 700; }
-            .combo-val { font-size: var(--text-xl, 28px); line-height: 1; font-family: var(--font-display, 'Orbitron', sans-serif); color: var(--text); font-weight: 900; transition: color var(--motion-fast); }
+            .combo-label { font-size: calc(var(--text-sm, 14px) * var(--hud-u)); color: var(--accent, #00f2ff); letter-spacing: calc(2px * var(--hud-u)); font-weight: 700; }
+            .combo-val { font-size: calc(var(--text-xl, 28px) * var(--hud-u)); line-height: 1; font-family: var(--font-display, 'Orbitron', sans-serif); color: var(--text); font-weight: 900; transition: color var(--motion-fast); }
             .combo-box[data-tier='status'] .combo-val { color: var(--status); }
             .combo-box[data-tier='xp'] .combo-val { color: var(--xp); }
-            .combo-box[data-tier='boss'] .combo-val { color: var(--boss); text-shadow: 0 0 12px var(--boss); }
+            .combo-box[data-tier='boss'] .combo-val { color: var(--boss); text-shadow: 0 0 calc(12px * var(--hud-u)) var(--boss); }
             @media (prefers-reduced-motion: no-preference) {
                 .combo-box.pulse { animation: combo-pop ${COMBO_POP_MS}ms var(--ease-out) 1; }
             }

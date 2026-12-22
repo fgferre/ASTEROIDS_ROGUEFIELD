@@ -18,17 +18,17 @@ export default {
     levels: [
       {
         title: 'Open Account',
-        description: 'Combo XP multiplier cap +0.25 (x2.0 to x2.25).',
+        description: 'Combo XP multiplier cap +0.25.',
         highlights: ['Pays off on long streaks only.'],
       },
       {
         title: 'Senior Claim',
-        description: 'Combo cap x2.5.',
+        description: 'Combo cap +0.5 in all.',
         highlights: ['Another +0.25.'],
       },
       {
         title: 'Prime Claim',
-        description: 'Combo cap x2.75.',
+        description: 'Combo cap +0.75 in all.',
         highlights: ['Another +0.25.'],
       },
     ],

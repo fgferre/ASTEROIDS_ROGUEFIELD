@@ -10,8 +10,8 @@
 // integers replay exactly. Dependency-free on purpose:
 // the browser (F9 download, `?replay=`) and the headless tests share it.
 
-export const REPLAY_VERSION = 16;
-// Recordings before version 16 are refused, as they no longer play back the
+export const REPLAY_VERSION = 17;
+// Recordings before version 17 are refused, as they no longer play back the
 // same: 8 drew its random streams from the page's boot seed, before 9 none
 // stored the run's Hangar setup, in 9 a pad's left stick held back fired the
 // dash forward and its D-pad lost thrust while the right stick aimed
@@ -27,7 +27,10 @@ export const REPLAY_VERSION = 16;
 // (8/12), and in 15 a pad's left stick pushed sideways strafed the start's
 // flight and, with the Flight Computer, Z and C (LB and RB) slid nothing
 // while a move key or the stick steered (9/12: the strafe is one thing,
-// the bumpers on a pad, and lets the steering go in modern flight).
+// the bumpers on a pad, and lets the steering go in modern flight), and in
+// 16 the Braking System left the slide across the nose alone in a curve,
+// stayed out for as long as a turn alone held, and its emergency brake was
+// called off by any turn (20/12).
 // Since 12 a recording also holds the strafe (Z and C, LB and RB on a pad,
 // the strafe hold: Space, touch STRAFE); the left stick never strafes on
 // its own. Since 14 it may also hold the build a sector run carried in

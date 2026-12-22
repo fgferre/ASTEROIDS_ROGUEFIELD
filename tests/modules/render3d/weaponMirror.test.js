@@ -118,6 +118,38 @@ describe('weapon mirror', () => {
     expect(nose.x).toBeGreaterThan(100);
     expect(nose.x - nose.size).toBeGreaterThan(100); // clear of the ship
   });
+
+  it("draws a running Gravity Well from the layer's own events", () => {
+    const combat = makeCombat();
+    const well = { kind: 'gravity-well', duration: 8, x: 400, y: 300 };
+    const layerEvents = { activeFieldEvents: [{ ...well, remaining: 4 }] };
+    combat.cachedEnemies = { waveManager: { layerEvents } };
+    const drawn = {};
+    mirrorWeaponEffects(THREE, combat, makeBatches(drawn), { observe() {} });
+    expect(drawn.streak).toBeGreaterThan(40);
+  });
+
+  it("draws the Afterburn's strip only while the build holds the card", () => {
+    const combat = makeCombat();
+    combat.cards.afterburnTrail.push(
+      { x: 200, y: 300, life: 0.4, maxLife: 0.6, joined: false },
+      { x: 208, y: 300, life: 0.4, maxLife: 0.6, joined: true }
+    );
+    const without = {};
+    const batches = (drawn) => {
+      const made = makeBatches(drawn);
+      made.ribbons.tubeQuad = () => (drawn.quad = (drawn.quad || 0) + 1);
+      return made;
+    };
+    mirrorWeaponEffects(THREE, combat, batches(without), { observe() {} });
+    expect(without.glow).toBeUndefined();
+
+    combat.cards.cardEffects.afterburn = { radius: 26 };
+    const drawn = {};
+    mirrorWeaponEffects(THREE, combat, batches(drawn), { observe() {} });
+    expect(drawn.glow).toBeGreaterThan(0);
+    expect(drawn.quad).toBeGreaterThan(0);
+  });
 });
 
 describe('shotColor', () => {

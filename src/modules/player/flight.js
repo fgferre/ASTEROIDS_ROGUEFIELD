@@ -12,7 +12,8 @@
 //   its momentum, worked off slowly ("um pouco de assitencia desde o inicio,
 //   mas muito pouco").
 // - The cards are the computer lighting jets for the pilot: the Braking System
-//   stops the travel when the keys let go (and strengthens the retro), the RCS
+//   stops the travel when the keys let go, gently while a turn alone holds,
+//   and works off the slide in a curve (and strengthens the retro), the RCS
 //   System stops the spin, firmer each level (and strengthens the side jets,
 //   which then strafe at the pilot's word: the whole hull sideways, the nose
 //   kept; approved 23/11), Main Thrusters is the engine and its top speed.
@@ -66,10 +67,13 @@ export const SPIN_STOP_SHARE = 0.5;
 // gentler, never under BRAKE_FLOOR of it, until the ship stops.
 export const BRAKE_FULL_SHARE = 0.5;
 export const BRAKE_FLOOR = 0.5;
-// The start's auto-brake waits for every key to be let go, the turn's too,
-// and this long more (s), so a tap of W keeps the speed (Felipe's pick,
+// The start's auto-brake waits this long (s) after the engine, the retro and
+// the strafe let go, so a tap of W keeps the speed (Felipe's pick,
 // corpo-da-nave-1, 23/11: "A + espera um instante").
 export const BRAKE_WAIT_S = 0.25;
+// The auto-brake's share while a turn holds (his pick of three flown side by
+// side, 20/12: "Freio fraco"); whole once the turn lets go too.
+export const TURN_BRAKE_SHARE = 0.3;
 // The Flight Computer: its cruise × the start's top speed; the turbo × that;
 // the jets' force and the auto-brake's, × the start's.
 const MODERN_TOP = 1.2;
@@ -239,9 +243,6 @@ export class PlayerFlight {
     this.ship = ship;
     this.maneuvers = maneuvers;
     this.glide = glide;
-    // The turbo's charge (0..1) and the direction it builds along.
-    this.turbo = 0;
-    this.turboDir = null;
     // The top speed of the last step (px/s), the engine sound's measure.
     this.topSpeed = 0;
 
@@ -254,8 +255,25 @@ export class PlayerFlight {
     // with any level the auto-brake on the travel.
     this.baseLinearDamping = SHIP_LINEAR_DAMPING;
     this.brakingDamping = 0;
-    // How long the start's pilot has touched no key (s), for BRAKE_WAIT_S.
-    this.idle = 0;
+    // The Braking System's brake in a curve: the share of the flank jets'
+    // push that works off the slide across the nose (the card's level sets
+    // it; 0: no card).
+    this.flankCut = 0;
+    this.settle();
+  }
+
+  // A ship at rest (a new one, a reset, a respawn): no turbo, the brake's
+  // wait still to run, the flank cut's window shut.
+  settle() {
+    // The turbo's charge (0..1) and the direction it builds along.
+    this.turbo = 0;
+    this.turboDir = null;
+    // How long the engine, the retro and the strafe have been let go (s), for
+    // the auto-brake's wait.
+    this.coast = 0;
+    // How long the engine and the retro have been let go (s), the flank cut's
+    // window (a strafe leaves it shut, or the cut would eat its slide).
+    this.engineOff = BRAKE_WAIT_S;
   }
 
   // The combined total, for readers of the old shape (snapshot, tooltip).
@@ -331,14 +349,19 @@ export class PlayerFlight {
     const speed = Math.hypot(v.vx, v.vy);
     const isMainManual = modern ? Boolean(move) : asks.up > 0;
     const isAuxManual = !modern && asks.down > 0;
-    const command = asks.up || asks.down || asks.left || asks.right || strafe;
-    this.idle = command ? 0 : this.idle + deltaTime;
-    const noLinearInput = modern ? !move && !strafe : this.idle >= BRAKE_WAIT_S;
-    // The auto-brake: the Flight Computer's always; the start's with the
-    // Braking System (without it, stopping is the pilot's), once every key
-    // has been let go for BRAKE_WAIT_S.
+    this.coast = asks.up || asks.down || strafe ? 0 : this.coast + deltaTime;
+    this.engineOff = asks.up || asks.down ? 0 : this.engineOff + deltaTime;
+    // The auto-brake: the Flight Computer's whenever no key moves or strafes;
+    // the start's with the Braking System (without it, stopping is the
+    // pilot's), once the engine, the retro and the strafe have been let go
+    // for BRAKE_WAIT_S: whole, or at TURN_BRAKE_SHARE while a turn holds.
     const autoBrake =
-      noLinearInput && speed > 0 && (modern || this.brakingDamping > 0);
+      speed > 0 &&
+      (modern
+        ? !move && !strafe
+        : this.brakingDamping > 0 && this.coast >= BRAKE_WAIT_S);
+    const brakeShare =
+      !modern && (asks.left || asks.right) ? TURN_BRAKE_SHARE : 1;
 
     // The push wanted, world px/s².
     let wantX = 0;
@@ -355,7 +378,8 @@ export class PlayerFlight {
       wantY = -v.vy / deltaTime;
       reach =
         Math.max(BRAKE_FLOOR, Math.min(1, speed / (top * BRAKE_FULL_SHARE))) *
-        (modern ? MODERN_BRAKE : 1);
+        (modern ? MODERN_BRAKE : 1) *
+        brakeShare;
     } else if (!modern || strafe) {
       // Classic, the main engine and the retro along the nose; in both
       // flights the strafe, the flank jets across it.
@@ -392,6 +416,26 @@ export class PlayerFlight {
     v.vx += (fwd.x * given.ax + right.x * given.ay) * deltaTime;
     v.vy += (fwd.y * given.ax + right.y * given.ay) * deltaTime;
     const jets = jetShares(given.ax, given.ay, forces);
+    // The flank cut: while the engine or the retro holds, the flank jets
+    // work off the slide across the nose (so the RCS System, which strengthens
+    // them, strengthens it), its own push, so the pilot's along the nose
+    // stays whole; whole at any lean of the stick, and on BRAKE_WAIT_S after
+    // the engine lets go, so a tapped W keeps it (the auto-brake waits as
+    // long, so the two never add up).
+    if (
+      !modern &&
+      !easing &&
+      !strafe &&
+      this.engineOff < BRAKE_WAIT_S &&
+      this.flankCut > 0
+    ) {
+      const cut = forces.flank * this.flankCut;
+      const cross = v.vx * right.x + v.vy * right.y;
+      const ay = -Math.sign(cross) * Math.min(Math.abs(cross) / deltaTime, cut);
+      v.vx += right.x * ay * deltaTime;
+      v.vy += right.y * ay * deltaTime;
+      mergeJets(jets, jetShares(0, ay, forces));
+    }
 
     // A dash lifts the cap, which eases back to the top speed.
     const dashCapFraction = dashing

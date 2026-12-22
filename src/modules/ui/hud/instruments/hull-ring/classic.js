@@ -7,9 +7,9 @@ const LOW_HULL_PERCENT = 30;
 const CRITICAL_HULL_PERCENT = 15;
 
 const CSS = `
-            .lowhp-vignette { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity var(--motion-base); box-shadow: inset 0 0 120px 24px var(--danger-line); }
+            .lowhp-vignette { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity var(--motion-base); box-shadow: inset 0 0 calc(120px * var(--hud-u)) calc(24px * var(--hud-u)) var(--danger-line); }
             .lowhp-vignette.is-low { opacity: 0.6; }
-            .lowhp-vignette.is-critical { opacity: 0.9; box-shadow: inset 0 0 130px 36px var(--danger-line), inset 0 0 28px 3px var(--danger); }
+            .lowhp-vignette.is-critical { opacity: 0.9; box-shadow: inset 0 0 calc(130px * var(--hud-u)) calc(36px * var(--hud-u)) var(--danger-line), inset 0 0 calc(28px * var(--hud-u)) calc(3px * var(--hud-u)) var(--danger); }
             @media (prefers-reduced-motion: no-preference) {
                 .lowhp-vignette.is-low { animation: lowhp-pulse 0.83s ease-in-out infinite alternate; }
                 .lowhp-vignette.is-critical { animation-name: lowhp-pulse-critical; }

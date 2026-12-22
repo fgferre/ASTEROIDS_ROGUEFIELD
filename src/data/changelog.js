@@ -31,6 +31,36 @@ export const NEXT = {
 
 export const RELEASES = [
   {
+    version: '0.8.5',
+    date: '2026-12-21',
+    new: [
+      "When a card you take lights a family's Synergy (3 cards) or its Apex (5 cards), its sound plays and the HUD's feed names it in the family's colour as play resumes, for all six families. The Apex has a sound of its own, lower, wider and longer than the Synergy's, and when one card lights both, the Apex's is the one you hear. An Apex was silent, and so was the Maneuver family at both; nothing on screen said either had lit.",
+      'The Gravity Well is a real well: a gold vortex opens at a point of the field, with a dark eye and arms spiralling in. It takes a second to open and then, for as long as it lasts, pulls the ship, the rocks and the machines within 240 px toward its eye as well as the orbs — gently, far below your engine and your Dash, enough to bend a course and to heap rocks and enemies over the treasure. Bosses, Heralds and a Shade in phase are not moved. A Retry brings it back where it was, with the time it had left.',
+      'Each hull has a trait of its own, said in one sentence in the Hangar. Interceptor: the combo window lasts 0.5 s longer. Solar Slicer: the Dash cuts the enemies it touches for 40, and a kill by the cut gives back 40% of the Dash cooldown (bosses, Heralds and a Shade in phase are not cut). Bastion: hits on the bow do 30% less damage.',
+    ],
+    improved: [
+      'The Braking System now works in a curve too: in the classic flight, while the engine or the reverse holds, and for a quarter second after you let go, the side jets work off the slide across the nose, so the ship goes where it points sooner. Firmer at each level of the card, and firmer still with the RCS System, as those jets are.',
+      'With the Braking System, turning with the engine let go no longer lets the ship slide on for as long as you hold the turn: after a quarter second the brake comes in at a third of its strength, and whole once the turn lets go too.',
+      "The Emergency Brake (Braking System, level 3) goes off as a blast of pressure in your engine's colour: a white-hot flash at the hull, flames dumped all round it and a burst thrown the way you were flying, then a shell of hot exhaust that rides out to the edge of the shove and fades, where it drew a thin cyan ring and a small fan of flame at the nose. Blink lands with the same blast, even all round, where it drew the same thin ring. Reactive Brake's two levels are now Charged Blast and Detonating Blast.",
+      'On a window larger than 1440x900 (a 1080p, 1440p or 4K screen) the HUD, the pause screen, the story captions, the layer banner, the boss introduction, the next-wave counter, the first-run tip, the hold-to-skip hint, the remote link, the damage arcs, the arrows to targets off screen and the HUD editor keep the share of the window they have at 1440x900: they stayed at a fixed size and came out tiny on a 4K screen. On a 1080p screen all of them are 20% larger than before. The Classic HUD layout, which kept one size whatever the window and ignored the HUD Scale setting, now follows both.',
+      'By touch, the Settings gear also shows on the chest, the flight briefing, the story and travel scenes, the game-over and victory screens and the end credits. The button of the notice a phone shows in the browser is a full finger tall.',
+      'Chain Reaction, the Arc family’s 3-card bonus, also raises the combo’s ceiling by 0.5: from x2.0 to x2.5, or x3.25 with Bounty Ledger at its third rank. Bounty Ledger’s ranks now say what they add to the ceiling.',
+      'The three Heralds answer your fire: a shot pushes and tips them on a soft spring, steady fire holds them leaning, the hit shows where it landed and the Solar Flare’s burn shows on them. Their death has a sub-boss’s weight: the pieces break violet-hot, with a fireball their size and a violet flash. When that kill also gives you a level, the card screen waits about a second, so the death plays whole instead of being covered.',
+      'The Afterburn’s burning strip reads as fire on the floor: a glow over its whole reach, a ragged hot band, embers hopping and sparks snapping, cooling to a dull red and out when its damage ends. It was a thin amber bar that nearly merged with the engine’s flame.',
+      'The Dash’s protection shows as a wave of light at the bow, on the side the Dash is going (the tail, when you Dash backwards), swept back along the hull; it was a thin flat ring around the ship. It lasts as long as the Dash’s own protection, Phase Skin included: a Dash made inside a longer protection (after a hit, after a Retry) shows the wave for that time and then goes back to the blink. Reduce Flashing dims its first flash.',
+    ],
+    fixed: [
+      'In the classic flight, the emergency brake (Braking System 3) now fires with the reverse held while you turn a little too: a touch of the turn, or the right stick on a controller, called it off.',
+      'Hunters and Weavers circle the ship at the distance their design gives them, and Warden Null in its second stage backs away between its charges instead of clinging to the ship: their orbit was turned inside out, pushing them farther away once past that distance and pulling them onto the ship once inside it, and nothing bent their path onto the circle. Around a ship that holds still in open field Hunters and Weavers now settle on that circle and stop crossing the edge of the screen; around a ship in flight they swing about it, and with the ship close to an edge Weavers still cross the edge.',
+      "Orb pulls no longer cancel each other: a Gravity Well that began while a Magnet was pulling did nothing for its whole 8 seconds, and Warden Null's push or a Magnet wiped any pull already running. Now the strongest one moves the orbs and the others take over when it ends; Wide Net's pulse no longer waits for a Gravity Well.",
+      'A Retry brings back the Sensor Jam that was running when the ship was lost, with the time it had left: its clock ran on in the seconds before the game-over screen, so after the Retry the radar cleared too early, or was already clear.',
+      'On a phone held sideways, the card screen’s line of cards and piloting trail no longer sits under the Reroll, Banish and Hold buttons, where on a narrow phone it also took their taps.',
+      'Casters that arrive together no longer fire in step: each one’s first shell comes a little earlier or later than the others’ (75% to 125% of its interval).',
+      'In the Hangar, the line under the hull is three rows on purpose — name and role, the stats, the hull’s trait — and no longer breaks where it pleases (the Bastion’s stats wrapped under the frame); on a phone the frame keeps its size from one hull to the next.',
+      'A Shade in phase no longer spreads the Solar Flare’s burn to its neighbours, and a card’s pull or slow no longer drags or slows it while nothing can touch it.',
+    ],
+  },
+  {
     version: '0.8.4',
     date: '2026-12-09',
     new: [

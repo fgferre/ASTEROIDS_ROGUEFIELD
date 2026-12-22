@@ -26,8 +26,8 @@
 // screen: the game is not ready, the gate wakes on any key; the HUD editor:
 // Settings' own page, drawn above it; the link into a run, drawn over every
 // screen); `settingsButton`: on top, by touch, the touch controls' Settings
-// button shows over it (the cards, the ending's choice: the pause button's
-// corner; input/touchControls.js), told by 'input-layers-changed' on each
+// button shows over it (the cards, the chest, the briefing, the story's
+// skip hold, the end screens: the pause button's corner; input/touchControls.js), told by 'input-layers-changed' on each
 // push and remove; `pointer`: the pad's pointer works
 // over it without `element` (ui/padPointer.js). All but `name` and `passes`
 // may be left out. While any layer is up, nothing held moves the ship

@@ -44,7 +44,7 @@ const MARKUP = `
                 </div>`;
 
 const CSS = `
-            .radar-structure { width: 220px; height: 220px; position: relative; }
+            .radar-structure { width: calc(220px * var(--hud-u)); height: calc(220px * var(--hud-u)); position: relative; }
             .radar-svg-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; fill: none; }
             .radar-ring { stroke: var(--neutral, #00aaff); stroke-width: 2; stroke-opacity: 0.6; }
             .radar-ring-dash { stroke: var(--accent, #00f2ff); stroke-width: 1; stroke-dasharray: 4 6; opacity: 0.3; }
@@ -57,19 +57,19 @@ const CSS = `
             }
             .radar-sweep { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: conic-gradient(from 0deg, transparent 0%, transparent 60%, transparent 80%, var(--glow-accent, rgba(0, 242, 255, 0.35)) 100%); animation: radar-sweep-anim 4s linear infinite; border-radius: 50%; mix-blend-mode: screen; pointer-events: none; }
             .blip-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10; }
-            .blip { position: absolute; top: 0; left: 0; border-radius: 50%; box-shadow: 0 0 6px 1px currentColor; will-change: transform; }
-            .blip.rock { width: 5px; height: 5px; background: var(--text-dim); color: var(--text-dim); box-shadow: none; }
-            .blip.machine { width: 8px; height: 7px; border-radius: 0; background: var(--danger); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-            .blip.elite { width: 9px; height: 9px; box-sizing: border-box; border: 2px solid var(--xp); color: var(--xp); }
-            .blip.herald { width: 11px; height: 11px; border-radius: 0; background: var(--boss); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
-            .blip.warden { width: 13px; height: 12px; border-radius: 0; background: var(--danger); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
-            .blip.pickup { width: 7px; height: 7px; border-radius: 0; background: var(--status); clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
-            .blip.noise { width: 3px; height: 3px; background: var(--text-dim); color: var(--text-dim); box-shadow: none; }
-            .radar-jam-label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 20; display: none; text-align: center; font-family: var(--font-display); font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.3em; margin-right: -0.3em; color: var(--xp); text-shadow: 0 0 8px var(--xp), 0 1px 0 rgba(0, 0, 0, 0.8); pointer-events: none; }
+            .blip { position: absolute; top: 0; left: 0; border-radius: 50%; box-shadow: 0 0 calc(6px * var(--hud-u)) calc(1px * var(--hud-u)) currentColor; will-change: transform; }
+            .blip.rock { width: calc(5px * var(--hud-u)); height: calc(5px * var(--hud-u)); background: var(--text-dim); color: var(--text-dim); box-shadow: none; }
+            .blip.machine { width: calc(8px * var(--hud-u)); height: calc(7px * var(--hud-u)); border-radius: 0; background: var(--danger); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+            .blip.elite { width: calc(9px * var(--hud-u)); height: calc(9px * var(--hud-u)); box-sizing: border-box; border: calc(2px * var(--hud-u)) solid var(--xp); color: var(--xp); }
+            .blip.herald { width: calc(11px * var(--hud-u)); height: calc(11px * var(--hud-u)); border-radius: 0; background: var(--boss); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+            .blip.warden { width: calc(13px * var(--hud-u)); height: calc(12px * var(--hud-u)); border-radius: 0; background: var(--danger); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+            .blip.pickup { width: calc(7px * var(--hud-u)); height: calc(7px * var(--hud-u)); border-radius: 0; background: var(--status); clip-path: polygon(35% 0, 65% 0, 65% 35%, 100% 35%, 100% 65%, 65% 65%, 65% 100%, 35% 100%, 35% 65%, 0 65%, 0 35%, 35% 35%); }
+            .blip.noise { width: calc(3px * var(--hud-u)); height: calc(3px * var(--hud-u)); background: var(--text-dim); color: var(--text-dim); box-shadow: none; }
+            .radar-jam-label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 20; display: none; text-align: center; font-family: var(--font-display); font-size: calc(var(--text-sm) * var(--hud-u)); font-weight: 700; letter-spacing: 0.3em; margin-right: -0.3em; color: var(--xp); text-shadow: 0 0 calc(8px * var(--hud-u)) var(--xp), 0 calc(1px * var(--hud-u)) 0 rgba(0, 0, 0, 0.8); pointer-events: none; }
             .radar-structure.is-jammed .radar-jam-label { display: block; }
             .radar-structure.is-jammed .radar-sweep { opacity: 0.2; }
             .radar-structure.is-jammed .blip.player { display: none; }
-            .blip.player { top: 50%; left: 50%; width: 8px; height: 8px; background: var(--text, #fff); border: 1px solid var(--accent, #00f2ff); color: var(--text, #fff); z-index: 15; transform: translate(-50%, -50%); }
+            .blip.player { top: 50%; left: 50%; width: calc(8px * var(--hud-u)); height: calc(8px * var(--hud-u)); background: var(--text, #fff); border: 1px solid var(--accent, #00f2ff); color: var(--text, #fff); z-index: 15; transform: translate(-50%, -50%); }
             @keyframes radar-sweep-anim { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`;
 
 /** The pooled blip elements, hidden, inside the radar's blip container. */
@@ -107,7 +107,7 @@ export function drawBlips(pool, blips) {
     if (el.style.opacity !== opacity) el.style.opacity = opacity;
     const x = ((b.x + 1) / 2) * RADAR_SIZE;
     const y = ((b.y + 1) / 2) * RADAR_SIZE;
-    el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    el.style.transform = `translate(calc(${x.toFixed(1)}px * var(--hud-u)), calc(${y.toFixed(1)}px * var(--hud-u))) translate(-50%, -50%)`;
   }
   for (let i = used; i < pool.length; i += 1) {
     if (pool[i].style.display !== 'none') pool[i].style.display = 'none';

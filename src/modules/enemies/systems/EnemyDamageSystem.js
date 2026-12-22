@@ -451,7 +451,14 @@ class EnemyDamageSystem {
       ? player.health
       : null;
 
-    const remaining = player.takeDamage(amount, context.source);
+    // The point the hull's bow armour reads: `from` (where a boss's beam or
+    // arm hit from), else `position` (the shot, the blast's centre, the
+    // hazard's point).
+    const remaining = player.takeDamage(
+      amount,
+      context.source,
+      context.from ?? context.position
+    );
     const currentHealth = Number.isFinite(player.health)
       ? player.health
       : previousHealth;

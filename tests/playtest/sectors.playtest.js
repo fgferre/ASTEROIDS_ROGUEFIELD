@@ -4,7 +4,8 @@
  * summary table. Not part of `npm test`: run it with `npm run playtest`
  * (scripts/playtest.mjs), optionally `-- <sector-id> [average|good] [seed]`.
  * PLAYTEST_SEED may be a range ('1-10'); PLAYTEST_OUT names a JSON file the
- * rows are written to.
+ * rows are written to; PLAYTEST_HULL flies that hull (unlocked) instead of
+ * the default one.
  */
 
 import { writeFileSync } from 'node:fs';
@@ -20,6 +21,8 @@ import {
 } from '../__helpers__/headlessGame.js';
 import { installDomStubs } from '../__helpers__/domStubs.js';
 import { resolveService } from '../../src/core/serviceUtils.js';
+import { HANGAR_ITEMS } from '../../src/data/hangar.js';
+import { getShipModelById } from '../../src/data/shipModels.js';
 
 const print = (text) => process.stdout.write(`${text}\n`);
 const FPS = Math.round(1 / STEP_SECONDS);
@@ -41,6 +44,10 @@ const SEEDS = Array.from(
 const CARRY = process.env.PLAYTEST_CARRY === '1';
 // PLAYTEST_DIFFICULTY: a preset or 'pressure-N'; empty keeps the game's default.
 const DIFFICULTY = process.env.PLAYTEST_DIFFICULTY || '';
+const HULL = process.env.PLAYTEST_HULL || '';
+if (HULL && getShipModelById(HULL).id !== HULL) {
+  throw new Error(`playtest: no hull '${HULL}'`);
+}
 // Kept before the fake timers: a long run hands the event loop a turn now
 // and then, or the worker cannot answer Vitest ("Timeout calling onTaskUpdate").
 const realTimeout = globalThis.setTimeout;
@@ -109,6 +116,16 @@ async function playSector(sector, seed) {
       DIFFICULTY
     );
   }
+  // The hull the Hangar would fly: bought, then selected.
+  if (HULL) {
+    const item = HANGAR_ITEMS.find((entry) => entry.unlocksHull === HULL);
+    if (item) resolveService('hangar', session.services).owned[item.id] = true;
+    resolveService('settings', session.services).setSetting(
+      'gameplay',
+      'selectedHull',
+      HULL
+    );
+  }
   const driver = createBotDriver({
     services,
     eventBus,
@@ -130,6 +147,36 @@ async function playSector(sector, seed) {
   });
   let bossDown = false;
   eventBus.on('boss-defeated', () => (bossDown = true));
+  // The hulls' traits at work: dashes, those that landed on an enemy (Ram
+  // Plating or the cut hit it), kills by the Slicer's cut and the
+  // dash cooldown they gave back, hits the Bastion's bow softened.
+  const traits = {
+    dashes: 0,
+    dashHits: 0,
+    cutKills: 0,
+    refunded: 0,
+    softened: 0,
+  };
+  eventBus.on('player-dashed', () => (traits.dashes += 1));
+  const { maneuvers } = player;
+  const dashHit = maneuvers.dashHit.bind(maneuvers);
+  maneuvers.dashHit = (...args) => {
+    const touched = maneuvers.dashRammed.size;
+    const hit = dashHit(...args);
+    if (maneuvers.dashRammed.size > touched) traits.dashHits += 1;
+    if (hit.cutKill) traits.cutKills += 1;
+    traits.refunded += hit.refunded;
+    return hit;
+  };
+  const takeDamage = player.takeDamage.bind(player);
+  player.takeDamage = (amount, source, from) => {
+    const health = player.health;
+    const remaining = takeDamage(amount, source, from);
+    if (player.health < health && player.bowArmorFactor(from) < 1) {
+      traits.softened += 1;
+    }
+    return remaining;
+  };
 
   const earlier = CARRY
     ? chapterSectors(sector.chapter).filter((s) => s.order < sector.order)
@@ -154,6 +201,10 @@ async function playSector(sector, seed) {
     sector: sector.id,
     carry: earlier.length > 0,
   });
+  if (HULL && player.currentHull.id !== HULL) {
+    throw new Error(`playtest: flew ${player.currentHull.id}, not ${HULL}`);
+  }
+  Object.keys(traits).forEach((key) => (traits[key] = 0));
   const startLevel = progression.getLevel();
   const [, lastLayer] = sector.layers;
   const report = {
@@ -246,6 +297,8 @@ async function playSector(sector, seed) {
   report.kills = enemies.sessionStats.totalKills;
   report.difficulty = difficulty.getDifficulty();
   report.wave = layer?.number ?? sector.layers[0];
+  report.hull = player.currentHull.id;
+  report.traits = traits;
   return report;
 }
 
@@ -269,6 +322,7 @@ function toRow(r) {
   const { watch } = r;
   const share = (n, of) => (of ? Math.round((100 * n) / of) : 0);
   return {
+    hull: r.hull,
     sector: r.sector.id,
     seed: r.seed,
     preset: PRESET,
@@ -280,6 +334,10 @@ function toRow(r) {
     localWave: localLayer(r.sector, r.wave),
     waves: r.sector.layers[1] - r.sector.layers[0] + 1,
     cause: r.outcome.by || null,
+    hits: r.layers.reduce((sum, l) => sum + l.hits, 0),
+    hullLost: Math.round(r.layers.reduce((sum, l) => sum + l.hull, 0)),
+    ...r.traits,
+    refunded: Number(r.traits.refunded.toFixed(2)),
     level: r.level,
     // The piloting trail: when (level, seconds) the engine, the brake or the
     // agility, and the Auto Turret were taken; null when not.
@@ -303,7 +361,7 @@ function toRow(r) {
 function printReport(report) {
   const { sector, boss } = report;
   const lines = [
-    `\n=== ${sector.id} seed ${report.seed} (${sector.code}, layers ${sector.layers.join('-')}, boss ${sector.boss || 'warden'}) — bot ${PRESET}`,
+    `\n=== ${sector.id} seed ${report.seed} (${sector.code}, layers ${sector.layers.join('-')}, boss ${sector.boss || 'warden'}) — bot ${PRESET}, ${report.hull}`,
     `  outcome: ${outcomeText(report)}; total ${clock(report.frames)}`,
     ...(CARRY
       ? [`  arrived at level ${report.startLevel} (carried build)`]
@@ -329,6 +387,10 @@ function printReport(report) {
   if (report.outcome.kind === 'died') {
     lines.push(`  killed by: ${report.outcome.by || 'unknown'}`);
   }
+  const t = report.traits;
+  lines.push(
+    `  dashes ${t.dashes} (${t.dashHits} landed on an enemy), cut kills ${t.cutKills} (${t.refunded.toFixed(1)} s of dash cooldown back), bow-softened hits ${t.softened}`
+  );
   print(lines.join('\n'));
 }
 

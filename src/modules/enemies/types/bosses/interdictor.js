@@ -588,6 +588,8 @@ export class SentinelInterdictor extends BossEnemy {
         cause: 'boss-beam',
         position: { ...ship },
         radius: this.cycle().beamWidth / 2,
+        // the hull's bow reads the hit from where the line leaves
+        from: { x: this.lock.x, y: this.lock.y },
         source: this,
       }
     );

@@ -101,8 +101,13 @@ export class BurnMarks {
     );
     if (isBossEnemy(enemy)) return;
     const view = three.enemies.views.get(enemy.id || enemy);
-    if (!view || view.kind.startsWith('herald')) return;
+    if (!view) return;
     const mark = metal ? DECAL_KIND.burn : DECAL_KIND[strike];
-    if (mark !== undefined) three.decals.hit(view, nx, ny, mark);
+    // a Herald is too big for a mark from above to land where it burns: it
+    // is aimed from the camera at the bite
+    const contact = view.kind.startsWith('herald')
+      ? { x: at.x + nx * r * REACH, y: at.y + ny * r * REACH }
+      : null;
+    if (mark !== undefined) three.decals.hit(view, nx, ny, mark, contact);
   }
 }

@@ -416,9 +416,39 @@ describe('SFX event → SFXBus delegation (plan 02.07 — registration ≠ deleg
     expectDelegates('weapon-beam-fired', { x: 100, y: 50 }, 'playHarmonicBeam');
   });
 
-  it('weapon-evolved → playWeaponEvolved', () => {
-    expectDelegates('weapon-evolved', {}, 'playWeaponEvolved');
+  it.each([
+    ['synergy-unlocked', 'arc', 'playWeaponEvolved'],
+    ['synergy-unlocked', 'maneuver', 'playWeaponEvolved'],
+    ['apex-unlocked', 'arc', 'playApexUnlocked'],
+    ['apex-unlocked', 'maneuver', 'playApexUnlocked'],
+  ])('%s of %s, lit by a pick → %s', (event, family, cue) => {
+    expectDelegates(event, { family, picked: true, chime: true }, cue);
   });
+
+  it.each([
+    ['synergy first', ['synergy-unlocked', 'apex-unlocked']],
+    ['apex first', ['apex-unlocked', 'synergy-unlocked']],
+  ])(
+    'a Synergy and an Apex one pick lights (%s) play only the Apex sound, once; a rebuild none',
+    (_order, events) => {
+      const { audio, eventBus } = resolveRealAudioService();
+      const synergy = vi.spyOn(audio.sfxBus, 'playWeaponEvolved');
+      const apex = vi.spyOn(audio.sfxBus, 'playApexUnlocked');
+      events.forEach((event) => eventBus.emit(event, { family: 'arc' }));
+      expect(synergy).not.toHaveBeenCalled();
+      expect(apex).not.toHaveBeenCalled();
+      events.forEach((event) =>
+        eventBus.emit(event, {
+          family: 'arc',
+          picked: true,
+          chime: event === 'apex-unlocked',
+        })
+      );
+      expect(synergy).not.toHaveBeenCalled();
+      expect(apex).toHaveBeenCalledTimes(1);
+      audio.destroy();
+    }
+  );
 
   it('player-dashed → playDash, sweeping toward the dash', () => {
     expectDelegates(

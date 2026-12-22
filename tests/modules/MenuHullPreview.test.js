@@ -82,10 +82,13 @@ describe('MenuHullPreview', () => {
           }
         });
       }
-      expect(minX).toBeGreaterThanOrEqual(stage.left);
-      expect(maxX).toBeLessThanOrEqual(stage.left + stage.width);
-      expect(minY).toBeGreaterThanOrEqual(stage.top);
-      expect(maxY).toBeLessThanOrEqual(stage.top + stage.height);
+      // with a visible margin on every side (at least 6% of the box)
+      const marginX = stage.width * 0.06;
+      const marginY = stage.height * 0.06;
+      expect(minX).toBeGreaterThanOrEqual(stage.left + marginX);
+      expect(maxX).toBeLessThanOrEqual(stage.left + stage.width - marginX);
+      expect(minY).toBeGreaterThanOrEqual(stage.top + marginY);
+      expect(maxY).toBeLessThanOrEqual(stage.top + stage.height - marginY);
       // Fitted, not shrunk away: it fills most of the limiting side.
       expect(maxY - minY).toBeGreaterThan(stage.height * 0.6);
     }

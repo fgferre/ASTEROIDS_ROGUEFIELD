@@ -14,6 +14,7 @@ import {
   SYNERGY_OVERHEAT_DAMAGE_MULTIPLIER,
   SYNERGY_SCAVENGER_XP_MULTIPLIER,
 } from '../../src/data/upgrades/families.js';
+import { DeathSnapshot } from '../../src/services/session/deathSnapshot.js';
 import { createEventBusMock } from '../__helpers__/mocks.js';
 import { setupGlobalMocks, cleanupGlobalState } from '../__helpers__/setup.js';
 
@@ -199,6 +200,54 @@ describe('3-of-a-kind synergy', () => {
     expect(unlocked).toHaveBeenCalledWith({ family: 'maneuver' });
   });
 
+  it("a milestone a pick lights is marked for its celebration, with one chime: the Apex's when the pick lights one", () => {
+    const lit = [];
+    eventBus.on('synergy-unlocked', ({ family, picked, chime }) =>
+      lit.push(['synergy', family, picked, chime])
+    );
+    eventBus.on('apex-unlocked', ({ family, picked, chime }) =>
+      lit.push(['apex', family, picked, chime])
+    );
+    ['plasma', 'heat_sink'].forEach((id) => progression.applyUpgrade(id));
+    progression.applyUpgrade('afterburn_lance', { picked: true });
+    expect(lit).toEqual([['synergy', 'thermal', true, true]]);
+
+    // Two lit in one pass (five cards met at once): one chime, the Apex's.
+    lit.length = 0;
+    ['afterburner', 'gyro_servos', 'inertial_dampers', 'ram_plating'].forEach(
+      (id) => progression.appliedUpgrades.set(id, 1)
+    );
+    progression.applyUpgrade('phase_dash', { picked: true });
+    expect(lit).toEqual([
+      ['synergy', 'maneuver', true, false],
+      ['apex', 'maneuver', true, true],
+    ]);
+  });
+
+  it('a rebuild (a Retry, a carried build, a granted card) lights its milestones unmarked', () => {
+    const payloads = [];
+    eventBus.on('synergy-unlocked', (payload) => payloads.push(payload));
+    eventBus.on('apex-unlocked', (payload) => payloads.push(payload));
+    const maneuver = [
+      'afterburner',
+      'gyro_servos',
+      'inertial_dampers',
+      'ram_plating',
+      'phase_dash',
+    ];
+    // A granted card (?cards=, a head start's Equip, the starting card).
+    maneuver.forEach((id) => progression.applyUpgrade(id));
+    // A Retry: the snapshot restored, every rank re-applied.
+    const snapshot = progression.serialize();
+    progression.restoreState(snapshot);
+    new DeathSnapshot({}).reapplyProgressionUpgrades({ progression, snapshot });
+    expect(payloads).toHaveLength(4);
+    payloads.forEach((payload) => {
+      expect(payload.picked).toBeUndefined();
+      expect(payload.chime).toBeUndefined();
+    });
+  });
+
   it('never offers a card beside one it rules out, whichever card lists it', () => {
     const offered = () =>
       progression.getEligibleUpgradeDefinitions().map(({ id }) => id);
@@ -235,5 +284,34 @@ describe('3-of-a-kind synergy', () => {
     progression.reset();
     expect(progression.xpGainMultiplier).toBe(1);
     expect(progression.getSynergySnapshot().synergies).toEqual([]);
+  });
+  it('Chain Reaction raises the combo cap to 2.5, stacks with Bounty Ledger, and a new run clears it', () => {
+    const kill = () =>
+      progression.handleEnemyDestroyed({ enemy: {}, cause: 'player' });
+    ['arc_lattice', 'capacitor_bank', 'chain_capacitor'].forEach((id) =>
+      progression.applyUpgrade(id)
+    );
+    expect(progression.comboMultiplierCap).toBeCloseTo(2.5, 6);
+    for (let i = 0; i < 11; i += 1) kill();
+    expect(progression.comboMultiplier).toBeGreaterThan(2);
+    expect(progression.comboMultiplier).toBeCloseTo(2.5, 6);
+
+    ['bounty_ledger', 'bounty_ledger', 'bounty_ledger'].forEach((id) =>
+      progression.applyUpgrade(id)
+    );
+    expect(progression.comboMultiplierCap).toBeCloseTo(3.25, 6);
+
+    progression.reset();
+    expect(progression.comboMultiplierCap).toBe(2);
+  });
+
+  it('a Retry rebuild restores the Chain Reaction cap once, not twice', () => {
+    ['arc_lattice', 'capacitor_bank', 'chain_capacitor'].forEach((id) =>
+      progression.applyUpgrade(id)
+    );
+    const snapshot = progression.serialize();
+    progression.restoreState(snapshot);
+    new DeathSnapshot({}).reapplyProgressionUpgrades({ progression, snapshot });
+    expect(progression.comboMultiplierCap).toBeCloseTo(2.5, 6);
   });
 });

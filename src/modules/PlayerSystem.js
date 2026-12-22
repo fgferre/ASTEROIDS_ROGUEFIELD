@@ -232,6 +232,7 @@ class PlayerSystem extends BaseSystem {
             0,
             newTotal - this.flight.baseLinearDamping
           );
+          this.flight.flankCut = data.flankCut;
           console.log(
             '[PlayerSystem] Braking damping adjusted to',
             this.flight.brakingDamping
@@ -693,12 +694,14 @@ class PlayerSystem extends BaseSystem {
   // `source`: the enemy (or its snapshot) that dealt the hit; the last one to
   // reach the hull is kept by value (enemies are pooled) for the death recap.
   // Every hit is scaled by the difficulty preset's enemyDamage.
-  // Grav Anchor cuts the hit while the engines are idle; Ablative Plating
-  // takes a fixed bite off what reaches the hull. What a boss's hit takes off
+  // Grav Anchor cuts the hit while the engines are idle; the hull's bow
+  // armour (bowArmorFactor) softens what passes the shield from `from`, the
+  // point the hit came from; Ablative Plating then takes a fixed bite off
+  // what reaches the hull. What a boss's hit takes off
   // the hull stops at BOSS_HIT_CEILING: the hit comes from the boss (`type`
   // 'boss', its shots' copied source too) or from a rock it threw (the only
   // enemies with a `damageFactor`).
-  takeDamage(amount, source = null) {
+  takeDamage(amount, source = null, from = null) {
     const damageAmount =
       Math.max(0, amount) *
       (resolveService('difficulty', this.dependencies)?.getModifiers()
@@ -718,6 +721,7 @@ class PlayerSystem extends BaseSystem {
 
       remainingDamage = Math.max(0, overflow);
     }
+    remainingDamage *= this.bowArmorFactor(from);
     if (this.hullArmor > 0 && remainingDamage > 0) {
       remainingDamage = Math.max(1, remainingDamage - this.hullArmor);
     }
@@ -748,6 +752,21 @@ class PlayerSystem extends BaseSystem {
     }
 
     return this.health;
+  }
+
+  /**
+   * What is left of a hit from the point `from` after the hull's bow armour
+   * (its sheet's `trait.bowArmor`): 1 - `reduction` within half its `arc`
+   * either side of the nose, else 1; 1 with no point, or one on the ship.
+   */
+  bowArmorFactor(from) {
+    const bow = this.currentHull?.trait.bowArmor;
+    if (!bow || !from) return 1;
+    const dx = from.x - this.position.x;
+    const dy = from.y - this.position.y;
+    if (Math.hypot(dx, dy) < 1) return 1;
+    const off = Math.abs(wrapAngle(Math.atan2(dy, dx) - this.angle));
+    return off <= (bow.arc * Math.PI) / 360 ? 1 - bow.reduction : 1;
   }
 
   setInvulnerableTimer(duration) {
@@ -873,12 +892,11 @@ class PlayerSystem extends BaseSystem {
     // upgrade contribution.
     this.flight.baseLinearDamping = SHIP_LINEAR_DAMPING;
     this.flight.brakingDamping = 0;
+    this.flight.flankCut = 0;
     this.invulnerableTimer = 0;
     this.steadyGuard = false;
     this.controlHoldTimer = 0;
-    this.flight.turbo = 0;
-    this.flight.turboDir = null;
-    this.flight.idle = 0;
+    this.flight.settle();
 
     // Reset visual upgrade levels
     this.thrusters.thrusterVisualLevel = 0;
@@ -965,9 +983,7 @@ class PlayerSystem extends BaseSystem {
     this.velocity.vx = 0;
     this.velocity.vy = 0;
     this.angularVelocity = 0;
-    this.flight.turbo = 0;
-    this.flight.turboDir = null;
-    this.flight.idle = 0;
+    this.flight.settle();
     this.turretAngle = this.angle;
     this.turretLayers.fill(this.angle);
     this.lockAims = null;

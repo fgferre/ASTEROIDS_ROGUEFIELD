@@ -48,12 +48,12 @@ describe('ViewportScaling', () => {
     expect(dense.style.width).toBe('1280px');
   });
 
-  it('HUD Scale really scales the HUD at a 1080p window, 130 % included', () => {
-    const scaleAt = (hudScale) => {
+  it('HUD Scale really scales the HUD at any window, 130 % included', () => {
+    const scaleAt = (hudScale, innerWidth = 1920, innerHeight = 1080) => {
       const set = {};
       vi.stubGlobal('window', {
-        innerWidth: 1920,
-        innerHeight: 1080,
+        innerWidth,
+        innerHeight,
         devicePixelRatio: 1,
         location: { search: '' },
         requestAnimationFrame: () => 1,
@@ -71,8 +71,43 @@ describe('ViewportScaling', () => {
       viewport.setHudBaseScale(hudScale);
       return set['--hud-scale-effective'];
     };
-    // 1.2 is the size the instruments are drawn at (--hud-u = 1).
-    expect([0.8, 1, 1.3].map(scaleAt)).toEqual(['0.960', '1.200', '1.560']);
+    // 1.2 is the size the instruments are drawn at (--hud-u = 1), at 1440×900.
+    expect([0.8, 1, 1.3].map((s) => scaleAt(s, 1440, 900))).toEqual([
+      '0.960',
+      '1.200',
+      '1.560',
+    ]);
+    // Above it the HUD grows with the menu (1.2 at 1080p, 2.4 at 4K).
+    expect([0.8, 1, 1.3].map((s) => scaleAt(s))).toEqual([
+      '1.152',
+      '1.440',
+      '1.872',
+    ]);
+    expect([0.8, 1, 1.3].map((s) => scaleAt(s, 3840, 2160))).toEqual([
+      '2.304',
+      '2.880',
+      '3.744',
+    ]);
+  });
+
+  it('keeps the HUD of a phone held sideways at its floor', () => {
+    const set = {};
+    vi.stubGlobal('window', {
+      innerWidth: 844,
+      innerHeight: 390,
+      devicePixelRatio: 1,
+      location: { search: '' },
+    });
+    vi.stubGlobal('document', {
+      documentElement: {
+        style: { setProperty: (name, value) => (set[name] = value) },
+      },
+    });
+    new ViewportScaling({
+      refs: { canvas: { width: 800, height: 600, style: {} } },
+      hud: () => null,
+    }).updateViewportScaling({ force: true });
+    expect(set['--hud-scale-effective']).toBe('0.820');
   });
 
   it('scales the menu whole above the 1440×900 it was approved in, never below', () => {

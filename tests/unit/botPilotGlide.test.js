@@ -106,22 +106,27 @@ describe('glideRollout', () => {
     expect(coast.vx).toBeGreaterThan(70);
   });
 
-  it('with the Braking System brakes only once every key is let go, a beat later, as the game does', () => {
+  it('with the Braking System brakes a beat after the engine lets go, gentler while a turn holds, as the game does', () => {
     const world = makeWorld({ vx: 100 });
     world.ship.glide = {
       ...world.ship.glide,
       autoBrake: true,
       retro: 196,
-      idle: 0,
+      coast: 0,
     };
     const idle = KEY_COMBOS[COAST];
     const turn = KEY_COMBOS[combo(1, 0)];
-    const turning = glideRollout(world, turn, turn, KNOBS, false, idle).at(-1);
-    expect(Math.hypot(turning.vx, turning.vy)).toBeCloseTo(100, 6);
+    const speedOf = (p) => Math.hypot(p.vx, p.vy);
     const path = glideRollout(world, idle, idle, KNOBS, false, idle);
     const early = path.filter((p) => p.t < 0.25);
-    expect(early.every((p) => Math.hypot(p.vx, p.vy) === 100)).toBe(true);
-    expect(Math.hypot(path.at(-1).vx, path.at(-1).vy)).toBeLessThan(90);
+    expect(early.every((p) => speedOf(p) === 100)).toBe(true);
+    expect(speedOf(path.at(-1))).toBeLessThan(90);
+    const turning = glideRollout(world, turn, turn, KNOBS, false, idle);
+    expect(
+      turning.filter((p) => p.t < 0.25).every((p) => speedOf(p) === 100)
+    ).toBe(true);
+    expect(speedOf(turning.at(-1))).toBeLessThan(100);
+    expect(speedOf(turning.at(-1))).toBeGreaterThan(speedOf(path.at(-1)));
   });
 });
 

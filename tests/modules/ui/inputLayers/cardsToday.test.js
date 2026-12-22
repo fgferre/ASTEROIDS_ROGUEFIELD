@@ -409,7 +409,9 @@ describe('card screens, hidden rules today', () => {
     expect(rig.progression.applyUpgrade).not.toHaveBeenCalled();
     rig.wait();
     rig.tap('Digit1');
-    expect(rig.progression.applyUpgrade).toHaveBeenCalledWith('a');
+    expect(rig.progression.applyUpgrade).toHaveBeenCalledWith('a', {
+      picked: true,
+    });
   });
 
   it('a confirm goes to the briefing, the cards, then the chest: one pick opens the chest waiting, which keeps that confirm out by its lockout', () => {
@@ -419,7 +421,9 @@ describe('card screens, hidden rules today', () => {
     expect(rig.ui.chestCeremony.isVisible).toBe(false); // waits for the pick
 
     rig.tap('Enter');
-    expect(rig.progression.applyUpgrade).toHaveBeenCalledWith('a');
+    expect(rig.progression.applyUpgrade).toHaveBeenCalledWith('a', {
+      picked: true,
+    });
     expect(rig.ui.chestCeremony.isVisible).toBe(true);
     rig.tap('Enter');
     expect(rig.ui.chestCeremony.isVisible).toBe(true);
@@ -485,7 +489,9 @@ describe('card screens, hidden rules today', () => {
     expect(rig.keyUp('Space').defaultPrevented).toBe(true);
     expect(rig.progression.applyUpgrade).not.toHaveBeenCalled();
     expect(rig.tap('Space').defaultPrevented).toBe(false);
-    expect(rig.progression.applyUpgrade).toHaveBeenCalledWith('a');
+    expect(rig.progression.applyUpgrade).toHaveBeenCalledWith('a', {
+      picked: true,
+    });
   });
 });
 

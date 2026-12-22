@@ -26,13 +26,13 @@ export default {
     lore: 'All that speed has to go somewhere. Now it goes into them.',
     levels: [
       {
-        title: 'Charged Ring',
+        title: 'Charged Blast',
         description:
           'The brake shockwave shoves 50% harder and deals up to 30 damage.',
         highlights: ['Full damage next to the ship, fading toward the edge.'],
       },
       {
-        title: 'Detonating Ring',
+        title: 'Detonating Blast',
         description:
           'The shockwave shoves twice as hard, deals up to 60 damage, and the brake recharges in 0.7 s instead of 1.2 s.',
         highlights: ['Turn back in a crowd, again and again.'],

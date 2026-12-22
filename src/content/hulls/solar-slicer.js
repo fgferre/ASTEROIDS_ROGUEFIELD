@@ -134,5 +134,15 @@ export default {
     maxHealth: 0.8,
     dashCooldown: 0.85,
   },
+  // Its passive, the Hangar's last line (ui/hangar.js): a dash cuts each
+  // enemy it touches but a boss or a Herald for `damage`, and a kill by the
+  // cut gives back `refund` of the full Dash cooldown (maneuvers.dashHit).
+  trait: {
+    text: 'Dashing cuts enemies for 40; a kill by the cut gives back 40% of the Dash cooldown.',
+    dashCut: {
+      damage: 40, // proposta 21/12
+      refund: 0.4, // proposta 20/12
+    },
+  },
   visual,
 };

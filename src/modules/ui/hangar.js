@@ -236,12 +236,19 @@ export function hullTraits(hull) {
   };
 }
 
-/** The hull's name and traits as one line of markup; `lock` (optional) ends it. */
+/**
+ * The hull's traits in three groups: its name and role, its stats (`lock`,
+ * optional, ends them) and its passive (its sheet's `trait.text`). The `gap`
+ * joins the first two where they run on as one line (the Flight deck); the
+ * Hangar sets each group on a row of its own and drops it.
+ */
 export function hullTraitsMarkup(hull, lock = '') {
   const { role, stats, plain } = hullTraits(hull);
-  const parts = [
+  const head = [
     `<span class="hull-traits__name">${hull.name}</span>`,
     `<span class="hull-traits__role">${role}</span>`,
+  ];
+  const rest = [
     ...(plain ? [plain] : []),
     ...stats.map(
       (stat) =>
@@ -249,7 +256,7 @@ export function hullTraitsMarkup(hull, lock = '') {
     ),
     ...(lock ? [`<span class="hull-traits__lock">${lock}</span>`] : []),
   ];
-  return parts.join(' · ');
+  return `<span class="hull-traits__head">${head.join(' · ')}</span><span class="hull-traits__gap"> · </span><span class="hull-traits__stats">${rest.join(' · ')}</span><span class="hull-traits__trait">${hull.trait.text}</span>`;
 }
 
 /**

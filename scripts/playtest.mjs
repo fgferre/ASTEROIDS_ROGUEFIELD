@@ -8,6 +8,8 @@
 //   npm run playtest -- debris-wake average 1-10 --difficulty=pressure-5
 //                                          difficulty: pilot, veteran, warden,
 //                                          pressure-1..5 (none = the game's default)
+//   npm run playtest -- debris-wake good 1-10 --hull=bastion
+//                                          a hull other than the default
 //   npm run playtest -- debris-wake --table 1-10
 //       the table: both skills, seeds 1 to 10, one sector (default debris-wake)
 //
@@ -25,6 +27,7 @@ const args = process.argv.slice(2);
 const flag = (name) =>
   args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1];
 const difficulty = flag('difficulty') || '';
+const hull = flag('hull') || '';
 const table = args.includes('--table');
 const preset = args.find((arg) => PRESETS.includes(arg)) || 'average';
 const [sector = '', seed = ''] = args.filter(
@@ -35,7 +38,12 @@ const [sector = '', seed = ''] = args.filter(
 function run(env) {
   return runVitest(['run', '--config', 'vitest.playtest.config.js'], {
     stdio: table ? 'ignore' : 'inherit',
-    env: { ...process.env, PLAYTEST_DIFFICULTY: difficulty, ...env },
+    env: {
+      ...process.env,
+      PLAYTEST_DIFFICULTY: difficulty,
+      PLAYTEST_HULL: hull,
+      ...env,
+    },
   });
 }
 

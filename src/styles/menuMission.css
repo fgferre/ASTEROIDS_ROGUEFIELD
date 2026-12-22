@@ -691,6 +691,12 @@ body[data-input-device='touch'] .menu-hint {
   color: var(--amber);
 }
 
+/* The hull's passive is the Hangar's to say: here the line keeps the room
+   it was laid out for, a locked hull's price included (menuTouch.css). */
+.menu-deck__line .hull-traits__trait {
+  display: none;
+}
+
 .menu-hulls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

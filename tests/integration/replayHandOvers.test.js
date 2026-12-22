@@ -64,7 +64,7 @@ function withPageScreens(game) {
     levelUpScreen: { resetLevelUpState() {} },
     chestCeremony: { ...ui.chestCeremony, queue: [], openNext: () => false },
     flightBriefing: { ...ui.flightBriefing, openNext: () => false },
-    tacticalHud: { refreshHudFromServices() {} },
+    tacticalHud: { refreshHudFromServices() {}, showHeldMilestones() {} },
     showScreen(name, { show = true, emitEvent = true } = {}) {
       if (show && emitEvent) eventBus.emit('screen-changed', { screen: name });
     },
@@ -348,8 +348,10 @@ describe('a whole recording for every run', () => {
       steps: 900,
       act: (step, game) => {
         deathsAt()(step, game);
-        // A kind of enemy neither run has met yet opens its random scope.
-        if (step === 300) {
+        // A kind of enemy neither run has met yet opens its random scope, late
+        // enough that it is still on the field at the end (at step 300 its
+        // orbit brings it within the ship's fire, which destroys it).
+        if (step === 700) {
           spawnViaFactory(game.services.enemies, 'hunter', { x: 600, y: 120 });
         }
       },

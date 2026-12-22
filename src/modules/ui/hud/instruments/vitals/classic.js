@@ -25,20 +25,20 @@ const MARKUP = `
 
 // 220 px: the side column it filled in the old grid.
 const CSS = `
-            .status-area { width: 220px; display: flex; flex-direction: column; justify-content: flex-end; }
+            .status-area { width: calc(220px * var(--hud-u)); display: flex; flex-direction: column; justify-content: flex-end; }
             .bars-container { transform: skewX(-15deg); }
-            .bar-wrapper { display: flex; align-items: center; margin-bottom: 2px; }
-            .health-bar-row { display: flex; height: 16px; gap: 3px; flex-grow: 1; min-width: 120px; }
-            .health-bar-row.shield { height: 12px; opacity: 0.9; }
+            .bar-wrapper { display: flex; align-items: center; margin-bottom: calc(2px * var(--hud-u)); }
+            .health-bar-row { display: flex; height: calc(16px * var(--hud-u)); gap: calc(3px * var(--hud-u)); flex-grow: 1; min-width: calc(120px * var(--hud-u)); }
+            .health-bar-row.shield { height: calc(12px * var(--hud-u)); opacity: 0.9; }
             .bar-segment { flex: 1; background: var(--surface, rgba(12, 20, 31, 0.65)); border: 1px solid var(--line, rgba(255, 255, 255, 0.2)); transition: background var(--motion-fast, 0.15s); }
             .bar-segment.filled { background: var(--hull, #00ff66); border-color: var(--text, #fff); }
             .shield .bar-segment.filled { background: var(--accent, #00f2ff); border-color: var(--text, #fff); }
-            .system-label { font-size: var(--text-xs, 12px); font-weight: 700; letter-spacing: 1px; margin: 2px 0; }
+            .system-label { font-size: calc(var(--text-xs, 12px) * var(--hud-u)); font-weight: 700; letter-spacing: calc(1px * var(--hud-u)); margin: calc(2px * var(--hud-u)) 0; }
             .shield-label, .shield-text { color: var(--accent, #00f2ff); }
             .hull-label, .hull-text { color: var(--status, #00ff66); }
             .hull-text.is-critical { color: var(--danger, #ff003c); }
-            .numeric-text { font-family: var(--font-display, 'Orbitron', sans-serif); font-size: var(--text-md, 16px); font-weight: bold; transform: skewX(15deg); margin-left: var(--space-2, 8px); min-width: 48px; transition: color var(--motion-base, 0.3s); }
-            @keyframes glitch { 0%, 92%, 95%, 100% { transform: translate(0, 0); opacity: 1; } 93% { transform: translate(-2px, 2px); opacity: 0.8; } 94% { transform: translate(2px, -2px); opacity: 0.8; } 96% { transform: translate(1px, 2px); opacity: 0.9; } 97% { transform: translate(-1px, -1px); opacity: 0.9; } }
+            .numeric-text { font-family: var(--font-display, 'Orbitron', sans-serif); font-size: calc(var(--text-md, 16px) * var(--hud-u)); font-weight: bold; transform: skewX(15deg); margin-left: calc(var(--space-2, 8px) * var(--hud-u)); min-width: calc(48px * var(--hud-u)); transition: color var(--motion-base, 0.3s); }
+            @keyframes glitch { 0%, 92%, 95%, 100% { transform: translate(0, 0); opacity: 1; } 93% { transform: translate(calc(-2px * var(--hud-u)), calc(2px * var(--hud-u))); opacity: 0.8; } 94% { transform: translate(calc(2px * var(--hud-u)), calc(-2px * var(--hud-u))); opacity: 0.8; } 96% { transform: translate(calc(1px * var(--hud-u)), calc(2px * var(--hud-u))); opacity: 0.9; } 97% { transform: translate(calc(-1px * var(--hud-u)), calc(-1px * var(--hud-u))); opacity: 0.9; } }
             .glitch-text { animation: glitch 3s infinite; }`;
 
 function createSegments(row) {

@@ -25,8 +25,12 @@ export function rockCurve(layer) {
 /**
  * Field events (proposta 18/10). Gravity Well: every XP spark drifts to a
  * point `minDistance`–`maxDistance` px from the ship (`pullSpeed` px/s, faster
- * by `pullAcceleration` each second). Solar Flare: every enemy stunned for the
- * duration. Sensor Jam: the radar shows noise.
+ * by `pullAcceleration` each second); within `radius` px of it the ship, the
+ * rocks and the machines that are not bosses are drawn in at up to `drift`
+ * px/s: nothing at the rim, the most at `core` px, easing to nothing at the
+ * point itself. The pull opens over `open` s and closes over the last
+ * `close` s. Solar Flare: every enemy stunned for the duration. Sensor Jam:
+ * the radar shows noise.
  */
 export const FIELD_EVENTS = deepFreeze({
   'gravity-well': {
@@ -36,6 +40,11 @@ export const FIELD_EVENTS = deepFreeze({
     pullAcceleration: 20,
     minDistance: 220,
     maxDistance: 320,
+    radius: 240, // proposta 20/12
+    drift: 36, // proposta 20/12: px/s at its strongest, 27% of the cruise
+    core: 48, // proposta 20/12
+    open: 1, // proposta 20/12
+    close: 0.6, // proposta 20/12
   },
   'solar-flare': { label: 'Solar Flare', duration: 1 },
   'sensor-jam': { label: 'Sensor Jam', duration: 10 },

@@ -124,5 +124,11 @@ export default {
     maxHealth: 1,
     dashCooldown: 1,
   },
+  // Its passive, the Hangar's last line (ui/hangar.js): every kill's combo
+  // window grows by `comboWindow` s (ProgressionSystem.comboWindow).
+  trait: {
+    text: 'Combo window +0.5 s.',
+    comboWindow: 0.5, // proposta 21/12
+  },
   visual,
 };

@@ -9,19 +9,19 @@
 import { FADE_OUT_MS, FEED_MAX_ROWS } from '../../hudCommon.js';
 
 const CSS = `
-            .hud-feed { width: 200px; min-height: calc(${FEED_MAX_ROWS} * (var(--text-md) * 1.25 + 4px + var(--space-1))); display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); pointer-events: none; }
-            .feed-row { display: flex; align-items: baseline; gap: var(--space-2); padding: 2px var(--space-2); text-shadow: var(--text-ink); border-right: 2px solid var(--neutral); font-family: var(--font-ui); font-size: var(--text-md); font-weight: 600; letter-spacing: 1px; color: var(--text); white-space: nowrap; }
+            .hud-feed { width: calc(200px * var(--hud-u)); min-height: calc(${FEED_MAX_ROWS} * (var(--text-md) * 1.25 + 4px + var(--space-1)) * var(--hud-u)); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--space-1) * var(--hud-u)); pointer-events: none; }
+            .feed-row { display: flex; align-items: baseline; gap: calc(var(--space-2) * var(--hud-u)); padding: calc(2px * var(--hud-u)) calc(var(--space-2) * var(--hud-u)); text-shadow: var(--text-ink); border-right: calc(2px * var(--hud-u)) solid var(--neutral); font-family: var(--font-ui); font-size: calc(var(--text-md) * var(--hud-u)); font-weight: 600; letter-spacing: calc(1px * var(--hud-u)); color: var(--text); white-space: nowrap; }
             .feed-row.is-leaving { opacity: 0; }
-            .feed-value { font-family: var(--font-display); font-size: var(--text-sm); color: var(--text-dim); }
+            .feed-value { font-family: var(--font-display); font-size: calc(var(--text-sm) * var(--hud-u)); color: var(--text-dim); }
             .feed-row--xp { border-right-color: var(--xp); color: var(--xp); }
             .feed-row--combo { border-right-color: var(--status); color: var(--status); }
             .feed-row--combo[data-tier='xp'] { border-right-color: var(--xp); color: var(--xp); }
             .feed-row--combo[data-tier='boss'] { border-right-color: var(--boss); color: var(--boss); }
             .feed-row--combo .feed-value { color: inherit; }
-            .feed-row--achievement { border-right-color: var(--xp); color: var(--xp); text-shadow: var(--text-ink), 0 0 8px color-mix(in srgb, var(--xp) 60%, transparent); }
+            .feed-row--achievement { border-right-color: var(--xp); color: var(--xp); text-shadow: var(--text-ink), 0 0 calc(8px * var(--hud-u)) color-mix(in srgb, var(--xp) 60%, transparent); }
             @media (prefers-reduced-motion: no-preference) {
                 .feed-row { animation: feed-in var(--motion-base) var(--ease-out); transition: opacity ${FADE_OUT_MS}ms ease-in, transform ${FADE_OUT_MS}ms ease-in; }
-                .feed-row.is-leaving { transform: translateX(8px); }
+                .feed-row.is-leaving { transform: translateX(calc(8px * var(--hud-u))); }
             }`;
 
 export default {

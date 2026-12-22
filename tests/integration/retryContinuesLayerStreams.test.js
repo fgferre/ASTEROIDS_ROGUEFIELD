@@ -24,13 +24,15 @@ describe("a Retry goes on with the layer's draws", () => {
     vi.restoreAllMocks();
   });
 
-  // A run played 20 s, its ship invulnerable, then killed.
-  const playToDeath = () => {
+  // A run played 20 s, its ship invulnerable, then killed; `prepare(game)`
+  // runs just before the death.
+  const playToDeath = (prepare = () => {}) => {
     const game = createHeadlessGame();
     game.session.startNewRun({ source: 'test' });
     game.services.player.setInvulnerableTimer(1e9);
     game.services.progression.experienceToNext = 1e9;
     for (let i = 0; i < 1200; i += 1) game.step();
+    prepare(game);
     game.services.player.setInvulnerableTimer(0);
     game.services.world.handlePlayerDeath();
     return game;
@@ -92,5 +94,77 @@ describe("a Retry goes on with the layer's draws", () => {
     const first = play();
     GamePools.releaseAll();
     expect(play()).toEqual(first);
+  });
+
+  // The field plays on after the death until the game-over screen: a field
+  // event may end meanwhile. The Retry brings back the layer's modifier and
+  // events as they stood at the death, without starting any again.
+  it("puts the layer's modifier and field events back as at the death", () => {
+    let events;
+    const game = playToDeath((game) => {
+      events = game.services.enemies.waveManager.layerEvents;
+      events.startLayerModifier('magnetic-storm');
+      events.startFieldEvent({ kind: 'sensor-jam', label: 'Sensor Jam' });
+      events.startFieldEvent({ kind: 'gravity-well', label: 'Gravity Well' });
+      events.activeFieldEvents[0].remaining = 1; // it ends before the Retry
+    });
+    const atDeath = events.captureState();
+    const heard = [];
+    for (const event of [
+      'field-event-started',
+      'field-event-ended',
+      'layer-modifier-started',
+      'layer-modifier-ended',
+    ]) {
+      game.eventBus.on(event, (payload) => heard.push({ event, ...payload }));
+    }
+
+    retry(game);
+
+    expect(heard[0]).toEqual({
+      event: 'field-event-ended',
+      kind: 'sensor-jam',
+    });
+    expect(events.captureState()).toEqual(atDeath);
+    expect(events.layerModifier).toBe('magnetic-storm');
+    expect(events.activeFieldEvents.map(({ kind }) => kind)).toEqual([
+      'sensor-jam',
+      'gravity-well',
+    ]);
+    // Only the one that ended is announced again, quietly (no banner).
+    expect(heard.slice(1)).toEqual([
+      {
+        event: 'field-event-started',
+        layer: game.services.enemies.waveManager.currentWave,
+        kind: 'sensor-jam',
+        restored: true,
+      },
+    ]);
+  });
+
+  // A Gravity Well keeps its point, length and time left in its entry; the
+  // orbs' own snapshot brings their pull back, so the Retry starts nothing.
+  it('puts a Gravity Well back where and as it was, pulling once', () => {
+    let events;
+    const game = playToDeath((game) => {
+      events = game.services.enemies.waveManager.layerEvents;
+      events.pickGravityWellPoint = () => ({ x: 500, y: 250 });
+      events.startFieldEvent({ kind: 'gravity-well', label: 'Gravity Well' });
+      for (let i = 0; i < 60; i += 1) game.step();
+    });
+    const [atDeath] = events.captureState().fieldEvents;
+    const heard = [];
+    game.eventBus.on('field-event-started', (payload) => heard.push(payload));
+
+    retry(game);
+
+    expect(events.activeFieldEvents).toEqual([atDeath]);
+    expect(atDeath).toMatchObject({ kind: 'gravity-well', x: 500, y: 250 });
+    expect(heard).toEqual([]);
+    const pulls = game.services['xp-orbs'].globalPulls.filter(
+      ({ target }) => target
+    );
+    expect(pulls).toHaveLength(1);
+    expect(pulls[0].target).toEqual({ x: 500, y: 250 });
   });
 });

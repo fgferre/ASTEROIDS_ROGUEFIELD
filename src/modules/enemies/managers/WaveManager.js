@@ -729,6 +729,7 @@ export class WaveManager {
       asteroidsSpawned: this.asteroidsSpawnedThisWave,
       asteroidsKilled: this.asteroidsKilledThisWave + pendingRocks,
       asteroidsTotal: this.totalAsteroidEnemiesThisWave,
+      events: this.layerEvents.captureState(),
     };
   }
 
@@ -765,6 +766,8 @@ export class WaveManager {
     this.asteroidsKilledThisWave = progress.asteroidsKilled;
     this.totalAsteroidEnemiesThisWave = progress.asteroidsTotal;
     this._countedKills = new WeakMap();
+    // A snapshot from before the layer's events were kept has none.
+    if (progress.events) this.layerEvents.restoreState(progress.events);
   }
 
   /**

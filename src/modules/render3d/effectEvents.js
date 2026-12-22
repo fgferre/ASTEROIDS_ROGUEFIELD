@@ -2,6 +2,7 @@
 // pickups and muzzle flashes: listeners registered on the renderer itself
 // (its registerEventListener), split from Renderer3D.js by subject.
 
+import { PALETTE } from '../../data/constants/palette.js';
 import { rgbOf } from './batches.js';
 import { BLAST_LOOK } from './blasts.js';
 import { SPARK_KIND } from './hitSparks.js';
@@ -9,6 +10,12 @@ import { DECAL_KIND } from './scorchDecals.js';
 import { shotColor } from './weaponMirror.js';
 import { strikeOf } from './enemies/rocks.js';
 import { isBossEnemy } from '../physics/bossTuning.js';
+
+// proposta 20/12: a Herald dies bigger than a machine and smaller than a
+// Warden: its pieces (enemyMirror.js breakOf), a fireball (BLAST_LOOK.herald)
+// and a violet flash of HERALD_FLASH (a Warden's is 4, dissolve.js).
+export const HERALD_FLASH = 2.6;
+const HERALD_MARK_IN = 0.6;
 
 // Where a shot entered a rock (21/11, 35: "o incandescente tem que ser
 // aonde o tiro efetivamente tocou a pedra"), from its centre: back along the
@@ -68,6 +75,7 @@ export function registerEffectEvents(r) {
     if (!data.fragments?.length) r.three?.enemies.markDead(enemy);
     else if (enemy.type === 'asteroid')
       r.three?.enemies.splitRock(enemy, data.fragments);
+    if (enemy.type === 'herald') heraldDeath(r, enemy);
     if (enemy.type !== 'asteroid' && !isBossEnemy(enemy)) {
       r.killPops.emit(enemy.x, enemy.y, enemy.radius || 12);
       // an Elite's gold blades fly off with its pieces
@@ -110,8 +118,9 @@ export function registerEffectEvents(r) {
       r.three.flashes.hit(x, y, rgb, data.damage * (r.flashScale ?? 1));
     }
     // what survives the hit keeps its heat where it was struck: a rock a
-    // patch of lava, a machine a white-hot spot, and the machine jolts; a
-    // machine it kills breaks with the shot's push
+    // patch of lava, a machine (a Herald too) a white-hot spot, and the
+    // machine jolts, a Herald less (EnemyMirror.jolt); a machine it kills
+    // breaks with the shot's push
     if (!enemy || !bullet || isBossEnemy(enemy)) return;
     const view = r.three?.enemies.views.get(enemy.id || enemy);
     if (!view) return;
@@ -127,8 +136,17 @@ export function registerEffectEvents(r) {
       if (!r.reducedMotion) {
         r.three.enemies.rockViews.kick(view, nx, ny, vx, vy, data.damage);
       }
-    } else if (!view.kind.startsWith('herald')) {
-      r.three.decals.hit(view, nx, ny, DECAL_KIND.metal, null, rgb);
+    } else {
+      // a Herald is too big for a mark from above to land where the shot
+      // touched: it is aimed from the camera at its struck side, inside its
+      // circle (HERALD_MARK_IN of the way to its centre: its hull is no disc)
+      const contact = view.kind.startsWith('herald')
+        ? {
+            x: x + (enemy.x - x) * HERALD_MARK_IN,
+            y: y + (enemy.y - y) * HERALD_MARK_IN,
+          }
+        : null;
+      r.three.decals.hit(view, nx, ny, DECAL_KIND.metal, contact, rgb);
       if (!r.reducedMotion) {
         r.three.enemies.jolt(view, bullet.vx, bullet.vy, data.damage);
       }
@@ -164,6 +182,17 @@ export function registerEffectEvents(r) {
     r.muzzles.emit(from.x, from.y, bullet.vx / speed, bullet.vy / speed);
     r.three?.player.recoilToward(r.cachedPlayer, bullet.vx, bullet.vy, from);
   });
+}
+
+// A Herald's death: a fireball its size with hot streaks all round, and a
+// violet flash on what stands near (Reduce Flashing dims it).
+function heraldDeath(r, enemy) {
+  const t = r.three;
+  if (!t) return;
+  burst(r, enemy, enemy.radius || 30, 'herald', 0, true);
+  const [red, green, blue] = rgbOf(t.THREE, PALETTE.boss);
+  const flash = HERALD_FLASH * (r.flashScale ?? 1);
+  t.flashes.light(enemy.x, enemy.y, red, green, blue, flash);
 }
 
 // A burst in fire and smoke (blasts.js, BLAST_LOOK[look]) with its hot

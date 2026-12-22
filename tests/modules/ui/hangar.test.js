@@ -95,8 +95,20 @@ describe('Hangar screen', () => {
       'Dash cooldown +20% false',
     ]);
     expect(hullTraitsMarkup(getShipModelById('bastion'), 'lock')).toMatch(
-      /^<span class="hull-traits__name">Bastion<\/span> · <span class="hull-traits__role">Tough, slow<\/span> · <span class="hull-traits__stat is-better">Hull \+35%<\/span>.* · <span class="hull-traits__lock">lock<\/span>$/
+      /^<span class="hull-traits__head"><span class="hull-traits__name">Bastion<\/span> · <span class="hull-traits__role">Tough, slow<\/span><\/span><span class="hull-traits__gap"> · <\/span><span class="hull-traits__stats"><span class="hull-traits__stat is-better">Hull \+35%<\/span>.* · <span class="hull-traits__lock">lock<\/span><\/span><span class="hull-traits__trait">Hits on the bow do 30% less damage\.<\/span>$/
     );
+  });
+
+  it("ends each hull's line with its trait, read from its sheet", () => {
+    for (const id of ['default-hull', 'solar-slicer', 'bastion']) {
+      const hull = getShipModelById(id);
+      expect(hull.trait.text).toMatch(/\.$/);
+      expect(
+        hullTraitsMarkup(hull).endsWith(
+          `<span class="hull-traits__trait">${hull.trait.text}</span>`
+        )
+      ).toBe(true);
+    }
   });
 
   it('writes the run end salvage line', () => {

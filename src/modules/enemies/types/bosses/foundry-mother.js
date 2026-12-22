@@ -360,18 +360,23 @@ export class SentinelFoundryMother extends BossEnemy {
     }));
   }
 
-  /** True when `point` is inside one of the arms' ring segments. */
-  inArm(point) {
+  /** The arm's ring segment `point` is inside, if any. */
+  armAt(point) {
     const a = this.arms;
-    if (!a) return false;
+    if (!a) return undefined;
     const distance = Math.hypot(point.x - a.x, point.y - a.y);
     const bearing = Math.atan2(point.y - a.y, point.x - a.x);
-    return a.segments.some(
+    return a.segments.find(
       (s) =>
         distance >= s.inner &&
         distance <= s.outer &&
         Math.abs(wrapAngle(bearing - s.angle)) <= s.width / 2
     );
+  }
+
+  /** True when `point` is inside one of the arms' ring segments. */
+  inArm(point) {
+    return Boolean(this.armAt(point));
   }
 
   // One tick every `burnTick` s while the ship's centre is in a swinging
@@ -385,12 +390,20 @@ export class SentinelFoundryMother extends BossEnemy {
     this.burnTimer -= deltaTime;
     if (this.burnTimer > 0) return;
     this.burnTimer += MOTHER.burnTick;
+    // The hull's bow reads the hit from the arm's spine nearest the ship:
+    // along the arm, at the ship's distance from the centre.
+    const arm = this.armAt(ship);
+    const reach = Math.hypot(ship.x - this.arms.x, ship.y - this.arms.y);
     this.system?.applyDirectDamageToPlayer?.(
       Math.round(this.contactDamage * MOTHER.arms.damageFactor),
       {
         cause: 'boss-arm',
         position: { ...ship },
         radius: target?.player?.getHullBoundingRadius?.() ?? SHIP_REACH,
+        from: {
+          x: this.arms.x + Math.cos(arm.angle) * reach,
+          y: this.arms.y + Math.sin(arm.angle) * reach,
+        },
         source: this,
       }
     );

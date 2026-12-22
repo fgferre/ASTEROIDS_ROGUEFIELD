@@ -367,6 +367,7 @@ class UISystem extends BaseSystem {
       this.pilotDown = true;
       // Cards dealt on the step the ship died close: the death plays out.
       this.chestCeremony.clear();
+      this.tacticalHud.dropHeldMilestones();
       if (this.levelUpScreen.levelUpState.isVisible) {
         this.showGameUI();
       }
@@ -436,6 +437,12 @@ class UISystem extends BaseSystem {
 
     this.registerEventListener('achievement-unlocked', (payload) => {
       this.tacticalHud.onAchievementUnlocked(payload);
+    });
+    this.registerEventListener('synergy-unlocked', (payload) => {
+      this.tacticalHud.onFamilyMilestone(payload);
+    });
+    this.registerEventListener('apex-unlocked', (payload) => {
+      this.tacticalHud.onFamilyMilestone(payload, true);
     });
 
     this.registerEventListener('weapon-beam-fired', () => {

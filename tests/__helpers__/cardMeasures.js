@@ -277,6 +277,17 @@ export function stopTime(scene, input = { up: true }, seconds = 5) {
   }
   return t;
 }
+// The slide across the nose (px/s) after 1 s of turning with the engine held,
+// from top speed.
+export function curveSlide(scene) {
+  speedAfter(scene, { up: true }, 5);
+  scene.input = { up: true, right: true };
+  scene.run(1);
+  const { velocity, angle } = scene.player;
+  return Math.abs(
+    velocity.vy * Math.cos(angle) - velocity.vx * Math.sin(angle)
+  );
+}
 // The retro's pull (px/s² average over 0.3 s) holding S from top speed.
 export function retroPull(scene) {
   speedAfter(scene, { up: true }, 5);

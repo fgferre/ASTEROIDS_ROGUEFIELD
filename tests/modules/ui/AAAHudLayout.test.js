@@ -509,6 +509,18 @@ describe('AAAHudLayout kill feed', () => {
 
     expect(keys).toEqual(['kill:Warden Choir', 'kill:Elite Warden Prime']);
   });
+
+  it("a Synergy's or an Apex's row names it, in the family's colour", () => {
+    const hud = new AAAHudLayout();
+    const row = { el: { style: {} }, label: {} };
+    hud._pushFeed = (key, tone, render) => render(row);
+
+    hud.addMilestoneFeed('SYNERGY', 'Chain Reaction', 'var(--family-arc)');
+
+    expect(row.label.textContent).toBe('SYNERGY — Chain Reaction');
+    expect(row.el.style.color).toBe('var(--family-arc)');
+    expect(row.el.style.borderRightColor).toBe('var(--family-arc)');
+  });
 });
 
 describe('AAAHudLayout timed notice', () => {
@@ -600,5 +612,86 @@ describe('AAAHudLayout timed notice', () => {
       .find((part) => part.includes('#hud-layer.is-journey .onboarding-tip'));
     // not by opacity: the slot's entry animation would show through it
     expect(rule).toMatch(/visibility:\s*hidden/);
+  });
+});
+
+describe('AAAHudLayout damage arcs and edge arrows on the HUD unit', () => {
+  const css = getHudCss();
+  const rule = (selector) =>
+    css
+      .split('}')
+      .find((part) =>
+        part.split('\n').some((line) => line.trim().startsWith(`${selector} {`))
+      );
+
+  it('grow with --hud-u above 1 and keep their 1440×900 size below it', () => {
+    expect(rule('.hud-direction')).toContain('--dir-u: max(1, var(--hud-u))');
+    for (const selector of [
+      '.damage-arc',
+      '.edge-arrow__glyph',
+      '.edge-arrow__label',
+      ".edge-arrow[data-edge='left'] .edge-arrow__label",
+      ".edge-arrow[data-edge='bottom'] .edge-arrow__label",
+    ]) {
+      const lengths = rule(selector).match(/-?\d+px|var\(--text-xs\)/g);
+      expect(lengths.length).toBeGreaterThan(0);
+      for (const length of lengths) {
+        expect(rule(selector)).toContain(`${length} * var(--dir-u)`);
+      }
+    }
+  });
+});
+
+describe('AAAHudLayout Classic models on the HUD unit', () => {
+  // Each top-level calc() that ends on the unit counts as scaled.
+  const unscaled = (css) => {
+    let out = '';
+    for (let i = 0; i < css.length; ) {
+      if (!css.startsWith('calc(', i)) {
+        out += css[i];
+        i += 1;
+        continue;
+      }
+      let depth = 0;
+      let j = i + 4;
+      do {
+        if (css[j] === '(') depth += 1;
+        if (css[j] === ')') depth -= 1;
+        j += 1;
+      } while (depth > 0);
+      const expr = css.slice(i, j);
+      out += expr.endsWith('* var(--hud-u))') ? 'U' : expr;
+      i = j;
+    }
+    return out;
+  };
+
+  it('write every length but the 1 px hairlines in --hud-u', () => {
+    for (const slot of [
+      'run-info',
+      'warden',
+      'radar',
+      'feed',
+      'vitals',
+      'xp',
+      'build',
+      'hull-ring',
+    ]) {
+      // mount writes its <style> first; the rest needs a DOM this suite has not.
+      const container = { querySelector: () => null };
+      try {
+        getInstrument(slot, 'classic').mount.call({}, container);
+      } catch {
+        /* the stylesheet is in already */
+      }
+      const css = container.innerHTML.match(/<style>([^]*?)<\/style>/)[1];
+      const left = unscaled(css);
+      expect(left.match(/\d+(\.\d+)?px/g) ?? [], slot).toEqual(
+        (left.match(/\d+(\.\d+)?px/g) ?? []).filter((px) => px === '1px')
+      );
+      expect(left, slot).not.toMatch(
+        /var\(--(space|text-(xs|sm|md|lg|xl)|radius)/
+      );
+    }
   });
 });

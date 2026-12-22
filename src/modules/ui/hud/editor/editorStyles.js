@@ -89,7 +89,7 @@ export function getEditorCss() {
     .hed-readout { position: absolute; display: none; padding: 3px 8px; border: 1px solid var(--accent-line); border-radius: 3px; background: rgba(2, 4, 8, 0.92); font-family: var(--font-mono); font-size: 11px; color: var(--accent); white-space: nowrap; pointer-events: none; }
     .hed-readout.is-on { display: block; }
 
-    /* CHROME (over the window, never scaled) */
+    /* CHROME (over the window, never scaled with the HUD) */
     .hed { position: fixed; inset: 0; z-index: 150; pointer-events: none; font-family: var(--font-ui); color: var(--text); outline: none; }
     .hed [hidden] { display: none !important; }
     .hed-panel { pointer-events: auto; background: var(--surface-strong); border: 1px solid var(--line); border-top-color: var(--accent-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: opacity var(--motion-base) var(--ease-out); }
@@ -102,7 +102,11 @@ export function getEditorCss() {
     .hed-preview.is-on { display: block; }
     .hed-preview__label { position: absolute; left: 0; bottom: calc(100% + 6px); font-family: var(--font-display); font-size: 11px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text-dim); white-space: nowrap; }
 
-    .hed-bar { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: min(1060px, calc(100vw - 48px)); box-sizing: border-box; padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 10px; }
+    /* The panels (toolbar, inspector, toast, dialogs) grow with the menus above the 1440×900 window
+       (--menu-scale, ui/viewportScaling.js), their px offsets with them. The zoom multiplies vw and vh
+       too: a cap in those is divided back. */
+    .hed-bar, .hed-insp, .hed-toast, .hed-dialog { zoom: var(--menu-scale, 1); }
+    .hed-bar { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); width: min(1060px, calc(100vw / var(--menu-scale, 1) - 48px)); box-sizing: border-box; padding: 14px 18px 10px; display: flex; flex-direction: column; gap: 10px; }
     .hed-bar__row { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .hed-title { margin: 0 10px 0 0; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.28em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
     .hed-field { display: flex; align-items: center; gap: 8px; }
@@ -140,7 +144,7 @@ export function getEditorCss() {
     .hed-menu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
 
     /* Mid-height on the side, never under the toolbar; it scrolls in a short window. */
-    .hed-insp { position: absolute; top: clamp(244px, calc(50% - 190px), 400px); width: 320px; max-height: calc(100vh - 268px); box-sizing: border-box; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; transition: opacity var(--motion-base) var(--ease-out); }
+    .hed-insp { position: absolute; top: clamp(244px, calc(50% - 190px), 400px); width: 320px; max-height: calc(100vh / var(--menu-scale, 1) - 268px); box-sizing: border-box; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 14px; transition: opacity var(--motion-base) var(--ease-out); }
     .hed-insp[data-side='left'] { left: 32px; }
     .hed-insp[data-side='right'] { right: 32px; }
     .hed-insp__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -174,7 +178,7 @@ export function getEditorCss() {
     .hed-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
     .hed-scrim { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(2, 4, 8, 0.6); pointer-events: auto; }
-    .hed-dialog { width: min(480px, calc(100vw - 48px)); box-sizing: border-box; padding: 26px; display: flex; flex-direction: column; gap: 14px; }
+    .hed-dialog { width: min(480px, calc(100vw / var(--menu-scale, 1) - 48px)); box-sizing: border-box; padding: 26px; display: flex; flex-direction: column; gap: 14px; }
     .hed-dialog__title { margin: 0; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text); }
     .hed-dialog__text { margin: 0; font-size: 17px; line-height: 1.4; color: var(--text-dim); }
     .hed-dialog__text b { color: var(--text); }

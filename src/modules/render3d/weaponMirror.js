@@ -20,7 +20,9 @@ import {
   pushBurningPiece,
 } from './fanMirror.js';
 import { mirrorLodged, mirrorThermite } from './missileMirror.js';
+import { mirrorAfterburn } from './afterburnMirror.js';
 import { hashId } from './enemyMirror.js';
+import { VORTEX_DARK, mirrorGravityWells, pushVortex } from './vortex.js';
 import { getContent } from '../../content/registry.js';
 
 const LANCE_H = 3;
@@ -39,11 +41,6 @@ function shipLag(player) {
   lag.x = ship ? ship.x - player.position.x : 0;
   lag.y = ship ? ship.y - player.position.y : 0;
 }
-// proposta 18/10: Afterburn (the dash trail) band and core widths, point
-// glow size, all when fresh.
-const AFTERBURN_BAND = 7;
-const AFTERBURN_CORE = 2;
-const AFTERBURN_GLOW = 14;
 // proposta 18/10: the flak look. The bolt: tracer and core ribbon
 // widths, the head capsule's length/width, the head glow's size. The burst
 // itself is Renderer3D's blast (blasts.js), on 'flak-burst'.
@@ -153,7 +150,6 @@ const WELL_STREAKS = 12;
 const WELL_TURN = 2.6;
 const WELL_TAIL = 0.08; // of the pull
 const WELL_CORE = 9;
-const WELL_DARK = [0.012, 0.006, 0.02];
 let staticFrame = 0;
 // A seeker: casing half length and width, exhaust flame, nose light.
 const SEEKER_H = 4;
@@ -826,7 +822,7 @@ function mirrorTrench(THREE, trench, batches, white) {
       trench.x + dx * t,
       ARC_H,
       trench.y + dy * t,
-      WELL_DARK,
+      VORTEX_DARK,
       12,
       0.7 * grow
     );
@@ -855,7 +851,7 @@ function mirrorImplosions(THREE, implosions, ribbons, white) {
  * new beam and aura pulse once and each flak volley's first burst once.
  */
 export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
-  const { ribbons, glow, smoke } = batches;
+  const { ribbons, glow } = batches;
   const white = rgbOf(THREE, PALETTE.text);
   shipLag(combat.weapons.player());
   mirrorBlades(THREE, combat, batches);
@@ -916,36 +912,14 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
     ribbons.path(3, ARC_H, white, 1, 1.6 * k);
     glow.push(b.x, ARC_H, b.y, ionRgb, 8 * k + 2, 0.5 * k, 1.4);
   }
-  // Afterburn: the dash's line, an amber band under a hot core that cools
-  // first, so old segments read as embers.
-  const amberRgb = rgbOf(THREE, PALETTE.shot);
-  const burnLine = combat.cards.afterburnTrail;
-  for (let i = 0; i < burnLine.length; i += 1) {
-    const b = burnLine[i];
-    const k = b.life / b.maxLife;
-    const fresh = 0.5 + 0.5 * k;
-    glow.push(b.x, TRAIL_H, b.y, amberRgb, AFTERBURN_GLOW * fresh, 0.45 * k);
-    if (i === 0 || !b.joined) continue;
-    const a = burnLine[i - 1];
-    ribbons.tube(
-      a.x,
-      a.y,
-      b.x,
-      b.y,
-      TRAIL_H,
-      amberRgb,
-      AFTERBURN_BAND * fresh,
-      0.7 * k
-    );
-    ribbons.tube(
-      a.x,
-      a.y,
-      b.x,
-      b.y,
-      TRAIL_H,
-      cinderRgb,
-      AFTERBURN_CORE,
-      1.4 * k * k
+  // Afterburn: the dash's burning strip on the floor (afterburnMirror.js).
+  const { afterburnTrail, cardEffects } = combat.cards;
+  if (afterburnTrail.length && cardEffects.afterburn) {
+    mirrorAfterburn(
+      THREE,
+      afterburnTrail,
+      cardEffects.afterburn.radius,
+      batches
     );
   }
 
@@ -965,40 +939,33 @@ export function mirrorWeaponEffects(THREE, combat, batches, flashes) {
   const pull = WEAPON_APEX.field.pull;
   combat.cards.wells.forEach((well) => {
     const k = well.life / well.maxLife;
-    const at = (seed, kk) => {
-      const reach = pull.radius * (0.3 + 0.7 * glint(seed, 7)) * kk ** 0.8;
-      const angle = glint(seed, 8) * Math.PI * 2 + (1 - kk) * WELL_TURN;
-      return [
-        well.x + Math.cos(angle) * reach,
-        well.y + Math.sin(angle) * reach,
-      ];
-    };
-    for (let i = 0; i < WELL_STREAKS; i += 1) {
-      const seed = well.x * 0.13 + well.y * 0.07 + i * 3.1;
-      const [hx, hy] = at(seed, k);
-      const [tx, ty] = at(seed, Math.min(1, k + WELL_TAIL));
-      ribbons.streak(
-        tx,
-        ty,
-        hx,
-        hy,
-        ARC_H,
-        singularityRgb,
-        1.2,
-        1.4 * (1.1 - k)
-      );
-    }
-    smoke.push(well.x, ARC_H, well.y, WELL_DARK, WELL_CORE * (1.4 - k), 0.85);
-    glow.push(
-      well.x,
-      ARC_H + 0.5,
-      well.y,
-      white,
-      2 + 2 * (1 - k),
-      0.5 * (1 - k * 0.5),
-      1.4
-    );
+    pushVortex(batches, {
+      x: well.x,
+      y: well.y,
+      h: ARC_H,
+      radius: pull.radius,
+      streaks: WELL_STREAKS,
+      turn: WELL_TURN,
+      tail: WELL_TAIL,
+      place: (i, seed, bit) => {
+        bit.k = k;
+        bit.reach = 0.3 + 0.7 * glint(seed, 7);
+        bit.angle = glint(seed, 8) * Math.PI * 2;
+      },
+      rgb: singularityRgb,
+      width: 1.2,
+      gain: 1.4,
+      core: WELL_CORE * (1.4 - k),
+      coreAlpha: 0.85,
+      eye: [white, 2 + 2 * (1 - k), 0.5 * (1 - k * 0.5)],
+    });
   });
+  // The Gravity Well (a field event) falls in the same way, under the action.
+  mirrorGravityWells(
+    THREE,
+    combat.cachedEnemies?.waveManager?.layerEvents,
+    batches
+  );
 
   // a bolt's forks wear its family's colour; the kinetic family's is a rail
   const familyRgb = combat.weapons.hasEvolution('thermal')

@@ -143,19 +143,17 @@ const createDefaultStrategies = () => ({
     movement.vy +=
       tangent.y * options.acceleration * enemy.orbitDirection * deltaTime;
 
-    // Apply radial correction to maintain preferred distance
-    movement.vx +=
-      dirToCenter.x *
-      options.acceleration *
-      -radialAdjustment *
-      0.65 *
-      deltaTime;
-    movement.vy +=
-      dirToCenter.y *
-      options.acceleration *
-      -radialAdjustment *
-      0.65 *
-      deltaTime;
+    // Radial pull toward the ship, two terms: the centripetal pull a circle of
+    // radius preferredDistance needs at the current tangential speed (taken
+    // after the tangent push), which bends the path onto that circle; and a
+    // spring on the distance error, which only corrects being off the circle.
+    const tangentialSpeed = movement.vx * tangent.x + movement.vy * tangent.y;
+    const radialPull =
+      (tangentialSpeed * tangentialSpeed) /
+        Math.max(options.preferredDistance, 1) +
+      options.acceleration * radialAdjustment * 0.65;
+    movement.vx += dirToCenter.x * radialPull * deltaTime;
+    movement.vy += dirToCenter.y * radialPull * deltaTime;
 
     const speed = length(movement.vx, movement.vy);
     if (!shovedFree(enemy, deltaTime) && speed > options.maxSpeed) {

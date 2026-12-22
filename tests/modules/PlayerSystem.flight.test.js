@@ -75,12 +75,19 @@ describe('PlayerSystem flight by the jets', () => {
     expect(retro.every((e) => e.isAutomatic && !e.pilot)).toBe(true);
   });
 
-  it('the Braking System waits for every key, the turn included, and a beat more: a turn or a tap of W keeps the speed', () => {
+  it('the Braking System waits a beat after the engine lets go: a tap of W keeps the speed; a turn held past the beat brakes gently, hands off brake whole', () => {
     const { player, fly } = makePlayer();
     player.flight.brakingDamping = player.flight.baseLinearDamping;
     fly({ up: true }, 90);
-    fly({ right: true }, 60);
-    expect(speedOf(player)).toBeCloseTo(START_TOP, 3);
+    fly({ right: true }, 12); // inside the wait
+    expect(speedOf(player)).toBeCloseTo(START_TOP, 6);
+    fly({ right: true }, 48); // past it, the turn still held
+    const gentle = START_TOP - speedOf(player);
+    expect(gentle).toBeGreaterThan(1);
+    fly({ up: true }, 90);
+    fly({}, 60);
+    expect(START_TOP - speedOf(player)).toBeGreaterThan(gentle * 2);
+    fly({ up: true }, 90);
     for (let i = 0; i < 8; i += 1) {
       fly({ up: true }, 6);
       fly({}, 9);

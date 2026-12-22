@@ -34,6 +34,7 @@ function land(enemy, { radius, damage, cause, landEvent }, x, y) {
  * `telegraphEvent`, `fireEvent` and `landEvent`.
  */
 export default {
+  usesRandom: true,
   params: {
     interval: 'positive',
     telegraph: 'positive',
@@ -59,6 +60,11 @@ export default {
     enemy.fireTimer = interval;
     enemy.aim = null;
     enemy.shell = null;
+  },
+  // Only the first shot is spread, so Casters born together do not fire in
+  // one frame; every later shot keeps exactly `interval`.
+  init(enemy, { interval }) {
+    enemy.fireTimer = interval * enemy.random.range(0.75, 1.25); // proposta 20/12: first shot at 2.4 s to 4.0 s, same average
   },
   tick(enemy, params, deltaTime, { live }) {
     const { shell } = enemy;

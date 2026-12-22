@@ -4,9 +4,27 @@ Lista viva do que está aberto, nas palavras do dono. Fechados em 19/10 pelo ver
 1, 3, 6, 7, 8, 9; e 10–14 (o goal de 18/10) feitos na conversa local em 19/10; 17 (câmera) fechado por ele em 20/10 —
 história no git. Leia só a seção O BASTÃO e o item da vez; o resto, por `grep`.
 Item resolvido sai da lista e vira commit; a história de cada número fica no git (`git log --all --grep="(NNN)"`).
-Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 78.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
+Número é identidade, não posição: item novo entra no fim da sua seção. **Próximo número livre: 86.** (O 73 está reservado: a revisão dos chefes, escrita no ramo dela.)
 
-## O BASTÃO — onde as sessões pararam (9/12) — a `main` está publicada até a versão 0.8.4 (PR 328, do `luz/cenarios`, 9/12)
+## O BASTÃO — onde as sessões pararam (21/12) — a `main` está publicada até a versão 0.8.5 (PR 329, do `rodada-085/tela`, 21/12)
+
+**21/12, publicação da 0.8.5 e faxina (vale sobre o que estiver mais abaixo e disser outra coisa):** depois do aviso de
+que a onda do Dash estava no jogo de teste, ele mandou (só texto colado, pouco antes das 17h48): _"Ficou excelente — os dois detalhes da
+onda do Dash (o porte no Dash de lado e a volta para o piscar depois da janela do Dash) estão aprovados exatamente como
+ficaram"_ e _"Pode fechar e publicar a versão **0.8.5** agora, e logo em seguida fazer uma **faxina geral completa** no
+Mac e no GitHub (autorizo explicitamente apagar tudo abaixo, sem precisar perguntar de novo)"_. Eu não fiz a pergunta de
+publicar: o sim veio dele. Entram e fecham com a publicação os itens 78 a 85: o freio na curva, a explosão do freio de
+emergência e do Blink, as quatro melhorias, as três escolhas (HUD, Arc, órbita), os quatro arremates, os cinco
+refinamentos, as quatro escolhas de 21/12 e a onda do Dash. A versão tem 3 novidades, 9 melhorias e 8 consertos.
+**Nenhum texto dele diz que voou o pacote final:** as escolhas vieram por cartão, foto e filme, e os itens 83 e 85
+pediam que ele jogasse. Não conferido por ninguém em aparelho de verdade: controle, celular, Safari. Não conferido em
+quadros: a onda do Dash depois de um Retry ou de uma entrada de chefe de verdade, dois Dashes seguidos e o Dash com o
+Escudo ligado. O círculo tracejado do alcance do ímã fica como está, por palavra dele. **A faxina que ele mandou apaga
+para sempre a pasta `src/exported-assets/` inteira** (o quadro e seu histórico, os cartões, as respostas coladas, os
+recados, os originais sem compressão dos sons, o roteiro da fila da máquina), as notas das conversas e as capturas
+temporárias: os caminhos `respostas/...` e `cartoes/...` citados nesta lista deixam de existir a partir de hoje, e o
+que vale das palavras dele é o que está escrito aqui. Também saem as pastas de trabalho `-luz`, `-r085` e `-teste-084`
+e os ramos da rodada, aqui e no GitHub.
 
 **9/12, publicação da 0.8.4 (vale sobre o que estiver mais abaixo e disser outra coisa):** depois de eu dizer que a
 cópia de teste estava completa, que a checagem passava aqui e no GitHub e que só faltava ele jogar, ele perguntou _"O
@@ -567,6 +585,192 @@ antigos restam ~29); o erro de console `game-session` → `renderer` ao carregar
   frase dele. Números de sensação novos: o baú voa a 0,6 do passo das fichas; a proteção da nave vai de 9 para 15 s.
   O item de retry da loja é o "Emergency Reserve" do Hangar: +1 retry por partida, permanente, 300 de preço
   como proposta (número dele). Fecha quando ele jogar.
+- **(78)** O freio na curva (15/12, jogando a 0.8.4 no site): _"O sistema de auto-break, ele só atua quando você
+  solta os controles, né? Se eu estou ainda acelerando, seja na direção, qualquer direção [...] A nave continua
+  deslizando. E no momento que eu tiro a mão do controle, ela para. Não deveria ser dessa forma, você não acha?"_ e,
+  depois: _"quando a gente está indo numa determinada direção, né, o freio, ele não atua só quando está sem botar a mão
+  para parar a nave. Ele tem que atuar garantindo que a gente consiga gradualmente ir na direção que a gente quer"_;
+  sobre o giro: _"a gente tem que pensar de forma inteligente como esses freios são aplicados também nesse sentido"_.
+  Eu li a frase dele de 23/11 (_"O freio só entra quando nenhum controle está sendo acionado"_) como regra ditada e
+  disse isso a ele antes do sim; em 17/12 ele corrigiu (abaixo): era o relato do problema, não uma ordem. O que mudou em 22/11 não foi o freio: saiu a perda de velocidade de todo instante,
+  e com ela a ajuda na curva. Sugestão aceita para teste (_"Sim, monta"_, 15/12): no voo do começo, com a Braking
+  System e o motor apertado, o computador tira só o escorregão de lado com os jatos de lado, sem tirar velocidade; nada
+  muda sem a carta, só girando, entre toques, deslizando de lado ou com o Flight Computer; o giro continua da RCS.
+  Conta minha, não o jogo rodando: curva fechada de 2,8 s para 2,1 / 1,8 / 1,6 s por nível, Flight Computer 0,7 s.
+  Ramo `voo/freio-na-curva`: três forças para ele trocar no meio da partida; por padrão fica desligado. Os números são
+  de sensação e nenhum trava antes de ele voar. Fecha quando ele escolher a força.
+  Voou o teste (17/12, porta 5684): _"Eu acelerei a nave numa direção e eu peguei a carta de freio e fiquei segurando o
+  direcional para a esquerda, para a nave continuar girando, e a nave continuou indo indefinidamente na direção que ela
+  estava indo antes. Enquanto eu estava segurando o direcional para a nave ficar rodando, ela continuou deslizando
+  eternamente na direção que ela tinha inércia."_ Medido no teste (Braking System 3, pelo teclado, 4 de 4): só girando
+  por 5 s a velocidade fica entre 140 e 145 de 145, com o teste ligado ou desligado; soltando o giro, para em 1,4 s. O
+  teste de 15/12 só atua com o motor apertado. Girar conta como comando desde o cartão de 23/11, que ofereceu isso
+  como "a regra que você disse"; ele escolheu ali _"A + espera um instante"_. Correção dele (17/12): _"Eu disse isso
+  justamente te relatando o problema que existia. Quando eu falei, o freio só entra quando nenhum controle está sendo
+  acionado, não foi uma ordem, foi eu narrando o problema que eu estava tendo."_ Relido o texto de 23/11: ele falou da
+  sensação de frear com os motores da frente e de trás acesos e pediu análise; do giro não falou, e não se queixou de a
+  nave parar ao soltar o motor para virar (isso foi conclusão da medição, não palavra dele). Ele não disse que força
+  prefere. Aberto: o que o freio faz quando ele só gira; nenhuma frase antiga dele prende a resposta.
+  Pedido de teste (17/12, mensagem colada, começa com _"Sim, monta."_): os três jeitos do freio ao girar (como hoje,
+  fraco, inteiro) em teclas separadas das da curva com motor, os dois estados juntos no topo da tela, os jatos
+  conferidos e a mesma espera de 0,25 s. Construído no mesmo ramo: teclas 4, 5, 6 (as 7, 8, 9, 0 seguem). O "fraco"
+  freia a 30% do freio inteiro: palpite meu, de sensação, não trava. Medido no teste (teclado, de 145 até parar,
+  girando): hoje não para; fraco 4,6 s; inteiro 1,5 s; o freio só acende 0,25 s depois de soltar o motor; toques
+  rápidos de motor girando não freiam. Não medido: controle de verdade. Fecha quando ele voar e escolher os dois.
+  Revisão de fora trazida por ele (19/12, colada): quatro pontos para _"ajustar na raiz antes de bater o martelo na
+  sensação"_. Medidos antes de mexer, os quatro descrevem o código como está. Ajustado no teste: o freio de emergência
+  dispara mesmo com um toque de giro (antes qualquer giro cancelava); o corte de lado continua por 0,25 s depois de
+  soltar o motor (curva de 90° com toques de motor: desvio de 232 para 165, contra 153 segurando); a meio analógico o
+  corte é inteiro (224 para 167). Ficou como estava: a carta RCS não entra no corte (as duas medidas discordam), o
+  palpite de nível e os dois relógios (limpeza do fechamento). Girar sozinho na tecla 4 segue igual (132 de 132).
+  Sobre a RCS ele respondeu (19/12, colado): _"Sim, liga o corte de lado acompanhando a carta RCS no teste para eu
+  voar"_, com uma tecla extra para alternar ao vivo entre sem RCS, RCS 3 sem acompanhar e RCS 3 acompanhando, sem o
+  corte pedir mais do que os jatos de flanco têm. Feito: teclas 1, 2, 3. Para o fechamento, pedido dele no mesmo
+  texto: _"zerar `engineOff` no reset da nave, unificar os relógios e trocar o palpite de nível de `braking` pelo
+  nível real"_. Escolha dele (20/12, colada): _"Vamos fechar com esta combinação: Curva com motor: `Média` [...]
+  tecla `9`; Só girando (sem motor): `Freio fraco` [...] tecla `5`; Carta RCS: `Corte acompanha a RCS` (limitado a
+  `forces.flank`, tecla `3`)"_, e _"Freio de Emergência aceitando giro na ré"_ entre os aprovados; pediu _"o
+  fechamento completo"_ (tirar as chaves de teste, limpar os relógios, nível real, textos da carta, lista de
+  mudanças, versão do replay, partidas de referência). Ele não falou em publicar. Fechado no ramo em 20/12: as
+  três escolhas viraram o voo, as chaves de teste saíram. Medido na mesma bancada, a 0.8.4 contra o ramo, nível 3:
+  curva de 90° com o motor segurado, desvio de 241 para 156 (com RCS 3: 205 para 105); com toques de motor, 383 para
+  168; girar sozinho 5 s, de 132 (não freava) para parado. A força do corte vem do nível real da carta;
+  os relógios do freio viraram um, zerado junto com a nave. Única diferença do que ele voou: ao soltar o giro, o freio
+  inteiro volta na hora (antes 0,25 s depois; parada 0,15 s mais cedo). Fecha quando entrar no jogo publicado, com o
+  sim dele.
+- **(79)** O círculo azul ao reverter (17/12, voando o teste do freio): _"quando a nave está indo numa direção para
+  frente, por exemplo, e eu reverto para ela ir para trás, né, aparece uma onda de choque azul em volta da nave. Na
+  verdade, é como se fosse um círculo expandindo em volta da nave. Eu não sei o que é isso, mas se é um efeito de
+  explosão do motor, qualquer coisa, está muito mal feito. Bastaria fazer isso com as próprias chamas, né? Chamas
+  explodindo, uma explosão de pressão, alguma coisa. Eu não sei o que é, tem que investigar."_ Investigado e filmado
+  quadro a quadro no teste: é o freio de emergência da carta de freio no nível 3 (ré segurada 0,25 s contra o
+  movimento: parada seca e um empurrão nos inimigos em volta); o anel dura 0,3 s e cresce até o alcance do empurrão.
+  Existe igual na 0.8.4 publicada. Nada mudou no jogo. Perguntado se queria três versões com chamas, respondeu
+  _"Monta as três"_ (17/12): três maquetes filmadas (o sopro dos freios, a coroa de chamas, a explosão de pressão) ao
+  lado da de hoje, num cartão do quadro. Antes de escolher (19/12) perguntou _"se esse efeito ele acontece em ambos os
+  sentidos"_ (indo de frente e apertando a ré; indo de costas e apertando o motor), porque _"tem um dos efeitos que
+  ele aparenta que é só para um dos lados"_. Filmado: dispara igual nos dois sentidos, e o desenho segue o sentido em
+  que a nave ia, não o bico. Escolha dele (19/12, colada da página): _"C — explosão de pressão"_. Construída em 19/12
+  num ramo próprio (`vfx/freio-de-emergencia`), sem publicar, e mostrada num segundo cartão com uma pergunta nova: o
+  pouso do Blink, que usava o mesmo anel, passa a usar a explosão? Resposta dele (19/12, colada da página): _"Sim — o
+  Blink pousa com a explosão"_. Aprovação dele (20/12, colada): _"Explosão de pressão (`C`, item 79) + Blink
+  pousando com ela + Freio de Emergência aceitando giro na ré: aprovados, pode juntar tudo."_ Juntado ao ramo do
+  freio na curva em 20/12. Ele não falou em publicar. Fecha quando entrar no jogo publicado, com o sim dele.
+- **(80)** A rodada de quatro melhorias da 0.8.5 (20/12, colado): _"Não publique ainda — vamos aproveitar e continuar
+  tudo dentro desta mesma rodada da 0.8.5, partindo do fechamento atual (`voo/freio-na-curva`). Quero entrar nestas 4
+  melhorias de jogabilidade e acabamento (confira cada uma no código antes de mexer e mantenha tudo sem publicar até eu
+  voar e aprovar o pacote completo)"_: (1) o sinal invertido da órbita do Hunter, do Weaver e do Null fase 2, _"mostre
+  medidas de como `Hunter`, `Weaver` e `Null` passam a se comportar antes de travarmos os números"_; (2) som e aviso de
+  Sinergia (3 cartas) e Apex (5 cartas), e para o teto de combo da Arc _"Traga uma proposta simples (...) com números
+  medidos para eu decidir"_; (3) escala em 1440p e 4K dentro da partida, _"Aplique uma escala consistente com capturas
+  antes/depois em 1440x900 e 3840x2160 (sem quebrar 844x390)"_; (4) os puxões de orbes que se bloqueiam e a engrenagem
+  de Configurações no toque em mais telas. O texto inteiro está em `respostas/rodada-085-quatro-melhorias-20-12.txt`.
+  Construído em 20/12 no ramo `rodada-085/tela` (não enviado, nada publicado): o sinal da órbita (só o sinal, nenhum
+  número); o som e o aviso no HUD para as seis famílias nos dois marcos; os puxões convivendo (vale o mais forte); a
+  engrenagem nas cinco telas; o pause, as legendas e os avisos crescendo com a janela. Três pontos do texto não bateram
+  com o jogo: a carta se chama Wide Net (não existe "Tow Rope"); o Gravity Well dura 8 s e não desenha anel, só a faixa
+  de aviso; as cartas e as telas de fim já acompanhavam a janela. Esperam a escolha dele, na página `rodada-085-1`: o
+  tamanho do HUD em tela grande (três jeitos por foto), o teto de combo da Arc (2,25, 2,5 ou 3,0, com 420 partidas do
+  robô) e a órbita depois de voar. Fecha quando entrar no jogo publicado, com o sim dele.
+- **(81)** As três escolhas da rodada 0.8.5 (20/12, colado): _"Fechado — vamos com **HUD A, Arc B e Órbita B** para
+  fechar o pacote da 0.8.5 (ainda sem publicar na main até a checagem final)"_. HUD: _"Construa a opção A e acerte o
+  espaçamento entre "LV" e o número do nível em 4K"_, conferir o limite de largura da dica de primeira partida e o
+  `zoom` no Safari em tela grande. Arc: _"Aplique o teto 2,5x no bônus de 3 cartas da família `Arc`"_. Órbita:
+  _"Aplique a B na estratégia `orbit` para que `Hunter` (175), `Weaver` (260) e `Null` fase 2 (240) realmente orbitem
+  na distância que a ficha declara"_ e _"me avise se a ficha do `Hunter` pede ~200–210 px ou se 175 ficou justo"_. No
+  fim: _"me mande o resumo final antes de publicarmos a 0.8.5"_. O texto inteiro está em
+  `respostas/rodada-085-escolhas-20-12.txt`. Construído em 20/12 no ramo `rodada-085/tela` (nada publicado): o HUD na
+  régua do menu, com o espaço do "LV" e o limite da dica acertados; o teto de combo 2,5 no bônus Chain Reaction (e o
+  texto da Bounty Ledger, que dizia um teto fixo); a órbita com a força que fecha o círculo na distância da ficha. O
+  que as medidas mostram da órbita: com a nave parada em campo aberto os três assentam na ficha (172, 256, 237) e não
+  saem mais pela borda; com a nave voando eles balançam em volta dela e não assentam (o Hunter chega a 42 de distância
+  numa curva); com a nave perto da borda o Hunter assenta, mas o Weaver ainda atravessa, porque o círculo dele não cabe
+  ali e o inimigo mede a distância sem enxergar através da borda. Sobre o Hunter a 175: o robô não mostrou 200 ou
+  210 mais brandos (poucos acertos por caso, confiança baixa); o voo dele decide. Espera ele voar e dizer se a órbita
+  perto da borda pede mais alguma coisa. Ele respondeu em 20/12, 18h25: _"Órbita perto da borda: fica como está na
+  0.8.5 (opção A)"_ e _"Distância do Hunter: fica em 175 (opção A)"_. Fecha quando entrar no jogo publicado, com o sim
+  dele.
+
+- **(82)** Os quatro arremates antes de publicar a 0.8.5 (20/12, 18h25, colado): _"Antes de lacrarmos e publicarmos a
+  0.8.5, quero aproveitar e fechar estes 4 arremates cirúrgicos da mesma família (nenhum mexe na física nem nas 25
+  partidas de referência; confira cada um no código antes de mexer)"_: 1. _"Fechar 100% da régua de 4K no HUD"_, com os
+  arcos de dano, as setas de alvo fora da tela e a barra do Editor de HUD, _"para não sobrar nenhum indicador de
+  combate minúsculo em 4K"_; 2. o nível da oferta aberta, que _"duplica o nível mais alto e pode pular o slot garantido
+  de arma (nível 2) ou de pilotagem após um Retry ou vitória de setor"_; 3. _"Preservar `LayerEvents` no Retry"_; e o quarto, no celular deitado: o rodapé da trilha que _"fica por baixo do botão `REROLL`"_, a engrenagem nos créditos finais
+  e _"altura mínima de toque de `44 px`"_ no botão do aviso. No fim: _"atualize o endereço de teste 5685 e me mande o
+  resumo final para darmos o sim de publicação da 0.8.5"_. O texto inteiro está em
+  `respostas/rodada-085-arremates-20-12.txt`. Construído em 20/12 no ramo `rodada-085/tela` (nada publicado). O que a
+  conferência no código mostrou de diferente do pedido: no ponto 2, a tela de cartas para o jogo, então o erro só
+  aparece se a morte ou a vitória cair no mesmo instante em que a carta abre, depois de dois níveis de uma vez; no
+  ponto 3, o Retry normal não apaga os eventos do setor; a foto tirada na morte é que não guardava o relógio deles, e
+  como o campo roda uns segundos depois da morte, o que o jogador perdia era o radar embaralhado do Sensor Jam, que
+  voltava limpo ou limpava cedo demais (a puxada do Gravity Well e a paralisia do Solar Flare já voltavam por outro
+  caminho); no ponto 4, o rodapé da trilha encavalava sempre que havia botões demais na fileira
+  (o head start acrescenta "Equip for me"; o Hold também), não só em setor com head start. Além do pedido: o painel
+  lateral, o aviso e as caixas do Editor de HUD entraram na mesma régua da barra, para o editor não ficar com barra
+  grande e painel miúdo em 4K. As partidas de referência não mudaram. Fecha quando entrar no jogo publicado, com o sim
+  dele.
+- **(83)** Mais cinco refinamentos na 0.8.5 (20/12, 22h23, colado, com um complemento às 22h30): _"Não tenho pressa
+  nenhuma de publicar a 0.8.5 — vamos continuar neste mesmo ramo e incorporar mais um bloco de 5 refinamentos contidos
+  de sensação de jogo, leitura visual e identidade das naves antes do fechamento (sem reforma estrutural e ainda sem
+  publicar na main)"_: 1. _"Corpo 3D para o Gravity Well"_, e no complemento _"Fazer o `Gravity Well` virar um Poço de
+  Gravidade de verdade"_, que além dos orbes _"também aplica puxão físico real na nave do jogador e nas pedras e
+  máquinas não-chefes"_, _"sem virar armadilha impossível de sair"_; 2. _"Impacto e morte de subchefe nos 3 Heralds"_,
+  com _"reação física amortecida (condizente com o porte deles) ao levar tiro"_; 3. o som próprio do Apex, _"mais grave,
+  amplo e triunfal"_, e a esteira do Afterburn com _"brasas/faíscas crepitando e presença clara no chão enquanto ela dá
+  dano, esfriando até apagar"_; 4. um traço passivo por nave, dito numa frase no Hangar (_"Proponha números
+  equilibrados, construa já no servidor de teste 5685 e me mostre a medição do robô antes/depois para validarmos"_), e
+  no Hangar _"o bico encostando no topo da moldura e a quebra de linha da legenda sob a moldura da Bastion"_; 5. o
+  Caster variando só o primeiro tiro e o Shade em fase sem espalhar a queimadura nem ser arrastado. No fim: _"me traga
+  o cartão com fotos e medidas"_. O texto inteiro está em `respostas/rodada-085-cinco-refinamentos-20-12.txt`.
+  Construído em 20–21/12 no ramo `rodada-085/tela` (nada publicado); todos os números são proposta, ele joga antes de
+  travar. O que a conferência no código e no jogo mostrou de diferente do pedido: a nave em Dash não atravessa
+  inimigo, é empurrada para fora e só passa pelo que mata, então o corte da Solar Slicer foi feito no toque (atravessar
+  seria mexer na colisão: pergunta para ele); os Heralds já quebravam em peças por 1,1 s, igual a uma máquina comum —
+  faltavam a explosão, o violeta e o peso; quando a morte do Herald dá um nível, a tela de cartas abre 0,4 s depois e
+  cobre o resto da morte (não mexido: o pedido era só visual); o bico encostando na moldura não foi encontrado em
+  nenhum tamanho de tela (desde 18/10 a nave ocupa só metade da altura da moldura); um puxão na velocidade não
+  segura (as cartas de voo e a direção dos inimigos anulam), então o poço desloca a posição; o ponto do poço não era
+  guardado em lugar nenhum. As 25 partidas de referência foram regravadas (Mac e GitHub). Fecha quando ele jogar,
+  escolher o som do Apex e o desenho do vórtice de ouvido e de olho, e isso entrar no jogo publicado, com o sim dele.
+- **(84)** As quatro escolhas do cartão de 20/12 (21/12, colado, com as palavras dele antes: _"Enfim, segue retonro do
+  antigravity:"_): _"Fechado nas quatro escolhas"_: 1. vórtice _"fica o B (médio)"_, com _"um pequeno ajuste nos arcos
+  dourados da borda do olho"_ para _"não parecer um círculo tracejado certinho demais de perto"_; 2. _"quando um nível
+  vier logo após a derrota de um Herald, segure a abertura da tela de cartas por ~1,0–1,1 s"_; 3. som do Apex _"fica o
+  A"_; 4. corte da Solar Slicer _"no toque, como está"_, com o combo do Interceptor de _"+0.75 s"_ para _"+0.5 s"_ e o
+  corte de _"30"_ para _"40"_. No fim: _"atualize o 5685 para eu dar um voo rápido e autorizar a publicação da
+  0.8.5"_. O texto inteiro está em `respostas/rodada-085-fechamento-21-12.txt`. Aplicado em 21/12 no ramo
+  `rodada-085/tela` (nada publicado). O que a conferência mostrou de diferente do texto: comprimento, raio e brilho
+  dos arcos já variavam, o que era certinho eram os ângulos iguais e a velocidade única; a morte do Herald corre em
+  tempo real e a espera em tempo de jogo, que a câmera lenta estica, então a espera ficou em 0,9 s de jogo, que dá
+  1,15 s reais (1,35 s com dois níveis); com 40 o corte mata de uma vez um Shade inteiro; o som A é escolha do texto
+  colado, o ouvido dele ainda não julgou. No robô o +0,5 s deixou o Interceptor perto de sem traço e o corte 40 não
+  mostrou diferença. Resposta dele (21/12, 11h25, só texto colado): _"Os quatro ajustes de hoje ficaram ótimos e estão
+  aprovados (vórtice B com a borda nova, espera de ~1,15 s após a morte do Herald, som A do Apex, Interceptor em +0,5 s
+  e Solar Slicer com corte 40)."_ O texto não diz se ele voou. Fecha quando isso entrar no jogo publicado, com o sim
+  dele.
+- **(85)** O anel do Dash (21/12, escrito, ao ver o filme do Afterburn): _"o que é esse circulo azul em volta da
+  nave?"_, _"mas esse anel é um escudo de invencibildiade?"_, _"porque nao usamos o mesmo efeito do escudo que já
+  existe?"_, _"ou podemos até melhorá-lo..."_. Ele passou adiante com _"Enfim"_ sem decidir. Depois (21/12, 11h25, só
+  texto colado): _"Antes de publicarmos a 0.8.5, quero sim resolver aquele anel azul chapado do Dash"_, _"como é só
+  visual não mexe nas 25 partidas de referência"_; pediu _"o cartão comparando os três jeitos no jogo rodando (em foto e
+  filme curto, nas três naves)"_: 1. _"Como hoje (referência)"_; 2. _"Um efeito 3D próprio de envelope/onda
+  aerodinâmica de invulnerabilidade no Dash (que acompanhe o impulso da nave sem parecer um círculo 2D chapado)"_; 3. _"Usando a linguagem da casca 3D do Escudo, mas claramente distinta do Escudo ativo"_, _"mais justa ao casco /
+  pulsante / na dinâmica curta do Dash, para o jogador ler 'i-frames do Dash' e nunca achar que ligou o Escudo `E` sem
+  querer"_. O texto inteiro está em `respostas/rodada-085-anel-do-dash-21-12.txt`. O texto chama o anel de _"o último
+  círculo 2D antigo que sobrou"_; o círculo tracejado do alcance do ímã também é chapado. Resposta dele (21/12, 14h27, só texto colado): _"Fechado na
+  opção B (onda na proa)! Ficou excelente nas três naves, mostra a direção do impulso (inclusive de ré), não confunde
+  nada com o Escudo e mantém 1 draw call só."_ Sobre o círculo do ímã: _"concordo em não mexer no círculo tracejado do
+  alcance do ímã — aquele é régua tática e deve continuar discreto como está"_. Pediu a B construída no jogo de teste
+  com três cuidados: a onda apontar para _"a direção real do vetor do Dash também no voo moderno (Dash lateral e
+  diagonal)"_; _"limite a onda à janela própria de proteção do Dash (incluindo o tempo maior da Phase Skin),
+  devolvendo para o piscar normal se ainda sobrar proteção de Retry"_; e _"faça o clarão inicial da onda respeitar a
+  opção Reduce Flashing"_. No fim: _"me avise para eu fazer o voo final e te dar o 'publica' da 0.8.5"_. O texto
+  inteiro está em `respostas/rodada-085-anel-escolha-B-21-12.txt`. Construído em 21/12 no ramo `rodada-085/tela` (nada
+  publicado), com os três cuidados; as partidas de referência não mudaram. Isso muda também o jogo comum: um Dash logo
+  depois de levar um tiro mostra a onda pelo tempo do Dash e a nave volta a piscar (antes o anel ficava a proteção
+  toda). No Dash de lado as asas do Interceptor saem para fora da onda. Fecha quando ele voar e isso entrar no jogo
+  publicado, com o sim dele.
 
 ## Som (palavras dele, 19/11)
 

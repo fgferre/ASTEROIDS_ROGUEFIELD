@@ -6,10 +6,15 @@
   text-align: center;
 }
 
-/* The recap's layout: header, build card, actions grid, hints */
+/* The recap's layout: header, build card, actions grid, hints. Above the
+   1440×900 window the panel grows with the menu (--menu-scale,
+   ui/viewportScaling.js). The zoom multiplies vh too: the height cap is
+   divided back, so a long build still scrolls inside 92 % of the window
+   (the widths' vw cannot bind there: the window is 1440 × the scale wide). */
 .pause-content {
+  zoom: var(--menu-scale, 1);
   width: min(560px, 94vw);
-  max-height: 92vh;
+  max-height: calc(92vh / var(--menu-scale, 1));
   display: flex;
   flex-direction: column;
   align-items: center;

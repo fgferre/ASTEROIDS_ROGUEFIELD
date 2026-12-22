@@ -8,6 +8,7 @@ import {
   PROGRESSION_LEVEL_COST_POWER,
   PROGRESSION_UPGRADE_ROLL_COUNT,
   LEVEL_UP_SCREEN_DELAY_SECONDS,
+  LEVEL_UP_HOLD_AFTER_HERALD_SECONDS,
 } from '../core/GameConstants.js';
 import UpgradeSystem from './UpgradeSystem.js';
 import { resolveService } from '../core/serviceUtils.js';
@@ -53,6 +54,7 @@ class ProgressionSystem extends UpgradeSystem {
     this.totalExperience = 0;
     this.pendingLevelUpScreens = [];
     this.levelUpScreenTimer = 0;
+    this.heraldDeathTimer = 0;
     this.offersHeld = false;
 
     const comboTimeout = Number.isFinite(PROGRESSION_COMBO_TIMEOUT)
@@ -137,6 +139,14 @@ class ProgressionSystem extends UpgradeSystem {
       this.offersHeld = false;
     });
 
+    // No pick screen opens over a Herald's death while it still plays.
+    this.registerEventListener('herald-defeated', () => {
+      this.heraldDeathTimer = Math.max(
+        this.heraldDeathTimer,
+        LEVEL_UP_HOLD_AFTER_HERALD_SECONDS
+      );
+    });
+
     this.registerEventListener('player-died', () => {
       this.resetCombo({ reason: 'player-died', silent: false, force: true });
       // Card choices still waiting are held, not dealt under the end screen:
@@ -217,10 +227,23 @@ class ProgressionSystem extends UpgradeSystem {
     return false;
   }
 
+  /**
+   * The combo's window, s: the cards' `comboTimeout` (the Arc Synergy adds to
+   * it) plus the flown hull's `trait.comboWindow` (the Interceptor's), read
+   * from the hull each time so no run start, Retry or hull change adds it
+   * twice or drops it.
+   */
+  comboWindow() {
+    return (
+      this.comboTimeout +
+      (this.playerService.currentHull?.trait.comboWindow ?? 0)
+    );
+  }
+
   incrementCombo(context = {}) {
     this.currentCombo = Math.max(0, Math.floor(this.currentCombo)) + 1;
     this.maxCombo = Math.max(this.maxCombo, this.currentCombo);
-    this.comboTimer = this.comboTimeout;
+    this.comboTimer = this.comboWindow();
     this.updateComboMultiplier();
 
     this.emitComboUpdated({
@@ -249,7 +272,7 @@ class ProgressionSystem extends UpgradeSystem {
       comboCount: this.currentCombo,
       multiplier: this.comboMultiplier,
       remainingTime: this.comboTimer,
-      timeout: this.comboTimeout,
+      timeout: this.comboWindow(),
       ...extra,
     });
   }
@@ -287,7 +310,7 @@ class ProgressionSystem extends UpgradeSystem {
       comboCount: this.currentCombo,
       multiplier: this.comboMultiplier,
       remainingTime: this.comboTimer,
-      timeout: this.comboTimeout,
+      timeout: this.comboWindow(),
       previousCombo,
       previousMultiplier,
       reason,
@@ -365,12 +388,13 @@ class ProgressionSystem extends UpgradeSystem {
   }
 
   updatePendingLevelUpScreens(dt) {
+    this.heraldDeathTimer = Math.max(0, this.heraldDeathTimer - dt);
     if (this.offersHeld || this.pendingLevelUpScreens.length === 0) {
       return;
     }
 
     this.levelUpScreenTimer -= dt;
-    if (this.levelUpScreenTimer > 0) {
+    if (this.levelUpScreenTimer > 0 || this.heraldDeathTimer > 0) {
       return;
     }
 
@@ -410,12 +434,13 @@ class ProgressionSystem extends UpgradeSystem {
 
   /**
    * The levels whose card choice has not been made: the one on screen (its
-   * cards are dealt, none picked) and those waiting. `serialize` keeps them
+   * cards are dealt, none picked; its own level, which a burst of levels
+   * leaves behind the pilot's) and those waiting. `serialize` keeps them
    * and `deserialize` puts them back in line (a Retry, a carried build).
    */
   owedLevelUpOffers() {
     return [
-      ...(this.pendingUpgradeOptions.length > 0 ? [this.level] : []),
+      ...(this.pendingUpgradeOptions.length > 0 ? [this.offerLevel] : []),
       ...this.pendingLevelUpScreens,
     ];
   }
@@ -485,7 +510,7 @@ class ProgressionSystem extends UpgradeSystem {
       comboCount: this.currentCombo,
       multiplier: this.comboMultiplier,
       remainingTime: this.comboTimer,
-      timeout: this.comboTimeout,
+      timeout: this.comboWindow(),
     };
   }
 
@@ -515,6 +540,7 @@ class ProgressionSystem extends UpgradeSystem {
     this.pendingUpgradeOptions = [];
     this.pendingLevelUpScreens = [];
     this.levelUpScreenTimer = 0;
+    this.heraldDeathTimer = 0;
     this.offersHeld = false;
     this._snapshotFallbackWarningIssued = false;
 
@@ -607,6 +633,7 @@ class ProgressionSystem extends UpgradeSystem {
       ? [...snapshot.owed]
       : [];
     this.levelUpScreenTimer = LEVEL_UP_SCREEN_DELAY_SECONDS;
+    this.heraldDeathTimer = 0;
     this.offersHeld = false;
 
     if (Number.isFinite(this.defaultComboTimeout)) {
@@ -638,7 +665,7 @@ class ProgressionSystem extends UpgradeSystem {
       : 0;
 
     this.currentCombo = restoredCombo;
-    this.comboTimer = Math.min(this.comboTimeout, restoredTimer);
+    this.comboTimer = Math.min(this.comboWindow(), restoredTimer);
 
     if (this.currentCombo > 0 && this.comboTimer > 0) {
       const restoredMultiplier = Number(comboData?.comboMultiplier);

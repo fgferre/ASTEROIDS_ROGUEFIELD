@@ -382,6 +382,56 @@ describe('PlayerMirror', () => {
     expect(upgraded[0].mesh.scale.x).toBeGreaterThan(stockLength);
   });
 
+  it('blasts along the travel the emergency brake stops, or all round for Blink, inside its reach, gone by 0.6 s', () => {
+    const { player, mirror } = mirrorFor(defaultHull);
+    const { group, shell, flash, tongues } = mirror.brake;
+    player.position.x = 400;
+    player.position.y = 300;
+    player.angle = 0; // the nose east
+    let time = 0;
+    const play = (seconds, radius) => {
+      for (let t = 0; t < seconds; t += 1 / 60) {
+        time += 1 / 60;
+        mirror.update(player, ribbons, time);
+        group.children.forEach((mesh) => {
+          if (!mesh.visible || mesh === shell || mesh === flash) return;
+          const dx = fieldX(mesh.position.x) - 400;
+          const dy = fieldY(mesh.position.z) - 300;
+          expect(Math.hypot(dx, dy) + mesh.scale.x).toBeLessThan(radius);
+        });
+      }
+    };
+    const at = { x: 400, y: 300 };
+    // the emergency brake, stopping a flight south
+    mirror.startBrake(
+      { position: at, radius: 110, direction: { x: 0, y: 1 } },
+      1
+    );
+    play(1 / 60, 110);
+    expect(group.visible).toBe(true);
+    expect(shell.material.uniforms.uR.value).toBe(110);
+    const full = flash.material.uniforms.uK.value;
+    const flames = mirror.brake.tongueMaterial.opacity;
+    expect(full).toBeGreaterThan(0);
+    // the burst's longest tongue blows south, along the travel
+    const burst = tongues[0].mesh.position;
+    expect(fieldY(burst.z) - 300).toBeGreaterThan(10);
+    expect(Math.abs(fieldX(burst.x) - 400)).toBeLessThan(2);
+    play(0.6, 110);
+    expect(group.visible).toBe(false);
+    // Blink's landing: no direction, its own reach, no burst; Reduce
+    // Flashing dims the flash and the flames
+    mirror.startBrake({ position: at, radius: 90 }, 0.3);
+    play(1 / 60, 90);
+    expect(shell.material.uniforms.uR.value).toBe(90);
+    expect(tongues[0].mesh.visible).toBe(false);
+    expect(tongues.filter(({ mesh }) => mesh.visible)).toHaveLength(6);
+    expect(flash.material.uniforms.uK.value).toBeCloseTo(full * 0.3, 5);
+    expect(mirror.brake.tongueMaterial.opacity).toBeCloseTo(flames * 0.3, 5);
+    play(0.6, 90);
+    expect(group.visible).toBe(false);
+  });
+
   it('draws nothing at the engines of an idle ship on a full hull', () => {
     const { player, mirror } = mirrorFor(defaultHull);
     const engines = [
@@ -429,7 +479,7 @@ describe('PlayerMirror', () => {
       ...mirror.flames.flatMap(({ flame, core }) => [flame, core]),
       ...mirror.puffs.map(({ puff }) => puff),
       ...mirror.retros.map(({ mesh }) => mesh),
-      mirror.flareFan,
+      mirror.brake.group,
     ];
     player.enginesIdle = false;
     Object.assign(player.thrusters.lastThrusterState, {
@@ -510,20 +560,180 @@ describe('PlayerMirror', () => {
     }
   });
 
-  it('shows the dash ring and a brighter rim only through dash i-frames', () => {
+  it('shows the dash wave and a brighter rim only through dash i-frames', () => {
     const { player, mirror } = mirrorFor(defaultHull);
     const rim = mirror.rim.r + mirror.rim.g + mirror.rim.b;
-    player.maneuvers.dashTimer = 0.1;
-    player.invulnerableTimer = 0.2;
+    player.maneuvers.startDash({});
     mirror.update(player, ribbons, 0.1);
-    expect(mirror.dashRing.visible).toBe(true);
+    expect(mirror.dashWave.root.visible).toBe(true);
     expect(mirror.rim.r + mirror.rim.g + mirror.rim.b).toBeGreaterThan(rim);
 
     player.maneuvers.dashTimer = 0;
     player.invulnerableTimer = 0;
     mirror.update(player, ribbons, 0.2);
-    expect(mirror.dashRing.visible).toBe(false);
+    expect(mirror.dashWave.root.visible).toBe(false);
     expect(mirror.rim.r + mirror.rim.g + mirror.rim.b).toBeCloseTo(rim, 6);
+  });
+
+  // The ship flown for `seconds` at 60 steps a second, drawn after each: how
+  // long the dash's wave showed and the brightest blink.
+  function fly({ player, mirror }, seconds, clock) {
+    let shown = 0;
+    let blinked = 0;
+    for (let i = 0; i < Math.round(seconds * 60); i += 1) {
+      player.update(1 / 60);
+      clock.time += 1 / 60;
+      mirror.update(player, ribbons, clock.time);
+      if (mirror.dashWave.root.visible) {
+        shown += 1 / 60;
+        expect(mirror.blink.value).toBe(0);
+      }
+      blinked = Math.max(blinked, mirror.blink.value);
+    }
+    return { shown, blinked };
+  }
+
+  it("keeps the dash wave for the dash's own protection, Phase Skin's included", () => {
+    const plain = mirrorFor(defaultHull);
+    plain.player.maneuvers.startDash({});
+    const bare = fly(plain, 1, { time: 0 });
+    expect(Math.abs(bare.shown - 0.22)).toBeLessThan(0.02);
+    expect(bare.blinked).toBe(0);
+
+    const skinned = mirrorFor(defaultHull);
+    skinned.player.maneuvers.dashAfterInvulnerability = 0.4;
+    skinned.player.maneuvers.startDash({});
+    const longer = fly(skinned, 1, { time: 0 });
+    expect(Math.abs(longer.shown - 0.54)).toBeLessThan(0.02);
+    expect(longer.blinked).toBe(0);
+  });
+
+  it("gives a longer protection's blink back once the dash's own is over", () => {
+    [
+      [0, 0.22],
+      [0.4, 0.54],
+    ].forEach(([after, own]) => {
+      const ship = mirrorFor(defaultHull);
+      const { player } = ship;
+      const clock = { time: 0 };
+      player.maneuvers.dashAfterInvulnerability = after;
+      player.setInvulnerableTimer(3);
+      player.maneuvers.startDash({});
+      const dash = fly(ship, 1, clock);
+      expect(Math.abs(dash.shown - own)).toBeLessThan(0.02);
+      expect(dash.blinked).toBeGreaterThan(0.5);
+      expect(player.invulnerableTimer).toBeGreaterThan(1.9);
+      // a protection begun later (a boss entrance) does not light it again
+      player.holdControls(4);
+      expect(fly(ship, 1, clock).shown).toBe(0);
+    });
+  });
+
+  it('neither stretches nor cuts the dash wave when a longer protection begins in it', () => {
+    const ship = mirrorFor(defaultHull);
+    const clock = { time: 0 };
+    ship.player.maneuvers.startDash({});
+    const before = fly(ship, 0.16, clock).shown;
+    ship.player.setInvulnerableTimer(3);
+    const after = fly(ship, 1, clock);
+    expect(Math.abs(before + after.shown - 0.22)).toBeLessThan(0.04);
+    expect(after.blinked).toBeGreaterThan(0.5);
+  });
+
+  it('starts the dash wave over on a second dash inside the first', () => {
+    const ship = mirrorFor(defaultHull);
+    const { player, mirror } = ship;
+    const clock = { time: 0 };
+    player.setInvulnerableTimer(3);
+    player.maneuvers.startDash({});
+    expect(fly(ship, 0.15, clock).shown).toBeCloseTo(0.15, 6);
+    expect(mirror.dashWave.uniforms.uHeat.value).toBe(0);
+    player.maneuvers.startDash({});
+    expect(Math.abs(fly(ship, 1 / 60, clock).shown - 1 / 60)).toBeLessThan(
+      1e-9
+    );
+    expect(mirror.dashWave.uniforms.uHeat.value).toBe(1);
+    const rest = fly(ship, 1, clock).shown;
+    expect(Math.abs(rest + 1 / 60 - 0.22)).toBeLessThan(0.02);
+  });
+
+  it('forgets the last dash on a reset, and shows the next one whole', () => {
+    const ship = mirrorFor(defaultHull);
+    const { player, mirror } = ship;
+    const clock = { time: 0 };
+    player.maneuvers.dashAfterInvulnerability = 0.4;
+    player.maneuvers.startDash({});
+    fly(ship, 0.2, clock);
+    mirror.reset();
+    player.maneuvers.resetDashState();
+    player.setInvulnerableTimer(3);
+    const fresh = fly(ship, 0.5, clock);
+    expect(fresh.shown).toBe(0);
+    expect(fresh.blinked).toBeGreaterThan(0.5);
+    player.maneuvers.startDash({});
+    expect(Math.abs(fly(ship, 1, clock).shown - 0.54)).toBeLessThan(0.02);
+  });
+
+  it('points the dash wave along the dash, whichever way the nose turns', () => {
+    const { player, mirror } = mirrorFor(defaultHull);
+    const { maneuvers } = player;
+    player.controlScheme = 'modern';
+    const ahead = new THREE.Vector3();
+    let time = 0;
+    const draw = () => {
+      time += 1 / 60;
+      mirror.update(player, ribbons, time);
+      mirror.group.updateMatrixWorld(true);
+      // the shell's own +x is its leading edge; field x, y are scene x, z
+      mirror.dashWave.aim.getWorldDirection(ahead); // its +z
+      return { x: ahead.z, y: -ahead.x };
+    };
+    for (let k = 0; k < 8; k += 1) {
+      const way = (k * Math.PI) / 4;
+      [0, 0.7, 2.3, -1.9, Math.PI].forEach((nose) => {
+        maneuvers.resetDashState();
+        player.setInvulnerableTimer(0);
+        draw();
+        // flying fast across the dash
+        player.velocity.vx = -Math.sin(way) * 220;
+        player.velocity.vy = Math.cos(way) * 220;
+        player.angle = nose;
+        maneuvers.startDash({ moveX: Math.cos(way), moveY: Math.sin(way) });
+        // the nose swings while the dash pushes
+        for (let i = 0; i < 4; i += 1) {
+          const wave = draw();
+          const label = `way ${k}, nose ${player.angle}`;
+          expect(mirror.dashWave.root.visible, label).toBe(true);
+          expect(wave.x, label).toBeCloseTo(Math.cos(way), 5);
+          expect(wave.y, label).toBeCloseTo(Math.sin(way), 5);
+          player.angle += 0.4;
+        }
+        // then it eases to the ship's course
+        maneuvers.dashTimer = 0;
+        for (let i = 0; i < 60; i += 1) draw();
+        const { vx, vy } = player.velocity;
+        const speed = Math.hypot(vx, vy);
+        const wave = draw();
+        expect(wave.x).toBeCloseTo(vx / speed, 3);
+        expect(wave.y).toBeCloseTo(vy / speed, 3);
+      });
+    }
+  });
+
+  it("dims only the dash wave's first flash under Reduce Flashing", () => {
+    const { player, mirror } = mirrorFor(defaultHull);
+    const { uniforms } = mirror.dashWave;
+    const draw = (flashScale) => {
+      mirror.reset();
+      player.setInvulnerableTimer(0);
+      player.maneuvers.startDash({});
+      mirror.update(player, ribbons, 1, 0, false, flashScale);
+      const first = uniforms.uHeat.value;
+      mirror.update(player, ribbons, 1.13, 0, false, flashScale);
+      return [first, uniforms.uHeat.value, uniforms.uK.value];
+    };
+    expect(draw(1)).toEqual([1, 0, 1]);
+    expect(draw(0.3)).toEqual([0.3, 0, 1]);
   });
 
   it("blinks through a hit's invulnerability but holds steady through the win's", () => {
@@ -704,12 +914,12 @@ describe('PlayerMirror', () => {
     GamePools.releaseAll();
   });
 
-  it('hides the dash ring under a raised shield dome', () => {
+  it('hides the dash wave under a raised shield dome', () => {
     const { player, mirror } = mirrorFor(defaultHull);
     player.shield.isShieldActive = true;
     player.maneuvers.dashTimer = 0.1;
     player.invulnerableTimer = 0.2;
     mirror.update(player, ribbons, 0.1);
-    expect(mirror.dashRing.visible).toBe(false);
+    expect(mirror.dashWave.root.visible).toBe(false);
   });
 });

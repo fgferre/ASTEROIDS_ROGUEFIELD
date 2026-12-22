@@ -279,15 +279,19 @@ export class SentinelPrismCrown extends BossEnemy {
     ]);
   }
 
-  /** True when `point` is within half a beam's width of one of its segments. */
-  inBeam(point) {
+  /** The beam segment `point` is within half a beam's width of, if any. */
+  beamAt(point) {
     const b = this.beams;
-    if (!b) return false;
-    return b.segments.some(
+    return b?.segments.find(
       (s) =>
         distanceToSegment(point.x, point.y, s.x1, s.y1, s.x2, s.y2) <=
         b.width / 2
     );
+  }
+
+  /** True when `point` is within half a beam's width of one of its segments. */
+  inBeam(point) {
+    return Boolean(this.beamAt(point));
   }
 
   // One tick every `burnTick` s while the ship's centre is in a burning beam
@@ -301,12 +305,16 @@ export class SentinelPrismCrown extends BossEnemy {
     this.burnTimer -= deltaTime;
     if (this.burnTimer > 0) return;
     this.burnTimer += CROWN.burnTick;
+    // The hull's bow reads the hit from where its beam leaves: the core or
+    // the mirror.
+    const beam = this.beamAt(ship);
     this.system?.applyDirectDamageToPlayer?.(
       Math.round(this.contactDamage * CROWN.beam.damageFactor),
       {
         cause: 'boss-beam',
         position: { ...ship },
         radius: CROWN.beam.width / 2,
+        from: { x: beam.x1, y: beam.y1 },
         source: this,
       }
     );

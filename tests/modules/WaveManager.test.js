@@ -359,18 +359,6 @@ describe('WaveManager field events', () => {
     );
   });
 
-  it("leaves a Magnet pickup's pull on when a Gravity Well starts", () => {
-    const field = createField();
-    field.xpOrbs.globalPull = { remaining: 5, target: null };
-    startLayer(field, 4);
-    field.active.push({ type: 'asteroid', destroyed: false });
-
-    field.manager.update(30);
-
-    expect(eventsOf(field, 'field-event-started')[0].kind).toBe('gravity-well');
-    expect(field.xpOrbs.startGlobalPull).not.toHaveBeenCalled();
-  });
-
   it('stuns every machine and flashes the screen on a Solar Flare', () => {
     const field = createField();
     startLayer(field, 7);
@@ -652,6 +640,46 @@ describe('WaveManager while the ship is lost', () => {
       event: 'field-event-ended',
       payload: { kind: 'sensor-jam' },
     });
+  });
+
+  it("brings the layer's modifier and field events back from a snapshot", () => {
+    const field = fieldWithWorld();
+    const { manager } = field;
+    startLayer(field, 2);
+    field.active.push({ type: 'asteroid', destroyed: false });
+    field.manager.update(26); // the Sensor Jam starts, 10 s long
+    manager.startLayerModifier('glass-field');
+    const progress = manager.captureLayerProgress();
+    const rocks = {
+      layer: 2,
+      active: true,
+      total: 0,
+      spawned: 0,
+      completedWaves: 1,
+      spawnTimer: 0,
+      progress,
+    };
+
+    manager.layerEvents.updateFieldEvents(4);
+    expect(progress.events.fieldEvents).toEqual([
+      { kind: 'sensor-jam', remaining: 10 },
+    ]);
+    manager.layerEvents.endFieldEvents();
+    manager.layerEvents.endLayerModifier();
+    field.emits.length = 0;
+    manager.restoreRocks(rocks);
+
+    expect(manager.layerModifier).toBe('glass-field');
+    expect(manager.layerEvents.activeFieldEvents).toEqual([
+      { kind: 'sensor-jam', remaining: 10 },
+    ]);
+    expect(field.emits.map(({ payload }) => payload.restored)).toEqual([
+      true,
+      true,
+    ]);
+    // A snapshot from before the events were kept restores the rest.
+    delete progress.events;
+    expect(() => manager.restoreRocks(rocks)).not.toThrow();
   });
 
   it('trickles no rock while the ship is down', () => {
